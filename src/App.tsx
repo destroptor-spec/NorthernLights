@@ -486,8 +486,8 @@ const App: React.FC = () => {
     });
   }, [checkHealth, checkSetupStatus, authToken]);
 
-  const handleLogin = React.useCallback(async (username: string, password: string, rememberDevice: boolean, turnstileToken?: string) => {
-    const result = await login(username, password, rememberDevice, turnstileToken);
+  const handleLogin = React.useCallback(async (username: string, password: string, rememberDevice: boolean, turnstileToken?: string, newPassword?: string) => {
+    const result = await login(username, password, rememberDevice, turnstileToken, newPassword);
     if (!result.success) return result;
 
     await checkSetupStatus();

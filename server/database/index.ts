@@ -754,6 +754,14 @@ export async function initDB(): Promise<Pool> {
         UPDATE users SET is_owner = TRUE
           WHERE id = (SELECT id FROM users WHERE role = 'admin' ORDER BY created_at, id LIMIT 1)
             AND NOT EXISTS (SELECT 1 FROM users WHERE is_owner);
+        -- Signing an account out everywhere (services/tokenCutoff.service.ts):
+        -- sign-in tokens issued before sessions_valid_after stop working, and
+        -- playback credentials (media, Cast receiver, output) before
+        -- playback_tokens_valid_after. An admin's password reset sets both and
+        -- must_change_password, which makes the next sign-in choose a new one.
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS sessions_valid_after TIMESTAMPTZ;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS playback_tokens_valid_after TIMESTAMPTZ;
 
         CREATE TABLE IF NOT EXISTS invites (
           token TEXT PRIMARY KEY DEFAULT encode(gen_random_bytes(32), 'hex'),
@@ -6222,8 +6230,85 @@ export async function getUserByUsername(username: string) {
 
 export async function listUsers() {
   const db = await initDB();
-  const res = await db.query('SELECT id, username, role, is_owner, created_at, last_login_at FROM users ORDER BY created_at ASC');
+  const res = await db.query('SELECT id, username, role, is_owner, must_change_password, created_at, last_login_at FROM users ORDER BY created_at ASC');
   return res.rows;
+}
+
+export interface UserTokenCutoffs {
+  sessionsValidAfter: Date | null;
+  playbackTokensValidAfter: Date | null;
+}
+
+/** When an account's tokens start counting again; null when there is no such account. */
+export async function getUserTokenCutoffs(id: string): Promise<UserTokenCutoffs | null> {
+  const db = await initDB();
+  const res = await db.query(
+    'SELECT sessions_valid_after, playback_tokens_valid_after FROM users WHERE id = $1',
+    [id],
+  );
+  const row = res.rows[0];
+  if (!row) return null;
+  return {
+    sessionsValidAfter: row.sessions_valid_after ? new Date(row.sessions_valid_after) : null,
+    playbackTokensValidAfter: row.playback_tokens_valid_after ? new Date(row.playback_tokens_valid_after) : null,
+  };
+}
+
+/**
+ * Give an account a new password and sign it out everywhere, in one
+ * transaction: sign-in tokens issued before `signOutAt` stop working (and, with
+ * `includePlayback`, the media / Cast receiver / output credentials too), its
+ * paired apps' keys are revoked, and pairings it approved but no app has
+ * collected yet are cancelled. `mustChange` makes the next sign-in choose a new
+ * password. `signOutAt` comes from the Node clock, the one that stamps tokens.
+ * Returns false when there is no such account.
+ */
+export async function setUserPassword(
+  id: string,
+  passwordHash: string,
+  opts: { mustChange: boolean; signOutAt: Date; includePlayback: boolean },
+): Promise<boolean> {
+  const db = await initDB();
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const updated = await client.query(
+      `UPDATE users
+          SET password_hash = $2,
+              must_change_password = $3,
+              sessions_valid_after = $4,
+              playback_tokens_valid_after = CASE WHEN $5::boolean THEN $4 ELSE playback_tokens_valid_after END
+        WHERE id = $1`,
+      [id, passwordHash, opts.mustChange, opts.signOutAt, opts.includePlayback],
+    );
+    if (!updated.rowCount) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    await client.query(
+      `WITH revoked AS (
+         UPDATE aurora_app_keys SET revoked_at = NOW()
+          WHERE user_id = $1 AND revoked_at IS NULL
+          RETURNING client_id
+       )
+       UPDATE aurora_clients c SET revoked_at = NOW()
+         FROM revoked r
+        WHERE c.id = r.client_id AND c.revoked_at IS NULL`,
+      [id],
+    );
+    await client.query(
+      `UPDATE aurora_pairing_requests SET status = 'cancelled'
+        WHERE approved_by = $1 AND status = 'approved'`,
+      [id],
+    );
+    await client.query('COMMIT');
+    return true;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function updateUser(id: string, fields: { username?: string; passwordHash?: string; role?: string }) {

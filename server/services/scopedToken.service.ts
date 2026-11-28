@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { getJwtSecret, getTokenExpiry, JwtPayload } from './auth.service';
+import { isTokenCurrent } from './tokenCutoff.service';
 
 // 'receiver' is for a Cast receiver keeping its own queue fed with no sender
 // attached. 'output' is an output credential: proof that the bearer holds one
@@ -42,15 +43,17 @@ export async function generateEphemeralScopedToken(
 }
 
 export async function verifyScopedToken(token: string, scope: ScopedTokenScope): Promise<ScopedTokenPayload | null> {
+  let decoded: ScopedTokenPayload;
   try {
     const secret = await getJwtSecret();
-    const decoded = jwt.verify(token, secret) as ScopedTokenPayload;
-    if (decoded.scope !== scope) return null;
-    if (!decoded.userId || !decoded.username || !decoded.role) return null;
-    return decoded;
+    decoded = jwt.verify(token, secret) as ScopedTokenPayload;
   } catch {
     return null;
   }
+  if (decoded.scope !== scope) return null;
+  if (!decoded.userId || !decoded.username || !decoded.role) return null;
+  // Signed and unexpired, but the account may have been signed out since.
+  return (await isTokenCurrent(decoded)) ? decoded : null;
 }
 
 export interface OutputGrantClaims {

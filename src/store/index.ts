@@ -903,7 +903,8 @@ export interface PlayerState {
   setAuthToken: (token: string, mediaAccessToken?: string | null, sseAccessToken?: string | null) => void;
   clearAuthToken: () => void;
   expireAuthSession: (message?: string) => void;
-  login: (username: string, password: string, rememberDevice?: boolean, turnstileToken?: string) => Promise<AuthAttemptResult>;
+  /** `newPassword` finishes a sign-in whose password an admin reset (code 'password_change_required'). */
+  login: (username: string, password: string, rememberDevice?: boolean, turnstileToken?: string, newPassword?: string) => Promise<AuthAttemptResult>;
   register: (inviteToken: string, username: string, password: string, turnstileToken?: string) => Promise<AuthAttemptResult>;
   getAuthHeader: () => Record<string, string>;
   /** Build stream/art URLs onto server-fetched tracks using the current token + quality. */
@@ -1925,7 +1926,7 @@ export const usePlayerStore = create<PlayerState>()(
           persistContinuitySnapshot(true);
         },
 
-        login: async (username: string, password: string, rememberDevice = true, turnstileToken?: string) => {
+        login: async (username: string, password: string, rememberDevice = true, turnstileToken?: string, newPassword?: string) => {
           try {
             const res = await fetch('/api/auth/login', {
               method: 'POST',
@@ -1935,6 +1936,7 @@ export const usePlayerStore = create<PlayerState>()(
                 password,
                 rememberMe: rememberDevice,
                 ...(turnstileToken ? { turnstileToken } : {}),
+                ...(newPassword ? { newPassword } : {}),
               })
             });
             if (res.ok) {

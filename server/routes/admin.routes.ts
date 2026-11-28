@@ -1,11 +1,14 @@
 import { Router } from 'express';
-import { listUsers, createUser, getUserByUsername, updateUser, changeProtectedAccount, listInvites, createInvite, getInvite, deleteInvite, cleanupOrphanedPlaylists, getDatabaseStats, getPoolStats, initDB } from '../database';
+import { listUsers, createUser, getUserById, getUserByUsername, updateUser, setUserPassword, changeProtectedAccount, listInvites, createInvite, getInvite, deleteInvite, cleanupOrphanedPlaylists, getDatabaseStats, getPoolStats, initDB } from '../database';
 import fs from 'fs';
 import {
   deleteExport, getExportJob, getExportKeep, isExportName, issueDownloadTicket, listExports, planDump,
   redeemDownloadTicket, resolveExportFile, runExport, startExportJob,
 } from '../services/databaseExport.service';
-import { hashPassword } from '../services/auth.service';
+import { hashPassword, generateTemporaryPassword } from '../services/auth.service';
+import { forgetTokenCutoffs } from '../services/tokenCutoff.service';
+import { logAuthEvent } from '../services/authLog.service';
+import { getTrustedClientIp } from '../middleware/clientIp';
 import { requireAdmin } from '../middleware/auth';
 import { ACCOUNT_PROTECTION_MESSAGES } from '../../shared/accountProtection';
 import { getContainerStatus, startContainer, stopContainer, createContainer, recreateContainer, getConfiguredDatabaseInfo, ContainerConfig } from '../services/containerControl.service';
@@ -135,6 +138,12 @@ router.put('/users/:id', adminMutationRateLimit, requireAdmin, async (req, res) 
   try {
     const { id } = req.params;
     const { username, password, role } = req.body;
+    // A password is set only through Reset password below, which applies the
+    // owner rule and signs the account out. Setting one here let any admin
+    // take over the owner's account.
+    if (password) {
+      return res.status(400).json({ error: 'Use Reset password to give a user a new password.' });
+    }
 
     const fields: any = {};
     if (username) {
@@ -145,12 +154,6 @@ router.put('/users/:id', adminMutationRateLimit, requireAdmin, async (req, res) 
         return res.status(409).json({ error: 'Username already taken' });
       }
       fields.username = username;
-    }
-    if (password) {
-      if (password.length < MIN_PASSWORD_LENGTH) {
-        return res.status(400).json({ error: `Password must be ${MIN_PASSWORD_LENGTH}+ characters` });
-      }
-      fields.passwordHash = await hashPassword(password);
     }
     if (role) {
       if (role !== 'admin' && role !== 'user') {
@@ -172,6 +175,52 @@ router.put('/users/:id', adminMutationRateLimit, requireAdmin, async (req, res) 
   } catch (error) {
     console.error('User update error:', error);
     res.status(500).json({ error: 'Failed to update user' });
+  }
+});
+
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * An admin resets another account's password: Aurora makes a new one and
+ * shows it once, the account is signed out everywhere (sign-ins, playback
+ * credentials, paired apps), and its next sign-in must choose its own
+ * password. Nobody resets their own (Account → Change password does that) or
+ * the owner's, which only the owner changes.
+ */
+router.post('/users/:id/reset-password', adminMutationRateLimit, requireAdmin, async (req, res) => {
+  try {
+    const id = String(req.params.id);
+    if (id === req.user!.userId) {
+      return res.status(400).json({ error: 'Change your own password under Account.' });
+    }
+    const target = UUID_SHAPE.test(id) ? await getUserById(id) : null;
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    if (target.is_owner) {
+      return res.status(403).json({ error: 'Only the server owner can change the owner\'s password.', protection: 'owner' });
+    }
+
+    const password = generateTemporaryPassword();
+    const changed = await setUserPassword(target.id, await hashPassword(password), {
+      mustChange: true,
+      signOutAt: new Date(),
+      includePlayback: true,
+    });
+    forgetTokenCutoffs(target.id);
+    if (!changed) return res.status(404).json({ error: 'User not found' });
+
+    logAuthEvent({
+      event: 'password_reset',
+      outcome: 'success',
+      ip: getTrustedClientIp(req),
+      username: target.username,
+      actor: req.user!.username,
+    });
+    // The password is in this response and nowhere else.
+    res.set('Cache-Control', 'no-store');
+    res.json({ status: 'reset', username: target.username, password });
+  } catch (error) {
+    console.error('Password reset error:', error);
+    res.status(500).json({ error: 'Failed to reset the password' });
   }
 });
 

@@ -6,7 +6,7 @@ import { useTurnstile } from '../hooks/useTurnstile';
 import type { AuthAttemptResult } from '../store/index';
 
 interface LoginPageProps {
-  onLogin: (username: string, password: string, rememberDevice: boolean, turnstileToken?: string) => Promise<AuthAttemptResult>;
+  onLogin: (username: string, password: string, rememberDevice: boolean, turnstileToken?: string, newPassword?: string) => Promise<AuthAttemptResult>;
   initialUsername?: string;
   initialRememberDevice?: boolean;
   sessionMessage?: string | null;
@@ -18,6 +18,12 @@ interface LoginPageProps {
 // can never reveal whether a username exists. Both inputs stay mounted (the
 // inactive one is visually hidden, not unmounted) so password managers keep
 // autofilling the username/password pair.
+//
+// A third step follows when an admin reset the password: the server accepts
+// the password it was given, answers 'password_change_required', and the
+// sign-in finishes by sending a new one along with it.
+const MIN_PASSWORD_LENGTH = 12;
+
 export const LoginPage: React.FC<LoginPageProps> = ({
   onLogin,
   initialUsername = '',
@@ -25,22 +31,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   sessionMessage = null,
   submitLabel = 'Sign in',
 }) => {
-  const [step, setStep] = useState<'username' | 'password'>(initialUsername ? 'password' : 'username');
+  const [step, setStep] = useState<'username' | 'password' | 'new-password'>(initialUsername ? 'password' : 'username');
   const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(initialRememberDevice);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const newPasswordRef = useRef<HTMLInputElement>(null);
   const turnstileRef = useRef<HTMLDivElement>(null);
 
   const { turnstileEnabled, turnstileSiteKey } = useAuthConfig();
-  const turnstile = useTurnstile(turnstileEnabled, turnstileSiteKey, turnstileRef, step === 'password');
+  const turnstile = useTurnstile(turnstileEnabled, turnstileSiteKey, turnstileRef, step !== 'username');
 
   useEffect(() => {
-    if (step === 'password') {
+    if (step === 'new-password') {
+      newPasswordRef.current?.focus();
+    } else if (step === 'password') {
       passwordRef.current?.focus();
     } else {
       usernameRef.current?.focus();
@@ -50,6 +61,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const goBackToUsername = () => {
     setStep('username');
     setPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
     setError('');
   };
 
@@ -63,16 +76,35 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     }
 
     if (!username.trim() || !password) return;
+    if (step === 'new-password') {
+      if (newPassword.length < MIN_PASSWORD_LENGTH) {
+        setError(`Use at least ${MIN_PASSWORD_LENGTH} characters for your new password.`);
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        setError('The two new passwords don\'t match.');
+        return;
+      }
+    }
     setIsLoading(true);
     setError('');
-    const result = await onLogin(username.trim(), password, rememberDevice, turnstile.token ?? undefined);
+    const token = turnstile.token ?? undefined;
+    const result = step === 'new-password'
+      ? await onLogin(username.trim(), password, rememberDevice, token, newPassword)
+      : await onLogin(username.trim(), password, rememberDevice, token);
     if (!result.success) {
       // Turnstile tokens are single-use — a fresh challenge is needed for the retry.
       turnstile.reset();
-      setError(result.code ? result.error : 'Incorrect credentials. Ask your admin to reset your password.');
+      if (result.code === 'password_change_required') {
+        setStep('new-password');
+      } else {
+        setError(result.code ? result.error : 'Incorrect credentials. Ask your admin to reset your password.');
+      }
     }
     setIsLoading(false);
   };
+
+  const inputClass = 'w-full bg-[var(--color-surface)] border border-[var(--glass-border)] rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-ui text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)]';
 
   return (
     <div className="fixed inset-0 z-[100] bg-[var(--color-bg-primary)] flex items-center justify-center p-4 overflow-y-auto">
@@ -110,13 +142,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             Aurora
           </h1>
           <p className="text-sm text-[var(--color-text-muted)] mt-1">
-            {step === 'username' ? 'Rediscover your music' : 'Welcome back'}
+            {step === 'username' ? 'Rediscover your music' : step === 'password' ? 'Welcome back' : 'Choose a new password'}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {/* Identity chip — step 2 only; returns to the username step */}
-          {step === 'password' && (
+          {/* Identity chip — steps 2 and 3; returns to the username step */}
+          {step !== 'username' && (
             <button
               type="button"
               onClick={goBackToUsername}
@@ -153,7 +185,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             />
           </div>
 
-          {/* Password — hidden but mounted on step 1 */}
+          {/* Password — hidden but mounted on steps 1 and 3 */}
           <div className={step === 'password' ? undefined : 'sr-only'} aria-hidden={step !== 'password'}>
             <label htmlFor="login-password" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
               Password
@@ -185,6 +217,43 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </div>
           </div>
 
+          {/* New password — step 3 only: an admin reset the password */}
+          {step === 'new-password' && (
+            <>
+              <p className="text-sm text-[var(--color-text-secondary)]">
+                Your password was reset. Choose your own to finish signing in.
+              </p>
+              <div>
+                <label htmlFor="login-new-password" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+                  New password
+                </label>
+                <input
+                  id="login-new-password"
+                  ref={newPasswordRef}
+                  type={showPassword ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={e => setNewPassword(e.target.value)}
+                  placeholder={`${MIN_PASSWORD_LENGTH}+ characters`}
+                  autoComplete="new-password"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="login-confirm-password" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+                  Confirm new password
+                </label>
+                <input
+                  id="login-confirm-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={e => setConfirmPassword(e.target.value)}
+                  autoComplete="new-password"
+                  className={inputClass}
+                />
+              </div>
+            </>
+          )}
+
           {/* Remember me — only meaningful once credentials are being submitted */}
           {step === 'password' && (
             <label htmlFor="login-remember" className="flex items-center gap-2.5 cursor-pointer select-none w-fit">
@@ -202,7 +271,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           )}
 
           {/* Turnstile challenge */}
-          {step === 'password' && turnstileEnabled && (
+          {step !== 'username' && turnstileEnabled && (
             <div>
               <div ref={turnstileRef} className="flex justify-center min-h-[65px]" />
               {turnstile.status === 'loading' && (
@@ -237,7 +306,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           {/* Submit */}
           <button
             type="submit"
-            disabled={step === 'username' ? !username.trim() : (!password || isLoading || turnstile.pending)}
+            disabled={step === 'username'
+              ? !username.trim()
+              : (!password || isLoading || turnstile.pending || (step === 'new-password' && (!newPassword || !confirmPassword)))}
             className="btn btn-primary btn-lg w-full mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {step === 'username' ? (
@@ -253,7 +324,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             ) : (
               <>
                 <LogIn className="w-4 h-4" aria-hidden="true" />
-                {submitLabel}
+                {step === 'new-password' ? 'Set password and sign in' : submitLabel}
               </>
             )}
           </button>

@@ -21,6 +21,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({ onClose }) => {
     const currentUser = usePlayerStore(state => state.currentUser);
     const getAuthHeader = usePlayerStore(state => state.getAuthHeader);
     const clearAuthToken = usePlayerStore(state => state.clearAuthToken);
+    const setAuthToken = usePlayerStore(state => state.setAuthToken);
 
     const { addToast } = useToast();
 
@@ -116,7 +117,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({ onClose }) => {
                         <KeyRound size={17} aria-hidden="true" />
                         <h4>Change Password</h4>
                     </div>
-                    <p>Use at least 12 characters.</p>
+                    <p>Use at least 12 characters. Your other devices and paired apps will be signed out.</p>
                 </div>
 
                 <form
@@ -135,10 +136,17 @@ export const AccountTab: React.FC<AccountTabProps> = ({ onClose }) => {
                             const res = await fetch('/api/auth/change-password', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-                                body: JSON.stringify({ currentPassword: current, newPassword: newPw })
+                                body: JSON.stringify({
+                                    currentPassword: current,
+                                    newPassword: newPw,
+                                    rememberMe: usePlayerStore.getState().rememberDevice,
+                                })
                             });
                             const data = await res.json();
                             if (res.ok) {
+                                // The change signed out every other sign-in; this
+                                // device carries on with the tokens it got back.
+                                if (data.token) setAuthToken(data.token, data.mediaToken ?? null, data.sseToken ?? null);
                                 showToast('Password changed', 'success');
                                 form.reset();
                             } else {

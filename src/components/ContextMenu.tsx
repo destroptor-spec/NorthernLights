@@ -252,6 +252,12 @@ export const ContextMenuPortal: React.FC<{
      * at the bottom of the screen, like the player bar.
      */
     placement?: 'below' | 'above';
+    /**
+     * The menu's stacking level (its phone backdrop sits one below). The
+     * default is under Settings and dialogs (10000); a menu opened inside
+     * Settings passes a higher one.
+     */
+    zIndex?: number;
 }> = ({
     open,
     onClose,
@@ -262,6 +268,7 @@ export const ContextMenuPortal: React.FC<{
     desktopHeight = 320,
     menuAlign = 'right',
     placement = 'below',
+    zIndex = 9999,
 }) => {
     const isMobile = useIsMobile();
     const menuRef = useRef<HTMLDivElement>(null);
@@ -299,7 +306,10 @@ export const ContextMenuPortal: React.FC<{
         if (!open) return;
 
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose();
+            if (event.key !== 'Escape') return;
+            // Handled: a menu inside Settings closes, Settings stays open.
+            event.preventDefault();
+            onClose();
         };
 
         document.addEventListener('keydown', handleKeyDown);
@@ -334,8 +344,9 @@ export const ContextMenuPortal: React.FC<{
         return createPortal(
             <>
                 <div
-                    className="fixed inset-0 z-[9998] transition-opacity duration-200 motion-reduce:transition-none"
+                    className="fixed inset-0 transition-opacity duration-200 motion-reduce:transition-none"
                     style={{
+                        zIndex: zIndex - 1,
                         background: 'rgba(0,0,0,0.55)',
                         opacity: isVisible ? 1 : 0,
                         backdropFilter: 'blur(4px)',
@@ -345,8 +356,8 @@ export const ContextMenuPortal: React.FC<{
                     onClick={onClose}
                 />
                 <div
-                    className="fixed bottom-0 left-0 right-0 z-[9999] transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
-                    style={{ transform: isVisible ? 'translateY(0)' : 'translateY(100%)', ...blockWhileClosing }}
+                    className="fixed bottom-0 left-0 right-0 transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+                    style={{ zIndex, transform: isVisible ? 'translateY(0)' : 'translateY(100%)', ...blockWhileClosing }}
                 >
                     <div ref={menuRef}>
                         {content}
@@ -372,8 +383,9 @@ export const ContextMenuPortal: React.FC<{
     return createPortal(
         <div
             ref={menuRef}
-            className="fixed z-[9999]"
+            className="fixed"
             style={{
+                zIndex,
                 top: placed.top,
                 left: placed.left,
                 ...(placed.maxHeight ? { maxHeight: placed.maxHeight, overflowY: 'auto' as const } : {}),
