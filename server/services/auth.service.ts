@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 import { getSystemSetting, setSystemSetting } from '../database';
+import { isTokenCurrent } from './tokenCutoff.service';
 
 const SALT_ROUNDS = 12;
 // "Remember me on this device" issues long-lived tokens; otherwise the session
@@ -32,6 +33,26 @@ export function getCachedJwtSecret(): string | null {
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, SALT_ROUNDS);
+}
+
+// No 0/o, 1/l/i: the admin reads the password out or types it into a message.
+const TEMPORARY_PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+/**
+ * The password an admin's reset gives an account, shown to the admin once:
+ * four groups of four, about 79 bits, e.g. "k7mq-x3vd-ph9t-c2wn". The account
+ * must replace it at its next sign-in.
+ */
+export function generateTemporaryPassword(): string {
+  const groups: string[] = [];
+  for (let g = 0; g < 4; g++) {
+    let group = '';
+    for (let i = 0; i < 4; i++) {
+      group += TEMPORARY_PASSWORD_ALPHABET[crypto.randomInt(TEMPORARY_PASSWORD_ALPHABET.length)];
+    }
+    groups.push(group);
+  }
+  return groups.join('-');
 }
 
 export async function verifyPassword(password: string, hash: string): Promise<boolean> {
@@ -77,11 +98,13 @@ export async function generateToken(payload: JwtPayload, rememberMe = true): Pro
 }
 
 export async function verifyToken(token: string): Promise<JwtPayload | null> {
+  let decoded: JwtPayload;
   try {
     const secret = await getJwtSecret();
-    const decoded = jwt.verify(token, secret) as JwtPayload;
-    return decoded;
+    decoded = jwt.verify(token, secret) as JwtPayload;
   } catch {
     return null;
   }
+  // Signed and unexpired, but the account may have been signed out since.
+  return (await isTokenCurrent(decoded)) ? decoded : null;
 }

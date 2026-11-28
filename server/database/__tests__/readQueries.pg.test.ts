@@ -907,6 +907,7 @@ describeDb('database read queries', () => {
         getArtistsPage: [{ limit: 5 }],
         getGenresPage: [{ limit: 5 }],
         getUserSetting: [USER_ID, 'discoveryLevel'],
+        getUserTokenCutoffs: [USER_ID],
         getSystemSetting: ['turnstileEnabled'],
         searchLibrary: ['test'],
         searchLibraryRanked: ['test'],

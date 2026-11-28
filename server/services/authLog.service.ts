@@ -4,7 +4,9 @@ import { writeDebugLog } from './debugLogger.service';
 // to the console and to logs/auth.log. This is what makes brute-force attempts
 // visible (and fail2ban-able) on a self-hosted install.
 
-export type AuthLogEvent = 'login' | 'register' | 'setup';
+// password_reset: an admin gave the account a new password (actor = the admin).
+// password_change: the account chose a new one, itself or at a forced sign-in.
+export type AuthLogEvent = 'login' | 'register' | 'setup' | 'password_reset' | 'password_change';
 
 export type AuthLogOutcome =
   | 'success'
@@ -13,13 +15,17 @@ export type AuthLogOutcome =
   | 'captcha_missing'
   | 'captcha_failed'
   | 'captcha_unavailable'
-  | 'rate_limited';
+  | 'rate_limited'
+  // The password was right, but an admin reset it: a new one is needed first.
+  | 'password_change_required';
 
 export interface AuthLogEntry {
   event: AuthLogEvent;
   outcome: AuthLogOutcome;
   ip: string;
   username?: unknown;
+  /** Who did it, when not the account itself (an admin's password reset). */
+  actor?: string;
 }
 
 export function logAuthEvent(entry: AuthLogEntry): void {
@@ -31,6 +37,7 @@ export function logAuthEvent(entry: AuthLogEntry): void {
     outcome: entry.outcome,
     ip: entry.ip,
     username: typeof entry.username === 'string' ? entry.username.slice(0, 80) : undefined,
+    actor: entry.actor ? entry.actor.slice(0, 80) : undefined,
   });
 
   if (entry.outcome === 'success') {

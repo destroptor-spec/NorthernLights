@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
-import { hasUsers, createUser, getUserByUsername, getUserById, updateUser, changeProtectedAccount, getAccountProtection, updateLastLogin, createInvite, getInvite, isInviteValid, incrementInviteUses, createSubsonicApiKey, listSubsonicApiKeys, revokeSubsonicApiKey, rotateSubsonicApiKey, deleteRevokedSubsonicApiKey, getDirectories, getSystemSetting, setSystemSetting } from '../database';
+import { hasUsers, createUser, getUserByUsername, getUserById, updateUser, setUserPassword, changeProtectedAccount, getAccountProtection, updateLastLogin, createInvite, getInvite, isInviteValid, incrementInviteUses, createSubsonicApiKey, listSubsonicApiKeys, revokeSubsonicApiKey, rotateSubsonicApiKey, deleteRevokedSubsonicApiKey, getDirectories, getSystemSetting, setSystemSetting } from '../database';
 import { hashPassword, verifyPassword, verifyDummyPassword, generateToken, JwtPayload } from '../services/auth.service';
+import { forgetTokenCutoffs } from '../services/tokenCutoff.service';
 import { generateScopedToken } from '../services/scopedToken.service';
 import { logAuthEvent } from '../services/authLog.service';
 import { getTurnstileConfig, verifyTurnstileToken } from '../services/turnstile.service';
@@ -317,6 +318,38 @@ router.post('/login', authPublicMutationRateLimit, async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
+    // An admin reset this password: the sign-in finishes only with a new one,
+    // sent as newPassword alongside the password the admin gave out.
+    if (user.must_change_password) {
+      const { newPassword } = req.body;
+      if (!newPassword) {
+        logAuthEvent({ event: 'login', outcome: 'password_change_required', ip: clientIp, username: user.username });
+        return res.status(403).json({
+          error: 'Your password was reset. Choose a new one to sign in.',
+          code: 'password_change_required',
+        });
+      }
+      if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH) {
+        return res.status(400).json({
+          error: `Use at least ${MIN_PASSWORD_LENGTH} characters for your new password.`,
+          code: 'password_too_short',
+        });
+      }
+      if (newPassword === password) {
+        return res.status(400).json({
+          error: 'Choose a password that differs from the one you were given.',
+          code: 'password_unchanged',
+        });
+      }
+      await setUserPassword(user.id, await hashPassword(newPassword), {
+        mustChange: false,
+        signOutAt: new Date(),
+        includePlayback: false,
+      });
+      forgetTokenCutoffs(user.id);
+      logAuthEvent({ event: 'password_change', outcome: 'success', ip: clientIp, username: user.username });
+    }
+
     await updateLastLogin(user.id);
     // Default to remembered so existing clients keep their long-lived sessions.
     const rememberMe = req.body?.rememberMe !== false;
@@ -401,9 +434,16 @@ router.post('/change-password', authAccountMutationRateLimit, async (req, res) =
     const valid = await verifyPassword(currentPassword, user.password_hash);
     if (!valid) return res.status(401).json({ error: 'Current password is incorrect' });
 
+    // Every other sign-in of this account ends (and its paired apps' keys);
+    // this device carries on with the tokens in the response. Playback
+    // credentials stay valid, so a song playing here doesn't stop mid-way.
     const newHash = await hashPassword(newPassword);
-    await updateUser(user.id, { passwordHash: newHash });
-    res.json({ status: 'changed' });
+    await setUserPassword(user.id, newHash, { mustChange: false, signOutAt: new Date(), includePlayback: false });
+    forgetTokenCutoffs(user.id);
+    logAuthEvent({ event: 'password_change', outcome: 'success', ip: getTrustedClientIp(req), username: user.username });
+    const rememberMe = req.body?.rememberMe !== false;
+    const auth = await buildAuthResponse({ userId: user.id, username: user.username, role: user.role }, rememberMe);
+    res.json({ status: 'changed', ...auth });
   } catch (error) {
     console.error('Password change error:', error);
     res.status(500).json({ error: 'Failed to change password' });
