@@ -247,8 +247,8 @@ async function readFileOrigin(row: { id: string; path: string }): Promise<FileOr
   try {
     if (!fs.existsSync(file)) return none;
     // Loaded on first use: music-metadata is ESM-only.
-    const mm = await import('music-metadata');
-    const metadata = await mm.parseFile(file, { duration: false, skipCovers: true });
+    const { parseAudioFile } = await import('../utils/parseAudioFile');
+    const metadata = await parseAudioFile(file, { duration: false, skipCovers: true });
     const originalYear = Number(metadata.common.originalyear);
     return {
       id: row.id,

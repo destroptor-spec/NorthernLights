@@ -4,7 +4,7 @@ import { setTrackLovedAndSync } from '../services/lovedTrack.service';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import * as mm from 'music-metadata';
+import { parseAudioFile } from '../utils/parseAudioFile';
 import { z, type ZodType } from 'zod';
 import {
   addTracksToPlaylist,
@@ -211,7 +211,7 @@ const LIST_DEFAULT = 50;
 const LIST_MAX = 200;
 const MIME_TYPES: Record<string, string> = {
   mp3: 'audio/mpeg', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/ogg',
-  m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', aiff: 'audio/aiff', wma: 'audio/x-ms-wma',
+  m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', aiff: 'audio/aiff', aif: 'audio/aiff', aifc: 'audio/aiff', wma: 'audio/x-ms-wma',
 };
 const OPENAPI_DOCUMENT = generateAuroraApiDocument();
 
@@ -923,7 +923,7 @@ router.get('/tracks/:id/lyrics', async (req, res) => {
     return sendApiV1Error(req, res, 404, 'MEDIA_NOT_FOUND', 'The track media is unavailable.');
   }
   try {
-    const metadata = await mm.parseFile(file.toString('utf8'), { duration: false });
+    const metadata = await parseAudioFile(file.toString('utf8'), { duration: false });
     const tags = (metadata.common.lyrics || []) as any[];
     const documents = tags.flatMap((tag: any) => {
       const language = typeof tag?.language === 'string' && /^[a-z]{2,3}$/i.test(tag.language)
