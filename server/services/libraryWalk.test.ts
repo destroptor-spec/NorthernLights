@@ -57,6 +57,13 @@ describe('walkAudioFiles', () => {
     expect(result.failures).toEqual([]);
   });
 
+  it('collects AIFF and Opus files under each of their extensions', async () => {
+    const result = await walkAudioFiles(ROOT, fakeFs({
+      'Comp': { dir: { '01.aiff': { file: true }, '02.AIF': { file: true }, '03.aifc': { file: true }, '04.aiffx': { file: true }, '05.opus': { file: true } } },
+    }));
+    expect(names(result)).toEqual(['/music/Comp/01.aiff', '/music/Comp/02.AIF', '/music/Comp/03.aifc', '/music/Comp/05.opus']);
+  });
+
   it('keeps the same file shape the scanner used before', async () => {
     const result = await walkAudioFiles(ROOT, fakeFs({ 'a.flac': { file: true, mtimeMs: 1234.9, size: 99 } }));
     expect(result.files[0]).toEqual({ buf: Buffer.from('/music/a.flac'), mtime: 1234, size: 99 });

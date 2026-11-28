@@ -4,6 +4,7 @@ import { albumArtistPeople, trackArtistPeople } from '../utils/tagPeople';
 import { extractUrlTags } from '../utils/fileLinks';
 import { releaseTags } from '../utils/releaseTags';
 import * as mm from 'music-metadata';
+import { parseAudioFile } from '../utils/parseAudioFile';
 import sharp from 'sharp';
 import { hashArt, resolveArtwork, encodeArt, artExists, ART_SIZES, ARTWORK_EXTRACTION_VERSION } from '../services/artCache';
 
@@ -295,7 +296,7 @@ process.stdin.on('data', async (chunk: string) => {
       // persist 0 forever.
       // skipCovers only when we're not encoding art this run — reading the
       // cover is extra I/O we avoid on art-less passes.
-      const metadata = await mm.parseFile(utf8Path, { skipCovers: !msg.processArt, duration: true });
+      const metadata = await parseAudioFile(utf8Path, { skipCovers: !msg.processArt, duration: true });
       const rawUrls = extractUrlTags(metadata.native || {});
 
       // Artwork encoding is isolated: a cover in a format sharp can't decode

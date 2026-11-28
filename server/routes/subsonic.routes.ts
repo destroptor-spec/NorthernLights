@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import fs from 'fs';
 import path from 'path';
-import * as mm from 'music-metadata';
+import { parseAudioFile } from '../utils/parseAudioFile';
 import { spawn } from 'child_process';
 import { initDB, touchSubsonicApiKey, getActiveSubsonicApiKeyByPrefix, updateSubsonicApiKeyHash, getPlaylists, getPlaylistTracks, getPlaylistMeta, createPlaylist, addTracksToPlaylist, deletePlaylist, recordPlaybackForUser, setTrackRatingForUser, getUserSetting, setUserSetting, getSystemSetting, getArtworkInfoForPath } from '../database';
 import { fetchCandidatePool, computeArtistCentroids } from '../services/candidatePool.service';
@@ -66,6 +66,8 @@ const MIME_TYPES: Record<string, string> = {
   wav: 'audio/wav',
   wma: 'audio/x-ms-wma',
   aiff: 'audio/aiff',
+  aif: 'audio/aiff',
+  aifc: 'audio/aiff',
 };
 
 // music-metadata reports a *container* name (e.g. "MPEG", "M4A/mp42/isom",
@@ -1016,7 +1018,7 @@ async function sendCoverArt(req: Request, res: Response, id: string, userId: str
   if (!fs.existsSync(fileBuf)) return res.status(404).send('Not found');
 
   const utf8Path = fileBuf.toString('utf8');
-  const metadata = await mm.parseFile(utf8Path, { duration: false });
+  const metadata = await parseAudioFile(utf8Path, { duration: false });
   const artwork = await resolveArtwork(metadata.common.picture, utf8Path);
   if (artwork) {
     res.setHeader('Content-Type', artwork.format);
@@ -1160,7 +1162,7 @@ export function buildStructuredLyrics(tags: any[], displayArtist?: string, displ
 }
 
 async function readEmbeddedLyrics(fileBuf: Buffer): Promise<any[]> {
-  const metadata = await mm.parseFile(fileBuf.toString('utf8'));
+  const metadata = await parseAudioFile(fileBuf.toString('utf8'));
   return (metadata.common?.lyrics as any[]) || [];
 }
 

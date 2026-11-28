@@ -33,7 +33,10 @@ const nodeFs: WalkFs = {
   stat: (entry) => fs.promises.stat(entry),
 };
 
-const AUDIO_EXTENSION = /\.(mp3|wav|ogg|flac|m4a|aac|wma)$/i;
+// Every format here must also have a MIME type in the stream routes (media,
+// library, API v1, Subsonic); HLS transcodes whatever the browser can't play.
+// Read tags with parseAudioFile (utils/parseAudioFile.ts), not mm.parseFile.
+const AUDIO_EXTENSION = /\.(mp3|wav|aiff?|aifc|ogg|opus|flac|m4a|aac|wma)$/i;
 
 // An entry that vanished between readdir and stat, or a dangling symlink, is
 // not a readable file — and is not evidence the walk missed anything. Treating

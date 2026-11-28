@@ -2,7 +2,7 @@ import { Router } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
-import * as mm from 'music-metadata';
+import { parseAudioFile } from '../utils/parseAudioFile';
 import { isPathAllowed, pathToBuffer } from '../state';
 import { initDB, getArtworkInfoForPath, getTrackLoudnessByIds, getAlbumLoudness } from '../database';
 import { maybeMeasureLoudnessForUser } from '../services/loudness.service';
@@ -54,8 +54,9 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 // Mime type map
 const MIME_TYPES: Record<string, string> = {
-  mp3: 'audio/mpeg', flac: 'audio/flac', ogg: 'audio/ogg',
+  mp3: 'audio/mpeg', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/ogg',
   m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav',
+  aiff: 'audio/aiff', aif: 'audio/aiff', aifc: 'audio/aiff',
   wma: 'audio/x-ms-wma',
 };
 
@@ -892,7 +893,7 @@ router.get('/art', async (req, res) => {
       artworkInfo.artworkVersion < ARTWORK_EXTRACTION_VERSION ||
       !!artworkInfo.artHash;
     const pictures = shouldParseEmbedded
-      ? (await mm.parseFile(utf8Path, { duration: false })).common.picture
+      ? (await parseAudioFile(utf8Path, { duration: false })).common.picture
       : undefined;
     const artwork = await resolveArtwork(pictures, utf8Path);
 

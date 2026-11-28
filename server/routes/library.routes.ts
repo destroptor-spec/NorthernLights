@@ -6,7 +6,7 @@ import { Router, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { ChildProcessPool } from '../workers/processPool';
-import * as mm from 'music-metadata';
+import { parseAudioFile } from '../utils/parseAudioFile';
 import { addDirectory, addTrack, addTrackFeatures, getTracksWithoutFeatures, getTracksWithSimulatedFeatures, getSimulatedFeatureTracks, getAllTracks, getDirectories, removeDirectory, removeTracksByDirectory, getOrCreateArtist, getOrCreateAlbum, getOrCreateGenre, getAllArtists, getAllAlbums, getAllGenres, getPathsWithMeta, countTracksByArtHash, deleteTracksByPaths, getTracksForMoveMatching, moveTrackPaths, purgeOrphanedEntities, recordUnparsedTrack, purgeOrphanedTracks, getSystemSetting, getPrimaryArtistName, setTrackCredits, alignArtistMbidsWithTracks, runArtistCreditSplitInBackground, setTrackLoudness, getTracksWithoutLoudness, getTracksWithFailedLoudness } from '../database';
 import { measureLoudness } from '../services/loudness.service';
 import { cleanupOrphanArt } from '../services/artCache';
@@ -33,8 +33,9 @@ router.use(createRateLimiter({
 
 // Mime type map
 const MIME_TYPES: Record<string, string> = {
-  mp3: 'audio/mpeg', flac: 'audio/flac', ogg: 'audio/ogg',
+  mp3: 'audio/mpeg', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/ogg',
   m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav',
+  aiff: 'audio/aiff', aif: 'audio/aiff', aifc: 'audio/aiff',
   wma: 'audio/x-ms-wma',
 };
 
@@ -958,7 +959,7 @@ router.post('/scan', requireAdmin, async (req, res) => {
 
 /** Title, artist, album and length of a new file, to tell whether it is a moved track (#78). */
 async function readTagsForMoveCheck(file: NewFile) {
-  const metadata = await mm.parseFile(Buffer.from(file.path, 'base64').toString('utf8'), { duration: false, skipCovers: true });
+  const metadata = await parseAudioFile(Buffer.from(file.path, 'base64').toString('utf8'), { duration: false, skipCovers: true });
   return {
     title: metadata.common.title ?? null,
     artist: metadata.common.artist ?? metadata.common.albumartist ?? null,
