@@ -14,6 +14,7 @@ import type { SortOption } from '../store/index';
 export function useFilterActions(
   filterState: FilterState,
   onFilterChange: (state: FilterState) => void,
+  defaultState: FilterState = EMPTY_FILTER_STATE,
 ) {
   const handleFacetToggle = useCallback((facetKey: string, value: string) => {
     const current = filterState.facets[facetKey] || [];
@@ -50,8 +51,8 @@ export function useFilterActions(
   }, [filterState, onFilterChange]);
 
   const handleClearAll = useCallback(() => {
-    onFilterChange({ ...EMPTY_FILTER_STATE });
-  }, [onFilterChange]);
+    onFilterChange({ ...defaultState });
+  }, [onFilterChange, defaultState]);
 
   const totalActiveChips = useMemo(
     () => Object.values(filterState.facets).reduce((sum, v) => sum + v.length, 0),
@@ -59,8 +60,8 @@ export function useFilterActions(
   );
 
   const hasFilters = useMemo(
-    () => hasActiveFilters(filterState),
-    [filterState],
+    () => hasActiveFilters(filterState, defaultState),
+    [filterState, defaultState],
   );
 
   const queryActive = useMemo(

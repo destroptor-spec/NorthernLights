@@ -6,7 +6,9 @@ type Catalog = Pick<PlayerState, 'artists' | 'albums' | 'genres'>;
 interface Snapshot extends Catalog { revision: string }
 
 export async function loadCatalogSnapshot(userId: string, headers: Record<string, string>, signal: AbortSignal) {
-  const key = `aurora-catalog-v1:${userId}`;
+  // v2: artist genres were "[object Object]" when they came from provider tags
+  // (2026-12-01); the fix left the revision unchanged, so the key moves on.
+  const key = `aurora-catalog-v2:${userId}`;
   const revision = async () => (await auroraApiRequest<{ revision: string }>('/catalog/revision', headers, {
     signal, cache: 'no-store',
   })).revision;

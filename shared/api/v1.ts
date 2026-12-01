@@ -122,6 +122,10 @@ export const artistSummarySchema = z.object({
   artistType: z.string().nullable(),
   area: z.string().nullable(),
   lifeSpanBegin: z.string().nullable(),
+  inLibrary: z.boolean().optional()
+    .describe('In the artist list: true when the artist has music of their own in the library (a track\'s main performer or an album\'s artist); false for artists who are only credited.'),
+  creditRoles: z.array(z.string()).optional()
+    .describe('In the artist list: roles the artist is credited for in the library, as slugs (featured, composer, writer, producer, …).'),
 }).meta({ id: 'ArtistSummary' });
 
 export const albumSummarySchema = z.object({
@@ -137,6 +141,8 @@ export const albumSummarySchema = z.object({
   compilation: z.boolean(),
   editionLabel: z.string().nullable()
     .describe('Edition or release variant such as "Deluxe Edition", when the album is one of several editions.'),
+  addedAt: z.string().nullable().optional()
+    .describe('When the album was first added to the library (ISO 8601).'),
 }).meta({ id: 'AlbumSummary' });
 
 export const genreSchema = z.object({

@@ -5,6 +5,7 @@ import {
   ARTIST_QUERY_METADATA_TYPES,
   ALBUM_QUERY_METADATA_TYPES,
   QueryGroup,
+  type QueryMetadataType,
   QueryCondition,
   createGroupId,
 } from '../../utils/filterState';
@@ -73,14 +74,16 @@ export const QueryBuilderModal: React.FC<QueryBuilderModalProps> = ({
         if (i !== condIdx) return c;
         const next = { ...c, ...updates };
         if (updates.metadataType !== undefined && updates.metadataType !== c.metadataType) {
-          next.operator = '';
+          // A field with one operator ("Credited as" → equals) takes it at once.
+          const meta = metadataTypes.find(m => m.key === updates.metadataType);
+          next.operator = meta?.operators.length === 1 ? meta.operators[0] : '';
           next.value = '';
         }
         return next;
       });
       return { ...g, conditions: newConditions };
     }));
-  }, []);
+  }, [metadataTypes]);
 
   const addCondition = useCallback((groupId: string) => {
     setGroups(prev => prev.map(g => {
@@ -219,7 +222,7 @@ export const QueryBuilderModal: React.FC<QueryBuilderModalProps> = ({
 
 const ConditionRow: React.FC<{
   condition: QueryCondition;
-  metadataTypes: typeof ARTIST_QUERY_METADATA_TYPES;
+  metadataTypes: QueryMetadataType[];
   onChange: (updates: Partial<QueryCondition>) => void;
   onRemove: () => void;
   canRemove: boolean;
@@ -260,7 +263,20 @@ const ConditionRow: React.FC<{
           <option key={o} value={o}>{o}</option>
         ))}
       </select>
-      {!isBoolean && (
+      {!isBoolean && selectedMeta?.options ? (
+        <select
+          value={condition.value}
+          onChange={e => onChange({ value: e.target.value })}
+          disabled={!condition.operator}
+          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[var(--color-surface)] border border-[var(--glass-border)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-primary/40"
+          aria-label="Value"
+        >
+          <option value="">Select</option>
+          {selectedMeta.options.map(o => (
+            <option key={o.value} value={o.value}>{o.label}</option>
+          ))}
+        </select>
+      ) : !isBoolean && (
         <input
           type="text"
           value={condition.value}

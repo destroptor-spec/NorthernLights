@@ -26,13 +26,13 @@ import { RaysSoundMap } from './RaysSoundMap';
 import type { AuroraSound } from '../../utils/auroraSignature';
 import { describeSource } from '../../utils/audioFormat';
 import { getLinkLabel } from '../../utils/linkLabels';
+import { creditRoleLabel } from '../../../shared/trackCredits';
 import { trackReleaseFacts, trackReleaseLinks, type ReleaseFact } from '../../utils/trackRelease';
 import type { GenreTarget } from '../../../shared/genreReview';
 
 type StyleRow = Rays['styles'][number];
 
-const ROLE_LABEL: Record<string, string> = { 'dj-mixer': 'DJ mixer', 'original-artist': 'Original artist' };
-const roleLabel = (role: string) => ROLE_LABEL[role] || role.charAt(0).toUpperCase() + role.slice(1).replace(/-/g, ' ');
+const roleLabel = creditRoleLabel;
 
 const styleLabel = (row: { genre: string; style: string | null }) => row.style ? `${row.genre} › ${row.style}` : row.genre;
 const linkFor = (row: { genre: string; styleId: number | null }) => row.styleId === null ? genrePath(row.genre) : stylePath(row.styleId);

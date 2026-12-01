@@ -10,7 +10,7 @@ it('reuses a complete catalog only after its account-scoped revision matches', a
   jest.mocked(get).mockResolvedValue({ ...catalog, revision: 'one' });
   jest.mocked(auroraApiRequest).mockResolvedValue({ revision: 'one' });
   const result = await loadCatalogSnapshot('alice', {}, new AbortController().signal);
-  expect(get).toHaveBeenCalledWith('aurora-catalog-v1:alice');
+  expect(get).toHaveBeenCalledWith('aurora-catalog-v2:alice');
   expect(result.catalog).toMatchObject(catalog);
 });
 it('discards a changed revision and never persists a walk spanning a library change', async () => {
