@@ -1,6 +1,6 @@
 jest.mock('../database', () => ({ initDB: jest.fn() }));
 
-import { mapAlbumSummaryV1, mapPlaylistV1, mapTrackV1, mediaEtagForTrack } from './apiV1Dto.service';
+import { mapAlbumSummaryV1, mapArtistSummaryV1, mapPlaylistV1, mapTrackV1, mediaEtagForTrack } from './apiV1Dto.service';
 import { playlistSchema, trackSchema } from '../../shared/api/v1';
 
 describe('Aurora API v1 DTO mapping', () => {
@@ -79,5 +79,26 @@ describe('Playlist readOnly follows the shared permission rule', () => {
     ["someone else's", { is_system: false, is_llm_generated: false, generation_source: 'manual', user_id: 'other' }, true],
   ])('%s → readOnly %s', async (_name, row, readOnly) => {
     expect((await map(row)).readOnly).toBe(readOnly);
+  });
+});
+
+describe('Artist genres', () => {
+  it('reads names from provider tag objects (community_tags)', () => {
+    const artist = mapArtistSummaryV1({
+      id: 'a1',
+      name: 'Kygo',
+      genres: null,
+      community_tags: JSON.stringify([
+        { name: 'electronic', count: 100, providers: ['lastfm'] },
+        { name: 'tropical house', count: 34, providers: ['lastfm'] },
+        { count: 5 },
+      ]),
+    });
+    expect(artist.genres).toEqual(['electronic', 'tropical house']);
+  });
+
+  it('keeps plain name lists and comma lists', () => {
+    expect(mapArtistSummaryV1({ id: 'a', name: 'A', genres: '["house","pop"]' }).genres).toEqual(['house', 'pop']);
+    expect(mapArtistSummaryV1({ id: 'a', name: 'A', genres: 'house, pop' }).genres).toEqual(['house', 'pop']);
   });
 });

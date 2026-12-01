@@ -11,6 +11,8 @@ import {
   FilterState,
   ARTIST_FACETS,
   ALBUM_FACETS,
+  ARTIST_DEFAULT_FILTER_STATE,
+  ALBUM_DEFAULT_FILTER_STATE,
 } from '../../utils/filterState';
 import { useFilterActions } from '../../hooks/useFilterActions';
 import { useGenreTaxonomy } from '../../hooks/useGenreTaxonomy';
@@ -62,7 +64,11 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     hasFilters,
     queryActive,
     activeChips,
-  } = useFilterActions(filterState, onFilterChange);
+  } = useFilterActions(
+    filterState,
+    onFilterChange,
+    view === 'artists' ? ARTIST_DEFAULT_FILTER_STATE : ALBUM_DEFAULT_FILTER_STATE,
+  );
 
   const handleSortChange = (sort: SortOption) => {
     _handleSortChange(sort);

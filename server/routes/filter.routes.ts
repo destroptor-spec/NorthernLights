@@ -1,5 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { initDB } from '../database';
+import { initDB, getArtistLibraryRoles, type ArtistLibraryRoles } from '../database';
 import { getTrustedClientIp } from '../middleware/clientIp';
 
 const router = Router();
@@ -174,14 +174,65 @@ function buildInnerCondition(
   }
 }
 
+/** Artist ids credited for `role` (featured, composer, …), from the cached
+ * library roles; no per-row scan of the credits. */
+function artistIdsWithRole(libraryRoles: ArtistLibraryRoles, role: string): string[] {
+  const wanted = role.trim().toLowerCase();
+  const ids: string[] = [];
+  libraryRoles.roles.forEach((roles, id) => { if (roles.includes(wanted)) ids.push(id); });
+  return ids;
+}
+
 function buildCondition(
   view: 'artists' | 'albums',
   metadataType: string,
   operator: string,
   value: string,
   paramIdx: number,
+  libraryRoles: ArtistLibraryRoles | null,
 ): BuildResult | null {
   if (!ALLOWED_OPERATORS.has(operator)) return null;
+
+  if (view === 'artists' && metadataType === 'credit_role') {
+    if (operator !== 'equals' || !libraryRoles) return null;
+    return { sql: `artists.id = ANY($${paramIdx + 1}::uuid[])`, params: [artistIdsWithRole(libraryRoles, value)] };
+  }
+
+  // Anyone credited on one of the album's tracks: a credit of any role, or a
+  // performer in the track's artist list ("A feat. B").
+  if (view === 'albums' && metadataType === 'credit') {
+    const name = value.trim();
+    if (!name) return null;
+    const p = paramIdx + 1;
+    if (operator === 'contains') {
+      return {
+        sql: `albums.id IN (
+          SELECT t.album_id FROM track_artist_credits c
+            JOIN artists ca ON ca.id = c.artist_id
+            JOIN tracks t ON t.id = c.track_id
+           WHERE ca.name ILIKE $${p}
+          UNION
+          SELECT t.album_id FROM tracks t WHERE t.artists ILIKE $${p}
+        )`,
+        params: [`%${name}%`],
+      };
+    }
+    if (operator === 'equals' || operator === 'is') {
+      // The artist list is JSON, so an exact name is a quoted element.
+      return {
+        sql: `albums.id IN (
+          SELECT t.album_id FROM track_artist_credits c
+            JOIN artists ca ON ca.id = c.artist_id
+            JOIN tracks t ON t.id = c.track_id
+           WHERE lower(btrim(ca.name)) = lower($${p})
+          UNION
+          SELECT t.album_id FROM tracks t WHERE t.artists ILIKE '%' || to_json($${p}::text)::text || '%'
+        )`,
+        params: [name],
+      };
+    }
+    return null;
+  }
   const fields = view === 'artists' ? ARTIST_FIELDS : ALBUM_FIELDS;
   const def = fields[metadataType];
   if (!def) return null;
@@ -261,13 +312,17 @@ function validateGroups(
   return { groups };
 }
 
-function buildSql(view: 'artists' | 'albums', groups: QueryGroup[]): BuildResult {
+function buildSql(
+  view: 'artists' | 'albums',
+  groups: QueryGroup[],
+  libraryRoles: ArtistLibraryRoles | null = null,
+): BuildResult {
   const params: any[] = [];
   const groupClauses: string[] = [];
   for (const group of groups) {
     const condClauses: string[] = [];
     for (const cond of group.conditions) {
-      const built = buildCondition(view, cond.metadataType, cond.operator, cond.value, params.length);
+      const built = buildCondition(view, cond.metadataType, cond.operator, cond.value, params.length, libraryRoles);
       if (!built) continue;
       condClauses.push(built.sql);
       params.push(...built.params);
@@ -287,7 +342,8 @@ router.post('/artists', consumeFilterRateLimit, async (req, res) => {
     const groups = result.groups!;
     if (groups.length === 0) return res.json({ ids: [] });
 
-    const { sql, params } = buildSql('artists', groups);
+    const wantsRoles = groups.some(g => g.conditions.some(c => c.metadataType === 'credit_role'));
+    const { sql, params } = buildSql('artists', groups, wantsRoles ? await getArtistLibraryRoles() : null);
     if (!sql) return res.json({ ids: [] });
 
     const db = await initDB();

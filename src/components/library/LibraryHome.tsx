@@ -10,6 +10,7 @@ import { QueryBuilderModal } from './QueryBuilderModal';
 import {
   hasActiveFilters,
   QueryGroup,
+  ALBUM_DEFAULT_FILTER_STATE,
 } from '../../utils/filterState';
 import type { ArtistInfo, EntityInfo } from '../../store/index';
 import { prefetchArtistDetail } from '../../utils/routePrefetch';
@@ -390,7 +391,7 @@ export const LibraryHome: React.FC<{ section?: 'artists' | 'albums' | 'genres' }
                             onOpenQueryBuilder={() => handleOpenQueryBuilder('albums')}
                             facetValues={albumFacetValues}
                         />
-                        {filteredAlbums.length === 0 && hasActiveFilters(albumFilters) ? (
+                        {filteredAlbums.length === 0 && hasActiveFilters(albumFilters, ALBUM_DEFAULT_FILTER_STATE) ? (
                             <div className="flex flex-col items-center justify-center py-16 text-center">
                                 <p className="text-[var(--color-text-muted)] text-sm mb-3">
                                     No albums match these filters

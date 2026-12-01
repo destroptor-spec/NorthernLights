@@ -3132,6 +3132,7 @@ const albumCache = new Map<string, string>();     // "title::::artist" -> UUID
 const genreCache = new Map<string, string>();     // name -> UUID
 
 export function clearEntityCaches() {
+  artistLibraryRolesCache = null;
   artistCache.clear();
   albumCache.clear();
   genreCache.clear();
@@ -3835,6 +3836,87 @@ export async function getArtistsPage(options: EntityListPageOptions) {
     [after?.sort || null, after?.id || null, limit],
   );
   return res.rows;
+}
+
+export interface ArtistLibraryRoles {
+  /** Artists with music of their own here: a track's main performer or an album's artist. */
+  inLibrary: Set<string>;
+  /** Credited roles per artist: `featured` (a track's other performers) and the
+   * track_artist_credits roles (composer, producer, …). */
+  roles: Map<string, string[]>;
+}
+
+const ARTIST_LIBRARY_ROLES_TTL_MS = 60_000;
+let artistLibraryRolesCache: { at: number; value: Promise<ArtistLibraryRoles> } | null = null;
+
+// Which artists own music in the library and what else they are credited
+// for. The Artists page lists only the former; its Credits filter reaches the
+// rest. Whole-library pass, so one result serves every page of a list walk.
+export async function getArtistLibraryRoles(): Promise<ArtistLibraryRoles> {
+  const now = Date.now();
+  if (artistLibraryRolesCache && now - artistLibraryRolesCache.at < ARTIST_LIBRARY_ROLES_TTL_MS) {
+    return artistLibraryRolesCache.value;
+  }
+  const value = loadArtistLibraryRoles();
+  artistLibraryRolesCache = { at: now, value };
+  value.catch(() => { if (artistLibraryRolesCache?.value === value) artistLibraryRolesCache = null; });
+  return value;
+}
+
+async function loadArtistLibraryRoles(): Promise<ArtistLibraryRoles> {
+  const db = await initDB();
+  // A track's performers after the first: guests, unless the album's artist
+  // credit names them too ("Tony Bennett & Lady Gaga"), which makes them owners.
+  const otherPerformers = `
+    SELECT lower(btrim(x.name)) AS name,
+           bool_or(strpos(lower(al.artist_name), lower(btrim(x.name))) > 0) AS album_artist
+      FROM tracks t
+      LEFT JOIN albums al ON al.id = t.album_id,
+           jsonb_array_elements_text(
+             CASE WHEN pg_input_is_valid(t.artists, 'jsonb') THEN t.artists::jsonb ELSE '[]'::jsonb END
+           ) WITH ORDINALITY AS x(name, n)
+     WHERE t.artists LIKE '[%,%]' AND x.n > 1 AND btrim(x.name) <> ''
+     GROUP BY 1`;
+  const [owners, roleRows] = await Promise.all([
+    db.query(`
+      WITH others AS (${otherPerformers})
+      SELECT DISTINCT t.artist_id::text AS id
+        FROM tracks t JOIN artists a ON a.id = t.artist_id
+       WHERE a.merged_into IS NULL
+      UNION
+      SELECT a.id::text
+        FROM artists a
+        JOIN (SELECT DISTINCT lower(btrim(al.artist_name)) AS name
+                FROM albums al
+               WHERE COALESCE(btrim(al.artist_name), '') <> ''
+                 AND EXISTS (SELECT 1 FROM tracks t WHERE t.album_id = al.id)) owned
+          ON owned.name = lower(btrim(a.name))
+       WHERE a.merged_into IS NULL
+      UNION
+      SELECT a.id::text
+        FROM artists a JOIN others o ON o.name = lower(btrim(a.name)) AND o.album_artist
+       WHERE a.merged_into IS NULL`),
+    db.query(`
+      WITH others AS (${otherPerformers})
+      SELECT a.id::text AS id, 'featured' AS role
+        FROM artists a JOIN others o ON o.name = lower(btrim(a.name))
+       WHERE a.merged_into IS NULL
+      UNION
+      SELECT DISTINCT c.artist_id::text, c.role
+        FROM track_artist_credits c JOIN artists a ON a.id = c.artist_id
+       WHERE a.merged_into IS NULL`),
+  ]);
+
+  const inLibrary = new Set<string>(owners.rows.map((row: any) => String(row.id)));
+  const roles = new Map<string, string[]>();
+  for (const row of roleRows.rows as Array<{ id: string; role: string }>) {
+    const role = String(row.role || '').trim().toLowerCase();
+    if (!role) continue;
+    const list = roles.get(row.id);
+    if (list) { if (!list.includes(role)) list.push(role); }
+    else roles.set(row.id, [role]);
+  }
+  return { inLibrary, roles };
 }
 
 // The files decide an artist's MusicBrainz id. A row whose id none of its own

@@ -5,12 +5,22 @@ import { artworkUrlFor } from './artworkLink.service';
 import { playlistGenerationSourceSchema } from '../../shared/api/v1';
 import type { AlbumSummary, ArtistSummary, Genre, Playlist, Track } from '../../shared/api/v1';
 
+// Entries are names, or provider tag objects ({name, count, providers}) as
+// artists.community_tags stores them.
+function listItem(item: unknown): string {
+  if (item && typeof item === 'object') {
+    const name = (item as { name?: unknown }).name;
+    return typeof name === 'string' ? name.trim() : '';
+  }
+  return item == null ? '' : String(item).trim();
+}
+
 function list(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String).map((item) => item.trim()).filter(Boolean);
+  if (Array.isArray(value)) return value.map(listItem).filter(Boolean);
   if (typeof value !== 'string' || !value.trim()) return [];
   try {
     const parsed = JSON.parse(value);
-    if (Array.isArray(parsed)) return parsed.map(String).map((item) => item.trim()).filter(Boolean);
+    if (Array.isArray(parsed)) return parsed.map(listItem).filter(Boolean);
   } catch {
     // Comma-separated legacy values remain common in imported metadata.
   }
@@ -124,6 +134,7 @@ export function mapAlbumSummaryV1(row: any): AlbumSummary {
     imageUrl: nullableString(row.image_url ?? row.imageUrl),
     compilation: Boolean(row.is_compilation ?? row.isCompilation),
     editionLabel: nullableString(row.edition_label ?? row.editionLabel),
+    addedAt: iso(row.created_at ?? row.addedAt),
   };
 }
 
@@ -217,7 +228,8 @@ export async function mapPlaylistV1(row: any, userId: string, prefetchedTracks?:
 
 /** Fingerprint the source rows for the three paginated lists in one MVCC snapshot.
  * Catalog rows use their transaction version; tracks contribute only fields
- * read by the album card aggregate, so playback-stat writes leave it alone.
+ * read by the album card aggregate and the artists' library roles, so
+ * playback-stat writes leave it alone.
  */
 export async function getCatalogRevision(): Promise<string> {
   const db = await initDB();
@@ -227,8 +239,10 @@ export async function getCatalogRevision(): Promise<string> {
       (SELECT bit_xor(hashtextextended(ROW(id,xmin)::text, 0)) FROM albums) AS albums,
       (SELECT bit_xor(hashtextextended(ROW(id,xmin)::text, 0)) FROM genres) AS genres,
       (SELECT bit_xor(hashtextextended(ROW(track_id,genre_id)::text, 0)) FROM track_genres) AS memberships,
-      (SELECT bit_xor(hashtextextended(ROW(id,album_id,genre_id,year,art_hash,track_number,release_type)::text, 0))
-         FROM tracks WHERE album_id IS NOT NULL) AS album_tracks
+      (SELECT bit_xor(hashtextextended(ROW(id,album_id,genre_id,year,art_hash,track_number,release_type,artist_id,artists)::text, 0))
+         FROM tracks) AS catalog_tracks,
+      -- Credits decide which artists the Artists page shows (getArtistLibraryRoles).
+      (SELECT bit_xor(hashtextextended(ROW(track_id,artist_id,role)::text, 0)) FROM track_artist_credits) AS credits
   `);
   return crypto.createHash('sha256').update(JSON.stringify(row)).digest('base64url');
 }

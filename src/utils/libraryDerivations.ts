@@ -7,6 +7,9 @@ import {
   applyQueryResultFilter,
   applySort,
   deriveAlbumMetadata,
+  includesCreditedArtists,
+  isLibraryArtist,
+  CREDITS_FACET_KEY,
   type EnrichedAlbum,
   type FilterState,
 } from './filterState';
@@ -98,8 +101,18 @@ export const getEnrichedAlbums = singleSlotMemo(
   (albums: AlbumInfo[], tracks: TrackInfo[]): EnrichedAlbum[] => deriveAlbumMetadata(albums, tracks)
 );
 
+/** Artists with music of their own: what the Artists page lists by default. */
+export const getLibraryArtists = singleSlotMemo(
+  (artists: ArtistInfo[]): ArtistInfo[] => artists.filter(isLibraryArtist)
+);
+
+// Facets count the artists the page lists; Credits counts every artist,
+// since choosing a role is how credited-only artists come in.
 export const getArtistFacetValues = singleSlotMemo(
-  (artists: ArtistInfo[]) => ARTIST_FACETS.map((f) => f.extractValues(artists))
+  (artists: ArtistInfo[]) => {
+    const listed = getLibraryArtists(artists);
+    return ARTIST_FACETS.map((f) => f.extractValues(f.key === CREDITS_FACET_KEY ? artists : listed));
+  }
 );
 
 export const getAlbumFacetValues = singleSlotMemo(
@@ -114,7 +127,8 @@ export const getAlbumFacetValues = singleSlotMemo(
 // filter change) make a repeat navigation an O(1) reference check.
 export const getFilteredArtists = singleSlotMemo(
   (artists: ArtistInfo[], filters: FilterState): ArtistInfo[] => {
-    let result = applyFacetFilters(artists, filters.facets, ARTIST_FACETS);
+    const base = includesCreditedArtists(filters) ? artists : getLibraryArtists(artists);
+    let result = applyFacetFilters(base, filters.facets, ARTIST_FACETS);
     if (filters.queryResultIds) result = applyQueryResultFilter(result, filters.queryResultIds);
     return applySort(result, filters.sort, filters.sortDirection, 'name');
   }

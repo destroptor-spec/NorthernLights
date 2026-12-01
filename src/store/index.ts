@@ -6,7 +6,7 @@ import { create, StateCreator } from 'zustand';
 import { persist, PersistOptions } from 'zustand/middleware';
 import { buildTrackUrls } from '../utils/trackUrls';
 import type { TrackInfo } from '../utils/fileSystem';
-import { EMPTY_FILTER_STATE } from '../utils/filterState';
+import { ARTIST_DEFAULT_FILTER_STATE, ALBUM_DEFAULT_FILTER_STATE } from '../utils/filterState';
 import { extractMetadata } from '../utils/fileSystem';
 import { playbackManager, PlaybackState } from '../utils/PlaybackManager';
 import { castManager } from '../utils/CastManager';
@@ -413,6 +413,8 @@ const mapApiV1Artist = (artist: ApiV1Artist): ArtistInfo => ({
   artist_type: artist.artistType || undefined,
   area: artist.area || undefined,
   lifespan_begin: artist.lifeSpanBegin || undefined,
+  in_library: artist.inLibrary,
+  credit_roles: artist.creditRoles,
 });
 
 const mapApiV1Album = (album: ApiV1Album): AlbumInfo => ({
@@ -427,6 +429,7 @@ const mapApiV1Album = (album: ApiV1Album): AlbumInfo => ({
   derived_genres: album.genres.join(','),
   derived_release_type: album.releaseType,
   track_count: album.trackCount,
+  created_at: album.addedAt || undefined,
 });
 
 const mapApiV1Genre = (genre: ApiV1Genre): EntityInfo => ({
@@ -501,6 +504,10 @@ export interface ArtistInfo extends EntityInfo {
   members?: string;
   created_at?: string;
   rolesInLibrary?: Array<{ role: string; credits: number }>;
+  /** Has music of their own in the library (artist list only; absent = yes). */
+  in_library?: boolean;
+  /** Roles credited for in the library, as slugs (artist list only). */
+  credit_roles?: string[];
 }
 
 export interface TrackCredit {
@@ -1447,12 +1454,12 @@ export const usePlayerStore = create<PlayerState>()(
         artists: [] as ArtistInfo[],
         albums: [] as AlbumInfo[],
         genres: [] as EntityInfo[],
-        artistFilters: { ...EMPTY_FILTER_STATE } as FilterState,
-        albumFilters: { ...EMPTY_FILTER_STATE } as FilterState,
+        artistFilters: { ...ARTIST_DEFAULT_FILTER_STATE } as FilterState,
+        albumFilters: { ...ALBUM_DEFAULT_FILTER_STATE } as FilterState,
         setArtistFilters: (filters: FilterState) => { set({ artistFilters: filters }); },
         setAlbumFilters: (filters: FilterState) => { set({ albumFilters: filters }); },
-        clearArtistFilters: () => { set({ artistFilters: { ...EMPTY_FILTER_STATE } }); },
-        clearAlbumFilters: () => { set({ albumFilters: { ...EMPTY_FILTER_STATE } }); },
+        clearArtistFilters: () => { set({ artistFilters: { ...ARTIST_DEFAULT_FILTER_STATE } }); },
+        clearAlbumFilters: () => { set({ albumFilters: { ...ALBUM_DEFAULT_FILTER_STATE } }); },
         setArtistQueryResultIds: (ids: string[] | null) => { set({ artistFilters: { ...get().artistFilters, queryResultIds: ids } }); },
         setAlbumQueryResultIds: (ids: string[] | null) => { set({ albumFilters: { ...get().albumFilters, queryResultIds: ids } }); },
         playlist: [] as TrackInfo[],

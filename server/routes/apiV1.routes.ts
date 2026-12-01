@@ -15,6 +15,7 @@ import {
   getAlbumsPage,
   getArtistCardsByIds,
   getArtistsPage,
+  getArtistLibraryRoles,
   getAlbumLoudness,
   getArtistById,
   getDiscoverablePlaylistsWithTracks,
@@ -635,9 +636,17 @@ router.get('/catalog/revision', async (req, res) => {
 router.get('/artists', async (req, res) => {
   const pagination = paginationRequest(req);
   if (!pagination) return sendApiV1Error(req, res, 400, 'INVALID_CURSOR', 'The pagination cursor is invalid.');
-  const rows = await getArtistsPage({ limit: pagination.limit + 1, after: pagination.after });
+  const [rows, libraryRoles] = await Promise.all([
+    getArtistsPage({ limit: pagination.limit + 1, after: pagination.after }),
+    getArtistLibraryRoles(),
+  ]);
   const page = databasePage(rows, pagination.limit, (row: any) => String(row.name || ''));
-  res.json({ data: page.items.map(mapArtistSummaryV1), page: page.page, meta: { requestId: req.requestId } });
+  const data = page.items.map((row: any) => ({
+    ...mapArtistSummaryV1(row),
+    inLibrary: libraryRoles.inLibrary.has(String(row.id)),
+    creditRoles: libraryRoles.roles.get(String(row.id)) ?? [],
+  }));
+  res.json({ data, page: page.page, meta: { requestId: req.requestId } });
 });
 
 router.get('/artists/:id', async (req, res) => {

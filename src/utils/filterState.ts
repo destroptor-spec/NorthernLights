@@ -10,8 +10,10 @@ import {
   Image,
   Headphones,
   ListMusic,
+  PenLine,
 } from 'lucide-react';
 import React from 'react';
+import { CREDIT_ROLE_ORDER, creditRoleLabel, creditRoleRank } from '../../shared/trackCredits';
 
 export type SortOption = 'name' | 'recentlyAdded' | 'year';
 export type SortDirection = 'asc' | 'desc';
@@ -53,6 +55,20 @@ export const EMPTY_FILTER_STATE: FilterState = {
   queryGroups: null,
   queryResultIds: null,
 };
+
+/** Artists open A–Z. */
+export const ARTIST_DEFAULT_FILTER_STATE: FilterState = EMPTY_FILTER_STATE;
+
+/** Albums open on the latest added. */
+export const ALBUM_DEFAULT_FILTER_STATE: FilterState = {
+  ...EMPTY_FILTER_STATE,
+  sort: 'recentlyAdded',
+  sortDirection: DEFAULT_SORT_DIRECTION.recentlyAdded,
+};
+
+/** Roles an artist can be credited for on the Artists page's Credits filter.
+ * `artist` is left out: owning music is what the page lists anyway. */
+export const ARTIST_CREDIT_ROLES = CREDIT_ROLE_ORDER.filter(role => role !== 'artist');
 
 export interface FacetDefinition<T = Record<string, any>> {
   key: string;
@@ -117,6 +133,15 @@ function deriveDecade(yearStr: string | number | undefined | null): string | nul
   return `${decade}s`;
 }
 
+/** Credit roles of an artist, in words ("Composer", "DJ mixer"). */
+function artistCreditLabels(artist: ArtistInfo): string[] {
+  return (artist.credit_roles || []).map(creditRoleLabel);
+}
+
+/** The Credits facet's key. Choosing a role there lists artists who are only
+ * credited (writers, producers, …), not just those with music of their own. */
+export const CREDITS_FACET_KEY = 'credits';
+
 export const ARTIST_FACETS: FacetDefinition<ArtistInfo>[] = [
   {
     key: 'genre',
@@ -170,7 +195,38 @@ export const ARTIST_FACETS: FacetDefinition<ArtistInfo>[] = [
       return d ? selected.includes(d) : false;
     },
   },
+  {
+    key: CREDITS_FACET_KEY,
+    label: 'Credits',
+    icon: PenLine,
+    extractValues: (artists) => {
+      const counts = new Map<string, number>();
+      artists.forEach(a => (a.credit_roles || []).forEach(role => counts.set(role, (counts.get(role) || 0) + 1)));
+      // Roles in credit order (featured, performer, composer, …), not by count.
+      return [...counts.entries()]
+        .sort(([a], [b]) => creditRoleRank(a) - creditRoleRank(b))
+        .map(([role, count]) => ({ value: creditRoleLabel(role), count }));
+    },
+    filterItem: (artist, selected) => {
+      if (selected.length === 0) return true;
+      const labels = artistCreditLabels(artist);
+      return selected.some(s => labels.includes(s));
+    },
+  },
 ];
+
+/** Artists with music of their own in the library. Older payloads without the
+ * flag count as owners, so nothing disappears. */
+export function isLibraryArtist(artist: ArtistInfo): boolean {
+  return artist.in_library !== false;
+}
+
+/** Whether these filters ask for credited artists: a role on the Credits facet
+ * or a "Credited as" query condition. Otherwise the page lists owners only. */
+export function includesCreditedArtists(filters: FilterState): boolean {
+  if ((filters.facets[CREDITS_FACET_KEY] || []).length > 0) return true;
+  return (filters.queryGroups || []).some(g => g.conditions.some(c => c.metadataType === 'credit_role'));
+}
 
 /** Enriched album type with derived metadata fields attached by deriveAlbumMetadata */
 export interface EnrichedAlbum extends AlbumInfo {
@@ -305,10 +361,10 @@ export function applySort<T extends Record<string, any>>(
   return sorted;
 }
 
-export function hasActiveFilters(state: FilterState): boolean {
+export function hasActiveFilters(state: FilterState, defaults: FilterState = EMPTY_FILTER_STATE): boolean {
   const hasFacets = Object.values(state.facets).some(v => v.length > 0);
   const hasQuery = state.queryGroups !== null && state.queryGroups.length > 0;
-  const hasNonDefaultSort = state.sort !== 'name';
+  const hasNonDefaultSort = state.sort !== defaults.sort;
   const hasNonDefaultDirection = state.sortDirection !== DEFAULT_SORT_DIRECTION[state.sort];
   return hasFacets || hasQuery || hasNonDefaultSort || hasNonDefaultDirection;
 }
@@ -370,7 +426,16 @@ export function deriveAlbumMetadata(albums: AlbumInfo[], tracks: TrackInfo[]): E
   });
 }
 
-export const ARTIST_QUERY_METADATA_TYPES = [
+export interface QueryMetadataType {
+  key: string;
+  label: string;
+  icon: React.FC<any>;
+  operators: string[];
+  /** Fixed choices for the value ({value, label}); a free text field otherwise. */
+  options?: { value: string; label: string }[];
+}
+
+export const ARTIST_QUERY_METADATA_TYPES: QueryMetadataType[] = [
   { key: 'genre', label: 'Genre', icon: Music, operators: ['contains', 'equals'] },
   { key: 'artist_type', label: 'Type', icon: Users, operators: ['equals'] },
   { key: 'area', label: 'Country', icon: Globe, operators: ['contains', 'equals'] },
@@ -379,9 +444,16 @@ export const ARTIST_QUERY_METADATA_TYPES = [
   { key: 'image_url', label: 'Has image', icon: Image, operators: ['is', 'is not'] },
   { key: 'listeners', label: 'Listeners', icon: Headphones, operators: ['greater than', 'less than', 'equals'] },
   { key: 'name', label: 'Name', icon: ListMusic, operators: ['contains', 'equals', 'starts with'] },
+  {
+    key: 'credit_role',
+    label: 'Credited as',
+    icon: PenLine,
+    operators: ['equals'],
+    options: ARTIST_CREDIT_ROLES.map(role => ({ value: role, label: creditRoleLabel(role) })),
+  },
 ];
 
-export const ALBUM_QUERY_METADATA_TYPES = [
+export const ALBUM_QUERY_METADATA_TYPES: QueryMetadataType[] = [
   { key: 'genre', label: 'Genre', icon: Music, operators: ['contains', 'equals'] },
   { key: 'release_type', label: 'Type', icon: Disc, operators: ['equals'] },
   { key: 'year', label: 'Decade', icon: Calendar, operators: ['equals', 'before', 'after'] },
@@ -390,6 +462,9 @@ export const ALBUM_QUERY_METADATA_TYPES = [
   { key: 'image_url', label: 'Has image', icon: Image, operators: ['is', 'is not'] },
   { key: 'listeners', label: 'Listeners', icon: Headphones, operators: ['greater than', 'less than', 'equals'] },
   { key: 'title', label: 'Title', icon: ListMusic, operators: ['contains', 'equals', 'starts with'] },
+  // Anyone credited on one of the album's tracks: performers, featured
+  // artists, writers, producers, …
+  { key: 'credit', label: 'Credits', icon: PenLine, operators: ['contains', 'equals'] },
 ];
 
 let _groupIdCounter = 0;
