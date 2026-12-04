@@ -9,6 +9,7 @@ import { PLAYBACK_SYNC_MODES } from '../../shared/playbackSync';
 import { normaliseMetadataProviderPriority } from '../../shared/metadataProviders';
 import { getMetadataProviderPriority } from '../services/metadata/providerPriority';
 import { forgetLastFmKey, getLastFmPlan } from '../services/lastfmPlan.service';
+import { popularTracksAvailable } from '../services/popularTracks.service';
 import { lastFmProFeaturesOn } from '../../shared/lastfmPlan';
 
 const router = Router();
@@ -41,6 +42,8 @@ router.get('/settings', async (req, res) => {
     settings.lastFmPlan = lastFm.plan;
     if (isAdmin) settings.lastFmPlanCheckedAt = lastFm.checkedAt;
     settings.hasLastFmKey = lastFmProFeaturesOn(lastFm.plan);
+    // "Popular in your library": Last.fm with Pro, or ListenBrainz (no key).
+    settings.hasPopularTracks = popularTracksAvailable(await getMetadataProviderPriority(), lastFm.plan);
     settings.hasYouTubeKey = !!String((isAdmin ? settings.youtubeApiKey : await getSystemSetting('youtubeApiKey')) || '').trim();
     settings.hasJamBaseKey = !!process.env.JAMBASE_API_KEY?.trim();
     if (isAdmin) settings.metadataProviderPriority = await getMetadataProviderPriority();

@@ -39,7 +39,7 @@ import { getCachedLoudness, fetchLoudness, invalidateLoudness, type TrackLoudnes
 import type { ToastType } from '../components/Toast';
 import { useListenTogetherStore } from './listenTogether';
 import { sessionTitle } from '../utils/listenTogetherText';
-import { normaliseMetadataProviderPriority, type MetadataProviderPriority } from '../../shared/metadataProviders';
+import { normaliseMetadataProviderPriority, popularTracksAvailable, type MetadataProviderPriority } from '../../shared/metadataProviders';
 import { isLastFmPlan, lastFmProFeaturesOn, type LastFmPlan } from '../../shared/lastfmPlan';
 import {
   auroraApiAllPages,
@@ -855,6 +855,8 @@ export interface PlayerState {
   // Concerts / Jambase (system-level, admin)
   /** Whether Last.fm's artist data (top tracks, bios…) is on: needs Last.fm Pro. */
   hasLastFmKey: boolean | null;
+  /** Whether artist pages show "Popular in your library" (Last.fm with Pro, or ListenBrainz). */
+  hasPopularTracks: boolean | null;
   /** The admin's Last.fm API key plan (shared/lastfmPlan.ts); null until settings load. */
   lastFmPlan: LastFmPlan | null;
   lastFmPlanCheckedAt: string | null;
@@ -1558,6 +1560,7 @@ export const usePlayerStore = create<PlayerState>()(
         theAudioDbApiKey: '',
         fanartTvApiKey: '',
         hasLastFmKey: null,
+        hasPopularTracks: null,
         lastFmPlan: null,
         lastFmPlanCheckedAt: null,
         hasYouTubeKey: false,
@@ -2162,6 +2165,8 @@ export const usePlayerStore = create<PlayerState>()(
                 turnstileSiteKey: data.turnstileSiteKey || '',
                 turnstileSecretKey: data.turnstileSecretKey || '',
                 hasLastFmKey: data.hasLastFmKey ?? null,
+                // An older server only knows Last.fm.
+                hasPopularTracks: data.hasPopularTracks ?? data.hasLastFmKey ?? null,
                 lastFmPlan: isLastFmPlan(data.lastFmPlan) ? data.lastFmPlan : null,
                 lastFmPlanCheckedAt: typeof data.lastFmPlanCheckedAt === 'string' ? data.lastFmPlanCheckedAt : null,
                 hasYouTubeKey: data.hasYouTubeKey ?? false,
@@ -3632,7 +3637,10 @@ export const usePlayerStore = create<PlayerState>()(
         })),
         
         setLastFmApiKey: (key: string) => set({ lastFmApiKey: key }),
-        setLastFmPlan: (plan, checkedAt) => set({ lastFmPlan: plan, lastFmPlanCheckedAt: checkedAt, hasLastFmKey: lastFmProFeaturesOn(plan) }),
+        setLastFmPlan: (plan, checkedAt) => set(state => ({
+            lastFmPlan: plan, lastFmPlanCheckedAt: checkedAt, hasLastFmKey: lastFmProFeaturesOn(plan),
+            hasPopularTracks: popularTracksAvailable(state.metadataProviderPriority, plan),
+        })),
         setLastFmSharedSecret: (secret: string) => set({ lastFmSharedSecret: secret }),
         setLastFmScrobbleEnabled: (enabled: boolean) => set({ lastFmScrobbleEnabled: enabled }),
         setLastFmConnected: (connected: boolean) => set({ lastFmConnected: connected }),

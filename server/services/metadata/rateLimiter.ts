@@ -63,6 +63,7 @@ export class ProviderThrottle {
 
 export const geniusThrottle  = new ProviderThrottle(250);  // 4 req/s
 export const lastFmThrottle  = new ProviderThrottle(210);  // ~4.7 req/s
+export const listenBrainzThrottle = new ProviderThrottle(400); // ListenBrainz allows ~30 requests per 10 s
 // TheAudioDB: 30 requests a minute on the free key (100 on premium); a 429
 // means waiting a minute. One request per 2.1 s keeps the free key under it.
 export const theAudioDbThrottle = new ProviderThrottle(2100);

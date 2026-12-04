@@ -4,9 +4,11 @@
 // never asked for that item. Shared so the settings screen and the server read
 // a stored value the same way.
 
-export type MetadataProvider = 'lastfm' | 'genius' | 'musicbrainz' | 'theaudiodb' | 'fanarttv';
+import { lastFmProFeaturesOn, type LastFmPlan } from './lastfmPlan';
 
-export type MetadataItem = 'artistImage' | 'artistBanner' | 'artistBio' | 'albumArt';
+export type MetadataProvider = 'lastfm' | 'genius' | 'musicbrainz' | 'theaudiodb' | 'fanarttv' | 'listenbrainz';
+
+export type MetadataItem = 'artistImage' | 'artistBanner' | 'artistBio' | 'albumArt' | 'popularTracks';
 
 export type MetadataProviderPriority = Record<MetadataItem, MetadataProvider[]>;
 
@@ -23,6 +25,7 @@ export const METADATA_ITEMS: readonly MetadataItemInfo[] = [
   { id: 'artistBanner', label: 'Artist banners', description: 'The wide picture across the top of an artist’s page.', providers: ['genius', 'theaudiodb', 'fanarttv'] },
   { id: 'artistBio', label: 'Artist bios', description: 'The text about the artist on their page.', providers: ['lastfm', 'genius', 'theaudiodb'] },
   { id: 'albumArt', label: 'Album art', description: 'Covers for albums without art in their files. MusicBrainz looks them up in the Cover Art Archive.', providers: ['musicbrainz', 'lastfm', 'genius', 'theaudiodb', 'fanarttv'] },
+  { id: 'popularTracks', label: 'Popular tracks', description: 'Ranks an artist’s songs in your library on their page. Last.fm needs Pro on the API key owner’s account; ListenBrainz needs no key and goes by the MusicBrainz recording ids in your files.', providers: ['lastfm', 'listenbrainz'] },
 ];
 
 export const METADATA_PROVIDER_NAMES: Record<MetadataProvider, string> = {
@@ -31,6 +34,7 @@ export const METADATA_PROVIDER_NAMES: Record<MetadataProvider, string> = {
   musicbrainz: 'MusicBrainz',
   theaudiodb: 'TheAudioDB',
   fanarttv: 'fanart.tv',
+  listenbrainz: 'ListenBrainz',
 };
 
 export const DEFAULT_METADATA_PROVIDER_PRIORITY: MetadataProviderPriority = {
@@ -38,6 +42,7 @@ export const DEFAULT_METADATA_PROVIDER_PRIORITY: MetadataProviderPriority = {
   artistBanner: ['genius'],
   artistBio: ['lastfm', 'genius'],
   albumArt: ['musicbrainz', 'lastfm', 'genius'],
+  popularTracks: ['lastfm', 'listenbrainz'],
 };
 
 /** The single-choice settings this replaced: providerArtistImage, providerArtistArtwork, providerArtistBio, providerAlbumArt. */
@@ -90,6 +95,7 @@ export function normaliseMetadataProviderPriority(
     artistBanner: legacy.providerArtistArtwork,
     artistBio: legacy.providerArtistBio,
     albumArt: legacy.providerAlbumArt,
+    popularTracks: undefined,
   };
   const result = {} as MetadataProviderPriority;
   for (const { id } of METADATA_ITEMS) {
@@ -111,4 +117,13 @@ const geniusPlaceholder = new RegExp(GENIUS_PLACEHOLDER_IMAGE_PATTERN, 'i');
 
 export function isGeniusPlaceholderImage(url: string | null | undefined): boolean {
   return typeof url === 'string' && geniusPlaceholder.test(url);
+}
+
+/**
+ * Whether artist pages can show "Popular in your library": ListenBrainz on
+ * the "Popular tracks" list (no key), or Last.fm while its key has Pro.
+ */
+export function popularTracksAvailable(priority: MetadataProviderPriority, lastFmPlan: LastFmPlan | null | undefined): boolean {
+  return priority.popularTracks.some((provider) =>
+    provider === 'listenbrainz' || (provider === 'lastfm' && lastFmProFeaturesOn(lastFmPlan)));
 }

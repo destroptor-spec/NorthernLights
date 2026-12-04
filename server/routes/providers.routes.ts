@@ -8,6 +8,7 @@ import { testFanartTv } from '../services/metadata/providers/fanarttv';
 import { isRateLimitError } from '../services/metadata/errors';
 import { lfmFetch } from '../services/lastfm.service';
 import { checkLastFmPlan, checkLastFmPlanFor, getLastFmPlan } from '../services/lastfmPlan.service';
+import { getPopularTracks } from '../services/popularTracks.service';
 import { validateToken as validateLbToken } from '../services/listenbrainz.service';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { mbFetch, checkMbEnabled } from '../services/musicbrainz.service';
@@ -15,7 +16,6 @@ import { writeDebugLog } from '../services/debugLogger.service';
 import { enrichArtistImagesInBackground } from '../services/artistImageEnrichment.service';
 import {
   getArtistData,
-  getArtistTopTracks,
   getAlbumData,
   getAlbumImage,
   getGenreImage,
@@ -721,10 +721,12 @@ router.get('/providers/external/artist-top-tracks', requireAuth, async (req, res
     const name = req.query.name as string;
     if (!name) return res.status(400).json({ error: 'Missing name parameter' });
     const limit = typeof req.query.limit === 'string' ? parseInt(req.query.limit, 10) : 25;
-    const tracks = await getArtistTopTracks(name, Number.isFinite(limit) ? limit : 25);
-    res.json({ tracks });
+    const artistId = typeof req.query.artistId === 'string' ? req.query.artistId : null;
+    // Last.fm or ListenBrainz, in the admin's "Popular tracks" order.
+    const { source, tracks } = await getPopularTracks(name, { artistId, limit: Number.isFinite(limit) ? limit : 25 });
+    res.json({ tracks, source });
   } catch (err: any) {
-    // Rate limits (Last.fm's or our back-off) are expected: no log line per page.
+    // Rate limits (a provider's or our back-off) are expected: no log line per page.
     if (isRateLimitError(err)) {
       res.set('Retry-After', '60');
       return res.status(503).json({ error: 'Popular tracks are temporarily unavailable' });

@@ -429,7 +429,7 @@ export const MetadataTab: React.FC = () => {
                         <div className="mb-6">
                             <ProviderOrderEditor
                                 priority={metadataProviderPriority}
-                                connected={{ lastfm: !!lastFmApiKey, genius: !!geniusApiKey, musicbrainz: musicBrainzEnabled, theaudiodb: !!theAudioDbApiKey, fanarttv: !!fanartTvApiKey }}
+                                connected={{ lastfm: !!lastFmApiKey, genius: !!geniusApiKey, musicbrainz: musicBrainzEnabled, theaudiodb: !!theAudioDbApiKey, fanarttv: !!fanartTvApiKey, listenbrainz: true }}
                                 onChange={(next) => setSettings({ metadataProviderPriority: next })}
                             />
                         </div>
@@ -516,7 +516,7 @@ export const MetadataTab: React.FC = () => {
                             />
                             <DependencyInfoBox
                                 title="Popular Artist Tracks"
-                                description="Ranks the artist's top Last.fm songs, then features the ones already in your Aurora library"
+                                description="Ranks the artist's top Last.fm songs, then features the ones already in your Aurora library. Without Pro, ListenBrainz can rank them instead (Overview → Popular tracks)"
                                 icon={<Headphones size={16} />}
                                 lockedReason={lastFmProLock}
                             />

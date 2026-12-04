@@ -242,7 +242,7 @@ export async function getArtistData(
   type ArtistSource = 'genius' | 'lastfm' | 'theaudiodb' | 'fanarttv';
   type ArtistField = 'imageUrl' | 'bio' | 'artworkUrl';
   const FIELDS: ArtistField[] = ['imageUrl', 'artworkUrl', 'bio'];
-  const isArtistSource = (p: MetadataProvider): p is ArtistSource => p !== 'musicbrainz';
+  const isArtistSource = (p: MetadataProvider): p is ArtistSource => p !== 'musicbrainz' && p !== 'listenbrainz';
   const lists: Record<ArtistField, ArtistSource[]> = {
     imageUrl: usableProviders(settings, 'artistImage').filter(isArtistSource),
     artworkUrl: usableProviders(settings, 'artistBanner').filter(isArtistSource),
