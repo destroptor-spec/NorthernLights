@@ -2,9 +2,21 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayerStore } from '../../store/index';
 import { useProviderConnectionTest } from '../../hooks/useProviderConnectionTest';
 import { useToast } from '../../hooks/useToast';
-import { Trash2, Sparkles, Image as ImageIcon, BookOpen, Disc3, FileText, User, Heart, Tags, Headphones, Star, Ticket, MapPin, Calendar, AlertTriangle, Users, Video } from 'lucide-react';
+import { Trash2, Sparkles, Image as ImageIcon, BookOpen, Disc3, FileText, User, Heart, Tags, Headphones, Star, Ticket, MapPin, Calendar, AlertTriangle, Users, Video, Radio, History } from 'lucide-react';
 import { DependencyBadge, DependencyGroup, DependencyInfoBox } from '../DependencyBadge';
 import { ProviderOrderEditor } from './ProviderOrderEditor';
+import { isLastFmPlan, lastFmProFeaturesOn, type LastFmPlan } from '../../../shared/lastfmPlan';
+
+/** The Last.fm status line: which plan the API key is on and what it unlocks. */
+function lastFmPlanBadge(plan: LastFmPlan | null, configured: boolean): { status: 'available' | 'partial' | 'unavailable'; message: string; canCheck: boolean } {
+    if (!configured || plan === 'none') return { status: 'unavailable', message: 'Requires API Key and Shared Secret', canCheck: false };
+    switch (plan) {
+        case 'pro': return { status: 'available', message: 'Last.fm Pro: every feature is on', canCheck: true };
+        case 'free': return { status: 'partial', message: 'Last.fm Free: scrobbling only', canCheck: true };
+        case 'invalid': return { status: 'unavailable', message: 'Last.fm does not accept this API key', canCheck: true };
+        default: return { status: 'partial', message: 'Plan not checked yet', canCheck: true };
+    }
+}
 
 type MetadataSubTab = 'overview' | 'lastfm' | 'genius' | 'musicbrainz' | 'theaudiodb' | 'fanarttv' | 'jambase' | 'youtube';
 
@@ -112,6 +124,8 @@ export const MetadataTab: React.FC = () => {
     const setLastFmApiKey = usePlayerStore(state => state.setLastFmApiKey);
     const lastFmSharedSecret = usePlayerStore(state => state.lastFmSharedSecret);
     const setLastFmSharedSecret = usePlayerStore(state => state.setLastFmSharedSecret);
+    const lastFmPlan = usePlayerStore(state => state.lastFmPlan);
+    const setLastFmPlan = usePlayerStore(state => state.setLastFmPlan);
 
     const geniusApiKey = usePlayerStore(state => state.geniusApiKey);
     const setGeniusApiKey = usePlayerStore(state => state.setGeniusApiKey);
@@ -151,6 +165,22 @@ export const MetadataTab: React.FC = () => {
     const geniusCredits = useCreditsImport('genius', !!geniusApiKey, getAuthHeader);
 
     const showToast = useCallback((msg: string, type: 'success' | 'error' | 'info') => addToast(msg, type), [addToast]);
+    const checkingLastFmPlan = useRef(false);
+    const checkLastFmPlan = useCallback(async () => {
+        if (checkingLastFmPlan.current) return;
+        checkingLastFmPlan.current = true;
+        try {
+            const res = await fetch('/api/providers/lastfm/plan/check', { method: 'POST', headers: usePlayerStore.getState().getAuthHeader() });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !isLastFmPlan(data.plan)) throw new Error(data.error || 'Could not reach Last.fm');
+            setLastFmPlan(data.plan, typeof data.checkedAt === 'string' ? data.checkedAt : null);
+            if (data.plan === 'unknown') showToast('Could not reach Last.fm. Try again later', 'error');
+        } catch (err) {
+            showToast((err as Error).message || 'Could not reach Last.fm', 'error');
+        } finally {
+            checkingLastFmPlan.current = false;
+        }
+    }, [setLastFmPlan, showToast]);
 
     const [metadataTab, setMetadataTab] = useState<MetadataSubTab>('overview');
     const [mbShowOverride, setMbShowOverride] = useState(false);
@@ -249,13 +279,18 @@ export const MetadataTab: React.FC = () => {
         testFanartTv,
     } = useProviderConnectionTest();
 
+    const lastFmBadgeState = lastFmPlanBadge(lastFmPlan, !!(lastFmApiKey && lastFmSharedSecret));
     const lastFmBadge = (
         <DependencyBadge
             label="Last.fm Integration"
-            status={lastFmApiKey && lastFmSharedSecret ? 'available' : 'unavailable'}
-            message={lastFmApiKey && lastFmSharedSecret ? 'Ready for artwork, tags, popularity, and favorites sync' : 'Requires API Key and Shared Secret'}
+            status={lastFmBadgeState.status}
+            message={lastFmBadgeState.message}
+            actionLabel={lastFmBadgeState.canCheck ? 'Check again' : undefined}
+            onAction={lastFmBadgeState.canCheck ? checkLastFmPlan : undefined}
         />
     );
+    // The Pro features are off on any plan but Pro (and while it is unknown, on).
+    const lastFmProLock = lastFmApiKey && !lastFmProFeaturesOn(lastFmPlan) ? 'Needs Pro' : undefined;
     const geniusBadge = (
         <DependencyBadge
             label="Genius Integration"
@@ -436,53 +471,90 @@ export const MetadataTab: React.FC = () => {
                     <div className="mb-6">
                         <div className="flex items-center gap-2 mb-3">
                             <Sparkles className="w-4 h-4 text-[var(--color-primary)]" />
-                            <span className="text-sm font-medium text-[var(--color-text-primary)]">Features requiring Last.fm</span>
+                            <span className="text-sm font-medium text-[var(--color-text-primary)]">Works on Last.fm Free</span>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <DependencyInfoBox
+                                title="Scrobbling"
+                                description="Each listener's plays and now playing go to their own Last.fm profile"
+                                icon={<Radio size={16} />}
+                            />
+                            <DependencyInfoBox
+                                title="Connect Accounts"
+                                description="Listeners link their Last.fm account under Settings → Scrobbling"
+                                icon={<User size={16} />}
+                            />
+                        </div>
+                    </div>
+
+                    <div className="mb-6">
+                        <div className="flex items-center gap-2 mb-1">
+                            <Sparkles className="w-4 h-4 text-[var(--color-primary)]" />
+                            <span className="text-sm font-medium text-[var(--color-text-primary)]">Needs Last.fm Pro</span>
+                        </div>
+                        <p className="text-xs text-[var(--color-text-muted)] mb-3">
+                            Since 1 December 2026 Last.fm only answers these when the account that owns the API key has Pro. Listeners don't need Pro.
+                        </p>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <DependencyInfoBox
+                                title="Scrobble History"
+                                description="Plays scrobbled from other apps count in a listener's Wrapped"
+                                icon={<History size={16} />}
+                                lockedReason={lastFmProLock}
+                            />
                             <DependencyInfoBox
                                 title="Artist Imagery"
                                 description="High-quality artist portraits shown on artist pages and in the now-playing view"
                                 icon={<ImageIcon size={16} />}
+                                lockedReason={lastFmProLock}
                             />
                             <DependencyInfoBox
                                 title="Artist Biographies"
                                 description="Rich narrative bios displayed on artist detail pages"
                                 icon={<BookOpen size={16} />}
+                                lockedReason={lastFmProLock}
                             />
                             <DependencyInfoBox
                                 title="Popular Artist Tracks"
                                 description="Ranks the artist's top Last.fm songs, then features the ones already in your Aurora library"
                                 icon={<Headphones size={16} />}
+                                lockedReason={lastFmProLock}
                             />
                             <DependencyInfoBox
                                 title="Like Sync"
                                 description="Aurora's heart action sends Last.fm love/unlove in parallel with the local like"
                                 icon={<Heart size={16} />}
+                                lockedReason={lastFmProLock}
                             />
                             <DependencyInfoBox
                                 title="Community Tags"
                                 description="Artist tag counts are merged with MusicBrainz to power community tag chips"
                                 icon={<Tags size={16} />}
+                                lockedReason={lastFmProLock}
                             />
                             <DependencyInfoBox
                                 title="Album Artwork Fallback"
                                 description="Cover art fetched when local files have no embedded artwork"
                                 icon={<Disc3 size={16} />}
+                                lockedReason={lastFmProLock}
                             />
                             <DependencyInfoBox
                                 title="Genre Imagery"
                                 description="Representative images powering the genre browser tiles"
                                 icon={<ImageIcon size={16} />}
+                                lockedReason={lastFmProLock}
                             />
                             <DependencyInfoBox
                                 title="Album Descriptions & Tags"
                                 description="The description and tags in an album's About card"
                                 icon={<FileText size={16} />}
+                                lockedReason={lastFmProLock}
                             />
                             <DependencyInfoBox
                                 title="Listener Counts"
                                 description="How many listen to an artist (in its At a glance) and to an album (listeners and plays on its page)"
                                 icon={<Headphones size={16} />}
+                                lockedReason={lastFmProLock}
                             />
                         </div>
                     </div>

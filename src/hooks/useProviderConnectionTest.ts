@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { isLastFmPlan } from '../../shared/lastfmPlan';
 import { usePlayerStore } from '../store';
 
 type ConnectionStatus = 'idle' | 'testing' | 'success' | 'error';
@@ -64,7 +65,12 @@ export const useProviderConnectionTest = () => {
       const data = await res.json();
       if (data.status === 'ok') {
         setLastFmStatus('success');
-        setLastFmMessage('Connection OK');
+        // The plan decides which features the key can use (shared/lastfmPlan.ts).
+        const plan = isLastFmPlan(data.plan) ? data.plan : null;
+        setLastFmMessage(plan === 'pro' ? 'Connection OK · Last.fm Pro'
+          : plan === 'free' ? 'Connection OK · Last.fm Free: scrobbling only'
+            : 'Connection OK');
+        if (plan && plan !== 'unknown' && apiKey?.trim() === state.lastFmApiKey.trim()) state.setLastFmPlan(plan, new Date().toISOString());
       } else {
         setLastFmStatus('error');
         setLastFmMessage(data.error || 'Connection failed');

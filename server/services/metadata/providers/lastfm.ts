@@ -1,5 +1,7 @@
 import { lastFmThrottle, fetchWithRetry } from '../rateLimiter';
-import { RateLimitError, ProviderError, messageWithCause } from '../errors';
+import { RateLimitError, ProviderError, LastFmProRequiredError, messageWithCause } from '../errors';
+import { LASTFM_PRO_REQUIRED_ERROR } from '../../../../shared/lastfmPlan';
+import { noteLastFmProRequired } from '../../lastfmPlan.service';
 
 const LASTFM_API = 'https://ws.audioscrobbler.com/2.0/';
 // "The artist you supplied could not be found" / "Album not found": Last.fm
@@ -67,31 +69,57 @@ export function extractLastFmImage(images: any[]): string | undefined {
   return undefined;
 }
 
+/** Last.fm's answer to a read, with its JSON error code (0 when none). */
+interface LastFmReply { status: number; json: any; code: number }
+
+/**
+ * GET a Last.fm method. Rate limits throw RateLimitError; "Pro Required"
+ * (error 33) marks the key free (lastfmPlan.service) and throws
+ * LastFmProRequiredError, whatever the HTTP status (Last.fm sends it with 403).
+ */
+async function lastFmRead(url: string, apiKey: string): Promise<LastFmReply> {
+  const res = await fetchWithRetry(url);
+  const json: any = await res.json().catch(() => null);
+  const code = Number(json?.error) || 0;
+  if (res.status === 429 || code === 29) throw new RateLimitError('lastfm');
+  if (code === LASTFM_PRO_REQUIRED_ERROR) {
+    await noteLastFmProRequired(apiKey).catch(() => {});
+    throw new LastFmProRequiredError();
+  }
+  if (!res.ok) throw new ProviderError('lastfm', `HTTP ${res.status}`, res.status);
+  return { status: res.status, json: json ?? {}, code };
+}
+
+function asProviderError(err: any): never {
+  if (err instanceof RateLimitError || err instanceof ProviderError) throw err;
+  throw new ProviderError('lastfm', messageWithCause(err));
+}
+
 export async function lastFmArtistInfo(
   artist: string,
   apiKey: string
 ): Promise<LastFmArtistInfo | null> {
   return lastFmThrottle.run(async () => {
-    const res = await fetchWithRetry(
-      `${LASTFM_API}?method=artist.getinfo&artist=${encodeURIComponent(artist)}&api_key=${apiKey}&format=json`
-    );
-    if (!res.ok) {
-      console.warn(`[Last.fm] artist.getinfo failed for "${artist}": HTTP ${res.status}`);
-      if (res.status === 429) throw new RateLimitError('lastfm');
-      throw new ProviderError('lastfm', `HTTP ${res.status}`, res.status);
+    let reply: LastFmReply;
+    try {
+      reply = await lastFmRead(
+        `${LASTFM_API}?method=artist.getinfo&artist=${encodeURIComponent(artist)}&api_key=${apiKey}&format=json`, apiKey);
+    } catch (err) {
+      if (err instanceof ProviderError && !(err instanceof LastFmProRequiredError)) {
+        console.warn(`[Last.fm] artist.getinfo failed for "${artist}": ${err.message}`);
+      }
+      throw err;
     }
-    const json = await res.json();
-    if (json.error) {
-      if (json.error !== LASTFM_NOT_FOUND) console.warn(`[Last.fm] API error for "${artist}": ${json.message} (code ${json.error})`);
-      if (json.error === 29) throw new RateLimitError('lastfm');
-      if (json.error === LASTFM_NOT_FOUND) return null;
-      throw new ProviderError('lastfm', json.message, json.error);
+    const { json, code } = reply;
+    if (code) {
+      if (code === LASTFM_NOT_FOUND) return null;
+      console.warn(`[Last.fm] API error for "${artist}": ${json.message} (code ${code})`);
+      throw new ProviderError('lastfm', json.message, code);
     }
     return json.artist || null;
   }).catch((err: any) => {
-    if (err instanceof RateLimitError || err instanceof ProviderError) throw err;
-    console.error(`[Last.fm] fetch error for "${artist}":`, err.message);
-    throw new ProviderError('lastfm', messageWithCause(err));
+    if (!(err instanceof RateLimitError || err instanceof ProviderError)) console.error(`[Last.fm] fetch error for "${artist}": ${err.message}`);
+    return asProviderError(err);
   });
 }
 
@@ -101,22 +129,12 @@ export async function lastFmAlbumInfo(
   apiKey: string
 ): Promise<LastFmAlbumInfo | null> {
   return lastFmThrottle.run(async () => {
-    const res = await fetchWithRetry(
-      `${LASTFM_API}?method=album.getinfo&api_key=${apiKey}&artist=${encodeURIComponent(artist)}&album=${encodeURIComponent(album)}&format=json`
-    );
-    if (!res.ok) {
-      if (res.status === 429) throw new RateLimitError('lastfm');
-      throw new ProviderError('lastfm', `HTTP ${res.status}`, res.status);
-    }
-    const json = await res.json();
-    if (json.error === 29) throw new RateLimitError('lastfm');
-    if (json.error === LASTFM_NOT_FOUND) return null;
-    if (json.error) throw new ProviderError('lastfm', json.message, json.error);
+    const { json, code } = await lastFmRead(
+      `${LASTFM_API}?method=album.getinfo&api_key=${apiKey}&artist=${encodeURIComponent(artist)}&album=${encodeURIComponent(album)}&format=json`, apiKey);
+    if (code === LASTFM_NOT_FOUND) return null;
+    if (code) throw new ProviderError('lastfm', json.message, code);
     return json.album || null;
-  }).catch((err: any) => {
-    if (err instanceof RateLimitError || err instanceof ProviderError) throw err;
-    throw new ProviderError('lastfm', messageWithCause(err));
-  });
+  }).catch(asProviderError);
 }
 
 export async function lastFmArtistTopTags(
@@ -124,22 +142,12 @@ export async function lastFmArtistTopTags(
   apiKey: string
 ): Promise<LastFmTopTags | null> {
   return lastFmThrottle.run(async () => {
-    const res = await fetchWithRetry(
-      `${LASTFM_API}?method=artist.gettoptags&artist=${encodeURIComponent(artist)}&api_key=${apiKey}&format=json`
-    );
-    if (!res.ok) {
-      if (res.status === 429) throw new RateLimitError('lastfm');
-      throw new ProviderError('lastfm', `HTTP ${res.status}`, res.status);
-    }
-    const json = await res.json();
-    if (json.error === 29) throw new RateLimitError('lastfm');
-    if (json.error === LASTFM_NOT_FOUND) return null;
-    if (json.error) throw new ProviderError('lastfm', json.message, json.error);
+    const { json, code } = await lastFmRead(
+      `${LASTFM_API}?method=artist.gettoptags&artist=${encodeURIComponent(artist)}&api_key=${apiKey}&format=json`, apiKey);
+    if (code === LASTFM_NOT_FOUND) return null;
+    if (code) throw new ProviderError('lastfm', json.message, code);
     return json.toptags || null;
-  }).catch((err: any) => {
-    if (err instanceof RateLimitError || err instanceof ProviderError) throw err;
-    throw new ProviderError('lastfm', messageWithCause(err));
-  });
+  }).catch(asProviderError);
 }
 
 export async function lastFmArtistTopTracks(
@@ -149,24 +157,14 @@ export async function lastFmArtistTopTracks(
 ): Promise<LastFmArtistTopTrack[]> {
   return lastFmThrottle.run(async () => {
     const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)));
-    const res = await fetchWithRetry(
-      `${LASTFM_API}?method=artist.gettoptracks&artist=${encodeURIComponent(artist)}&api_key=${apiKey}&format=json&limit=${safeLimit}`
-    );
-    if (!res.ok) {
-      if (res.status === 429) throw new RateLimitError('lastfm');
-      throw new ProviderError('lastfm', `HTTP ${res.status}`, res.status);
-    }
-    const json = await res.json();
-    if (json.error === 29) throw new RateLimitError('lastfm');
-    if (json.error === LASTFM_NOT_FOUND) return [];
-    if (json.error) throw new ProviderError('lastfm', json.message, json.error);
+    const { json, code } = await lastFmRead(
+      `${LASTFM_API}?method=artist.gettoptracks&artist=${encodeURIComponent(artist)}&api_key=${apiKey}&format=json&limit=${safeLimit}`, apiKey);
+    if (code === LASTFM_NOT_FOUND) return [];
+    if (code) throw new ProviderError('lastfm', json.message, code);
     const rawTracks = (json.toptracks as LastFmArtistTopTracks | undefined)?.track;
     if (!rawTracks) return [];
     return Array.isArray(rawTracks) ? rawTracks : [rawTracks];
-  }).catch((err: any) => {
-    if (err instanceof RateLimitError || err instanceof ProviderError) throw err;
-    throw new ProviderError('lastfm', messageWithCause(err));
-  });
+  }).catch(asProviderError);
 }
 
 export async function lastFmTagTopAlbums(
@@ -174,21 +172,11 @@ export async function lastFmTagTopAlbums(
   apiKey: string
 ): Promise<LastFmTagAlbums | null> {
   return lastFmThrottle.run(async () => {
-    const res = await fetchWithRetry(
-      `${LASTFM_API}?method=tag.gettopalbums&tag=${encodeURIComponent(tag)}&api_key=${apiKey}&format=json&limit=1`
-    );
-    if (!res.ok) {
-      if (res.status === 429) throw new RateLimitError('lastfm');
-      throw new ProviderError('lastfm', `HTTP ${res.status}`, res.status);
-    }
-    const json = await res.json();
-    if (json.error === 29) throw new RateLimitError('lastfm');
-    if (json.error) throw new ProviderError('lastfm', json.message, json.error);
+    const { json, code } = await lastFmRead(
+      `${LASTFM_API}?method=tag.gettopalbums&tag=${encodeURIComponent(tag)}&api_key=${apiKey}&format=json&limit=1`, apiKey);
+    if (code) throw new ProviderError('lastfm', json.message, code);
     return json.albums || null;
-  }).catch((err: any) => {
-    if (err instanceof RateLimitError || err instanceof ProviderError) throw err;
-    throw new ProviderError('lastfm', messageWithCause(err));
-  });
+  }).catch(asProviderError);
 }
 
 export async function lastFmTagInfo(
@@ -196,21 +184,29 @@ export async function lastFmTagInfo(
   apiKey: string
 ): Promise<LastFmTagInfo | null> {
   return lastFmThrottle.run(async () => {
-    const res = await fetchWithRetry(
-      `${LASTFM_API}?method=tag.getinfo&tag=${encodeURIComponent(tag)}&api_key=${apiKey}&format=json`
-    );
-    if (!res.ok) {
-      if (res.status === 429) throw new RateLimitError('lastfm');
-      throw new ProviderError('lastfm', `HTTP ${res.status}`, res.status);
-    }
-    const json = await res.json();
-    if (json.error === 29) throw new RateLimitError('lastfm');
-    if (json.error) throw new ProviderError('lastfm', json.message, json.error);
+    const { json, code } = await lastFmRead(
+      `${LASTFM_API}?method=tag.getinfo&tag=${encodeURIComponent(tag)}&api_key=${apiKey}&format=json`, apiKey);
+    if (code) throw new ProviderError('lastfm', json.message, code);
     return json.tag || null;
-  }).catch((err: any) => {
-    if (err instanceof RateLimitError || err instanceof ProviderError) throw err;
-    throw new ProviderError('lastfm', messageWithCause(err));
-  });
+  }).catch(asProviderError);
+}
+
+/**
+ * Which plan the key is on, by calling one method that needs Pro (one chart
+ * entry). 'unknown' when Last.fm could not be reached or answered oddly.
+ */
+export async function lastFmPlanProbe(apiKey: string): Promise<'free' | 'pro' | 'invalid' | 'unknown'> {
+  return lastFmThrottle.run(async () => {
+    const res = await fetchWithRetry(
+      `${LASTFM_API}?method=chart.gettopartists&limit=1&api_key=${encodeURIComponent(apiKey)}&format=json`,
+      { signal: AbortSignal.timeout(8000) });
+    const json: any = await res.json().catch(() => null);
+    const code = Number(json?.error) || 0;
+    if (code === LASTFM_PRO_REQUIRED_ERROR) return 'free' as const;
+    if (code === 10 || code === 26) return 'invalid' as const;
+    if (res.ok && json && !code) return 'pro' as const;
+    return 'unknown' as const;
+  }).catch(() => 'unknown' as const);
 }
 
 import { createHash } from 'crypto';

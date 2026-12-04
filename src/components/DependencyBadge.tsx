@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, AlertCircle, XCircle, Info, ArrowRight } from 'lucide-react';
+import { CheckCircle2, AlertCircle, XCircle, Info, ArrowRight, Lock } from 'lucide-react';
 
 export type DependencyStatus = 'available' | 'partial' | 'unavailable';
 
@@ -87,21 +87,31 @@ interface DependencyInfoBoxProps {
   title: string;
   description: string;
   icon?: React.ReactNode;
+  /** Shown as unavailable on the current plan, with this short reason ("Needs Pro"). */
+  lockedReason?: string;
 }
 
 export const DependencyInfoBox: React.FC<DependencyInfoBoxProps> = ({
   title,
   description,
   icon,
+  lockedReason,
 }) => {
   return (
-    <div className="bg-surface/60 rounded-xl border border-[var(--glass-border)] p-4">
+    <div className={`bg-surface/60 rounded-xl border border-[var(--glass-border)] p-4 ${lockedReason ? 'opacity-60' : ''}`}>
       <div className="flex items-start gap-3">
         {icon && (
-          <div className="text-[var(--color-primary)] mt-0.5">{icon}</div>
+          <div className={`${lockedReason ? 'text-[var(--color-text-muted)]' : 'text-[var(--color-primary)]'} mt-0.5`}>{icon}</div>
         )}
         <div className="flex-1">
-          <h4 className="text-sm font-semibold text-[var(--color-text-primary)]">{title}</h4>
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-sm font-semibold text-[var(--color-text-primary)]">{title}</h4>
+            {lockedReason && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--color-text-muted)] whitespace-nowrap">
+                <Lock size={11} aria-hidden="true" /> {lockedReason}
+              </span>
+            )}
+          </div>
           <p className="text-xs text-[var(--color-text-muted)] mt-1 leading-relaxed">{description}</p>
         </div>
       </div>

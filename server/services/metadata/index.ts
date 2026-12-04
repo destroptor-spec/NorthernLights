@@ -1,3 +1,4 @@
+import { lastFmProKey, lastFmProFeaturesAvailable } from '../lastfmPlan.service';
 import {
   getAlbumArtworkImageSource, getArtistHeroImageSource, getRepresentativeReleaseMbid, getStoredRecordingPlaces, getSystemSetting,
   initDB, storeAlbumArtworkImages, storeArtistHeroImages, storeRecordingPlaces, type StoredProviderImage,
@@ -133,7 +134,8 @@ function cleanHtml(text: string): string {
 
 async function getProviderSettings(): Promise<ProviderSettings> {
   return {
-    lastFmApiKey: (await getSystemSetting('lastFmApiKey')) || '',
+    // Only while the key may call Last.fm's Pro methods (lastfmPlan.service).
+    lastFmApiKey: await lastFmProKey(),
     geniusApiKey: (await getSystemSetting('geniusApiKey')) || '',
     musicBrainzEnabled:
       (await getSystemSetting('musicBrainzEnabled')) === true ||
@@ -527,6 +529,8 @@ export async function getArtistTopTracks(name: string, limit: number = 25): Prom
   const artistKey = name.trim().toLowerCase();
   if (!artistKey) return [];
   const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)));
+  // Top tracks need Last.fm Pro on the key owner's account.
+  if (!(await lastFmProFeaturesAvailable())) return [];
   const db = await initDB();
   // Changing the configured credential creates a new PostgreSQL row version.
   // Use that version to invalidate rankings without deriving a token from the secret.
@@ -1025,7 +1029,7 @@ export async function getGenreImage(
     return cached.image_url;
   }
 
-  const apiKey = (await getSystemSetting('lastFmApiKey')) || '';
+  const apiKey = await lastFmProKey();
   if (!apiKey) return undefined;
 
   try {
@@ -1070,7 +1074,7 @@ export async function getGenreInfo(
     };
   }
 
-  const apiKey = (await getSystemSetting('lastFmApiKey')) || '';
+  const apiKey = await lastFmProKey();
   if (!apiKey) return undefined;
 
   try {
