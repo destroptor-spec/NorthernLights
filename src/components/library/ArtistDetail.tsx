@@ -318,7 +318,8 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
     const heroImages = useProviderImages(artistId ? `/artists/${encodeURIComponent(artistId)}/hero-images` : null);
     const { onTour, events: upcomingEvents, loading: concertsLoading, stale: concertsStale, timeZone: concertsTimeZone } = useArtistConcerts(artistId);
     const { videos: musicVideos, loading: musicVideosLoading, stale: musicVideosStale } = useArtistMusicVideos(artistId);
-    const lastFmAvailable = usePlayerStore(s => s.currentUser?.role === 'admin' ? !!s.lastFmApiKey : s.hasLastFmKey);
+    // Last.fm's top tracks need Last.fm Pro on the key owner's account; the server says.
+    const lastFmAvailable = usePlayerStore(s => s.hasLastFmKey);
     const videosAvailable = usePlayerStore(s => s.youtubeEnabled && (s.currentUser?.role === 'admin' ? !!s.youtubeApiKey.trim() : s.hasYouTubeKey));
     const showsAvailable = usePlayerStore(s => s.jambaseEnabled && s.hasJamBaseKey);
     // Ask Last.fm only for the resolved name: a hero name can be a whole credit

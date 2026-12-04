@@ -1,4 +1,5 @@
 import { getArtistImageStates, getArtistsNeedingImage, getSystemSetting } from '../database';
+import { lastFmProKey } from './lastfmPlan.service';
 import { ARTIST_NO_IMAGE_RECHECK_MS, getArtistData } from './metadata';
 import { isCacheFresh } from './metadata/cache';
 import { isGeniusPlaceholderImage } from '../../shared/metadataProviders';
@@ -73,8 +74,8 @@ async function anyMetadataProviderConfigured(): Promise<boolean> {
   // getArtistData can only produce an image from a configured provider. If the
   // user has wired up none of them, there is nothing to fetch — bail before
   // touching the database so the library stays usable with zero providers.
-  const lastFmApiKey = await getSystemSetting('lastFmApiKey');
-  if (typeof lastFmApiKey === 'string' && lastFmApiKey.length > 0) return true;
+  // Last.fm pictures and bios need Pro on the key owner's account.
+  if (await lastFmProKey()) return true;
   const geniusApiKey = await getSystemSetting('geniusApiKey');
   if (typeof geniusApiKey === 'string' && geniusApiKey.length > 0) return true;
   for (const key of ['theAudioDbApiKey', 'fanartTvApiKey']) {

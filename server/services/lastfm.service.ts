@@ -1,5 +1,7 @@
 import { createHash } from 'crypto';
 import { getUserSetting, setUserSetting, getSystemSetting } from '../database';
+import { LASTFM_PRO_REQUIRED_ERROR } from '../../shared/lastfmPlan';
+import { lastFmProKey, noteLastFmProRequired } from './lastfmPlan.service';
 
 const LFM_API_URL = 'https://ws.audioscrobbler.com/2.0/';
 
@@ -101,6 +103,7 @@ export async function lfmFetch(
   }
 
   if (json.error) {
+    if (Number(json.error) === LASTFM_PRO_REQUIRED_ERROR) await noteLastFmProRequired(apiKey).catch(() => {});
     throw new Error(`Last.fm error ${json.error}: ${json.message}`);
   }
 
@@ -187,13 +190,14 @@ const LFM_HISTORY_MAX_PAGES = 10;  // cap: ≤2000 scrobbles per period fetch
 
 /**
  * Fetch a user's scrobbles in [fromTs, toTs] (UNIX seconds) as flat listen rows.
- * Uses user.getRecentTracks — a public read (api_key + username, no signature).
+ * Uses user.getRecentTracks — a public read (api_key + username, no signature),
+ * which needs Last.fm Pro on the API key owner's account.
  * Resilient by contract: returns [] when Last.fm isn't connected, and returns
  * whatever was gathered so far on any error/timeout. Callers (e.g. Wrapped
  * enrichment) must always be able to proceed without external history.
  */
 export async function getScrobblesInRange(userId: string, fromTs: number, toTs: number): Promise<ExternalListen[]> {
-  const apiKey = (await getSystemSetting('lastFmApiKey')) || '';
+  const apiKey = await lastFmProKey();
   const username = (await getUserSetting(userId, 'lastFmUsername')) || '';
   if (!apiKey || !username) return [];
 
@@ -209,8 +213,12 @@ export async function getScrobblesInRange(userId: string, fromTs: number, toTs: 
         headers: { 'User-Agent': 'AuroraMediaServer/1.0' },
         signal: AbortSignal.timeout(8000),
       });
-      if (!res.ok) break;
-      const json: any = await res.json();
+      const json: any = await res.json().catch(() => null);
+      if (Number(json?.error) === LASTFM_PRO_REQUIRED_ERROR) {
+        await noteLastFmProRequired(apiKey).catch(() => {});
+        break;
+      }
+      if (!res.ok || !json) break;
       const raw = json?.recenttracks?.track;
       const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
       for (const t of list) {

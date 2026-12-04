@@ -12,6 +12,14 @@ export class ProviderError extends Error {
   }
 }
 
+/** Last.fm error 33: the method needs Pro on the API key owner's account. */
+export class LastFmProRequiredError extends ProviderError {
+  constructor() {
+    super('lastfm', 'Last.fm Pro required', 403);
+    this.name = 'LastFmProRequiredError';
+  }
+}
+
 export function isRateLimitError(error: unknown): error is RateLimitError {
   return error instanceof RateLimitError;
 }

@@ -11,6 +11,7 @@
 import type { Pool } from 'pg';
 import { getSystemSetting, initDB } from '../../database';
 import { lastFmArtistTopTags } from '../metadata/providers/lastfm';
+import { lastFmProKey } from '../lastfmPlan.service';
 import { mbGetArtist } from '../metadata/providers/musicbrainz';
 import { isRateLimitError } from '../metadata/errors';
 import { normaliseProviderTags, saveArtistTags, type ProviderTag, type TagProvider } from './artistTags';
@@ -37,8 +38,9 @@ let stopRequested = false;
 
 async function enabledProviders(): Promise<{ provider: TagProvider; key?: string }[]> {
   const out: { provider: TagProvider; key?: string }[] = [];
-  const lastFmApiKey = await getSystemSetting('lastFmApiKey');
-  if (typeof lastFmApiKey === 'string' && lastFmApiKey.trim()) out.push({ provider: 'lastfm', key: lastFmApiKey.trim() });
+  // Artist tags need Last.fm Pro on the key owner's account.
+  const lastFmApiKey = await lastFmProKey();
+  if (lastFmApiKey) out.push({ provider: 'lastfm', key: lastFmApiKey });
   const mb = await getSystemSetting('musicBrainzEnabled');
   if (mb === true || mb === 'true') out.push({ provider: 'musicbrainz' });
   return out;

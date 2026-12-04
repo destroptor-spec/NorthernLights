@@ -7,6 +7,7 @@ import { testTheAudioDb } from '../services/metadata/providers/theaudiodb';
 import { testFanartTv } from '../services/metadata/providers/fanarttv';
 import { isRateLimitError } from '../services/metadata/errors';
 import { lfmFetch } from '../services/lastfm.service';
+import { checkLastFmPlan, checkLastFmPlanFor, getLastFmPlan } from '../services/lastfmPlan.service';
 import { validateToken as validateLbToken } from '../services/listenbrainz.service';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { mbFetch, checkMbEnabled } from '../services/musicbrainz.service';
@@ -622,6 +623,23 @@ router.get('/providers/lastfm/status', async (req, res) => {
   }
 });
 
+// ─── Last.fm plan (Free scrobbles only; Pro unlocks the rest) ──
+router.get('/providers/lastfm/plan', requireAdmin, async (_req, res) => {
+  try {
+    res.json(await getLastFmPlan());
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to read the Last.fm plan' });
+  }
+});
+
+router.post('/providers/lastfm/plan/check', requireAdmin, async (_req, res) => {
+  try {
+    res.json(await checkLastFmPlan());
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to check the Last.fm plan' });
+  }
+});
+
 // ─── Last.fm Test (server-side, consistent with Genius/MusicBrainz) ──
 router.post('/providers/lastfm/test', async (req, res) => {
   try {
@@ -629,7 +647,9 @@ router.post('/providers/lastfm/test', async (req, res) => {
     const sharedSecret = req.body.sharedSecret || await getSystemSetting('lastFmSharedSecret') || '';
     const result = await testLastFm(apiKey, sharedSecret);
     if (result.status === 'ok') {
-      res.json(result);
+      // Which features the key can use: Last.fm Free only scrobbles.
+      const { plan } = await checkLastFmPlanFor(apiKey);
+      res.json({ ...result, plan });
     } else {
       res.status(result.error === 'No API key configured' ? 400 : 502).json(result);
     }

@@ -1,5 +1,6 @@
 import { getSystemSetting, getTrackById, getUserSetting, setTrackLovedForUser } from '../database';
 import { loveTrack, unloveTrack } from './lastfm.service';
+import { lastFmProFeaturesAvailable } from './lastfmPlan.service';
 import { submitMbRecordingRating } from './musicbrainz.service';
 import { publishApiV1Event } from './apiV1Events.service';
 
@@ -53,13 +54,16 @@ export async function setTrackLovedAndSync(
     ];
   }
 
+  // Love and unlove need Last.fm Pro on the API key owner's account.
+  const lastFmConnected = isOn(await getUserSetting(userId, 'lastFmConnected'));
+  const lastFmPro = lastFmConnected && await lastFmProFeaturesAvailable();
   const jobs: Array<{ provider: 'lastfm' | 'musicbrainz'; run: (() => Promise<unknown>) | null; reason: string }> = [
     {
       provider: 'lastfm',
-      run: isOn(await getUserSetting(userId, 'lastFmConnected')) && track.artist && track.title
+      run: lastFmPro && track.artist && track.title
         ? () => (loved ? loveTrack(userId, track.artist, track.title) : unloveTrack(userId, track.artist, track.title))
         : null,
-      reason: 'not_connected_or_missing_metadata',
+      reason: lastFmConnected && !lastFmPro ? 'lastfm_pro_required' : 'not_connected_or_missing_metadata',
     },
     {
       provider: 'musicbrainz',
