@@ -1349,6 +1349,15 @@ export async function initDB(): Promise<Pool> {
           PRIMARY KEY (artist_key, result_limit)
         );
 
+        -- ListenBrainz listen counts per MusicBrainz recording, for an artist's
+        -- popular tracks; NULL counts mean ListenBrainz had none (still cached).
+        CREATE TABLE IF NOT EXISTS recording_popularity (
+          recording_mbid TEXT PRIMARY KEY,
+          listens BIGINT,
+          listeners INTEGER,
+          fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
         -- Per-artist fetch marker so we know "we checked, nothing here" vs "never checked".
         -- Without this, an artist with zero upcoming shows would be re-fetched on every visit.
         CREATE TABLE IF NOT EXISTS artist_concerts_cache (

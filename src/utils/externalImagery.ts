@@ -122,23 +122,35 @@ export const fetchArtistData = (artistName: string, mbArtistId?: string | null):
     });
 };
 
-const rankings = new Map<string, { tracks: ArtistTopTrackData[]; checkedAt: number }>();
-const rankingRequests = new Map<string, Promise<ArtistTopTrackData[]>>();
-const rankingKey = (name: string, limit: number) => JSON.stringify([name.trim().toLowerCase(), limit]);
+/** Where an artist's popular tracks came from: Last.fm plays or ListenBrainz listens. */
+export type ArtistTopTracksSource = 'lastfm' | 'listenbrainz';
+export interface ArtistTopTracksResult { tracks: ArtistTopTrackData[]; source: ArtistTopTracksSource | null }
 
-export const peekArtistTopTracks = (name: string, limit: number) => rankings.get(rankingKey(name, limit))?.tracks;
+const rankings = new Map<string, ArtistTopTracksResult & { checkedAt: number }>();
+const rankingRequests = new Map<string, Promise<ArtistTopTracksResult>>();
+const rankingKey = (name: string, limit: number, artistId?: string) => JSON.stringify([name.trim().toLowerCase(), limit, artistId || '']);
 
-export const fetchArtistTopTracks = (artistName: string, limit = 25): Promise<ArtistTopTrackData[]> => {
-    const key = rankingKey(artistName, limit);
+export const peekArtistTopTracks = (name: string, limit: number, artistId?: string): ArtistTopTracksResult | undefined => {
+    const cached = rankings.get(rankingKey(name, limit, artistId));
+    return cached && { tracks: cached.tracks, source: cached.source };
+};
+
+export const fetchArtistTopTracks = (artistName: string, limit = 25, artistId?: string): Promise<ArtistTopTracksResult> => {
+    const key = rankingKey(artistName, limit, artistId);
     const cached = rankings.get(key);
-    if (cached && Date.now() - cached.checkedAt < 60000) return Promise.resolve(cached.tracks);
+    if (cached && Date.now() - cached.checkedAt < 60000) return Promise.resolve({ tracks: cached.tracks, source: cached.source });
     const pending = rankingRequests.get(key);
     if (pending) return pending;
     const params = new URLSearchParams({ name: artistName, limit: String(limit) });
-    const request = serverFetch<{ tracks: ArtistTopTrackData[] }>(`/api/providers/external/artist-top-tracks?${params}`).then(data => {
+    if (artistId) params.set('artistId', artistId);
+    const request = serverFetch<{ tracks: ArtistTopTrackData[]; source?: string | null }>(`/api/providers/external/artist-top-tracks?${params}`).then(data => {
         if (!data || !Array.isArray(data.tracks)) throw new Error('Could not load popular tracks');
-        if (rankingRequests.get(key) === request) rankings.set(key, { tracks: data.tracks, checkedAt: Date.now() });
-        return data.tracks;
+        // An older server only asked Last.fm.
+        const source: ArtistTopTracksSource | null = data.source === 'listenbrainz' ? 'listenbrainz'
+            : data.source === 'lastfm' || (data.source === undefined && data.tracks.length) ? 'lastfm' : null;
+        const result = { tracks: data.tracks, source };
+        if (rankingRequests.get(key) === request) rankings.set(key, { ...result, checkedAt: Date.now() });
+        return result;
     }).finally(() => {
         if (rankingRequests.get(key) === request) rankingRequests.delete(key);
     });

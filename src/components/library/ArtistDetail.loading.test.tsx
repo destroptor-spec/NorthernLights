@@ -7,10 +7,10 @@ import { ArtistDetail } from './ArtistDetail';
 const originalFetch = global.fetch;
 afterEach(() => { global.fetch = originalFetch; });
 
-it.each([[true, true, true], [false, false, false], [true, false, false], [false, true, false], [false, false, true]])('renders the first artist layout for Last.fm=%s, YouTube=%s, JamBase=%s', (popular, videos, shows) => {
+it.each([[true, true, true], [false, false, false], [true, false, false], [false, true, false], [false, false, true]])('renders the first artist layout for popular tracks=%s, YouTube=%s, JamBase=%s', (popular, videos, shows) => {
     global.fetch = jest.fn(() => new Promise<Response>(() => {}));
     usePlayerStore.setState({
-        hasLastFmKey: popular, hasYouTubeKey: videos, hasJamBaseKey: shows,
+        hasPopularTracks: popular, hasYouTubeKey: videos, hasJamBaseKey: shows,
         youtubeEnabled: true, jambaseEnabled: true, currentUser: null,
     });
     render(<MemoryRouter initialEntries={['/library/artist/one']}>

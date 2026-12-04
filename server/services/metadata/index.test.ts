@@ -25,6 +25,11 @@ jest.mock('../../database', () => ({
   getAlbumArtworkImageSource: jest.fn(),
   storeAlbumArtworkImages: jest.fn(async () => {}),
 }));
+// Last.fm's Pro methods: on while a key is set, unless a test switches them off.
+jest.mock('../lastfmPlan.service', () => {
+  const key = async () => String((await jest.requireMock('../../database').getSystemSetting('lastFmApiKey')) || '');
+  return { lastFmProKey: jest.fn(key), lastFmProFeaturesAvailable: jest.fn(async () => !!(await key())) };
+});
 jest.mock('./cache', () => ({
   getCachedArtist: jest.fn(),
   upsertArtistCache: jest.fn(async () => {}),
@@ -273,6 +278,18 @@ describe('provider choice', () => {
     expect(data.imageUrl).toBe('https://lastfm.freetls.fastly.net/i/u/usher.png');
     expect(data.bio).toBeUndefined();
     expect(geniusSearch).not.toHaveBeenCalled();
+  });
+
+  it('leaves Last.fm out, tags too, while its API key has no Pro', async () => {
+    priority({ artistImage: ['lastfm', 'genius'], artistBio: ['lastfm', 'genius'] });
+    jest.mocked(jest.requireMock('../lastfmPlan.service').lastFmProKey).mockResolvedValueOnce('');
+    jest.mocked(geniusSearch).mockResolvedValue({ response: { hits: [songBy({ id: 7, name: 'Usher', image_url: 'https://images.genius.com/usher.png' })] } } as never);
+
+    const data = await getArtistData('Usher');
+
+    expect(data.imageUrl).toBe('https://images.genius.com/usher.png');
+    expect(lastFmArtistInfo).not.toHaveBeenCalled();
+    expect(lastFmArtistTopTags).not.toHaveBeenCalled();
   });
 
   it('asks Genius for the banner even when Last.fm decided the picture and the bio', async () => {

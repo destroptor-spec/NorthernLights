@@ -1,5 +1,5 @@
 export class RateLimitError extends Error {
-  constructor(public provider: 'lastfm' | 'genius' | 'musicbrainz' | 'theaudiodb' | 'fanarttv', retryAfter?: number) {
+  constructor(public provider: 'lastfm' | 'genius' | 'musicbrainz' | 'theaudiodb' | 'fanarttv' | 'listenbrainz', retryAfter?: number) {
     super(`${provider} rate limited${retryAfter ? `, retry after ${retryAfter}s` : ''}`);
     this.name = 'RateLimitError';
   }
@@ -9,6 +9,14 @@ export class ProviderError extends Error {
   constructor(public provider: string, message: string, public statusCode?: number) {
     super(message);
     this.name = 'ProviderError';
+  }
+}
+
+/** Last.fm error 33: the method needs Pro on the API key owner's account. */
+export class LastFmProRequiredError extends ProviderError {
+  constructor() {
+    super('lastfm', 'Last.fm Pro required', 403);
+    this.name = 'LastFmProRequiredError';
   }
 }
 

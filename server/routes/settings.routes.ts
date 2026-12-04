@@ -8,6 +8,9 @@ import { publishPlaybackSyncChanged } from '../services/playbackSync.service';
 import { PLAYBACK_SYNC_MODES } from '../../shared/playbackSync';
 import { normaliseMetadataProviderPriority } from '../../shared/metadataProviders';
 import { getMetadataProviderPriority } from '../services/metadata/providerPriority';
+import { forgetLastFmKey, getLastFmPlan } from '../services/lastfmPlan.service';
+import { popularTracksAvailable } from '../services/popularTracks.service';
+import { lastFmProFeaturesOn } from '../../shared/lastfmPlan';
 
 const router = Router();
 
@@ -34,7 +37,13 @@ router.get('/settings', async (req, res) => {
       settings[k] = stored ?? loggingSettings[k] ?? null;
     }
     // Listeners need availability for the artist layout, while credentials stay server-side.
-    settings.hasLastFmKey = !!(isAdmin ? settings.lastFmApiKey : await getSystemSetting('lastFmApiKey'));
+    // Last.fm's artist data needs Pro on the key owner's account (shared/lastfmPlan.ts).
+    const lastFm = await getLastFmPlan();
+    settings.lastFmPlan = lastFm.plan;
+    if (isAdmin) settings.lastFmPlanCheckedAt = lastFm.checkedAt;
+    settings.hasLastFmKey = lastFmProFeaturesOn(lastFm.plan);
+    // "Popular in your library": Last.fm with Pro, or ListenBrainz (no key).
+    settings.hasPopularTracks = popularTracksAvailable(await getMetadataProviderPriority(), lastFm.plan);
     settings.hasYouTubeKey = !!String((isAdmin ? settings.youtubeApiKey : await getSystemSetting('youtubeApiKey')) || '').trim();
     settings.hasJamBaseKey = !!process.env.JAMBASE_API_KEY?.trim();
     if (isAdmin) settings.metadataProviderPriority = await getMetadataProviderPriority();
@@ -150,6 +159,12 @@ router.post('/settings', async (req, res) => {
     }
 
     applyLoggingSettings(settings);
+
+    // A new Last.fm key: find out its plan.
+    if (Object.hasOwn(settings, 'lastFmApiKey')) {
+      forgetLastFmKey();
+      void getLastFmPlan().catch(() => {});
+    }
 
     // Clients learn whether the session API now works for them.
     if (settings.playbackSyncMode !== undefined) void publishPlaybackSyncChanged();

@@ -17,6 +17,7 @@ jest.mock('./lastfm.service', () => ({
   loveTrack: (...a: unknown[]) => loveTrack(...a),
   unloveTrack: (...a: unknown[]) => unloveTrack(...a),
 }));
+jest.mock('./lastfmPlan.service', () => ({ lastFmProFeaturesAvailable: jest.fn(async () => true) }));
 jest.mock('./musicbrainz.service', () => ({
   submitMbRecordingRating: (...a: unknown[]) => submitMbRecordingRating(...a),
 }));
@@ -45,6 +46,19 @@ describe('setTrackLovedAndSync', () => {
     loveTrack.mockResolvedValue(undefined);
     unloveTrack.mockResolvedValue(undefined);
     submitMbRecordingRating.mockResolvedValue(undefined);
+  });
+
+  it('skips Last.fm while its API key has no Pro, and says why', async () => {
+    connected();
+    const { lastFmProFeaturesAvailable } = jest.requireMock('./lastfmPlan.service');
+    lastFmProFeaturesAvailable.mockResolvedValueOnce(false);
+    const providers = await setTrackLovedAndSync('u1', 't1', true);
+    expect(setTrackLovedForUser).toHaveBeenCalledWith('u1', 't1', true);
+    expect(loveTrack).not.toHaveBeenCalled();
+    expect(providers).toEqual([
+      { provider: 'lastfm', status: 'skipped', reason: 'lastfm_pro_required' },
+      { provider: 'musicbrainz', status: 'ok' },
+    ]);
   });
 
   it('stores the flag and syncs both providers when connected', async () => {
