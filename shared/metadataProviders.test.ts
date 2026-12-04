@@ -1,4 +1,4 @@
-import { DEFAULT_METADATA_PROVIDER_PRIORITY, isGeniusPlaceholderImage, normaliseMetadataProviderPriority } from './metadataProviders';
+import { DEFAULT_METADATA_PROVIDER_PRIORITY, isGeniusPlaceholderImage, normaliseMetadataProviderPriority, popularTracksAvailable } from './metadataProviders';
 
 describe('normaliseMetadataProviderPriority', () => {
   it('gives the defaults when nothing is stored', () => {
@@ -16,6 +16,8 @@ describe('normaliseMetadataProviderPriority', () => {
       artistBanner: [],
       artistBio: ['genius'],
       albumArt: ['lastfm', 'musicbrainz'],
+      // Saved before "Popular tracks" existed: the default order.
+      popularTracks: ['lastfm', 'listenbrainz'],
     });
   });
 
@@ -31,6 +33,7 @@ describe('normaliseMetadataProviderPriority', () => {
       artistBio: ['lastfm', 'genius'],
       // The Cover Art Archive was always asked first for a release the files name.
       albumArt: ['musicbrainz', 'genius', 'lastfm'],
+      popularTracks: ['lastfm', 'listenbrainz'],
     });
   });
 
@@ -51,5 +54,29 @@ describe('isGeniusPlaceholderImage', () => {
     expect(isGeniusPlaceholderImage('https://assets.genius.com/images/default_avatar_300.png')).toBe(true);
     expect(isGeniusPlaceholderImage('https://images.genius.com/0f3a1b.1000x1000x1.jpg')).toBe(false);
     expect(isGeniusPlaceholderImage(null)).toBe(false);
+  });
+});
+
+describe('popularTracksAvailable', () => {
+  const order = (popularTracks: Array<'lastfm' | 'listenbrainz'>) => ({ ...DEFAULT_METADATA_PROVIDER_PRIORITY, popularTracks });
+
+  it('is on with ListenBrainz on the list, which needs no key', () => {
+    expect(popularTracksAvailable(order(['listenbrainz']), 'none')).toBe(true);
+    expect(popularTracksAvailable(order(['lastfm', 'listenbrainz']), 'free')).toBe(true);
+  });
+
+  it('counts Last.fm only while its key has Pro (or is not checked yet)', () => {
+    expect(popularTracksAvailable(order(['lastfm']), 'pro')).toBe(true);
+    expect(popularTracksAvailable(order(['lastfm']), 'unknown')).toBe(true);
+    expect(popularTracksAvailable(order(['lastfm']), 'free')).toBe(false);
+    expect(popularTracksAvailable(order(['lastfm']), 'none')).toBe(false);
+  });
+
+  it('is off with an empty list', () => {
+    expect(popularTracksAvailable(order([]), 'pro')).toBe(false);
+  });
+
+  it('rejects ListenBrainz for any other item', () => {
+    expect(normaliseMetadataProviderPriority({ artistImage: ['listenbrainz', 'genius'] }).artistImage).toEqual(['genius']);
   });
 });

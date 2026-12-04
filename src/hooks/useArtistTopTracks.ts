@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react';
-import { fetchArtistTopTracks, peekArtistTopTracks, type ArtistTopTrackData } from '../utils/externalImagery';
+import { fetchArtistTopTracks, peekArtistTopTracks, type ArtistTopTrackData, type ArtistTopTracksSource } from '../utils/externalImagery';
 
 const emptyTracks: ArtistTopTrackData[] = [];
 
+/** An artist's popular tracks, from Last.fm or ListenBrainz (the server picks, in the admin's order). */
 export const useArtistTopTracks = (
   artistName: string,
-  options?: { enabled?: boolean; limit?: number }
+  options?: { enabled?: boolean; limit?: number; artistId?: string }
 ) => {
   const enabled = options?.enabled !== false;
   const limit = options?.limit ?? 25;
+  const artistId = options?.artistId;
   const eligible = enabled && !!artistName && artistName !== 'Unknown Artist';
   const [result, setResult] = useState<{
-    artistName: string; limit: number; tracks: ArtistTopTrackData[]; error?: string;
+    key: string; tracks: ArtistTopTrackData[]; source: ArtistTopTracksSource | null; error?: string;
   }>();
+  const key = JSON.stringify([artistName, limit, artistId || '']);
 
   useEffect(() => {
     if (!eligible) {
@@ -20,17 +23,22 @@ export const useArtistTopTracks = (
       return;
     }
     let active = true;
-    fetchArtistTopTracks(artistName, limit).then(tracks => {
-      if (active) setResult({ artistName, limit, tracks });
+    fetchArtistTopTracks(artistName, limit, artistId).then(({ tracks, source }) => {
+      if (active) setResult({ key, tracks, source });
     }).catch((err: unknown) => {
-      if (active) setResult({ artistName, limit, tracks: [], error: err instanceof Error ? err.message : 'Failed to load popular tracks' });
+      if (active) setResult({ key, tracks: [], source: null, error: err instanceof Error ? err.message : 'Failed to load popular tracks' });
     });
     return () => {
       active = false;
     };
-  }, [artistName, eligible, limit]);
+  }, [artistName, artistId, eligible, limit, key]);
 
-  const current = eligible && result?.artistName === artistName && result.limit === limit ? result : undefined;
-  const cached = eligible ? peekArtistTopTracks(artistName, limit) : undefined;
-  return { tracks: cached ?? current?.tracks ?? emptyTracks, isLoading: eligible && !current && !cached, error: current?.error };
+  const current = eligible && result?.key === key ? result : undefined;
+  const cached = eligible ? peekArtistTopTracks(artistName, limit, artistId) : undefined;
+  return {
+    tracks: cached?.tracks ?? current?.tracks ?? emptyTracks,
+    source: cached?.source ?? current?.source ?? null,
+    isLoading: eligible && !current && !cached,
+    error: current?.error,
+  };
 };

@@ -30,21 +30,8 @@ import { NowPlayingBars } from '../now-playing/NowPlayingBars';
 import { prefetchArtistDetail } from '../../utils/routePrefetch';
 import { readArtistHeroState, type ArtistHeroState } from '../../utils/heroState';
 import { getLinkLabel, isArtistLevelUrl } from '../../utils/linkLabels';
+import { normalizePopularTitle, normalizePopularTitleLoose } from '../../../shared/popularTitle';
 
-
-function normalizePopularTitle(value: string | undefined | null): string {
-  return (value || '')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\.[a-z0-9]{2,5}$/i, '')
-    .replace(/\s*\[[^\]]*(remaster|remastered|version|edit|mono|stereo|explicit|clean)[^\]]*\]/gi, '')
-    .replace(/\s*\([^)]*(remaster|remastered|version|edit|mono|stereo|explicit|clean)[^)]*\)/gi, '')
-    .replace(/\s+(feat\.?|featuring|ft\.?)\s+.+$/i, '')
-    .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
 
 function formatCompactCount(raw?: string): string | null {
   if (!raw) return null;
@@ -318,15 +305,17 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
     const heroImages = useProviderImages(artistId ? `/artists/${encodeURIComponent(artistId)}/hero-images` : null);
     const { onTour, events: upcomingEvents, loading: concertsLoading, stale: concertsStale, timeZone: concertsTimeZone } = useArtistConcerts(artistId);
     const { videos: musicVideos, loading: musicVideosLoading, stale: musicVideosStale } = useArtistMusicVideos(artistId);
-    // Last.fm's top tracks need Last.fm Pro on the key owner's account; the server says.
-    const lastFmAvailable = usePlayerStore(s => s.hasLastFmKey);
+    // "Popular in your library": Last.fm (needs Pro on the key owner's account)
+    // or ListenBrainz, in the admin's order; the server says whether either can.
+    const popularAvailable = usePlayerStore(s => s.hasPopularTracks);
     const videosAvailable = usePlayerStore(s => s.youtubeEnabled && (s.currentUser?.role === 'admin' ? !!s.youtubeApiKey.trim() : s.hasYouTubeKey));
     const showsAvailable = usePlayerStore(s => s.jambaseEnabled && s.hasJamBaseKey);
-    // Ask Last.fm only for the resolved name: a hero name can be a whole credit
+    // Ask only for the resolved name: a hero name can be a whole credit
     // ("A feat. B"), which would cost a wasted call on the free budget.
-    const { tracks: externalTopTracks, isLoading: topTracksLoading } = useArtistTopTracks(artistName || '', {
-        enabled: lastFmAvailable !== false,
+    const { tracks: externalTopTracks, source: topTracksSource, isLoading: topTracksLoading } = useArtistTopTracks(artistName || '', {
+        enabled: popularAvailable !== false,
         limit: 30,
+        artistId,
     });
     const [linksMenuOpen, setLinksMenuOpen] = useState(false);
     const [popularExpanded, setPopularExpanded] = useState(false);
@@ -717,7 +706,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
         for (const track of localTracks) {
             const displayTitle = track.title || track.path.split(/[\\/]/).pop() || '';
             const exactKey = normalizePopularTitle(displayTitle);
-            const looseKey = normalizePopularTitle(displayTitle.replace(/\s*[-–—]\s*(remaster|remastered|version|edit|mono|stereo).*/i, ''));
+            const looseKey = normalizePopularTitleLoose(displayTitle);
             if (!exactKey) continue;
             byExactTitle.set(exactKey, [...(byExactTitle.get(exactKey) || []), track]);
             byLooseTitle.set(looseKey, [...(byLooseTitle.get(looseKey) || []), track]);
@@ -749,7 +738,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
     );
     const handlePlayPopularTracks = useCallback((startIndex = 0) => {
         if (popularTrackQueue.length === 0) return;
-        // "Popular in your library" is the Last.fm top-tracks list — treat it as the
+        // "Popular in your library" is the artist's top-tracks list — treat it as the
         // artist itself so the now-playing title links back to the artist page.
         setPlaylist(popularTrackQueue, startIndex, artistId ? { kind: 'artist-top', id: artistId, name: artistName || undefined } : null);
     }, [popularTrackQueue, setPlaylist, artistId, artistName]);
@@ -784,7 +773,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
     const hasAnyContent = primaryTracks.length > 0 || collaborationTracks.length > 0 || featuredTracks.length > 0
         || (artistMeta?.ownedAlbums?.length || 0) > 0 || hasCreditContent;
 
-    const popularLoading = lastFmAvailable && (artistName || heroState?.name) !== 'Unknown Artist' && (
+    const popularLoading = popularAvailable && (artistName || heroState?.name) !== 'Unknown Artist' && (
         !artistName || topTracksLoading || (artistTracksLoading && externalTopTracks.length > 0)
     );
     // Disabled providers can still return saved shows and videos. Only reserve
@@ -951,7 +940,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                             <div aria-hidden="true" />
                             <div>Title</div>
                             <div className="hidden md:block">Album</div>
-                            <div className="hidden md:block">Last.fm plays</div>
+                            <div className="hidden md:block">{topTracksSource === 'listenbrainz' ? 'ListenBrainz' : 'Last.fm plays'}</div>
                             <div className="hidden md:block text-right">Time</div>
                             <div aria-hidden="true" />
                         </div>
@@ -1003,13 +992,13 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                                         </span>
                                     </div>
 
-                                    {/* Last.fm plays */}
+                                    {/* Last.fm plays or ListenBrainz listens */}
                                     <div className="hidden md:flex items-center gap-1 text-sm text-[var(--color-text-muted)] tabular-nums">
                                         {(playcount || listeners) ? (
                                             <>
                                                 <Headphones className="w-3.5 h-3.5 shrink-0" />
                                                 <span>{formatCompactCount(playcount) || formatCompactCount(listeners)}</span>
-                                                <span className="text-xs">{playcount ? 'plays' : 'listeners'}</span>
+                                                <span className="text-xs">{playcount ? (topTracksSource === 'listenbrainz' ? 'listens' : 'plays') : 'listeners'}</span>
                                             </>
                                         ) : '--'}
                                     </div>

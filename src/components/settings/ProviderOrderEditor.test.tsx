@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ProviderOrderEditor } from './ProviderOrderEditor';
 import { DEFAULT_METADATA_PROVIDER_PRIORITY, type MetadataProviderPriority } from '../../../shared/metadataProviders';
 
-const allConnected = { lastfm: true, genius: true, musicbrainz: true, theaudiodb: true, fanarttv: true };
+const allConnected = { lastfm: true, genius: true, musicbrainz: true, theaudiodb: true, fanarttv: true, listenbrainz: true };
 
 function setup(priority: MetadataProviderPriority, connected = allConnected) {
   const onChange = jest.fn();
