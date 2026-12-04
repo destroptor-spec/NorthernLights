@@ -118,7 +118,7 @@ export async function lastFmArtistInfo(
     }
     return json.artist || null;
   }).catch((err: any) => {
-    if (!(err instanceof RateLimitError || err instanceof ProviderError)) console.error(`[Last.fm] fetch error for "${artist}":`, err.message);
+    if (!(err instanceof RateLimitError || err instanceof ProviderError)) console.error(`[Last.fm] fetch error for "${artist}": ${err.message}`);
     return asProviderError(err);
   });
 }
