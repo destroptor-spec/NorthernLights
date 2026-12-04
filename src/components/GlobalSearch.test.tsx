@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TextDecoder, TextEncoder } from 'util';
 
 Object.assign(globalThis, { TextDecoder, TextEncoder });
@@ -41,9 +41,9 @@ const LocationProbe = () => {
   return <output data-testid="location">{location.pathname}{location.search}</output>;
 };
 
-function renderGlobalSearch() {
+function renderGlobalSearch(initialPath = '/library') {
   return render(
-    <MemoryRouter initialEntries={['/library']}>
+    <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
         <Route path="*" element={<><GlobalSearch /><LocationProbe /></>} />
       </Routes>
@@ -97,6 +97,51 @@ describe('GlobalSearch navigation', () => {
     expect(screen.getByTestId('location').textContent).toBe('/search?q=NTO');
   });
 
+  it('opens a selectable route query and returns focus on Escape', () => {
+    renderGlobalSearch('/search?q=Pablo+Honey');
+    const trigger = screen.getByRole('button', { name: 'Search' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const input = screen.getByRole('searchbox') as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('Pablo Honey');
+    expect(input.selectionEnd).toBe(input.value.length);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Search' }));
+  });
+
+  it('removes stale actions while typing, even when aborted requests resolve late', async () => {
+    let finish!: (data: unknown) => void;
+    (globalThis.fetch as jest.Mock).mockResolvedValueOnce(groupedTrackResponse())
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce(v1Ok({ tracks: [], albums: [], artists: [] }));
+    renderGlobalSearch();
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    const input = screen.getByRole('searchbox');
+    fireEvent.change(input, { target: { value: 'first' } });
+    expect(await screen.findByRole('button', { name: 'Play Exact Track' })).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'second' } });
+    expect(screen.queryByRole('button', { name: 'Play Exact Track' })).toBeNull();
+    expect(screen.getByText('Searching…')).toBeTruthy();
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(2));
+    fireEvent.change(input, { target: { value: 'third' } });
+    await act(async () => finish(groupedTrackResponse()));
+    expect(await screen.findByText(/No results found for.*third/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Play Exact Track' })).toBeNull();
+  });
+
+  it('retries a failed request and opens all results on click', async () => {
+    (globalThis.fetch as jest.Mock).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(groupedTrackResponse());
+    renderGlobalSearch();
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'NTO' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('button', { name: 'Play Exact Track' })).toBeTruthy();
+    expect(screen.getByText(/· Exact Album/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'See all results for “NTO”' }));
+    expect(screen.getByTestId('location').textContent).toBe('/search?q=NTO');
+  });
+
   it('plays from artwork without navigating away', async () => {
     (globalThis.fetch as jest.Mock).mockResolvedValue(groupedTrackResponse());
     renderGlobalSearch();
@@ -120,6 +165,19 @@ describe('GlobalSearch navigation', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open Exact Album and highlight Exact Track' }));
     expect(screen.getByTestId('location').textContent).toBe('/library/album/album-1?track=track-1');
     expect(mockStoreState.setPlaylist).not.toHaveBeenCalled();
+  });
+
+  it('shows year and length for recordings with identical artist, title and album', async () => {
+    const same = { title: 'Echo', artist: 'NTO', album: 'Live' };
+    (globalThis.fetch as jest.Mock).mockResolvedValue(v1Ok({ tracks: [
+      v1Track({ ...same, id: 'a', year: 2011, durationSeconds: 180 }),
+      v1Track({ ...same, id: 'b', year: 2020, durationSeconds: 245 }),
+    ] }));
+    renderGlobalSearch();
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Echo' } });
+    expect(await screen.findByText(/Live · 2011 · 3:00/)).toBeTruthy();
+    expect(screen.getByText(/Live · 2020 · 4:05/)).toBeTruthy();
   });
 
   it('links a live track artist to the artist page', async () => {
