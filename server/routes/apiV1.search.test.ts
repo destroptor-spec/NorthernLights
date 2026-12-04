@@ -72,7 +72,7 @@ describe('GET /search/ranked', () => {
     expect(body.results[2].item).toMatchObject({ title: 'Queen of the Clouds', artistName: 'Tove Lo', imageUrl: 'https://img/b1' });
   });
 
-  it('never exposes a track path, which the ranking query returns', async () => {
+  it('hydrates selected track IDs through the listener DTO and omits internal fields', async () => {
     ranked([{ type: 'track', relevance: 90, item: { id: 't1', title: 'Habits', path: 'L3NlY3JldA==' } }]);
     const res = await get('/search/ranked', { q: 'tove' });
     expect(getApiV1TracksByIds).toHaveBeenCalledWith('listener', ['t1']);

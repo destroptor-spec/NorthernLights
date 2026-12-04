@@ -1,11 +1,12 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useLayoutEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePlayerStore } from '../store';
 import { Search as SearchIcon, X, Play, MoreHorizontal, ArrowLeft } from 'lucide-react';
 import { TrackInfo } from '../utils/fileSystem';
 import { auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
 import { toPlayableTracks } from '../utils/playableTracks';
+import { searchRecordingDetails } from '../utils/searchRecordingDetails';
 import { AlbumArt } from './AlbumArt';
 import { ArtistInitial } from './library/ArtistInitial';
 import { LoveButton } from './LoveButton';
@@ -49,12 +50,6 @@ interface SearchMatches {
     matchedTracks: TrackInfo[];
 }
 
-const EMPTY_SEARCH_MATCHES: SearchMatches = {
-    matchedArtists: [],
-    matchedAlbums: [],
-    matchedTracks: [],
-};
-
 const SearchResults = React.memo(function SearchResults({
     query,
     matchedArtists,
@@ -69,13 +64,14 @@ const SearchResults = React.memo(function SearchResults({
     onNavigate,
     openContextMenu,
 }: ResultsProps) {
+    const details = useMemo(() => searchRecordingDetails(matchedTracks), [matchedTracks]);
     const noResults =
         matchedArtists.length === 0 && matchedAlbums.length === 0 && matchedTracks.length === 0;
 
     return (
         <div className="global-search-results-list flex flex-col gap-6">
             {noResults && (
-                <div className="text-center text-[var(--color-text-muted)] py-12 text-sm">
+                <div role="status" className="text-center text-[var(--color-text-muted)] py-12 text-sm">
                     No results found for &ldquo;{query}&rdquo;
                 </div>
             )}
@@ -89,6 +85,7 @@ const SearchResults = React.memo(function SearchResults({
                         {matchedArtists.map(artist => (
                             <button
                                 key={artist.id}
+                                type="button"
                                 onClick={() => onArtistClick(artist.id)}
                                 className="global-search-result-row flex items-center gap-3 w-full text-left p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                             >
@@ -224,6 +221,7 @@ const SearchResults = React.memo(function SearchResults({
                                                 </React.Fragment>
                                             );
                                         }) : 'Unknown Artist'}
+                                        {details.get(track.id) && ` · ${details.get(track.id)}`}
                                     </span>
                                 </div>
                                 <button
@@ -267,18 +265,62 @@ export function mapQuickSearchResults(data: { artists?: ArtistSummary[]; albums?
     };
 }
 
+// The parent keys this component by the trimmed input. Changing the term
+// unmounts its actions immediately, even during the next request's debounce.
+function SearchPreview({ query, ...actions }: Omit<ResultsProps, keyof SearchMatches>) {
+    const [matches, setMatches] = useState<SearchMatches | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        const controller = new AbortController();
+        const timer = window.setTimeout(async () => {
+            try {
+                const data = await auroraApiRequest<{ artists: ArtistSummary[]; albums: AlbumSummary[]; tracks: Track[] }>(
+                    `/search?q=${encodeURIComponent(query)}&artistLimit=5&albumLimit=5&trackLimit=10`,
+                    usePlayerStore.getState().getAuthHeader(), { signal: controller.signal },
+                );
+                if (!controller.signal.aborted) setMatches(mapQuickSearchResults(data));
+            } catch {
+                if (!controller.signal.aborted) setFailed(true);
+            }
+        }, attempt ? 0 : 150);
+        return () => { window.clearTimeout(timer); controller.abort(); };
+    }, [query, attempt]);
+
+    return (
+        <>
+            <Link to={`/search?q=${encodeURIComponent(query)}`} onClick={actions.onNavigate}
+                className="btn btn-ghost btn-sm w-full mb-2"><span className="truncate">See all results for “{query}”</span></Link>
+            {failed ? (
+                <div className="search-page-load-state" role="alert">
+                    <p>Search could not be loaded.</p>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+                        setFailed(false);
+                        setAttempt(current => current + 1);
+                    }}>Retry</button>
+                </div>
+            ) : matches ? <SearchResults query={query} {...actions} {...matches} />
+                : <div className="search-page-load-state" role="status">Searching…</div>}
+
+        </>
+    );
+}
+
 export const GlobalSearch: React.FC = () => {
-    const setPlaylist = usePlayerStore((state: any) => state.setPlaylist);
-    const openContextMenu = usePlayerStore((state: any) => state.openContextMenu);
+    const setPlaylist = usePlayerStore(state => state.setPlaylist);
+    const openContextMenu = usePlayerStore(state => state.openContextMenu);
     const artists = usePlayerStore(state => state.artists);
     const knownArtistKeys = useKnownArtistKeys();
     const navigate = useNavigate();
+    const location = useLocation();
     const isMobile = useIsMobile();
 
     const [isExpanded, setIsExpanded] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
     const [query, setQuery] = useState('');
-    const [debouncedQuery, setDebouncedQuery] = useState('');
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const restoreFocus = useRef(false);
+    const overlayRef = useRef<HTMLDivElement>(null);
     const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
 
     const inputRef = useRef<HTMLInputElement>(null);
@@ -287,35 +329,34 @@ export const GlobalSearch: React.FC = () => {
     const dropdownRef = useRef<HTMLDivElement>(null);
     const closeTimerRef = useRef<number | null>(null);
 
-    useEffect(() => {
-        if (!query.trim()) {
-            setDebouncedQuery('');
-            return;
-        }
-
-        const timer = window.setTimeout(() => {
-            setDebouncedQuery(query);
-        }, 150);
-
-        return () => window.clearTimeout(timer);
-    }, [query]);
-
-    // ── open ──────────────────────────────────────────────────────────────────
     const handleExpand = () => {
-        if (closeTimerRef.current) {
-            window.clearTimeout(closeTimerRef.current);
-            closeTimerRef.current = null;
-        }
-        setIsClosing(false);
+        setQuery(location.pathname === '/search' ? new URLSearchParams(location.search).get('q') || '' : '');
         setIsExpanded(true);
-        if (isMobile) {
-            // Lock body scroll while overlay is open
-            document.body.style.overflow = 'hidden';
-            setTimeout(() => mobileInputRef.current?.focus(), 80);
-        } else {
-            setTimeout(() => inputRef.current?.focus(), 50);
-        }
     };
+
+    useLayoutEffect(() => {
+        if (isExpanded) {
+            const input = isMobile ? mobileInputRef.current : inputRef.current;
+            input?.focus();
+            input?.select();
+        } else if (restoreFocus.current) {
+            restoreFocus.current = false;
+            triggerRef.current?.focus();
+        }
+    }, [isExpanded, isMobile]);
+
+    useLayoutEffect(() => {
+        if (!isMobile || !isExpanded) return;
+        const previousOverflow = document.body.style.overflow;
+        const root = document.getElementById('root');
+        const wasInert = root?.inert ?? false;
+        if (root) root.inert = true;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            if (root) root.inert = wasInert;
+            document.body.style.overflow = previousOverflow;
+        };
+    }, [isExpanded, isMobile]);
 
     // ── close ─────────────────────────────────────────────────────────────────
     const handleClose = useCallback(() => {
@@ -330,7 +371,6 @@ export const GlobalSearch: React.FC = () => {
                 setIsExpanded(false);
                 setIsClosing(false);
                 setQuery('');
-                document.body.style.overflow = '';
                 closeTimerRef.current = null;
             }, 180);
             return;
@@ -339,7 +379,6 @@ export const GlobalSearch: React.FC = () => {
         setIsExpanded(false);
         setIsClosing(false);
         setQuery('');
-        document.body.style.overflow = '';
     }, [isExpanded, isMobile]);
 
     useEffect(() => {
@@ -352,7 +391,7 @@ export const GlobalSearch: React.FC = () => {
 
     // ── desktop: close on outside click / Escape ──────────────────────────────
     useEffect(() => {
-        if (isMobile) return; // handled by overlay on mobile
+        if (isMobile || !isExpanded) return;
 
         const handleClickOutside = (e: MouseEvent) => {
             const outside =
@@ -367,9 +406,9 @@ export const GlobalSearch: React.FC = () => {
             if (outside && outsideDD) handleClose();
         };
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
+            if (e.key === 'Escape' && !usePlayerStore.getState().contextMenu) {
+                restoreFocus.current = true;
                 handleClose();
-                inputRef.current?.blur();
             }
         };
         document.addEventListener('mousedown', handleClickOutside);
@@ -378,24 +417,27 @@ export const GlobalSearch: React.FC = () => {
             document.removeEventListener('mousedown', handleClickOutside);
             document.removeEventListener('keydown', handleKeyDown);
         };
-    }, [isMobile, handleClose]);
+    }, [isMobile, isExpanded, handleClose]);
 
-    // ── mobile: Escape key ────────────────────────────────────────────────────
-    useEffect(() => {
-        if (!isMobile) return;
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') handleClose();
-        };
-        document.addEventListener('keydown', handleKeyDown);
-        return () => document.removeEventListener('keydown', handleKeyDown);
-    }, [isMobile, handleClose]);
-
-    // ── Restore scroll if breakpoint changes while overlay is open ────────────
-    useEffect(() => {
-        if (!isMobile && isExpanded) {
-            document.body.style.overflow = '';
+    const handleOverlayKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (usePlayerStore.getState().contextMenu) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            restoreFocus.current = true;
+            handleClose();
         }
-    }, [isMobile, isExpanded]);
+        if (event.key !== 'Tab') return;
+        const controls = overlayRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href]');
+        if (!controls?.length) return;
+        const first = controls[0], last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    };
 
     // ── desktop: portal position ──────────────────────────────────────────────
     useEffect(() => {
@@ -424,39 +466,7 @@ export const GlobalSearch: React.FC = () => {
 
     // ── filter logic ──────────────────────────────────────────────────────────
     const rawQuery = query.trim();
-    const q = debouncedQuery.toLowerCase().trim();
     const hasQuery = rawQuery.length > 0;
-    const hasDebouncedQuery = q.length > 0;
-    const canShowResults = hasQuery && hasDebouncedQuery;
-
-    // Server-side search (trigram ILIKE) instead of scanning the in-memory
-    // library — scales to large libraries and removes the last big reason to
-    // hold every track client-side. Debounced via `debouncedQuery`; each
-    // keystroke aborts the prior in-flight request.
-    const [searchResults, setSearchResults] = useState<SearchMatches>(EMPTY_SEARCH_MATCHES);
-    const [searchLoading, setSearchLoading] = useState(false);
-
-    useEffect(() => {
-        const term = debouncedQuery.trim();
-        if (!term) { setSearchResults(EMPTY_SEARCH_MATCHES); setSearchLoading(false); return; }
-        const ac = new AbortController();
-        setSearchLoading(true);
-        const authHeaders = usePlayerStore.getState().getAuthHeader();
-        auroraApiRequest<{ artists: ArtistSummary[]; albums: AlbumSummary[]; tracks: Track[] }>(
-            `/search?q=${encodeURIComponent(term)}&artistLimit=5&albumLimit=5&trackLimit=10`,
-            authHeaders,
-            { signal: ac.signal },
-        )
-            .then(data => {
-                if (!data) { setSearchResults(EMPTY_SEARCH_MATCHES); setSearchLoading(false); return; }
-                setSearchResults(mapQuickSearchResults(data));
-                setSearchLoading(false);
-            })
-            .catch(() => { if (!ac.signal.aborted) { setSearchResults(EMPTY_SEARCH_MATCHES); setSearchLoading(false); } });
-        return () => ac.abort();
-    }, [debouncedQuery]);
-
-    const { matchedArtists, matchedAlbums, matchedTracks } = searchResults;
     const artistLinkMap = useMemo(() => buildArtistLinkMap(artists), [artists]);
 
     // ── shared handlers ───────────────────────────────────────────────────────
@@ -488,77 +498,55 @@ export const GlobalSearch: React.FC = () => {
         handleClose();
     }, [handleClose, navigate, query]);
 
-    const sharedResultsProps = useMemo<ResultsProps>(() => ({
-        query: debouncedQuery.trim() || rawQuery,
-        matchedArtists,
-        matchedAlbums,
-        matchedTracks,
-        onArtistClick: handleArtistClick,
-        onAlbumClick: handleAlbumClick,
-        onTrackPlay: handleTrackPlay,
-        onTrackOpen: handleTrackOpen,
-        artistLinkMap,
-        knownArtistKeys,
-        onNavigate: handleClose,
-        openContextMenu,
-    }), [debouncedQuery, rawQuery, matchedArtists, matchedAlbums, matchedTracks, handleArtistClick, handleAlbumClick, handleTrackPlay, handleTrackOpen, artistLinkMap, knownArtistKeys, handleClose, openContextMenu]);
-
-    // ── pill (trigger) ────────────────────────────────────────────────────────
+    const preview = hasQuery && !isClosing && (
+        <SearchPreview key={rawQuery} query={rawQuery} onArtistClick={handleArtistClick}
+            onAlbumClick={handleAlbumClick} onTrackPlay={handleTrackPlay} onTrackOpen={handleTrackOpen}
+            artistLinkMap={artistLinkMap} knownArtistKeys={knownArtistKeys} onNavigate={handleClose}
+            openContextMenu={openContextMenu} />
+    );
+    // The dropdown is portalled past the app shell. Keep Tab order continuous
+    // between the expanded field and its first result action.
+    const handlePreviewTab = (event: React.KeyboardEvent<HTMLFormElement>) => {
+        if (event.key !== 'Tab' || !dropdownRef.current) return;
+        const first = dropdownRef.current.querySelector<HTMLElement>('a[href],button:not(:disabled)');
+        const clear = containerRef.current?.querySelector<HTMLButtonElement>('.global-search-clear');
+        if (event.shiftKey && first && event.target === first) {
+            event.preventDefault();
+            clear?.focus();
+        } else if (!event.shiftKey && clear && event.target === clear && first) {
+            event.preventDefault();
+            first.focus();
+        }
+    };
+    const icon = <span className="global-search-icon-slot" aria-hidden="true"><SearchIcon size={16} /></span>;
     const pill = (
-        <form ref={containerRef} onSubmit={handleSubmit} className={`global-search-root ${isMobile ? 'global-search-root--mobile' : ''}`}>
-            <div
-                className={`
-                    global-search-pill
-                    ${isMobile
-                        ? 'global-search-pill--mobile'
-                        : isExpanded
-                            ? 'global-search-pill--expanded'
-                            : 'global-search-pill--collapsed'
-                    }
-                `}
-                onClick={!isExpanded || isMobile ? handleExpand : undefined}
-            >
-                <div className="global-search-icon-slot">
-                    <SearchIcon size={16} />
+        <form ref={containerRef} onKeyDown={handlePreviewTab} onSubmit={handleSubmit} className={`global-search-root ${isMobile ? 'global-search-root--mobile' : ''}`}>
+            {isExpanded && !isMobile ? (
+                <div className="global-search-pill global-search-pill--expanded">
+                    {icon}
+                    <input ref={inputRef} type="search" aria-label="Search library" value={query}
+                        onChange={e => setQuery(e.target.value)} placeholder="Search library…"
+                        autoComplete="off" className="global-search-input" />
+                    {hasQuery && <button type="button" aria-label="Clear search" className="global-search-clear"
+                        onClick={() => { setQuery(''); inputRef.current?.focus(); }}><X size={14} /></button>}
                 </div>
-
-                {isExpanded && !isMobile ? (
-                    <input
-                        ref={inputRef}
-                        type="search"
-                        value={query}
-                        onChange={e => setQuery(e.target.value)}
-                        placeholder="Search library..."
-                        autoComplete="off"
-                        className="global-search-input"
-                    />
-                ) : (
-                    <span className="global-search-label">
-                        Search
-                    </span>
-                )}
-
-                {isExpanded && !isMobile && hasQuery && (
-                    <button
-                        type="button"
-                        aria-label="Clear search"
-                        onClick={() => setQuery('')}
-                        className="global-search-clear"
-                    >
-                        <X size={14} />
-                    </button>
-                )}
-            </div>
-
+            ) : (
+                <button ref={triggerRef} type="button" aria-label="Search" aria-expanded={isExpanded}
+                    aria-haspopup={isMobile ? 'dialog' : undefined}
+                    className={`global-search-pill ${isMobile ? 'global-search-pill--mobile' : 'global-search-pill--collapsed'}`}
+                    onClick={handleExpand}>
+                    {icon}<span className="global-search-label">Search</span>
+                </button>
+            )}
             {/* Desktop dropdown portal */}
-            {isExpanded && !isMobile && canShowResults &&
+            {isExpanded && !isMobile && hasQuery &&
                 createPortal(
                     <div
                         ref={dropdownRef}
                         style={dropdownStyle}
                         className="global-search-dropdown"
                     >
-                        <SearchResults {...sharedResultsProps} />
+                        {preview}
                     </div>,
                     document.body
                 )}
@@ -568,13 +556,13 @@ export const GlobalSearch: React.FC = () => {
     // ── mobile full-screen overlay portal ────────────────────────────────────
     const mobileOverlay = isMobile && isExpanded &&
         createPortal(
-            <div className={`global-search-mobile-overlay ${isClosing ? 'global-search-mobile-overlay--closing' : ''}`}>
+            <div role="dialog" aria-modal="true" aria-label="Library search" ref={overlayRef} onKeyDown={handleOverlayKey} className={`global-search-mobile-overlay ${isClosing ? 'global-search-mobile-overlay--closing' : ''}`}>
                 {/* Header bar */}
                 <div className="global-search-mobile-header">
                     <button
                         type="button"
                         aria-label="Close search"
-                        onClick={handleClose}
+                        onClick={() => { restoreFocus.current = true; handleClose(); }}
                         className="flex-shrink-0 p-1 -ml-1 rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] active:scale-95 transition-ui"
                     >
                         <ArrowLeft size={22} />
@@ -585,11 +573,12 @@ export const GlobalSearch: React.FC = () => {
                         <SearchIcon size={16} className="text-[var(--color-text-muted)] flex-shrink-0" />
                         <input
                             ref={mobileInputRef}
+                            aria-label="Search library"
                             type="search"
                             value={query}
                             onChange={e => setQuery(e.target.value)}
                             onKeyDown={e => {
-                                if (e.key === 'Enter') handleSubmit(e);
+                                if (e.key === 'Enter' && !e.nativeEvent.isComposing) handleSubmit(e);
                             }}
                             placeholder="Search library…"
                             autoComplete="off"
@@ -599,7 +588,7 @@ export const GlobalSearch: React.FC = () => {
                             <button
                                 type="button"
                                 aria-label="Clear search"
-                                onClick={() => setQuery('')}
+                                onClick={() => { setQuery(''); mobileInputRef.current?.focus(); }}
                                 className="global-search-mobile-clear"
                             >
                                 <X size={16} />
@@ -610,9 +599,7 @@ export const GlobalSearch: React.FC = () => {
 
                 {/* Results scroll area */}
                 <div className="global-search-mobile-results">
-                    {canShowResults ? (
-                        <SearchResults {...sharedResultsProps} />
-                    ) : (
+                    {hasQuery ? preview : (
                         <div className="global-search-empty">
                             <SearchIcon size={40} strokeWidth={1.2} />
                             <p className="text-sm">Search artists, albums &amp; tracks</p>

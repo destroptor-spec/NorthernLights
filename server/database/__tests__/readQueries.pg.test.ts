@@ -147,6 +147,46 @@ describeDb('database read queries', () => {
     }
   });
 
+  it('matches across fields, escapes literal symbols and keeps bounded fuzzy hits below direct matches', async () => {
+    const ids = ['search-creep', 'search-combined', 'search-symbols'];
+    await pool.query(`INSERT INTO tracks (id, artist, title, album) VALUES
+      ($1, 'Radiohead', 'Creep', 'Pablo Honey'),
+      ($2, 'Someone Else', 'Radiohead Creep', 'Cover'),
+      ($3, 'Percent', $4, 'Symbols')`, [...ids, '100%_done\\take']);
+    try {
+      const both = async (q: string) => {
+        const grouped = (await db.searchLibrary(q, USER_ID)).tracks.map(row => row.id);
+        const ranked = (await db.searchLibraryRanked(q, USER_ID)).results.filter(row => row.type === 'track');
+        expect(grouped).toEqual(ranked.map(row => row.item.id));
+        return grouped;
+      };
+      expect((await both('Radiohead Creep')).slice(0, 2)).toEqual([ids[1], ids[0]]);
+      expect(await both('honey creep radiohead')).toContain(ids[0]);
+      expect(await both('Crepe')).toContain(ids[0]);
+      for (const q of ['%', '_', '\\']) expect(await both(q)).toEqual([ids[2]]);
+      await pool.query(`INSERT INTO tracks (id, title) SELECT 'suggestion-' || i, 'Crepe ' || i FROM generate_series(1,5) i`);
+      expect(await both('Crepe')).not.toContain(ids[0]);
+    } finally {
+      await pool.query("DELETE FROM tracks WHERE id = ANY($1) OR id LIKE 'suggestion-%'", [ids]);
+    }
+  });
+
+  it('returns 100 ranked hits on request and resumes through tied labels without repeats', async () => {
+    await pool.query(`INSERT INTO tracks (id, title)
+      SELECT 'page-check-' || i, 'Pagination fixture' FROM generate_series(1,105) i`);
+    try {
+      const first = await db.searchLibraryRanked('Pagination fixture', USER_ID, { limit: 100 });
+      expect(first.results).toHaveLength(100);
+      expect(first.nextCursor).toBeTruthy();
+      const last = await db.searchLibraryRanked('Pagination fixture', USER_ID, { limit: 100, cursor: first.nextCursor! });
+      expect(last.results).toHaveLength(5);
+      expect(last.nextCursor).toBeNull();
+      expect(new Set([...first.results, ...last.results].map(row => row.item.id)).size).toBe(105);
+    } finally {
+      await pool.query("DELETE FROM tracks WHERE id LIKE 'page-check-%'");
+    }
+  });
+
   it('returns stored artist artwork in Jump back in without waiting for client entity pages', async () => {
     const { computeJumpBackIn } = await import('../../services/smartHub.service');
     await pool.query(`INSERT INTO user_playback_stats (user_id, track_id, play_count, last_played_at)

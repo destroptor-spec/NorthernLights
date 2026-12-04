@@ -8153,6 +8153,11 @@ a.rays-chip:focus-visible {
   cursor: pointer;
 }
 
+.global-search-pill:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .global-search-pill--collapsed:hover {
   color: var(--color-text-primary);
   border-color: var(--glass-border-hover);
@@ -8817,6 +8822,10 @@ a.rays-chip:focus-visible {
 
 .global-search-mobile-clear:active {
   transform: scale(0.9);
+}
+
+.global-search-mobile-results .btn {
+  min-height: 2.75rem;
 }
 
 .global-search-mobile-results {

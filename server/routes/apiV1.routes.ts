@@ -1,3 +1,4 @@
+import { SEARCH_MAX_LIMIT, SEARCH_PAGE_SIZE } from '../../shared/librarySearch';
 import { Router, type Request, type Response } from 'express';
 import { playlistPermissions, type PlaylistPermissions } from '../../shared/playlistPermissions';
 import { setTrackLovedAndSync } from '../services/lovedTrack.service';
@@ -1012,7 +1013,7 @@ router.get('/tracks/:id/stream-format', async (req, res) => {
 /** A search limit from the query string, clamped to 1–100; `fallback` when absent or unusable. */
 function searchLimit(raw: unknown, fallback: number): number {
   const requested = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
-  return Math.min(100, Math.max(1, Number.isFinite(requested) ? Math.trunc(requested) : fallback));
+  return Math.min(SEARCH_MAX_LIMIT, Math.max(1, Number.isFinite(requested) ? Math.trunc(requested) : fallback));
 }
 
 router.get('/search', async (req, res) => {
@@ -1029,7 +1030,7 @@ router.get('/search', async (req, res) => {
   dataResponse(req, res, {
     artists: result.artists.map(mapArtistSummaryV1),
     albums: result.albums.map(mapAlbumSummaryV1),
-    tracks: await getApiV1TracksByIds(req.apiV1!.userId, result.tracks.map((track: any) => String(track.id))),
+    tracks: await getApiV1TracksByIds(req.apiV1!.userId, result.tracks.map(track => track.id)),
   });
 });
 
@@ -1037,7 +1038,7 @@ router.get('/search', async (req, res) => {
  * One relevance-ordered list across artists, albums and tracks, paginated by
  * an opaque cursor — what the full search results page shows. Items use the
  * same DTOs as GET /search; track hits go through the v1 track lookup, so the
- * database path the ranking query returns never leaves the server.
+ * ranking query needs only their IDs.
  */
 router.get('/search/ranked', async (req, res) => {
   const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
@@ -1045,24 +1046,24 @@ router.get('/search/ranked', async (req, res) => {
   const cursor = typeof req.query.cursor === 'string' && req.query.cursor !== '' ? req.query.cursor : undefined;
   let ranked;
   try {
-    ranked = await searchLibraryRanked(query, req.apiV1!.userId, { limit: searchLimit(req.query.limit, 30), cursor });
+    ranked = await searchLibraryRanked(query, req.apiV1!.userId, { limit: searchLimit(req.query.limit, SEARCH_PAGE_SIZE), cursor });
   } catch (error) {
     if (error instanceof InvalidSearchCursorError) {
       return sendApiV1Error(req, res, 400, 'INVALID_CURSOR', 'This search page is no longer valid.');
     }
     throw error;
   }
-  const trackIds = ranked.results.filter((hit) => hit.type === 'track').map((hit) => String((hit.item as any).id));
+  const trackIds = ranked.results.filter((hit) => hit.type === 'track').map((hit) => hit.item.id);
   const tracks = new Map((await getApiV1TracksByIds(req.apiV1!.userId, trackIds)).map((track) => [track.id, track]));
   type RankedHit =
     | { type: 'artist'; relevance: number; item: ReturnType<typeof mapArtistSummaryV1> }
     | { type: 'album'; relevance: number; item: ReturnType<typeof mapAlbumSummaryV1> }
     | { type: 'track'; relevance: number; item: Awaited<ReturnType<typeof getApiV1TracksByIds>>[number] };
   const results = ranked.results.flatMap((hit): RankedHit[] => {
-    const item = hit.item as any;
+    const item = hit.item;
     if (hit.type === 'artist') return [{ type: 'artist', relevance: hit.relevance, item: mapArtistSummaryV1(item) }];
     if (hit.type === 'album') return [{ type: 'album', relevance: hit.relevance, item: mapAlbumSummaryV1(item) }];
-    const track = tracks.get(String(item.id));
+    const track = tracks.get(item.id);
     return track ? [{ type: 'track', relevance: hit.relevance, item: track }] : [];
   });
   dataResponse(req, res, { results, nextCursor: ranked.nextCursor });

@@ -4,6 +4,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePlayerStore } from '../store';
 import { TrackInfo } from '../utils/fileSystem';
 import { AuroraApiError, auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
+import { searchRecordingDetails } from '../utils/searchRecordingDetails';
+import { SEARCH_PAGE_SIZE } from '../../shared/librarySearch';
 import { toPlayableTracks } from '../utils/playableTracks';
 import { prefetchAlbumDetail, prefetchArtistDetail } from '../utils/routePrefetch';
 import { AlbumArt } from './AlbumArt';
@@ -42,8 +44,6 @@ type RankedResult =
     | { type: 'artist'; relevance: number; item: ArtistResultItem }
     | { type: 'album'; relevance: number; item: AlbumResultItem }
     | { type: 'track'; relevance: number; item: TrackInfo };
-
-const SEARCH_BATCH_SIZE = 30;
 
 function getResultKey(result: RankedResult): string {
     return `${result.type}:${result.item.id}`;
@@ -97,12 +97,14 @@ ResultKind.displayName = 'ResultKind';
 
 const SearchResultRow = memo(({
     result,
+    recordingDetail,
     onPlay,
     onContextMenu,
     artistLinkMap,
     knownArtistKeys,
 }: {
     result: RankedResult;
+    recordingDetail?: string;
     onPlay: (track: TrackInfo) => void;
     onContextMenu: (track: TrackInfo, x: number, y: number) => void;
     artistLinkMap: ReadonlyMap<string, string>;
@@ -255,7 +257,7 @@ const SearchResultRow = memo(({
                             </React.Fragment>
                         );
                     }) : 'Unknown Artist'}
-                    {track.album ? ` · ${track.album}` : ''}
+                    {recordingDetail && ` · ${recordingDetail}`}
                 </span>
             </div>
             <ResultKind type="track" />
@@ -316,7 +318,7 @@ export const SearchResultsPage: React.FC = () => {
 
         const params = new URLSearchParams({
             q: query,
-            limit: String(SEARCH_BATCH_SIZE),
+            limit: String(SEARCH_PAGE_SIZE),
         });
         if (cursor) params.set('cursor', cursor);
 
@@ -380,6 +382,8 @@ export const SearchResultsPage: React.FC = () => {
         openContextMenu(track, x, y);
     }, [openContextMenu]);
 
+    const details = React.useMemo(() => searchRecordingDetails(results.flatMap(result =>
+        result.type === 'track' ? [result.item] : [])), [results]);
     const initialLoading = loading && results.length === 0;
     const noResults = !loading && !error && query.length > 0 && results.length === 0;
 
@@ -418,6 +422,7 @@ export const SearchResultsPage: React.FC = () => {
                         <SearchResultRow
                             key={getResultKey(result)}
                             result={result}
+                            recordingDetail={result.type === 'track' ? details.get(result.item.id) : undefined}
                             onPlay={handlePlay}
                             onContextMenu={handleContextMenu}
                             artistLinkMap={artistLinkMap}
