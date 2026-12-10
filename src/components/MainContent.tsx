@@ -92,7 +92,7 @@ export const MainContent: React.FC = () => {
                   <div className="flex flex-col md:flex-row gap-4 w-full max-w-lg">
                     <input
                       type="text"
-                      placeholder="/home/andreas/Music"
+                      placeholder="/srv/music"
                       value={folderPathInput}
                       onChange={(e) => setFolderPathInput(e.target.value)}
                       className="flex-1 px-4 py-3 rounded-full border border-[var(--glass-border)] bg-[var(--glass-bg)] backdrop-blur-md text-[var(--color-text-primary)] shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:border-transparent transition-ui duration-300"
