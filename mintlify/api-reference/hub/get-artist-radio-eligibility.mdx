@@ -1,0 +1,80 @@
+---
+title: "Check artist radio"
+openapi: "GET /hub/artist-radio/eligibility"
+description: "Ask whether an artist radio can be built before you show the button."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/hub/artist-radio/eligibility?artistId=3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${AURORA_URL}/api/v1/hub/artist-radio/eligibility?${new URLSearchParams({"artistId": "3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1"})}`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "eligible": true,
+    "reason": null,
+    "targetLength": 50
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 400
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "The request body is invalid.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87",
+    "details": {
+      "formErrors": [],
+      "fieldErrors": {
+        "title": [
+          "String must contain at least 1 character(s)"
+        ]
+      }
+    }
+  }
+}
+```
+
+</ResponseExample>
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | `artistId` is missing. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Build it](/api-reference/hub/create-artist-radio)

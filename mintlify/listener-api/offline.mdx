@@ -1,0 +1,21 @@
+---
+title: "Offline contract"
+description: "What v1 already provides so a later encrypted offline cache does not require breaking the API."
+keywords:
+  - "offline"
+  - "downloads"
+  - "cache"
+  - "etag"
+  - "byte range"
+---
+
+V1 does not expose an offline-download mutation. A future client can safely layer encrypted, user-scoped storage over the existing primitives:
+
+- compare `libraryRevision` after reconnect;
+- address entities and tracks by opaque IDs;
+- validate media with `mediaEtag`/`ETag` and byte length;
+- resume transfers through byte ranges;
+- store metadata separately from expiring playback URLs;
+- purge cached media on sign-out, key revocation, or user change.
+
+The server advertises `offlineDownloads: false` until retention rules, encryption, quota, and revocation behavior ship end to end.

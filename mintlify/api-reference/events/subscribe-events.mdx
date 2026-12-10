@@ -1,0 +1,83 @@
+---
+title: "Subscribe to events"
+openapi: "GET /events"
+description: "A Server-Sent Events stream of changes for the user: sessions, playlists, ratings, library revisions and devices."
+---
+<Info>Pass an `sse` [scoped token](/api-reference/authentication/create-scoped-token) as `token`, or send your app key as `Authorization: Bearer <key>`.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -N "https://aurora.example.com/api/v1/events?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzY29wZSI6Im1lZGlhIn0.Q2xhdWRlRXhhbXBsZVNpZ25hdHVyZQ&clientId=b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74&clientName=Aurora%20for%20Desktop" \
+  -H "Accept: text/event-stream"
+```
+
+```javascript JavaScript
+// 1. Mint an sse token with your app key
+const tokenRes = await fetch(`${AURORA_URL}/api/v1/auth/scoped-token`, {
+  method: "POST",
+  headers: { Authorization: `Bearer ${appKey}`, "Content-Type": "application/json" },
+  body: JSON.stringify({ scope: "sse", expiresIn: "1h" }),
+});
+const { data: { token } } = await tokenRes.json();
+
+// 2. Open the stream (EventSource resends Last-Event-ID on reconnect by itself)
+const params = new URLSearchParams({ token, clientId, clientName: "Aurora for Desktop" });
+const events = new EventSource(`${AURORA_URL}/api/v1/events?${params}`);
+
+events.addEventListener("playbackSession.updated", (e) => {
+  const { data } = JSON.parse(e.data); // { id, type, occurredAt, data }
+  refreshSession(data.sessionId);
+});
+events.addEventListener("resync.required", () => reloadEverything());
+events.onerror = () => { /* on 401, mint a new token and open a new EventSource */ };
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```text 200
+id: 7c1e9a40-2b6d-4f83-a5e0-d94b1f2c8e37
+event: playlist.changed
+data: {"id":"7c1e9a40-2b6d-4f83-a5e0-d94b1f2c8e37","type":"playlist.changed","occurredAt":"2026-12-09T14:30:00.000Z","data":{"playlistId":"user_1765280400000_a1b2c3d4","action":"tracksReplaced"}}
+
+: keepalive
+
+id: 0a5f3d82-9c17-4e64-b2d8-6e1f7a9c4b05
+event: playbackSession.progress
+data: {"id":"0a5f3d82-9c17-4e64-b2d8-6e1f7a9c4b05","type":"playbackSession.progress","occurredAt":"2026-12-09T14:30:04.000Z","data":{"sessionId":"5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017","revision":14,"outputId":"b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74","generation":3,"report":{"seq":42,"state":"playing","reason":null,"queueEntryId":"0e7a1c94-3b52-4d8f-a6e1-92c5b8d0f3a7","positionMs":83250,"reportedAt":"2026-12-09T14:30:04.000Z","volume":0.8}}}
+
+```
+
+```json 401
+{
+  "error": {
+    "code": "INVALID_EVENT_TOKEN",
+    "message": "The event token is invalid or expired.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Browsers' `EventSource` cannot send headers, so pass an `sse` scoped token as `token`. Other clients may send `Authorization: Bearer <app key>` instead. Pass `clientId` (and `clientName`) so the device shows up in the devices list.
+
+On reconnect, send the last `id` you saw as the `Last-Event-ID` header (or `lastEventId` query parameter) to get what you missed. If you get `resync.required`, the server no longer has those events: reload sessions, playlists and the library. A `: keepalive` comment arrives every 20 seconds.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `401` | `INVALID_EVENT_TOKEN` | The `sse` token expired or is wrong: mint a new one and reconnect. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Mint an sse token](/api-reference/authentication/create-scoped-token)
+- [Event types](/listener-api/events)

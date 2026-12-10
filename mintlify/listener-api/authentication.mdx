@@ -1,0 +1,132 @@
+---
+title: "Authentication"
+description: "Bearer credentials, client identity headers, app-key management and scoped tokens."
+keywords:
+  - "authentication"
+  - "app key"
+  - "jwt"
+  - "bearer"
+  - "scoped token"
+  - "aurora_app"
+---
+
+Authenticated calls send either a web JWT or app key as a bearer token, plus stable client identity headers:
+
+```http
+Authorization: Bearer aurora_app_...
+X-Aurora-Client-Id: 3ad0dcad-b445-4b5a-a217-f9de3dd86ad5
+X-Aurora-Client-Name: Aurora Desktop on Linux
+```
+
+## App keys
+
+App keys are listener-scoped, stored as SHA-256 digests, shown only when created or rotated, individually revocable, and associated with a durable client record. The web-only lifecycle endpoints are:
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/app-keys` | List app-key records for the signed-in user. |
+| `POST` | `/api/v1/app-keys` | Create a manual key from `{ "name", "platform"? }`. |
+| `POST` | `/api/v1/app-keys/:id/rotate` | Invalidate the current secret and return its replacement once. |
+| `DELETE` | `/api/v1/app-keys/:id` | Revoke an active key; delete an already-revoked record. |
+
+<Note>
+  Those four operations require a normal web JWT; an app key cannot mint or manage other app keys.
+</Note>
+
+App keys use the `aurora_app_…` prefix and are separate from `aurora_sub_…` OpenSubsonic keys. Neither key works on the other API.
+
+## Scoped tokens
+
+Short-lived `media` and `sse` JWTs remain scoped credentials even when supplied in an `Authorization` header. They are accepted only by their matching artwork/event transports and can never satisfy the normal-web-session requirement for app-key management or pairing approval.
+
+The same rule holds on the legacy `/api` surface: a scoped token is accepted only on the endpoints mapped to its scope — `media` on `/api/stream/*`, `/api/art`, `/api/cast/log` and `/api/cast/status`; `sse` on `/api/library/scan/status`, `/api/admin/mbdb/status` and `/api/settings/models/progress` — and is refused with `403` anywhere else, including admin routes. Scoped tokens are signed with the same secret as a full session and are distinguished solely by their `scope` claim, so this is enforced explicitly rather than implied by signature verification.
+
+Browser `EventSource` callers mint an `sse` token with `POST /api/v1/auth/scoped-token`. See [Events](/listener-api/events).
+
+<Info>
+  Playback sessions add two more credentials: the output credential and the receiver credential. `POST /auth/scoped-token` never mints either. See [Playback sessions](/listener-api/playback-sessions#the-output).
+</Info>
+
+## Identify the caller
+
+`GET /me` returns `{ user: { id, username, role }, client: { id, name, authKind, scope } }` for whichever credential made the call: a web session (`jwt`), an app key (`appKey`) or a scoped token (`scoped`). The web client polls it to keep `currentUser` current.
+
+## A request helper
+
+Every listener call has the same shape, so wrap it once. This helper sends the credential and identity headers, unwraps the `{ data, meta, page }` envelope, turns errors into exceptions that carry `code`, and waits out `429` answers. The guides and the API reference build on it.
+
+```javascript aurora.js
+export const AURORA_URL = "https://aurora.example.com";
+
+// Make the client id once per install and keep it: it names this device everywhere.
+export const clientId = localStorage.getItem("aurora-client-id") ?? crypto.randomUUID();
+localStorage.setItem("aurora-client-id", clientId);
+
+// The app key from pairing. Load it from the OS keychain at start-up and call setAppKey once.
+let appKey = null;
+export const setAppKey = (key) => { appKey = key; };
+
+export class AuroraError extends Error {
+  constructor(status, code, message, details, requestId) {
+    super(`${code}: ${message}`);
+    Object.assign(this, { status, code, details, requestId });
+  }
+}
+
+export async function aurora(path, { method = "GET", query, body, token = appKey, retries = 2 } = {}) {
+  const url = new URL(`/api/v1${path}`, AURORA_URL);
+  for (const [k, v] of Object.entries(query ?? {})) {
+    if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+  }
+  const res = await fetch(url, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "X-Aurora-Client-Id": clientId,
+      "X-Aurora-Client-Name": "Aurora for Desktop on Linux",
+      ...(body !== undefined && { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  if (res.status === 429 && retries > 0) {
+    // The request was refused, not run, so sending it again is safe.
+    const seconds = Number(res.headers.get("Retry-After")) || 1;
+    await new Promise((r) => setTimeout(r, seconds * 1000));
+    return aurora(path, { method, query, body, token, retries: retries - 1 });
+  }
+  if (res.status === 204) return null; // DELETE on playlists, sessions, members and links
+
+  const json = await res.json();
+  if (!res.ok) {
+    // A 429 body is {"error": "Too many requests. Try again later."}; every other error is an object.
+    if (typeof json.error === "string") throw new AuroraError(res.status, "RATE_LIMITED", json.error);
+    const { code, message, details, requestId } = json.error;
+    throw new AuroraError(res.status, code, message, details, requestId);
+  }
+  return json; // { data, meta: { requestId, … }, page? }
+}
+```
+
+Use it like this:
+
+```javascript
+import { aurora, AuroraError } from "./aurora.js";
+
+try {
+  const { data: me } = await aurora("/me");
+  console.log(`Signed in as ${me.user.username} on ${me.client.name}`);
+} catch (e) {
+  if (e instanceof AuroraError && (e.code === "INVALID_APP_KEY" || e.code === "AUTHENTICATION_REQUIRED")) {
+    await pair(); // the key was revoked or rotated elsewhere: pair again
+  } else {
+    throw e;
+  }
+}
+```
+
+Rules the helper follows, and that your own code should too:
+
+- Branch on `error.code`, never on `error.message`; messages may change.
+- Quote `meta.requestId` (also in the `X-Request-Id` header) when you report a problem. To match your own logs, send your own UUID as `X-Request-Id`.
+- Keep the app key in the OS keychain. Keep scoped tokens, output credentials and media URLs in memory only.

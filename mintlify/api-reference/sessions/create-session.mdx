@@ -1,0 +1,210 @@
+---
+title: "Create a session"
+openapi: "POST /playback-sessions"
+description: "Start a durable, server-kept queue with transport state. Every device of the user can then see, control or take over playback."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/playback-sessions" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Living room",
+  "trackIds": [
+    "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj",
+    "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMi1Tb2xhciBXaW5kLmZsYWM"
+  ],
+  "currentIndex": 0,
+  "positionMs": 0,
+  "source": {
+    "kind": "album",
+    "id": "9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44"
+  }
+}'
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${AURORA_URL}/api/v1/playback-sessions`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "name": "Living room",
+    "trackIds": [
+      "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj",
+      "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMi1Tb2xhciBXaW5kLmZsYWM"
+    ],
+    "currentIndex": 0,
+    "positionMs": 0,
+    "source": {
+      "kind": "album",
+      "id": "9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44"
+    }
+  }),
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 201
+{
+  "data": {
+    "id": "5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017",
+    "name": "Living room",
+    "ownerClientId": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74",
+    "output": {
+      "id": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74",
+      "kind": "browser",
+      "name": "Chrome on Linux",
+      "generation": 3,
+      "claimedAt": "2026-12-09T14:30:00.000Z",
+      "castSessionId": null,
+      "status": "active",
+      "report": {
+        "seq": 42,
+        "state": "playing",
+        "reason": null,
+        "queueEntryId": "0e7a1c94-3b52-4d8f-a6e1-92c5b8d0f3a7",
+        "positionMs": 83250,
+        "reportedAt": "2026-12-09T14:30:00.000Z",
+        "volume": 0.8
+      }
+    },
+    "currentEntryId": "0e7a1c94-3b52-4d8f-a6e1-92c5b8d0f3a7",
+    "positionMs": 83250,
+    "playbackState": "playing",
+    "repeatMode": "none",
+    "shuffle": false,
+    "infinity": false,
+    "source": {
+      "kind": "album",
+      "id": "9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44"
+    },
+    "revision": 14,
+    "queue": [
+      {
+        "queueEntryId": "0e7a1c94-3b52-4d8f-a6e1-92c5b8d0f3a7",
+        "position": 1,
+        "track": {
+          "id": "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj",
+          "title": "First Light",
+          "artist": "Borealis",
+          "albumArtist": "Borealis",
+          "artists": [
+            "Borealis"
+          ],
+          "album": "Polar Night",
+          "genre": "Electronic",
+          "genres": [
+            "Electronic",
+            "Ambient"
+          ],
+          "durationSeconds": 254.6,
+          "trackNumber": 1,
+          "discNumber": 1,
+          "year": 2024,
+          "releaseType": "album",
+          "compilation": false,
+          "bitrate": 1011,
+          "format": "flac",
+          "lossless": true,
+          "explicit": null,
+          "fileSize": 32184512,
+          "mediaEtag": "\"q3Zx1VbN0cR8sW2tY5uA7kLm\"",
+          "artistId": "3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1",
+          "albumId": "9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44",
+          "genreId": "c47e2b18-93d6-4a0f-b512-7d8e1f3c6a09",
+          "loved": false,
+          "rating": 0,
+          "playCount": 12,
+          "lastPlayedAt": "2026-12-08T21:14:03.000Z",
+          "artworkId": "4f9a1c0e7b2d58e36a0c9f1b7e4d2a85",
+          "artworkUrl": "/api/v1/artwork/4f9a1c0e7b2d58e36a0c9f1b7e4d2a85?sig=Sx8k2Lq0",
+          "musicBrainz": {
+            "recordingId": "b1a9c2d0-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+            "trackId": "c2b0d3e1-4f5a-4b6c-9d7e-8f9a0b1c2d3e",
+            "albumId": "d3c1e4f2-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+            "artistId": "e4d2f5a3-6b7c-4d8e-9f0a-1b2c3d4e5f6a",
+            "albumArtistId": "e4d2f5a3-6b7c-4d8e-9f0a-1b2c3d4e5f6a",
+            "releaseGroupId": null,
+            "workId": null
+          }
+        },
+        "addedAt": "2026-11-02T09:15:00.000Z",
+        "addedBy": "user",
+        "queuedBy": null
+      }
+    ],
+    "visibility": "invite",
+    "access": {
+      "role": "owner",
+      "permissions": [
+        "transport",
+        "queue"
+      ]
+    },
+    "createdAt": "2026-11-02T09:12:44.000Z",
+    "updatedAt": "2026-12-09T14:30:00.000Z"
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 400
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "The request body is invalid.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87",
+    "details": {
+      "formErrors": [],
+      "fieldErrors": {
+        "title": [
+          "String must contain at least 1 character(s)"
+        ]
+      }
+    }
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+The new session has no output: nothing plays until a device claims it. Keep `revision`: every change needs it. Other devices get `playbackSession.created`.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | More than 2000 tracks, or `currentIndex` outside the list. |
+| `409` | `TRACKS_UNAVAILABLE` | Some ids are not in the library; `details.missingIds` lists them. |
+| `403` | `PLAYBACK_SYNC_DISABLED` | The owner turned off playback sync across devices. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Play it on this device](/api-reference/sessions/claim-output)
+- [Edit the queue](/api-reference/sessions/update-session)
+- [Session walkthrough](/listener-api/playback-sessions)

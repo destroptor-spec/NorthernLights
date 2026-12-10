@@ -1,0 +1,123 @@
+---
+title: "Browser-assisted pairing"
+sidebarTitle: "Pairing"
+description: "Let a desktop app obtain an app key by having the user approve an eight-character code in the browser."
+keywords:
+  - "pairing"
+  - "device code"
+  - "verifier"
+  - "desktop"
+  - "app key"
+---
+
+Pairing uses a one-time device secret plus a SHA-256 verifier challenge. The human only handles an eight-character code.
+
+<Steps>
+  <Step title="Create a pairing request">
+    The desktop app creates a verifier and calls unauthenticated `POST /api/v1/pairing/requests` with `clientName`, optional `platform`, and `verifierChallenge`.
+  </Step>
+  <Step title="Show the code">
+    Aurora returns `requestId`, `requestSecret`, `userCode`, `verificationUri`, expiry, and polling interval. The app keeps both secrets in memory and opens or displays the verification URI.
+  </Step>
+  <Step title="The user approves">
+    The user signs in to Aurora, verifies the client name and code at `/pair?code=…`, and approves it.
+  </Step>
+  <Step title="Poll the exchange">
+    The app polls `POST /api/v1/pairing/exchange` at the returned three-second interval with `requestId`, `requestSecret`, and the original verifier. The exchange limit covers the full ten-minute request lifetime.
+  </Step>
+  <Step title="Receive the app key">
+    Aurora atomically creates the client and returns its app key once. Replaying the exchange fails.
+  </Step>
+</Steps>
+
+Pairing requests expire after ten minutes. Approval binds the request to the user currently signed into the browser; credentials never pass through the desktop app.
+
+<Note>
+  Approving a pairing request requires a normal web session. Scoped `media` and `sse` tokens cannot approve one. See [Authentication](/listener-api/authentication#scoped-tokens).
+</Note>
+
+## The whole flow in code
+
+This runs as is in a browser, in Electron and in Node 18 or later (all have `fetch` and `crypto.subtle`). Replace `openInBrowser`, `showCode` and `keychain` with your platform's own.
+
+```javascript pair.js
+const AURORA_URL = "https://aurora.example.com";
+
+function base64url(bytes) {
+  let s = "";
+  for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+const sleep = (seconds) => new Promise((r) => setTimeout(r, seconds * 1000));
+
+export async function pair() {
+  // 1. A random verifier (43 characters) stays in memory; only its SHA-256 leaves the device.
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const verifierChallenge = base64url(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
+  );
+
+  // 2. Start pairing. No credential is needed.
+  const startRes = await fetch(`${AURORA_URL}/api/v1/pairing/requests`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clientName: "Aurora for Desktop", platform: "linux", verifierChallenge }),
+  });
+  if (startRes.status !== 201) {
+    throw new Error(`Could not start pairing (HTTP ${startRes.status})`);
+  }
+  const { data: pairing } = await startRes.json();
+
+  // 3. Send the user to the browser and show the code they must see there.
+  openInBrowser(pairing.verificationUri); // https://aurora.example.com/pair?code=WDJB-MJHT
+  showCode(pairing.userCode);             // WDJB-MJHT
+
+  // 4. Poll until the user approves, cancels, or the request expires.
+  while (true) {
+    await sleep(pairing.intervalSeconds);
+    if (Date.now() > Date.parse(pairing.expiresAt)) throw new Error("PAIRING_EXPIRED");
+
+    const res = await fetch(`${AURORA_URL}/api/v1/pairing/exchange`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: pairing.requestId, requestSecret: pairing.requestSecret, verifier }),
+    });
+    if (res.status === 202) continue; // {"data":{"status":"pending"}}: not approved yet
+    if (res.status === 429) {         // polling too fast
+      await sleep(Number(res.headers.get("Retry-After")) || pairing.intervalSeconds);
+      continue;
+    }
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error.code); // PAIRING_CANCELLED, PAIRING_EXPIRED, PAIRING_INVALID…
+
+    // 5. The key is shown exactly once: store it before anything else.
+    await keychain.set("aurora-app-key", body.data.key);
+    return body.data; // { status: "authorized", key, client }
+  }
+}
+```
+
+To try pairing from a terminal, make the verifier and challenge with OpenSSL:
+
+```bash
+VERIFIER=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
+CHALLENGE=$(printf '%s' "$VERIFIER" | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '=')
+
+curl -X POST "$AURORA_URL/api/v1/pairing/requests" \
+  -H "Content-Type: application/json" \
+  -d "{\"clientName\":\"curl test\",\"verifierChallenge\":\"$CHALLENGE\"}"
+# Open data.verificationUri, approve, then exchange:
+curl -X POST "$AURORA_URL/api/v1/pairing/exchange" \
+  -H "Content-Type: application/json" \
+  -d "{\"requestId\":\"$REQUEST_ID\",\"requestSecret\":\"$REQUEST_SECRET\",\"verifier\":\"$VERIFIER\"}"
+```
+
+| Exchange answer | What to do |
+| --- | --- |
+| `202` | Wait `intervalSeconds` and poll again. |
+| `200` | Store `data.key`; send it as `Authorization: Bearer <key>` from now on. |
+| `410 PAIRING_EXPIRED` / `410 PAIRING_CANCELLED` | Stop and offer to start again. |
+| `401 PAIRING_INVALID` | `requestSecret` or `verifier` is wrong: start again. |
+| `429` | Wait the `Retry-After` header's seconds. |
+
+Next: send your first authenticated call with the [request helper](/listener-api/authentication#a-request-helper).

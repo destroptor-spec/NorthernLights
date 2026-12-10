@@ -1,0 +1,99 @@
+---
+title: "Start pairing"
+openapi: "POST /pairing/requests"
+description: "Start browser-assisted pairing: the app gets a short user code, opens the server's pairing page, and later exchanges the request for an app key. No credential is needed."
+---
+<Info>No credential needed.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/pairing/requests" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "clientName": "Aurora for Desktop",
+  "platform": "linux",
+  "verifierChallenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+}'
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin, for example "https://aurora.example.com".
+const res = await fetch(`${AURORA_URL}/api/v1/pairing/requests`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "clientName": "Aurora for Desktop",
+    "platform": "linux",
+    "verifierChallenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+  }),
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 201
+{
+  "data": {
+    "requestId": "8e2b6f14-3c9a-4d70-b1e5-0f7a2c9d4e68",
+    "requestSecret": "kY3vN8qR1tXw5zA7cE0gJ2mP4sU6yB9d",
+    "userCode": "WDJB-MJHT",
+    "expiresAt": "2026-12-09T14:40:00.000Z",
+    "intervalSeconds": 3,
+    "verificationUri": "https://aurora.example.com/pair?code=WDJB-MJHT"
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 400
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "The request body is invalid.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87",
+    "details": {
+      "formErrors": [],
+      "fieldErrors": {
+        "title": [
+          "String must contain at least 1 character(s)"
+        ]
+      }
+    }
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Before the call, make a random `verifier` (43 to 128 characters from `A-Z a-z 0-9 . _ ~ -`) and keep it in memory. Send `verifierChallenge = base64url(sha256(verifier))`, the same as PKCE S256.
+
+After the call: keep `requestId` and `requestSecret` in memory, open `verificationUri` in the system browser, show `userCode` so the user can check it matches, then start polling the exchange endpoint every `intervalSeconds` seconds.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | `clientName` is empty or `verifierChallenge` is not 43 to 128 base64url characters. |
+| `429` | — | More than 30 pairing requests from this IP in 15 minutes. |
+| `500` | `PAIRING_REQUEST_FAILED` | The server could not store the request. |
+
+## Next steps
+
+- [Poll and exchange the request](/api-reference/pairing/exchange-pairing-request)
+- [Full pairing walkthrough](/listener-api/pairing)

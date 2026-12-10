@@ -1,0 +1,54 @@
+---
+title: "Download the OpenAPI document"
+openapi: "GET /openapi.json"
+description: "Download the OpenAPI 3.1 document for this server's API v1, for code generation or contract tests."
+---
+<Info>No credential needed.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/openapi.json"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin, for example "https://aurora.example.com".
+const res = await fetch(`${AURORA_URL}/api/v1/openapi.json`);
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Aurora listener API", "version": "1.0" },
+  "servers": [{ "url": "/api/v1" }],
+  "paths": { "/meta": { "get": { "...": "..." } } },
+  "components": { "schemas": { "Track": { "...": "..." } } }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+The document is not wrapped in the `data` envelope. `servers` is relative: prefix it with your server's origin, for example `https://aurora.example.com/api/v1`.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Get server capabilities](/api-reference/server/get-meta)

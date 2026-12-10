@@ -1,0 +1,104 @@
+---
+title: "Create an app key"
+openapi: "POST /app-keys"
+description: "Create an app key by hand in the browser, for a client that cannot run the pairing flow (a script, a headless device)."
+---
+<Info>Needs a signed-in browser session (the Aurora web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/app-keys" \
+  -H "Cookie: $AURORA_WEB_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Living-room Pi",
+  "platform": "linux"
+}'
+```
+
+```javascript JavaScript
+// Runs in the Aurora web app, where the browser sends the session cookie.
+const res = await fetch(`${AURORA_URL}/api/v1/app-keys`, {
+  method: "POST",
+  credentials: "include", // the browser session cookie
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "name": "Living-room Pi",
+    "platform": "linux"
+  }),
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 201
+{
+  "data": {
+    "key": "aurora_app_x7QmZ2pL9vK4tR8nB1cW6yF3hJ5sD0gA_eU7iO2kM4q",
+    "client": {
+      "id": "71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368",
+      "clientId": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74",
+      "name": "Aurora for Desktop",
+      "kind": "desktop",
+      "platform": "linux",
+      "scope": "listener",
+      "prefix": "aurora_app_x7Qm",
+      "createdAt": "2026-11-02T09:12:44.000Z",
+      "lastUsedAt": "2026-12-09T14:30:00.000Z",
+      "revokedAt": null
+    }
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 400
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "The request body is invalid.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87",
+    "details": {
+      "formErrors": [],
+      "fieldErrors": {
+        "title": [
+          "String must contain at least 1 character(s)"
+        ]
+      }
+    }
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+The `key` is returned only once. Copy it into the client; the list endpoint shows only its `prefix`.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | `name` is missing. |
+| `403` | `WEB_SESSION_REQUIRED` | Called with an app key. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Call /me with the new key](/api-reference/authentication/get-me)

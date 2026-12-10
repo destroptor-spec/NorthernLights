@@ -1,0 +1,35 @@
+---
+title: "Legacy listener routes (removed)"
+sidebarTitle: "Removed legacy routes"
+description: "The older /api listener routes that were removed, and their API v1 replacements."
+keywords:
+  - "legacy"
+  - "deprecated"
+  - "migration"
+  - "removed routes"
+  - "/api"
+---
+
+The web app gets every listener feature (Hub, playlists, playback reports, Infinity, library browsing, search, loves, scrobbling) from API v1 (`/api/v1`). Its 41 older `/api` versions were marked deprecated on 17 Nov 2026.
+
+Admin and settings routes stay on `/api`, and the Subsonic API (`/rest`) stays as it is. 
+
+New listener features go in `/api/v1`.
+
+## Removed routes
+
+The other routes in the same files (similar artists, credits, editions, merges, the genre taxonomy, connecting and testing providers) are still used by the web app and stay.
+
+| Removed | Routes | Use instead |
+| --- | --- | --- |
+| 24 Nov 2026 | Every route under `/api/hub` (10) | `/api/v1/hub`, `/api/v1/hub/smart`, `/api/v1/hub/regenerate`, `/api/v1/hub/custom`, `/api/v1/hub/artist-radio` and its `/eligibility` |
+| 24 Nov 2026 | Every route under `/api/playlists` (11) | the `/api/v1/playlists` routes |
+| 24 Nov 2026 | `POST /api/playback/history`, `/record`, `/skip` | `POST /api/v1/playback/reports` |
+| 24 Nov 2026 | `POST /api/recommend` | `POST /api/v1/recommendations/next` |
+| 24 Nov 2026 | `GET /api/artists`, `GET /api/artists/:id` | `GET /api/v1/artists`, `GET /api/v1/artists/:id` |
+| 24 Nov 2026 | `GET /api/albums`, `GET /api/albums/:id` | `GET /api/v1/albums`, `GET /api/v1/albums/:id` |
+| 24 Nov 2026 | `GET /api/genres`, `GET /api/genres/:id` | `GET /api/v1/genres`, `GET /api/v1/genres/:id` |
+| 24 Nov 2026 | `GET /api/library/search`, `POST /api/library/love` | `GET /api/v1/search` (and `/search/ranked`), `PUT /api/v1/tracks/:id/loved` |
+| 24 Nov 2026 | `POST /api/providers/lastfm/scrobble`, `/now-playing`; `POST /api/providers/listenbrainz/scrobble`, `/now-playing` | `POST /api/v1/playback/reports` (the server scrobbles) |
+| 24 Nov 2026 | `POST /api/providers/lastfm/love`, `/unlove` | `PUT /api/v1/tracks/:id/loved` (the server syncs Last.fm) |
+| 24 Nov 2026 | `GET /api/providers/listenbrainz/status` | nothing; Settings → Scrobbling has its own status |

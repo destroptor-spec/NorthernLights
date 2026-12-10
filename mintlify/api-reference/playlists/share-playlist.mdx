@@ -1,0 +1,86 @@
+---
+title: "Share a playlist"
+openapi: "POST /playlists/{id}/share"
+description: "Turn a public share link on or off. A link works without signing in."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/playlists/user_1765280400000_a1b2c3d4/share" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "enabled": true
+}'
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "user_1765280400000_a1b2c3d4";
+const res = await fetch(`${AURORA_URL}/api/v1/playlists/${encodeURIComponent(id)}/share`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "enabled": true
+  }),
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "enabled": true,
+    "sharePath": "/share/q8Lw2nTc5vXr9yBk1mZp3sHd"
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 403
+{
+  "error": {
+    "code": "PLAYLIST_READ_ONLY",
+    "message": "This playlist cannot be changed.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+`sharePath` is relative to the server origin, and `null` when sharing is off. Turning it off and on again makes a new link.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `403` | `PLAYLIST_READ_ONLY` | The user does not own the playlist, or it is a system playlist that does not allow this change. |
+| `404` | `PLAYLIST_NOT_FOUND` | No playlist with this id that the user can read. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Get the playlist](/api-reference/playlists/get-playlist)

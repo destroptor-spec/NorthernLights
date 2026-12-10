@@ -1,0 +1,58 @@
+---
+title: "Aurora APIs"
+sidebarTitle: "Introduction"
+description: "The HTTP surfaces Aurora exposes, and the design of the Aurora Listener API v1."
+keywords:
+  - "aurora"
+  - "api"
+  - "listener api"
+  - "v1"
+  - "opensubsonic"
+---
+
+Aurora has three HTTP surfaces with deliberately different compatibility promises:
+
+| Surface | Base path | Authentication | Stability | Intended caller |
+| --- | --- | --- | --- | --- |
+| Aurora Listener API | `/api/v1` | Aurora app key or web JWT | In development | Future Aurora desktop/mobile apps and Aurora web |
+| OpenSubsonic | `/rest` | Dedicated `aurora_sub_…` key | OpenSubsonic compatibility | Third-party Subsonic clients |
+| Browser/admin API | `/api` | Web JWT | Internal, may evolve with the web client | Aurora web administration and server management |
+
+This site documents the **Aurora Listener API v1**.
+
+The canonical machine-readable listener contract is [`docs/openapi/aurora-v1.json`](https://github.com/destroptor-spec/NorthernLights/blob/main/docs/openapi/aurora-v1.json) in the Aurora repository. A running server exposes the same document at `GET /api/v1/openapi.json`.
+
+<Warning>
+  API v1 is still under development and has no external compatibility promise yet. Incorrect draft contracts are corrected directly until the first dedicated client is built and v1 is explicitly declared stable.
+</Warning>
+
+The `/api` browser/admin surface is not a desktop-app contract. New listener features belong in `/api/v1`; library scanning, user administration, provider credentials, and server configuration remain intentionally outside it.
+
+## Design boundaries
+
+- V1 is listening-only: library browsing, search, discovery, streaming, playlists, per-user preferences and annotations, playback reporting, and cross-client playback sessions.
+- Track resources never contain filesystem paths, decoded paths, password hashes, provider secrets, or primary tokens.
+- A desktop client never sends an Aurora username and password to itself. The user either creates a one-time-visible app key in Aurora Settings or approves a short pairing code in an authenticated browser.
+- App keys use the `aurora_app_…` prefix and are separate from `aurora_sub_…` OpenSubsonic keys. Neither key works on the other API.
+- Chromecast control remains a web-client responsibility in v1. Desktop Cast is not advertised by server discovery.
+- Offline downloads are not shipped in v1. Stable IDs, library revisions, media ETags, byte ranges, and explicit capability discovery are present now so a later encrypted offline cache does not require breaking the API.
+
+## Where to go next
+
+<Columns cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Make your first authenticated call to an Aurora server.
+  </Card>
+
+  <Card title="Authentication" icon="key" href="/listener-api/authentication">
+    App keys, web JWTs, scoped tokens and client identity headers.
+  </Card>
+
+  <Card title="Playback sessions" icon="radio" href="/listener-api/playback-sessions">
+    Server-backed queues, outputs, remote control and Listen together.
+  </Card>
+
+  <Card title="Events" icon="activity" href="/listener-api/events">
+    The Server-Sent Events stream that keeps clients current.
+  </Card>
+</Columns>

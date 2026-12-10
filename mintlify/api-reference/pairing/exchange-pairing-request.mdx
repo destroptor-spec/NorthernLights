@@ -1,0 +1,114 @@
+---
+title: "Poll and exchange"
+openapi: "POST /pairing/exchange"
+description: "Poll a pairing request until the user approves it in the browser; the approved call returns the app key once."
+---
+<Info>No credential needed.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/pairing/exchange" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "requestId": "8e2b6f14-3c9a-4d70-b1e5-0f7a2c9d4e68",
+  "requestSecret": "kY3vN8qR1tXw5zA7cE0gJ2mP4sU6yB9d",
+  "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+}'
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin, for example "https://aurora.example.com".
+const res = await fetch(`${AURORA_URL}/api/v1/pairing/exchange`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "requestId": "8e2b6f14-3c9a-4d70-b1e5-0f7a2c9d4e68",
+    "requestSecret": "kY3vN8qR1tXw5zA7cE0gJ2mP4sU6yB9d",
+    "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+  }),
+});
+if (res.status === 202) return "pending"; // wait intervalSeconds, then poll again
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(error.code); // PAIRING_EXPIRED, PAIRING_CANCELLED, ...
+}
+const { data } = await res.json();
+await keychain.set("aurora-app-key", data.key); // shown only once
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "status": "authorized",
+    "key": "aurora_app_x7QmZ2pL9vK4tR8nB1cW6yF3hJ5sD0gA_eU7iO2kM4q",
+    "client": {
+      "id": "71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368",
+      "clientId": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74",
+      "name": "Aurora for Desktop",
+      "kind": "desktop",
+      "platform": "linux",
+      "scope": "listener",
+      "prefix": "aurora_app_x7Qm",
+      "createdAt": "2026-11-02T09:12:44.000Z",
+      "lastUsedAt": "2026-12-09T14:30:00.000Z",
+      "revokedAt": null
+    }
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 202
+{
+  "data": {
+    "status": "pending"
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 401
+{
+  "error": {
+    "code": "PAIRING_INVALID",
+    "message": "The pairing request could not be verified.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+On `200`, store `key` in the OS keychain at once: it is shown only here. Send it as `Authorization: Bearer <key>` from now on. Keep polling while the answer is `202`; stop on any `4xx` and show why.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `202` | — | Not approved yet: the body is `{"data":{"status":"pending"}}`. Wait `intervalSeconds` and call again. |
+| `401` | `PAIRING_INVALID` | Wrong `requestSecret` or `verifier`. Start over. |
+| `409` | `PAIRING_NOT_READY` | The request is in a state that cannot be exchanged yet. |
+| `410` | `PAIRING_EXPIRED` | The request expired. Start a new one. |
+| `410` | `PAIRING_CANCELLED` | The user cancelled it in the browser. |
+| `429` | — | Polling faster than allowed (240 calls per request, 1200 per IP, in 10 minutes). |
+| `500` | `PAIRING_EXCHANGE_FAILED` | Server error; retry later. |
+
+## Next steps
+
+- [Store the key, then call /me](/api-reference/authentication/get-me)
+- [Request headers for every call](/listener-api/authentication)

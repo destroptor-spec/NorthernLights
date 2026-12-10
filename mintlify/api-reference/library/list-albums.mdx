@@ -1,0 +1,94 @@
+---
+title: "List albums"
+openapi: "GET /albums"
+description: "Page through every album in the library."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/albums?limit=50" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${AURORA_URL}/api/v1/albums?${new URLSearchParams({"limit": "50"})}`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": [
+    {
+      "id": "9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44",
+      "title": "Polar Night",
+      "artistName": "Borealis",
+      "year": 2024,
+      "genres": [
+        "Electronic",
+        "Ambient"
+      ],
+      "releaseType": "album",
+      "trackCount": 11,
+      "artworkId": "4f9a1c0e7b2d58e36a0c9f1b7e4d2a85",
+      "imageUrl": "https://assets.fanart.tv/fanart/music/borealis-thumb.jpg",
+      "compilation": false,
+      "editionLabel": null,
+      "addedAt": "2026-11-02T09:15:00.000Z"
+    }
+  ],
+  "page": {
+    "nextCursor": "eyJzb3J0IjoiYm9yZWFsaXMiLCJpZCI6IjNmMGM5YTUyIn0"
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 400
+{
+  "error": {
+    "code": "INVALID_CURSOR",
+    "message": "The cursor is invalid.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+To get the next page, call again with `cursor` set to `page.nextCursor`. Stop when `page.nextCursor` is `null`. `limit` is 1 to 200 (default 50). A scan between pages can add or remove items you already passed: compare `libraryRevision` from `GET /meta` before and after, and read again if it changed.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `INVALID_CURSOR` | `cursor` was not returned by this list, or is corrupted. Start again without it. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Open an album](/api-reference/library/get-album)
+- [Signed artwork links](/api-reference/library/create-artwork-links)

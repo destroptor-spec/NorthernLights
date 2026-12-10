@@ -1,0 +1,171 @@
+---
+title: "Listener resources"
+description: "Library, search, playlists, discovery and listening-state endpoints of the Listener API v1."
+keywords:
+  - "library"
+  - "search"
+  - "playlists"
+  - "hub"
+  - "infinity"
+  - "recommendations"
+  - "loved"
+  - "playback reports"
+  - "scrobbling"
+  - "artwork"
+---
+
+Paths on this page are relative to `/api/v1`.
+
+| Group | Endpoints |
+| --- | --- |
+| Identity | `GET /me` |
+| Library | `GET /catalog/revision`, `/artists`, `/artists/:id`, `/albums`, `/albums/:id`, `/genres`, `/genres/:id`, `/tracks/:id`, `/tracks/:id/lyrics`, `/artwork/:hash` |
+| Search | `GET /search?q=…&limit=…` (optional `artistLimit`/`albumLimit`/`trackLimit` override `limit` per type); `GET /search/ranked?q=…&limit=…&cursor=…` |
+| Playlists | `GET /playlists`, `/playlists/discover`, `/playlists/:id`, `/playlists/:id/suggestions`; create/update/state/share/delete and full track replacement |
+| Discovery | `GET /hub`, `/hub/smart`, `/hub/artist-radio/eligibility`; `POST /hub/regenerate`, `/hub/artist-radio`, `/hub/custom`, `/recommendations/next` |
+| Listening state | `PUT /tracks/:id/loved`, `/tracks/:id/rating`; `POST /playback/reports`; `GET /me/recently-played?limit=…&cursor=…`; `GET/PATCH /preferences` |
+
+## Identity
+
+`GET /me` returns `{ user: { id, username, role }, client: { id, name, authKind, scope } }` for whichever credential made the call: a web session (`jwt`), an app key (`appKey`) or a scoped token (`scoped`). The web client polls it to keep `currentUser` current.
+
+## Search
+
+Both search endpoints rank exact names and titles first and can match query words across title, artist and album in any order. The characters `%`, `_` and backslash are literal. For queries with at least four letters or digits, a result type with fewer than five direct matches can include up to five lower-ranked, similar names or titles. Ranked pages default to 30 hits and accept up to 100. Pass the returned cursor with the same query to continue.
+
+`GET /search/ranked` returns one relevance-ordered list across kinds, `{ results: [{ type: 'artist' | 'album' | 'track', relevance, item }], nextCursor }`, where `item` is an ArtistSummary, AlbumSummary or Track — the same DTOs as `GET /search`. Pass `nextCursor` back as `cursor` for the next page (default 30, max 100 per page); a cursor that no longer matches returns `400 INVALID_CURSOR`.
+
+## Library
+
+`GET /artists/:id` returns `{ artist, details, tracks, ownedAlbums }`. `tracks` lists the artist's credited tracks first, then tracks on albums the artist owns as album artist without a performer credit (DJ mixes, mixed compilations). The Various Artists pseudo-artist owns too many compilations to ship their tracks, so for it that second list is skipped and `ownedAlbums` carries those albums as AlbumSummary rows instead; for every other artist `ownedAlbums` is empty.
+
+`GET /albums/:id` returns `{ album, details, tracks }` and `GET /genres/:id` returns `{ genre, tracks }`. Genres here, a track's `genreId` and Subsonic `getGenres` / `getSongsByGenre` are Aurora's genres and styles (a track's strongest style first, then its genres), derived from the fused results; the file's own tags stay in `genre`. AlbumSummary includes `editionLabel` (for example "Deluxe Edition"), and a Track's `musicBrainz` includes `albumArtistId`, which identifies an artist who appears only as album artist.
+
+### Tracks and artwork
+
+Track DTOs expose opaque IDs, normalized metadata, user annotations, MusicBrainz identifiers, artwork identity/URL, media ETag, format and size. Resource payloads are explicitly mapped rather than serializing database rows.
+
+A track's `artworkUrl` is signed for that one image (`/api/v1/artwork/<hash>?sig=…`) and opens it with no credential; a signature does not open any other image, and a bad one gets `403 INVALID_ARTWORK_SIGNATURE` unless the request also carries a credential. Album and other `artworkId` URLs a client builds itself still need a media token.
+
+`POST /artwork/links` `{ ids }` (up to 500) answers `{ links }`, a signed link for each artwork ID, for artwork a client holds unsigned (a track list saved before links were signed); it opens nothing the caller could not open with its own token. Media tokens read artwork only: they cannot ask for links. They never expose the database's Base64-encoded path.
+
+## Playlists
+
+Playlist `tracks` are entry objects shaped as `{ "track": Track, "addedAt": "ISO 8601 timestamp or null" }`. This preserves playlist ordering metadata without changing the meaning of a standalone Track. Full replacement validates every track and commits atomically; unavailable IDs return `409 TRACKS_UNAVAILABLE` without emptying the existing playlist.
+
+### Generation source
+
+Playlist `generationSource` names the family that produced a playlist, which `isSystem` and `isGenerated` alone cannot express — those only say _that_ something was generated. Clients use it to group playlists into their own rails and to pick cover art. Values:
+
+| Value | Meaning |
+| --- | --- |
+| `manual` | Hand-built by the listener |
+| `hub` | LLM Hub mix |
+| `custom` | LLM mix from a listener prompt |
+| `system` | Engine mix (the genre and decade rails) |
+| `on-repeat` | Smart Hub "On Repeat" |
+| `repeat-rewind` | Smart Hub "Repeat Rewind" |
+| `daylist` | Time-of-day mix |
+| `artist-radio` | Artist radio |
+| `seasonal-rewind` | Active seasonal time capsule |
+| `year-rewind` | Active year time capsule |
+| `wrapped` | Frozen year or season recap |
+
+The field is always present. Rows written before the column existed, and any value outside this set, are reported as `system`, `hub` or `manual` to match whatever `isSystem`/`isGenerated` imply — so clients can treat the enum as closed.
+
+### What an owner may change
+
+What an owner may change depends on the kind, by one rule shared by the server and the web client:
+
+| Kind | Rename, description, tracks | Share | Pin | Privacy | Delete |
+| --- | --- | --- | --- | --- | --- |
+| `manual` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `custom` (prompt-made AI mix) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `hub` and any other AI playlist | — | ✓ | ✓ | ✓ | ✓ |
+| system kinds (`daylist`, `artist-radio`, `wrapped`, …) | — | — | ✓ | — | — |
+| another listener's playlist | — | — | — | — | — |
+
+A Hub collection is rebuilt on a schedule under the same id, so renames and track edits would be overwritten; deleting one lasts until the next rebuild. `PATCH /playlists/:id`, `PUT /playlists/:id/tracks`, `POST /playlists/:id/share`, `PATCH /playlists/:id/state` (`pinned` and `private` checked separately) and `DELETE /playlists/:id` refuse a disallowed change with `403 PLAYLIST_READ_ONLY`. `readOnly` on a Playlist is true when its title, description and tracks cannot be changed. OpenSubsonic `updatePlaylist` and `deletePlaylist` follow the same rule.
+
+## Discovery
+
+`GET /hub` returns the listener's hub collections and queues a background refresh of the AI and smart playlists; pass `queueRefresh=false` on re-polls that only want what that refresh has produced since. `POST /hub/regenerate` (`{ force? }`) regenerates the AI hub playlists and returns `{ skipped, reason, generated }`; a skipped run (refresh already running, no LLM configured, playlists still fresh without `force`) is a 200 with `skipped: true`.
+
+`GET /hub/artist-radio/eligibility?artistId=` returns `{ eligible, reason, targetLength }`, and `POST /hub/artist-radio` answers `409 ARTIST_RADIO_UNAVAILABLE` for an ineligible artist. `POST /hub/custom` makes up to three attempts at turning the prompt into a playlist the library can satisfy before answering `503 CUSTOM_PLAYLIST_FAILED`.
+
+### Infinity mode
+
+`POST /recommendations/next` is the shared Infinity Mode endpoint. Its body is `{ sessionHistoryTrackIds?, exclude?, seedTrackIds?, settings? }`, all optional; history and exclusions are capped at 200 IDs, seeds at 50.
+
+<ResponseField name="sessionHistoryTrackIds" type="string[]">
+  The client's playback-start history (oldest → newest, including the playing track). It is merged after older server history for this request only — it never records plays.
+</ResponseField>
+
+<ResponseField name="exclude" type="string[]">
+  Queued or held track IDs.
+</ResponseField>
+
+<ResponseField name="seedTrackIds" type="string[]">
+  The end of the play queue (oldest → newest, ending with the track the recommendation will follow). When present, its last 10 IDs steer the similarity centroid, energy/dance trend and style seed, so Infinity continues from the queue rather than from whatever played last; without it the engine seeds from history. Seeds are never recommended back.
+</ResponseField>
+
+<ResponseField name="settings" type="object">
+  Overrides saved `discoveryLevel`/`genreStrictness` (0–100) and `artistAmnesiaLimit` (integer 0–200; shown as "Repeat Protection" — it blocks the last N played _tracks_, not artists, and is never relaxed when the search widens). `genreStrictness` is the "Style match" setting: it sets β (0–0.2) in d − β·cos, so a candidate that shares the seed's genres and styles ranks a little closer; changing genre never counts against a track, and a seed with no genres or styles adds nothing.
+</ResponseField>
+
+Returns `data: Track | null`; `null` means no eligible track remains.
+
+<Note>
+  Clients that play a [playback session](/listener-api/playback-sessions#infinity-kept-by-the-server) let the server keep Infinity. `POST /recommendations/next` is for clients that play without a session.
+</Note>
+
+## Listening state
+
+`PUT /tracks/:id/loved` stores the flag and then mirrors it to connected providers — a Last.fm love/unlove and a MusicBrainz rating of 100/0 — returning `data: { trackId, loved, providers }`, where each provider entry is `{ provider, status: 'ok' | 'skipped' | 'failed', reason?, error? }`. A provider failure never undoes the local write.
+
+### Playback reports
+
+`POST /playback/reports` takes `{ eventId, trackId, kind: 'played' | 'skipped' | 'nowPlaying', occurredAt?, positionMs? }`. `eventId` must be a caller-generated UUID and makes the report idempotent — a repeated id is answered with `status: 'duplicate'` and counted once. `nowPlaying`, `played`, and `skipped` are distinct report kinds.
+
+The server also scrobbles these reports to the Last.fm and ListenBrainz accounts the user has connected and switched on (Settings → Scrobbling), so a client needs no provider credentials: `nowPlaying` sends "now playing", and `played` scrobbles once per `eventId`, dated from when the listen started — the report's time (`occurredAt`, else receipt) minus `positionMs`. Send `nowPlaying` when a track starts and `played` with the position at which it counted as played.
+
+<Warning>
+  The web client reports plays, skips and now playing here and omits `occurredAt`, so the server stamps receipt time, but only for playback outside a playback session. A client playing a session must not also send these reports, or the listen is counted and scrobbled twice. See [Plays, skips and scrobbles](/listener-api/playback-sessions#plays-skips-and-scrobbles).
+</Warning>
+
+### Recently played
+
+`GET /me/recently-played` pages through the user's recently played tracks, newest first: each track once, at the time it was last played on any device (web, app, Subsonic), which is its `lastPlayedAt`. `limit` defaults to 50 (max 200); pass `page.nextCursor` back as `cursor` for the next page, `null` when there is none. The web client's queue sidebar reads 30 at a time.
+
+## Read a whole list
+
+Every list answers `{ data: [...], page: { nextCursor }, meta: { requestId } }`. Follow `nextCursor` until it is `null`. Pages are keyed on the last item, so a scan that runs while you read cannot repeat an item, but it can add or remove items you have already passed. To be sure you have a consistent copy, read `libraryRevision` from `GET /meta` before and after: if it changed, read the list again. This uses the [request helper](/listener-api/authentication#a-request-helper).
+
+```javascript
+import { aurora } from "./aurora.js";
+
+const libraryRevision = async () => (await aurora("/meta")).data.libraryRevision;
+
+export async function listAll(path, query = {}, attempts = 3) {
+  const before = await libraryRevision();
+  const items = [];
+  let cursor;
+  do {
+    const { data, page } = await aurora(path, { query: { ...query, limit: 100, cursor } });
+    items.push(...data);
+    cursor = page.nextCursor;
+  } while (cursor);
+  // The library changed while you read: read the list again.
+  if (attempts > 1 && (await libraryRevision()) !== before) return listAll(path, query, attempts - 1);
+  return { items, libraryRevision: before };
+}
+
+const { items: albums } = await listAll("/albums");
+const { items: jazz } = await listAll("/browse/tracks", { genre: "Jazz" });
+```
+
+To keep a local copy in step, store `libraryRevision` with it. List again only when `GET /meta` shows a different revision, or when a `library.revision` [event](/listener-api/events) arrives.
+
+<Warning>
+  Pass a cursor back only to the list and filters that produced it, and do not build one yourself. A cursor Aurora cannot read answers `400 INVALID_CURSOR` (`400 INVALID_BROWSE_FILTER` on `/browse/*`): drop it and start from the first page.
+</Warning>

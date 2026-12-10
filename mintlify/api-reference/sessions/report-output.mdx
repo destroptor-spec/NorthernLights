@@ -1,0 +1,101 @@
+---
+title: "Report output state"
+openapi: "POST /playback-sessions/{id}/reports"
+description: "The output tells the server what it is playing: state, entry, position and volume. Other devices follow it live."
+---
+<Info>Send the **output credential** from [Claim output](/api-reference/sessions/claim-output) as `Authorization: Bearer <credential.token>`, not your app key.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017/reports" \
+  -H "Authorization: Bearer $OUTPUT_TOKEN" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "seq": 42,
+  "state": "playing",
+  "queueEntryId": "0e7a1c94-3b52-4d8f-a6e1-92c5b8d0f3a7",
+  "positionMs": 83250,
+  "volume": 0.8,
+  "outputId": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74",
+  "outputGeneration": 3
+}'
+```
+
+```javascript JavaScript
+// credential: from POST /playback-sessions/{id}/output (keep it in memory).
+const id = "5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017";
+const res = await fetch(`${AURORA_URL}/api/v1/playback-sessions/${encodeURIComponent(id)}/reports`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${credential.token}`,
+    "X-Aurora-Client-Id": clientId,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "seq": 42,
+    "state": "playing",
+    "queueEntryId": "0e7a1c94-3b52-4d8f-a6e1-92c5b8d0f3a7",
+    "positionMs": 83250,
+    "volume": 0.8,
+    "outputId": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74",
+    "outputGeneration": 3
+  }),
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "accepted": true,
+    "revision": 14
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 403
+{
+  "error": {
+    "code": "OUTPUT_CREDENTIAL_REQUIRED",
+    "message": "Only the device playing this session can report, with its output credential.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Report on every state change and every few seconds while playing. Increase `seq` by one each time; the server ignores reports older than the last one (`accepted: false`). `state` is `playing`, `paused`, `buffering`, `stopped`, `idle` or `error` (add `reason`). Plays and skips are worked out from reports, so an output does not also call the playback reports endpoint.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `403` | `OUTPUT_CREDENTIAL_REQUIRED` | Not called with the output credential. |
+| `409` | `OUTPUT_GRANT_REPLACED` | Another device took over: stop playing and stop reporting. |
+| `422` | `OUTPUT_IDENTITY_MISMATCH` | `outputId` or `outputGeneration` differ from the credential's. |
+| `404` | `PLAYBACK_SESSION_NOT_FOUND` | No session with this id that the user can see. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Handle remote commands](/api-reference/remote/send-command)
+- [Events to listen for](/api-reference/events/subscribe-events)

@@ -1,0 +1,135 @@
+---
+title: "Get a browse style"
+openapi: "GET /browse/styles/{id}"
+description: "A style page: its top albums and artists, and decades."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/browse/styles/412" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "412";
+const res = await fetch(`${AURORA_URL}/api/v1/browse/styles/${encodeURIComponent(id)}`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "style": {
+      "id": 1,
+      "genre": "Electronic",
+      "name": "Borealis",
+      "trackCount": 11
+    },
+    "albums": [
+      {
+        "album": {
+          "id": "9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44",
+          "title": "Polar Night",
+          "artistName": "Borealis",
+          "year": 2024,
+          "genres": [
+            "Electronic",
+            "Ambient"
+          ],
+          "releaseType": "album",
+          "trackCount": 11,
+          "artworkId": "4f9a1c0e7b2d58e36a0c9f1b7e4d2a85",
+          "imageUrl": "https://assets.fanart.tv/fanart/music/borealis-thumb.jpg",
+          "compilation": false,
+          "editionLabel": null,
+          "addedAt": "2026-11-02T09:15:00.000Z"
+        },
+        "share": 0.35,
+        "trackCount": 11
+      }
+    ],
+    "artists": [
+      "Borealis"
+    ],
+    "decades": [
+      {
+        "decade": 1990,
+        "trackCount": 11
+      }
+    ],
+    "countries": [
+      {
+        "country": "NO",
+        "trackCount": 11
+      }
+    ],
+    "vocals": [
+      {
+        "value": "ambient",
+        "trackCount": 11
+      }
+    ],
+    "moods": [
+      {
+        "value": "ambient",
+        "trackCount": 11
+      }
+    ],
+    "soundsCloseTo": [
+      {
+        "id": 1,
+        "genre": "Electronic",
+        "name": "Borealis",
+        "trackCount": 11
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 404
+{
+  "error": {
+    "code": "STYLE_NOT_FOUND",
+    "message": "Style not found.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `404` | `STYLE_NOT_FOUND` | No style with this id. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Tracks in the style](/api-reference/browse/list-browse-tracks)
+- [Shuffle the style](/api-reference/browse/get-browse-mix)

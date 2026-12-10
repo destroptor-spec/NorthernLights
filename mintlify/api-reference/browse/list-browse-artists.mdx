@@ -1,0 +1,97 @@
+---
+title: "List browse artists"
+openapi: "GET /browse/artists"
+description: "Artists most in a genre or style, each album counted once."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/browse/artists?style=412" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${AURORA_URL}/api/v1/browse/artists?${new URLSearchParams({"style": "412"})}`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": [
+    {
+      "artist": {
+        "id": "3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1",
+        "name": "Borealis",
+        "imageUrl": "https://assets.fanart.tv/fanart/music/borealis-thumb.jpg",
+        "artworkUrl": "/api/v1/artwork/4f9a1c0e7b2d58e36a0c9f1b7e4d2a85?sig=Sx8k2Lq0",
+        "genres": [
+          "Electronic",
+          "Ambient"
+        ],
+        "artistType": "Group",
+        "area": "Oslo",
+        "lifeSpanBegin": "2011",
+        "inLibrary": true,
+        "creditRoles": [
+          "producer"
+        ]
+      },
+      "share": 0.35,
+      "albumCount": 3
+    }
+  ],
+  "page": {
+    "nextCursor": "eyJzb3J0IjoiYm9yZWFsaXMiLCJpZCI6IjNmMGM5YTUyIn0"
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 400
+{
+  "error": {
+    "code": "INVALID_BROWSE_FILTER",
+    "message": "Name a genre, a style or unsorted.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Name what to browse with `genre` (a genre name, for example `Electronic`) or `style` (a style id from the genre or style endpoints). Narrow it with `decade` (for example `1990`), `country` (two letters), `vocals` (`female` or `male`), `mood` (`chill`, `party`, `uplifting`, `melancholic`, `dark`, `atmospheric`, `romantic`, `energetic`, `funky`), `noStyle=true` (only tracks of the genre with no style) or `tag` (one genre tag, with `unsorted=true`). Default page size is 24. Pages use `cursor` from `page.nextCursor` until it is `null`.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `INVALID_BROWSE_FILTER` | No `genre` or `style`, an invalid filter value, or a bad `cursor`. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Open an artist](/api-reference/library/get-artist)
