@@ -4,10 +4,11 @@ import { getLibraryDirectoryStats } from '../database';
 import { analysisWorkerCount } from '../services/analysisResources';
 import { Router, Response } from 'express';
 import fs from 'fs';
+import { libraryFolderProblem } from '../utils/folderAccess';
 import path from 'path';
-import { ChildProcessPool } from '../workers/processPool';
+import { ChildProcessPool, workerScript } from '../workers/processPool';
 import { parseAudioFile } from '../utils/parseAudioFile';
-import { addDirectory, addTrack, addTrackFeatures, getTracksWithoutFeatures, getTracksWithSimulatedFeatures, getSimulatedFeatureTracks, getAllTracks, getDirectories, removeDirectory, removeTracksByDirectory, getOrCreateArtist, getOrCreateAlbum, getOrCreateGenre, getAllArtists, getAllAlbums, getAllGenres, getPathsWithMeta, countTracksByArtHash, deleteTracksByPaths, getTracksForMoveMatching, moveTrackPaths, purgeOrphanedEntities, recordUnparsedTrack, purgeOrphanedTracks, getSystemSetting, getPrimaryArtistName, setTrackCredits, alignArtistMbidsWithTracks, runArtistCreditSplitInBackground, setTrackLoudness, getTracksWithoutLoudness, getTracksWithFailedLoudness } from '../database';
+import { addDirectory, addTrack, addTrackFeatures, getTracksWithoutFeatures, getTracksWithSimulatedFeatures, getSimulatedFeatureTracks, getAllTracks, getDirectories, removeDirectory, removeTracksByDirectory, getOrCreateArtist, getOrCreateAlbum, getOrCreateGenre, getAllArtists, getAllAlbums, getAllGenres, getPathsWithMeta, countTracksByArtHash, deleteTracksByPaths, getTracksForMoveMatching, moveTrackPaths, purgeOrphanedEntities, recordUnparsedTrack, purgeOrphanedTracks, getSystemSetting, getPrimaryArtistName, setSystemSetting, setTrackCredits, alignArtistMbidsWithTracks, runArtistCreditSplitInBackground, setTrackLoudness, getTracksWithoutLoudness, getTracksWithFailedLoudness } from '../database';
 import { measureLoudness } from '../services/loudness.service';
 import { cleanupOrphanArt } from '../services/artCache';
 import { scanStatus, scanClients, broadcastScanStatus } from '../state';
@@ -16,9 +17,11 @@ import { enrichArtistImages, enrichArtistImagesInBackground } from '../services/
 import { resolveTrackArtists } from '../utils/trackArtists';
 import { refreshArtistAudioProfiles, getExistingTrackIds } from '../database';
 import { createRateLimiter } from '../middleware/rateLimit';
-import { areAnalysisModelsReady } from '../services/downloadModels';
+import { areAnalysisModelsReady, whenModelsReady } from '../services/downloadModels';
 import { publishApiV1LibraryRevision } from '../services/apiV1Events.service';
 import { detectMoves, type NewFile } from '../services/moveDetection';
+import { isShuttingDown, trackStream } from '../shutdown';
+import { WALK_PENDING_SETTING, walksToResume, withPendingWalk } from '../services/libraryResume';
 
 const router = Router();
 
@@ -47,6 +50,7 @@ router.get('/scan/status', (req, res) => {
   res.setHeader('X-Accel-Buffering', 'no');
 
   scanClients.add(res);
+  trackStream(res);
   res.write(`data: ${JSON.stringify(scanStatus)}\n\n`);
 
   const heartbeat = setInterval(() => {
@@ -394,7 +398,7 @@ async function processMetadataBatch(input: Array<Buffer | ScanItem>, concurrency
   const displacedArtHashes = new Set<string>();
 
   let currentConcurrency = Math.min(concurrency, total);
-  const pool = new ChildProcessPool(path.resolve(__dirname, '../workers/scanTrack.ts'), currentConcurrency, undefined, 'scanner');
+  const pool = new ChildProcessPool(workerScript('scanTrack'), currentConcurrency, undefined, 'scanner');
   await pool.init();
 
   let activeLoops = 0;
@@ -404,7 +408,7 @@ async function processMetadataBatch(input: Array<Buffer | ScanItem>, concurrency
   const runWorkerLoop = async () => {
     activeLoops++;
     try {
-      while (orchestrationActive && activeLoops <= currentConcurrency && index < total) {
+      while (orchestrationActive && !isShuttingDown() && activeLoops <= currentConcurrency && index < total) {
         const i = index++;
         if (i >= total) break;
 
@@ -583,15 +587,18 @@ async function processMetadataBatch(input: Array<Buffer | ScanItem>, concurrency
             if (!metadata.genre || metadata.genre.length === 0) {
               logScanner(`[Scanner] No genre found for "${nameStr}". Hop-cost logic will be restricted.`);
             }
-          } else {
+          } else if (!isShuttingDown()) {
+            // A job the shutdown ended is no verdict on the file: the next walk reads it again.
             console.warn(`Failed to parse metadata for ${nameStr}: ${result.error}`);
             errorCount++;
             await recordUnparsedTrack({ path: dbPath, title: nameStr, fileMtime: item.mtime ?? null, fileSize: item.size ?? null });
           }
         } catch (err) {
-          console.warn(`Failed metadata processing for ${nameStr}`, err);
-          errorCount++;
-          await recordUnparsedTrack({ path: dbPath, title: nameStr, fileMtime: item.mtime ?? null, fileSize: item.size ?? null });
+          if (!isShuttingDown()) {
+            console.warn(`Failed metadata processing for ${nameStr}`, err);
+            errorCount++;
+            await recordUnparsedTrack({ path: dbPath, title: nameStr, fileMtime: item.mtime ?? null, fileSize: item.size ?? null });
+          }
         } finally {
           activeMap.delete(i);
           scanStatus.activeFiles = Array.from(activeMap.values());
@@ -607,7 +614,7 @@ async function processMetadataBatch(input: Array<Buffer | ScanItem>, concurrency
   const updateConcurrency = (newLimit: number) => {
     currentConcurrency = newLimit;
     pool.resize(newLimit);
-    while (activeLoops < currentConcurrency && index < total) {
+    while (!isShuttingDown() && activeLoops < currentConcurrency && index < total) {
       const p = runWorkerLoop();
       activePromises.add(p);
       p.finally(() => activePromises.delete(p));
@@ -629,7 +636,8 @@ async function processMetadataBatch(input: Array<Buffer | ScanItem>, concurrency
   settingsEmitter.on('concurrencyChanged', onSettingsChanged);
   updateConcurrency(currentConcurrency);
 
-  while (index < total || activePromises.size > 0) {
+  // Stopping the server leaves the rest of the list for the next run.
+  while ((index < total && !isShuttingDown()) || activePromises.size > 0) {
     await new Promise(r => setTimeout(r, 100));
   }
 
@@ -674,7 +682,7 @@ async function processAnalysisBatch(tracks: { id: string; filePath: Buffer; titl
   const total = tracks.length;
 
   let currentConcurrency = Math.min(concurrency, total);
-  const pool = new ChildProcessPool(path.resolve(__dirname, '../workers/analyzeTrack.ts'), currentConcurrency, undefined, 'analyzer');
+  const pool = new ChildProcessPool(workerScript('analyzeTrack'), currentConcurrency, undefined, 'analyzer');
   await pool.init();
 
   let activeLoops = 0;
@@ -685,7 +693,7 @@ async function processAnalysisBatch(tracks: { id: string; filePath: Buffer; titl
   const runWorkerLoop = async () => {
     activeLoops++;
     try {
-      while (orchestrationActive && activeLoops <= currentConcurrency && index < total) {
+      while (orchestrationActive && !isShuttingDown() && activeLoops <= currentConcurrency && index < total) {
         const i = index++;
         if (i >= total) break;
 
@@ -729,7 +737,8 @@ async function processAnalysisBatch(tracks: { id: string; filePath: Buffer; titl
             } catch (err) {
               console.warn(`[Analysis] DB write failed for track ${result.id}:`, err);
             }
-          } else if (result.error) {
+          } else if (result.error && !isShuttingDown()) {
+            // A job the shutdown ended stores nothing; the next run picks the track up.
             console.warn(`[Analysis] Failed for "${track.title || result.id}": ${result.error}`);
             errorCount++;
           }
@@ -751,7 +760,7 @@ async function processAnalysisBatch(tracks: { id: string; filePath: Buffer; titl
   const updateConcurrency = (newLimit: number) => {
     currentConcurrency = newLimit;
     pool.resize(newLimit);
-    while (activeLoops < currentConcurrency && index < total) {
+    while (!isShuttingDown() && activeLoops < currentConcurrency && index < total) {
       const p = runWorkerLoop();
       activePromises.add(p);
       p.finally(() => activePromises.delete(p));
@@ -773,7 +782,8 @@ async function processAnalysisBatch(tracks: { id: string; filePath: Buffer; titl
   settingsEmitter.on('concurrencyChanged', onSettingsChanged);
   updateConcurrency(currentConcurrency);
 
-  while (index < total || activePromises.size > 0) {
+  // Stopping the server leaves the rest of the list for the next run.
+  while ((index < total && !isShuttingDown()) || activePromises.size > 0) {
     await new Promise(r => setTimeout(r, 100));
   }
 
@@ -806,7 +816,7 @@ async function processLoudnessBatch(tracks: { id: string; filePath: Buffer; titl
   const runWorkerLoop = async () => {
     activeLoops++;
     try {
-      while (orchestrationActive && activeLoops <= currentConcurrency && index < total) {
+      while (orchestrationActive && !isShuttingDown() && activeLoops <= currentConcurrency && index < total) {
         const i = index++;
         if (i >= total) break;
         const track = tracks[i];
@@ -819,8 +829,11 @@ async function processLoudnessBatch(tracks: { id: string; filePath: Buffer; titl
         broadcastScanStatus();
         try {
           const result = await measureLoudness(track.filePath.toString('utf8'));
-          // (null, null) records a failure sentinel so it isn't retried forever.
-          await setTrackLoudness(track.id, result?.lufs ?? null, result?.truePeakDbfs ?? null);
+          // (null, null) records a failure sentinel so it isn't retried forever,
+          // but a measurement the shutdown killed is measured again next time.
+          if (result || !isShuttingDown()) {
+            await setTrackLoudness(track.id, result?.lufs ?? null, result?.truePeakDbfs ?? null);
+          }
         } catch (err) {
           console.error(`[Loudness] batch job failed for "${track.title}":`, err);
         } finally {
@@ -837,7 +850,7 @@ async function processLoudnessBatch(tracks: { id: string; filePath: Buffer; titl
 
   const updateConcurrency = (newLimit: number) => {
     currentConcurrency = newLimit;
-    while (activeLoops < currentConcurrency && index < total) {
+    while (!isShuttingDown() && activeLoops < currentConcurrency && index < total) {
       const p = runWorkerLoop();
       activePromises.add(p);
       p.finally(() => activePromises.delete(p));
@@ -858,7 +871,8 @@ async function processLoudnessBatch(tracks: { id: string; filePath: Buffer; titl
   settingsEmitter.on('concurrencyChanged', onSettingsChanged);
   updateConcurrency(currentConcurrency);
 
-  while (index < total || activePromises.size > 0) {
+  // Stopping the server leaves the rest of the list for the next run.
+  while ((index < total && !isShuttingDown()) || activePromises.size > 0) {
     await new Promise(r => setTimeout(r, 100));
   }
 
@@ -886,9 +900,8 @@ router.post('/add', requireAdmin, async (req, res) => {
   if (!dirPath || typeof dirPath !== 'string') {
     return res.status(400).json({ error: 'Missing absolute path parameter' });
   }
-  if (!fs.existsSync(dirPath) || !fs.statSync(dirPath).isDirectory()) {
-    return res.status(400).json({ error: 'Path does not exist or is not a directory' });
-  }
+  const problem = await libraryFolderProblem(dirPath);
+  if (problem) return res.status(400).json({ error: problem });
   try {
     await addDirectory(dirPath);
     res.json({ status: 'added' });
@@ -906,13 +919,8 @@ router.post('/scan', requireAdmin, async (req, res) => {
     return res.status(400).json({ error: 'Missing absolute path parameter in body' });
   }
 
-  if (!fs.existsSync(dirPath)) {
-    return res.status(400).json({ error: 'Path does not exist' });
-  }
-
-  if (!fs.statSync(dirPath).isDirectory()) {
-    return res.status(400).json({ error: 'Path is not a directory' });
-  }
+  const problem = await libraryFolderProblem(dirPath);
+  if (problem) return res.status(400).json({ error: problem });
 
   if (scanStatus.isScanning) {
     return res.status(400).json({ error: 'Scan already in progress' });
@@ -970,10 +978,18 @@ async function readTagsForMoveCheck(file: NewFile) {
 
 // ─── Sync Walk: diff disk vs DB, remove stale, scan new ───────────────
 // Exported so the auto-walk scheduler in server/index.ts can reuse it.
-export async function runSyncWalk(
-  dirPath: string,
-  options: { unattended?: boolean } = {},
-): Promise<{ removed: number; added: number; moved: number; removalSkipped?: RemovalSkipReason | 'unreadable-paths' }> {
+type SyncWalkResult = { removed: number; added: number; moved: number; removalSkipped?: RemovalSkipReason | 'unreadable-paths' };
+
+export async function runSyncWalk(dirPath: string, options: { unattended?: boolean } = {}): Promise<SyncWalkResult> {
+  // Listed until the walk finishes, so a restart walks this folder again
+  // (libraryResume.ts). A walk cut short by shutdown or an error stays listed.
+  await markWalkPending(dirPath, true);
+  const result = await syncWalk(dirPath, options);
+  if (!isShuttingDown()) await markWalkPending(dirPath, false);
+  return result;
+}
+
+async function syncWalk(dirPath: string, options: { unattended?: boolean }): Promise<SyncWalkResult> {
   const totalStartTime = Date.now();
   const dirBuf = Buffer.from(dirPath, 'utf8');
 
@@ -1180,6 +1196,8 @@ export async function runSyncWalk(
       logAnalyzer(`[Scanner] Analysis phase complete: ${tracksNeedingAnalysis.length} track(s) analyzed`);
     } else if (tracksNeedingAnalysis.length > 0) {
       logAnalyzer(`[Scanner] Analysis deferred for ${tracksNeedingAnalysis.length} track(s): ML models are not ready`);
+      // A first scan often runs while the models are still downloading.
+      whenModelsReady(resumeLibraryWorkWhenIdle);
     }
 
     // ── Loudness (EBU R128) — after features so two full-decode passes don't contend.
@@ -1211,6 +1229,92 @@ export async function runSyncWalk(
   const totalDuration = ((Date.now() - totalStartTime) / 1000).toFixed(1);
   logScanner(`[Scanner] Sync walk complete for ${dirPath}: ~${itemsToProcess.length} processed, -${removedCount} removed (Total: ${totalDuration}s)`);
   return { removed: removedCount, added: itemsToProcess.length, moved: movedCount, removalSkipped };
+}
+
+async function markWalkPending(dirPath: string, pending: boolean): Promise<void> {
+  try {
+    await setSystemSetting(WALK_PENDING_SETTING, withPendingWalk(await getSystemSetting(WALK_PENDING_SETTING), dirPath, pending));
+  } catch (e: any) {
+    console.warn(`[Scanner] Could not note the walk of ${dirPath} for a restart: ${e?.message || e}`);
+  }
+}
+
+/**
+ * After a start, and once models that failed to download at start are there:
+ * finishes what a restart cut short or what waited for the models. Walks the
+ * folders whose walk didn't finish, then analyses and measures the tracks
+ * still without features or loudness, the same work a scan ends with. Does
+ * nothing when nothing is left or a scan is already running.
+ */
+let resumeWaiting = false;
+
+/**
+ * resumeLibraryWork once no scan is running (checked every 10 s): work that
+ * becomes possible during a scan, such as analysis waiting for the models,
+ * starts when that scan ends instead of being dropped.
+ */
+export function resumeLibraryWorkWhenIdle(): void {
+  if (resumeWaiting) return;
+  resumeWaiting = true;
+  const attempt = () => {
+    if (isShuttingDown()) { resumeWaiting = false; return; }
+    if (scanStatus.isScanning) { setTimeout(attempt, 10_000).unref(); return; }
+    resumeWaiting = false;
+    resumeLibraryWork().catch(err => console.error('[Scanner] Picking up unfinished work failed:', err?.message || err));
+  };
+  attempt();
+}
+
+export async function resumeLibraryWork(): Promise<void> {
+  if (scanStatus.isScanning || isShuttingDown()) return;
+  const walks = walksToResume(await getSystemSetting(WALK_PENDING_SETTING), await getDirectories());
+  const loudnessMode = (await getSystemSetting('loudnessComputeMode')) || 'both';
+  const loudnessOn = loudnessMode === 'full' || loudnessMode === 'both';
+  const modelsReady = await areAnalysisModelsReady();
+  const analysis = modelsReady ? (await getTracksWithoutFeatures()).length : 0;
+  const loudness = loudnessOn ? (await getTracksWithoutLoudness()).length : 0;
+  if (walks.length === 0 && analysis === 0 && loudness === 0) return;
+  if (scanStatus.isScanning) return;
+
+  console.log(`[Scanner] Picking up unfinished work: ${walks.length} folder walk(s), ${analysis} track(s) to analyse, ${loudness} to measure`);
+  scanStatus.isScanning = true;
+  scanStatus.phase = 'walk';
+  scanStatus.scannedFiles = 0;
+  scanStatus.totalFiles = 0;
+  scanStatus.activeFiles = [];
+  scanStatus.activeWorkers = 0;
+  broadcastScanStatus(true);
+  let changed = false;
+  try {
+    // Unattended, as the auto-walk: capped on how much it may remove.
+    for (const dir of walks) {
+      if (isShuttingDown()) return;
+      const result = await runSyncWalk(dir, { unattended: true });
+      changed = changed || result.added > 0 || result.removed > 0;
+    }
+    // What the walks left (they analyse only what they read themselves).
+    const tracks = modelsReady && !isShuttingDown() ? await getTracksWithoutFeatures() : [];
+    if (tracks.length > 0) {
+      scanStatus.phase = 'analysis';
+      scanStatus.totalFiles = tracks.length;
+      scanStatus.scannedFiles = 0;
+      broadcastScanStatus(true);
+      await processAnalysisBatch(tracks, await getAnalysisConcurrency());
+    }
+    const unmeasured = loudnessOn && !isShuttingDown() ? await getTracksWithoutLoudness() : [];
+    if (unmeasured.length > 0) {
+      scanStatus.phase = 'loudness';
+      scanStatus.totalFiles = unmeasured.length;
+      scanStatus.scannedFiles = 0;
+      broadcastScanStatus(true);
+      await processLoudnessBatch(unmeasured, await getAnalysisConcurrency());
+    }
+    if (!isShuttingDown()) console.log('[Scanner] Unfinished work is done');
+  } catch (e: any) {
+    console.error('[Scanner] Picking up unfinished work failed:', e?.message || e);
+  } finally {
+    resetScanStatus(changed);
+  }
 }
 
 // Trigger standalone analysis (no scan — analyzes tracks missing features)

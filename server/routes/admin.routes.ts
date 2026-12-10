@@ -1,10 +1,16 @@
 import { Router } from 'express';
-import { listUsers, createUser, getUserById, getUserByUsername, updateUser, setUserPassword, changeProtectedAccount, listInvites, createInvite, getInvite, deleteInvite, cleanupOrphanedPlaylists, getDatabaseStats, getPoolStats, initDB } from '../database';
+import { listUsers, createUser, getUserById, getUserByUsername, updateUser, setUserPassword, changeProtectedAccount, listInvites, createInvite, getInvite, deleteInvite, cleanupOrphanedPlaylists, getDatabaseStats, getPoolStats, initDB, setSystemSetting } from '../database';
 import fs from 'fs';
 import {
-  deleteExport, getExportJob, getExportKeep, isExportName, issueDownloadTicket, listExports, planDump,
+  deleteExport, getExportJob, getExportKeep, getScheduledKeep, isExportName, issueDownloadTicket, listExports, planDump,
   redeemDownloadTicket, resolveExportFile, runExport, startExportJob,
 } from '../services/databaseExport.service';
+import { describeBackups, scheduleStartedAt, settingsStore, SCHEDULE_SETTING } from '../services/backupSchedule.service';
+import { openBundle, type Bundle } from '../services/exportBundle';
+import { collectServerCard } from '../services/serverCard.service';
+import { collectVersionInfo } from '../services/serverStatus.service';
+import { getVersionRecord } from '../services/versionHistory.service';
+import { versionDeps } from './status.routes';
 import { hashPassword, generateTemporaryPassword } from '../services/auth.service';
 import { forgetTokenCutoffs } from '../services/tokenCutoff.service';
 import { logAuthEvent } from '../services/authLog.service';
@@ -17,6 +23,8 @@ import { verifyToken } from '../services/auth.service';
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { createRateLimiter } from '../middleware/rateLimit';
+import { paths } from '../config/paths';
+import { EXTERNAL_DATABASE_ERROR, isDatabaseExternal } from '../config/database';
 
 const router = Router();
 const MIN_PASSWORD_LENGTH = 12;
@@ -48,6 +56,9 @@ function getRecoveryTokenFromRequest(req: Request): string | null {
 }
 
 function isValidRecoveryToken(candidate: string | null): boolean {
+  // Out-of-band recovery starts or creates the container; with an externally
+  // managed database there is nothing for it to do.
+  if (isDatabaseExternal()) return false;
   const expected = (process.env.AURORA_DB_RECOVERY_TOKEN || process.env.DB_RECOVERY_TOKEN || '').trim();
   if (!expected || !candidate) return false;
 
@@ -83,7 +94,9 @@ const requireAdminOrDbRecovery = async (req: Request, res: Response, next: NextF
     }
 
     return res.status(401).json({
-      error: process.env.AURORA_DB_RECOVERY_TOKEN || process.env.DB_RECOVERY_TOKEN
+      error: isDatabaseExternal()
+        ? 'The database is down. It is managed outside Aurora; Aurora reconnects when it is back.'
+        : process.env.AURORA_DB_RECOVERY_TOKEN || process.env.DB_RECOVERY_TOKEN
         ? 'Database recovery token required'
         : 'Database is down and no recovery token is configured',
     });
@@ -302,6 +315,11 @@ router.post('/cleanup-playlists', adminMutationRateLimit, requireAdmin, async (r
 // docs/database_export_import.md. Exports live on the server; downloads use a
 // single-use ticket so no login token ever goes into a URL.
 
+async function describeSchedule() {
+  const [schedule, status] = await Promise.all([settingsStore.getSchedule(), settingsStore.getStatus()]);
+  return describeBackups(schedule, status, scheduleStartedAt() ?? new Date(), getExportJob()?.state === 'running');
+}
+
 router.get('/db/exports', adminReadRateLimit, requireAdmin, async (_req, res) => {
   try {
     const planned = await planDump();
@@ -310,6 +328,10 @@ router.get('/db/exports', adminReadRateLimit, requireAdmin, async (_req, res) =>
       job: getExportJob(),
       exports: listExports(),
       keep: getExportKeep(),
+      keepScheduled: getScheduledKeep(),
+      schedule: await describeSchedule(),
+      // Where the restore runs: the container's own import tool, or npm in a checkout.
+      container: process.env.AURORA_CONTAINER === '1',
     });
   } catch (error: any) {
     console.error('DB export list error:', error);
@@ -337,28 +359,43 @@ router.post('/db/exports', adminMutationRateLimit, requireAdmin, async (req, res
   }
 });
 
+router.put('/db/exports/schedule', adminMutationRateLimit, requireAdmin, async (req, res) => {
+  const { enabled, hour } = req.body ?? {};
+  if (typeof enabled !== 'boolean' || !Number.isInteger(hour) || hour < 0 || hour > 23) {
+    return res.status(400).json({ error: 'Send enabled (true or false) and hour (0–23).' });
+  }
+  try {
+    await setSystemSetting(SCHEDULE_SETTING, { enabled, hour });
+    res.json({ schedule: await describeSchedule() });
+  } catch (error: any) {
+    console.error('DB export schedule error:', error);
+    res.status(500).json({ error: 'Failed to save the export schedule' });
+  }
+});
+
 router.post('/db/exports/:name/download-ticket', adminMutationRateLimit, requireAdmin, (req, res) => {
   const name = req.params.name;
   if (!isExportName(name)) return res.status(400).json({ error: 'Invalid export name' });
-  if (!fs.existsSync(resolveExportFile(name))) return res.status(404).json({ error: 'Export not found' });
+  const file = resolveExportFile(name);
+  if (!fs.existsSync(file) || !fs.existsSync(file.replace(/\.dump$/, '.json'))) return res.status(404).json({ error: 'Export not found' });
   res.json({ url: `/api/admin/db/exports/download?ticket=${issueDownloadTicket(name)}` });
 });
 
 router.get('/db/exports/download', adminReadRateLimit, (req, res) => {
   const name = redeemDownloadTicket(req.query.ticket);
   if (!name) return res.status(403).json({ error: 'Download link expired. Start the download again.' });
-  const file = resolveExportFile(name);
-  let size: number;
+  // One file with the dump and its manifest: the import needs both (exportBundle.ts).
+  let bundle: Bundle;
   try {
-    size = fs.statSync(file).size;
+    bundle = openBundle(name);
   } catch {
     return res.status(404).json({ error: 'Export not found' });
   }
-  res.setHeader('Content-Type', 'application/octet-stream');
-  res.setHeader('Content-Length', String(size));
-  res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+  res.setHeader('Content-Type', 'application/x-tar');
+  res.setHeader('Content-Length', String(bundle.bytes));
+  res.setHeader('Content-Disposition', `attachment; filename="${bundle.name}"`);
   res.setHeader('Cache-Control', 'no-store');
-  fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
+  bundle.stream().on('error', () => res.destroy()).pipe(res);
 });
 
 router.delete('/db/exports/:name', adminMutationRateLimit, requireAdmin, (req, res) => {
@@ -371,12 +408,27 @@ router.delete('/db/exports/:name', adminMutationRateLimit, requireAdmin, (req, r
 
 // ─── Database Container Control ─────────────────────────────────────
 
+/** The container routes refuse with an externally managed database (AURORA_DB_MANAGED=external). */
+const requireManagedContainer = (_req: Request, res: Response, next: NextFunction) => {
+  if (isDatabaseExternal()) return res.status(409).json(EXTERNAL_DATABASE_ERROR);
+  next();
+};
+
 router.get('/db/status', dbRecoveryRateLimit, requireAdminOrDbRecovery, async (req, res) => {
   try {
+    if (isDatabaseExternal()) {
+      // Nothing to ask a container runtime: the status is whether Aurora is connected.
+      return res.json({
+        status: dbConnected ? 'running' : 'unreachable',
+        managed: 'external',
+        name: process.env.DB_NAME || 'musicdb',
+        host: `${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}`,
+      });
+    }
     const containerName = process.env.DB_CONTAINER_NAME || 'music-postgres';
     const status = await getContainerStatus(containerName);
     const configuredData = getConfiguredDatabaseInfo();
-    res.json({ ...status, configuredData });
+    res.json({ ...status, managed: 'container', configuredData });
   } catch (error: any) {
     console.error('DB status error:', error);
     res.status(500).json({ error: error.message || 'Failed to get database status' });
@@ -394,7 +446,7 @@ router.get('/db/stats', dbRecoveryRateLimit, requireAdminOrDbRecovery, async (re
   }
 });
 
-router.post('/db/start', dbRecoveryRateLimit, requireAdminOrDbRecovery, async (req, res) => {
+router.post('/db/start', dbRecoveryRateLimit, requireAdminOrDbRecovery, requireManagedContainer, async (req, res) => {
   try {
     const containerName = process.env.DB_CONTAINER_NAME || 'music-postgres';
     const result = await startContainer(containerName);
@@ -406,7 +458,7 @@ router.post('/db/start', dbRecoveryRateLimit, requireAdminOrDbRecovery, async (r
   }
 });
 
-router.post('/db/stop', adminMutationRateLimit, requireAdmin, async (req, res) => {
+router.post('/db/stop', adminMutationRateLimit, requireAdmin, requireManagedContainer, async (req, res) => {
   try {
     const containerName = process.env.DB_CONTAINER_NAME || 'music-postgres';
     const result = await stopContainer(containerName);
@@ -418,10 +470,10 @@ router.post('/db/stop', adminMutationRateLimit, requireAdmin, async (req, res) =
   }
 });
 
-router.post('/db/create', dbRecoveryRateLimit, requireAdminOrDbRecovery, async (req, res) => {
+router.post('/db/create', dbRecoveryRateLimit, requireAdminOrDbRecovery, requireManagedContainer, async (req, res) => {
   try {
     const dbPort = process.env.DB_PORT || '5432';
-    const dataDir = process.env.DB_DATA_DIR || './postgres-data';
+    const dataDir = paths.postgresDataDir;
     const config: ContainerConfig = {
       name: 'music-postgres',
       image: 'docker.io/pgvector/pgvector:pg16',
@@ -443,10 +495,10 @@ router.post('/db/create', dbRecoveryRateLimit, requireAdminOrDbRecovery, async (
   }
 });
 
-router.post('/db/recreate', dbRecoveryRateLimit, requireAdminOrDbRecovery, async (req, res) => {
+router.post('/db/recreate', dbRecoveryRateLimit, requireAdminOrDbRecovery, requireManagedContainer, async (req, res) => {
   try {
     const dbPort = process.env.DB_PORT || '5432';
-    const dataDir = process.env.DB_DATA_DIR || './postgres-data';
+    const dataDir = paths.postgresDataDir;
     const config: ContainerConfig = {
       name: 'music-postgres',
       image: 'docker.io/pgvector/pgvector:pg16',
@@ -472,8 +524,9 @@ router.post('/db/recreate', dbRecoveryRateLimit, requireAdminOrDbRecovery, async
 
 router.get('/health', adminReadRateLimit, requireAdmin, async (req, res) => {
   try {
-    const containerName = process.env.DB_CONTAINER_NAME || 'music-postgres';
-    const containerStatus = await getContainerStatus(containerName);
+    const containerStatus = isDatabaseExternal()
+      ? null
+      : await getContainerStatus(process.env.DB_CONTAINER_NAME || 'music-postgres');
     const poolStats = getPoolStats();
     const { scanStatus } = await import('../state');
 
@@ -481,6 +534,7 @@ router.get('/health', adminReadRateLimit, requireAdmin, async (req, res) => {
       status: 'ok',
       database: {
         connected: dbConnected,
+        managed: isDatabaseExternal() ? 'external' : 'container',
         pool: poolStats,
       },
       container: containerStatus,
@@ -492,66 +546,22 @@ router.get('/health', adminReadRateLimit, requireAdmin, async (req, res) => {
   }
 });
 
-// ─── Service / Runtime Status ──────────────────────────────────────────
-// Detects whether this Node process is currently being managed by pm2 or
-// systemd (via well-known env vars set by each supervisor). Also reports
-// filesystem presence of known config files so we can show "Configured"
-// even when the user is currently running manually.
-router.get('/service/status', adminReadRateLimit, requireAdmin, async (_req, res) => {
-  const env = process.env;
-  const fs = await import('fs');
-  const os = await import('os');
-  const path = await import('path');
-
-  const pm2Active = !!(env.pm_id || env.PM_ID || env.PM2_HOME || env.pm2_id);
-  const systemdActive = !!(env.INVOCATION_ID || env.JOURNAL_STREAM);
-
-  let pm2Configured = false;
+// ─── Server card (Settings → System → Service, M3-5) ───────────────────
+// Version, database, analysis, backups and the build that ran before. Nothing
+// from the host: containers are the only supported runtime.
+router.get('/server', adminReadRateLimit, requireAdmin, async (_req, res) => {
   try {
-    const dumpPath = path.join(os.homedir(), '.pm2', 'dump.pm2');
-    if (fs.existsSync(dumpPath)) {
-      const dump = fs.readFileSync(dumpPath, 'utf8');
-      if (/aurora/i.test(dump)) pm2Configured = true;
-    }
-  } catch { /* ignore */ }
-
-  let systemdConfigured = false;
-  let systemdUnitPath: string | null = null;
-  try {
-    const candidates = [
-      path.join(os.homedir(), '.config', 'systemd', 'user', 'aurora.service'),
-      '/etc/systemd/system/aurora.service',
-      '/lib/systemd/system/aurora.service',
-    ];
-    for (const p of candidates) {
-      if (fs.existsSync(p)) { systemdConfigured = true; systemdUnitPath = p; break; }
-    }
-  } catch { /* ignore */ }
-
-  const runtime: 'pm2' | 'systemd' | 'manual' = pm2Active
-    ? 'pm2'
-    : systemdActive
-      ? 'systemd'
-      : 'manual';
-
-  res.json({
-    runtime,
-    pid: process.pid,
-    uptimeSeconds: Math.floor(process.uptime()),
-    pm2: {
-      active: pm2Active,
-      configured: pm2Configured,
-      processName: env.name || env.PM2_NAME || null,
-      pmId: env.pm_id || env.PM_ID || null,
-      instance: env.NODE_APP_INSTANCE || null,
-    },
-    systemd: {
-      active: systemdActive,
-      configured: systemdConfigured,
-      unitPath: systemdUnitPath,
-      invocationId: env.INVOCATION_ID || null,
-    },
-  });
+    res.json(await collectServerCard({
+      version: () => collectVersionInfo(versionDeps, { details: true }),
+      container: () => process.env.AURORA_CONTAINER === '1',
+      versionRecord: () => getVersionRecord(),
+      exports: () => listExports(),
+      schedule: () => describeSchedule(),
+    }));
+  } catch (error: any) {
+    console.error('Server card error:', error);
+    res.status(500).json({ error: 'Failed to read the server status' });
+  }
 });
 
 // ── Genre & style taxonomy (docs/Aurora genre and style redesign.md, phase 1) ──

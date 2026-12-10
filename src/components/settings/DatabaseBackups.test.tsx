@@ -32,6 +32,7 @@ describe('DatabaseBackups', () => {
     await waitFor(() => expect(click).toHaveBeenCalled());
     const anchor = click.mock.instances[0] as unknown as HTMLAnchorElement;
     expect(anchor.getAttribute('href')).toBe('/api/admin/db/exports/download?ticket=abc');
+    expect(anchor.download).toBe(manifest.name.replace(/\.dump$/, '.tar')); // the dump and its manifest in one file
     click.mockRestore();
   });
 
@@ -70,5 +71,40 @@ describe('DatabaseBackups', () => {
     await waitFor(() => expect(addToast).toHaveBeenCalledWith('Export failed: pg_dump exited with code 1', 'error'));
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(addToast).toHaveBeenCalledTimes(1); // polling stopped once settled
+  });
+
+  const schedule = { enabled: true, hour: 3, nextRunAt: null, lastSuccessAt: '2026-12-10T02:00:41.000Z', lastFailureAt: null, lastError: null, failing: false };
+
+  it('shows the daily export, and saves a new hour or switching it off', async () => {
+    const fetchMock = jest.fn((url: string, init?: RequestInit) => url.endsWith('/schedule')
+      ? respond({ schedule: { ...schedule, ...JSON.parse(String(init?.body)) } })
+      : respond({ available: { ok: true, method: 'host' }, job: null, exports: [], keep: 10, keepScheduled: 7, schedule }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    render(<DatabaseBackups />);
+    const toggle = await screen.findByRole('switch', { name: 'Export automatically' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText(/newest 7 automatic exports and the newest 10 others/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('At'), { target: { value: '22' } });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/admin/db/exports/schedule', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ enabled: true, hour: 22 }) })));
+    // The switch waits while a save is in flight.
+    await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/admin/db/exports/schedule', expect.objectContaining({ body: JSON.stringify({ enabled: false, hour: 22 }) })));
+    await waitFor(() => expect(screen.queryByLabelText('At')).toBeNull());
+  });
+
+  it('says when the automatic export failed, and why', async () => {
+    const failing = { ...schedule, failing: true, lastFailureAt: '2026-12-10T02:00:05.000Z', lastError: 'pg_dump exited with code 1: disk full.' };
+    global.fetch = jest.fn(() => respond({ available: { ok: true, method: 'host' }, job: null, exports: [], keep: 10, schedule: failing })) as unknown as typeof fetch;
+    render(<DatabaseBackups />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/^The automatic export failed \(.+\): pg_dump exited with code 1: disk full\. Aurora tries again within an hour\.$/);
+  });
+
+  it('gives the container restore command when Aurora runs from the image', async () => {
+    global.fetch = jest.fn(() => respond({ available: { ok: true, method: 'host' }, job: null, exports: [manifest], keep: 10, container: true })) as unknown as typeof fetch;
+    render(<DatabaseBackups />);
+    expect(await screen.findByText(`docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/${manifest.name} --keep-secrets`)).toBeTruthy();
+    expect(screen.getByText(/docker compose stop aurora/)).toBeTruthy();
   });
 });

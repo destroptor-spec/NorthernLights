@@ -12,6 +12,7 @@ import { createRateLimiter } from '../middleware/rateLimit';
 import { getTrustedClientIp } from '../middleware/clientIp';
 import { requireAdmin } from '../middleware/auth';
 import { ACCOUNT_PROTECTION_MESSAGES } from '../../shared/accountProtection';
+import { getSetupCode, setupCodeMatches, retireSetupCode, isLocalRequest } from '../services/setupCode.service';
 
 const router = Router();
 const MIN_PASSWORD_LENGTH = 12;
@@ -197,7 +198,9 @@ router.get('/setup/status', authStatusRateLimit, async (req, res) => {
   try {
     const usersExist = await hasUsers();
     if (!usersExist) {
-      return res.json(resolveSetupStatus(false, false, 'account'));
+      const setupCodeRequired = !isLocalRequest(req.socket?.remoteAddress, req.headers);
+      if (setupCodeRequired) getSetupCode();
+      return res.json({ ...resolveSetupStatus(false, false, 'account'), setupCodeRequired });
     }
     const [storedCompleted, storedStep] = await Promise.all([
       getSystemSetting(SETUP_COMPLETED_KEY),
@@ -219,32 +222,56 @@ router.get('/setup/status', authStatusRateLimit, async (req, res) => {
   }
 });
 
-// Setup: complete initial admin creation
+// Setup: complete initial admin creation. Needs the setup code from the log
+// unless the request comes from this machine itself (setupCode.service.ts).
+let ownerBeingCreated = false;
 router.post('/setup/complete', authPublicMutationRateLimit, async (req, res) => {
   const needsSetup = !(await hasUsers());
   if (!needsSetup) {
     return res.status(403).json({ error: 'Setup is already complete.' });
   }
 
-  const { username, password } = req.body;
+  const { username, password, setupCode } = req.body ?? {};
   if (!consumeAuthAttempt(req, res, 'setup', username)) return;
+  if (!isLocalRequest(req.socket?.remoteAddress, req.headers)) {
+    getSetupCode();
+    if (!setupCodeMatches(setupCode)) {
+      const missing = typeof setupCode !== 'string' || !setupCode.trim();
+      logAuthEvent({ event: 'setup', outcome: missing ? 'setup_code_missing' : 'setup_code_wrong', ip: getTrustedClientIp(req), username });
+      return res.status(403).json(missing
+        ? { error: "Enter the setup code from Aurora's log.", code: 'SETUP_CODE_REQUIRED' }
+        : { error: "That setup code isn't right. Use the newest one in Aurora's log: it changes when Aurora restarts.", code: 'SETUP_CODE_WRONG' });
+    }
+  }
   if (!username || !password || username.length < 3 || password.length < MIN_PASSWORD_LENGTH) {
     return res.status(400).json({ error: 'Invalid username or password. Ensure they are strong.' });
   }
+  // Two requests at once must not make two owners.
+  if (ownerBeingCreated) {
+    return res.status(409).json({ error: 'The admin account is being created.' });
+  }
+  ownerBeingCreated = true;
 
   try {
+    if (await hasUsers()) {
+      return res.status(403).json({ error: 'Setup is already complete.' });
+    }
     const passwordHash = await hashPassword(password);
     await Promise.all([
       setSystemSetting(SETUP_COMPLETED_KEY, false),
       setSystemSetting(SETUP_STEP_KEY, 'analysis'),
     ]);
     const user = await createUser(username, passwordHash, 'admin', { isOwner: true });
+    retireSetupCode();
+    logAuthEvent({ event: 'setup', outcome: 'success', ip: getTrustedClientIp(req), username: user.username });
     const auth = await buildAuthResponse({ userId: user.id, username: user.username, role: user.role });
     clearAuthAttempts(req, 'setup', username);
     res.json({ status: 'account_created', nextStep: 'analysis', ...auth, user: { id: user.id, username: user.username, role: user.role } });
   } catch (error) {
     console.error('Failed to complete setup:', error);
     res.status(500).json({ error: 'Failed to create admin user.' });
+  } finally {
+    ownerBeingCreated = false;
   }
 });
 

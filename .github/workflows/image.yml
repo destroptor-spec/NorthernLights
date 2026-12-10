@@ -1,0 +1,195 @@
+name: Image
+
+# The server image (docs/server-platform-m0.md M2-4, docs/releasing.md).
+#
+# Every run builds the image, smoke-tests it (deploy/smoke-test.sh: boots the
+# Compose bundle, sets up with the code from the log, analyses a track with
+# the real models, streams it) and scans it with Trivy. On a v* tag it also
+# pushes the tested image to ghcr.io/destroptor-spec/aurora with its version
+# and channel tags, attests its provenance, pulls it back by digest, and puts
+# the digest, an SBOM and the Compose bundle on the GitHub release.
+#
+# Third-party code is kept out of this job: plain docker commands instead of
+# Docker's actions, Trivy from its release archive checked against a pinned
+# sha256, and only GitHub's own actions, pinned by commit.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - deploy/**
+      - package.json
+      - package-lock.json
+      - server/workers/requirements.txt
+      - server/data/models.manifest.json
+      - .github/workflows/image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/destroptor-spec/aurora
+  TRIVY_VERSION: 0.76.2
+  TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write       # the release notes and assets, on a tag only
+      packages: write       # the push to ghcr.io, on a tag only
+      id-token: write       # the provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json ($version). Bump package.json, then tag."
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "commit=${GITHUB_SHA::12}"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          docker build \
+            --build-arg AURORA_COMMIT=${{ steps.version.outputs.commit }} \
+            --build-arg AURORA_BUILD_DATE=${{ steps.version.outputs.date }} \
+            --tag aurora:ci .
+          docker image ls aurora:ci
+
+      - name: Smoke test
+        run: deploy/smoke-test.sh aurora:ci ${{ steps.version.outputs.version }}
+
+      - name: Install Trivy
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/trivy.tar.gz" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  $RUNNER_TEMP/trivy.tar.gz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/trivy"
+          tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP/trivy" trivy
+          echo "$RUNNER_TEMP/trivy" >> "$GITHUB_PATH"
+
+      # The report lists everything HIGH and up, fixed or not, plus any secret
+      # left in the image; the gate fails only on a CRITICAL that has a fix.
+      - name: Vulnerability report
+        run: trivy image --scanners vuln,secret --severity HIGH,CRITICAL --format table aurora:ci
+
+      - name: Vulnerability gate
+        run: trivy image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 aurora:ci
+
+      - name: SBOM
+        run: trivy image --format cyclonedx --output "aurora-${{ steps.version.outputs.version }}.cdx.json" aurora:ci
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: aurora-*.cdx.json
+
+      - name: Push
+        id: push
+        if: github.ref_type == 'tag'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # stable 1.2.3 → 1.2.3, 1.2, 1; preview 1.2.3-rc.4 → 1.2.3-rc.4, rc;
+          # alpha and beta builds get their version only. Never "latest".
+          tags=("$VERSION")
+          case "$VERSION" in
+            *-rc.*) tags+=(rc) ;;
+            *-*) ;;
+            *) tags+=("${VERSION%.*}" "${VERSION%%.*}") ;;
+          esac
+          for tag in "${tags[@]}"; do
+            docker tag aurora:ci "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
+          [[ "$digest" == sha256:* ]] || { echo "::error::no digest for $IMAGE:$VERSION"; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "tags=${tags[*]}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: github.ref_type == 'tag'
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      # What people will get: pull by digest and ask the image its version.
+      - name: Pull back
+        if: github.ref_type == 'tag'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          docker image rm aurora:ci $(docker image ls --format '{{.Repository}}:{{.Tag}}' "$IMAGE") >/dev/null
+          docker pull "$IMAGE@$DIGEST"
+          docker run -d --name pulled -p 3199:3001 -e DB_HOST=127.0.0.1 "$IMAGE@$DIGEST"
+          version=""
+          for _ in $(seq 60); do
+            version=$(curl -sf http://127.0.0.1:3199/api/version | jq -r '.version // empty' || true)
+            [ -n "$version" ] && break
+            sleep 2
+          done
+          docker rm -f pulled >/dev/null
+          [ "$version" = "$VERSION" ] || { echo "::error::the pushed image says ${version:-nothing}, expected $VERSION"; exit 1; }
+          echo "$IMAGE@$DIGEST is $version"
+
+      - name: Release notes and assets
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.push.outputs.tags }}
+        run: |
+          tar -czf "aurora-compose-$VERSION.tar.gz" -C deploy compose.yaml .env.example aurora-update
+          cat > image.md <<EOF
+          <!-- aurora-image -->
+          ## Server image
+
+          \`$IMAGE:$VERSION\`, tags: $(echo "$TAGS" | sed 's/ /, /g')
+
+          Digest: \`$DIGEST\`
+
+          \`\`\`bash
+          docker pull $IMAGE@$DIGEST
+          gh attestation verify oci://$IMAGE@$DIGEST --owner destroptor-spec
+          \`\`\`
+
+          To run it, unpack \`aurora-compose-$VERSION.tar.gz\` (the Compose bundle) and follow "Docker Compose" in docs/production_guide.md. \`aurora-$VERSION.cdx.json\` is the image's SBOM (CycloneDX).
+          <!-- /aurora-image -->
+          EOF
+          flags=()
+          [[ "$VERSION" == *-* ]] && flags+=(--prerelease)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release view "$GITHUB_REF_NAME" --json body --jq .body > body.md
+            # A re-run replaces its own section instead of adding a second one.
+            node -e "
+              const fs = require('fs');
+              const body = fs.readFileSync('body.md', 'utf8').replace(/\n*<!-- aurora-image -->[\s\S]*<!-- \/aurora-image -->\n*/, '\n');
+              fs.writeFileSync('body.md', body.trimEnd() + '\n\n' + fs.readFileSync('image.md', 'utf8'));
+            "
+            gh release edit "$GITHUB_REF_NAME" --notes-file body.md
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --notes-file image.md "${flags[@]}"
+          fi
+          gh release upload "$GITHUB_REF_NAME" --clobber "aurora-compose-$VERSION.tar.gz" "aurora-$VERSION.cdx.json"

@@ -8,7 +8,7 @@ import { PassThrough } from 'stream';
 import { EventEmitter } from 'events';
 import {
   exportNameFor, isExportName, issueDownloadTicket, listExports, pruneExports, redeemDownloadTicket,
-  resolveExportFile, runExport, sanitizeLabel, startExportJob, getExportJob, connectDatabase,
+  resolveExportFile, runExport, verifyExport, sanitizeLabel, startExportJob, getExportJob, connectDatabase,
   type DumpPlan, type DumpProcess, type ExportManifest, type QueryClient,
 } from './databaseExport.service';
 
@@ -29,6 +29,9 @@ function fakeClient(counts: Record<string, number> = { tracks: 3, directories: 1
       const counted = text.match(/count\(\*\) AS n FROM public\."([^"]+)"/);
       if (counted) return { rows: [{ n: String(counts[counted[1]]) }] };
       if (/FROM directories/.test(text)) return { rows: [{ path: '/music' }] };
+      if (/FROM schema_migrations/.test(text)) return { rows: [{ version: 3, floor: 2 }] };
+      if (/FROM system_settings/.test(text)) return { rows: [{ key: 'jwtSecret' }, { key: 'lastFmApiKey' }] };
+      if (/FROM user_settings/.test(text)) return { rows: [{ key: 'lastFmSessionKey', n: '2' }] };
       return { rows: [] };
     },
   } as QueryClient;
@@ -103,6 +106,33 @@ describe('runExport', () => {
     expect(listExports(dir).map(m => m.name)).toEqual([manifest.name]);
   });
 
+  it('describes the schema, analysis, mounts and secrets, by name and count only', async () => {
+    const dir = tmp();
+    const { client, queries } = fakeClient({ tracks: 3, directories: 1, schema_migrations: 3, system_settings: 9, user_settings: 4, users: 2, subsonic_api_keys: 1 });
+    const { runner } = fakeRunner([Buffer.from('PGDMP')]);
+    const mountInfo = '22 1 0:21 / / rw - overlay overlay rw\n30 22 0:40 / /music ro,relatime - virtiofs music rw';
+    const manifest = await runExport({ client, runner, plan, dir, now: fixedNow, mountInfo });
+    expect(manifest.schema).toEqual({ version: 3, floor: 2 });
+    expect(manifest.analysis).toMatchObject({ featureVersion: 3, styleScoreVersion: 1, moodScoreVersion: 1 });
+    expect(manifest.analysis!.models.files.length).toBeGreaterThan(0);
+    expect(manifest.analysis!.models.files[0]).toEqual({ filename: expect.stringMatching(/\.pb$/), sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    expect(manifest.libraryMounts).toEqual([{ root: '/music', mountPoint: '/music', fsType: 'virtiofs', readOnly: true }]);
+    expect(manifest.secrets).toEqual({
+      settings: ['jwtSecret', 'lastFmApiKey'], userSettings: { lastFmSessionKey: 2 }, tables: { subsonic_api_keys: 1 }, passwordHashes: 2,
+    });
+    // The secret queries ask for names and counts, never values.
+    const secretLookups = queries.filter(q => /WHERE key = ANY/.test(q));
+    expect(secretLookups).toHaveLength(2);
+    expect(secretLookups.every(q => /^SELECT key(,| FROM)/.test(q) && !/SELECT[^F]*value/.test(q))).toBe(true);
+  });
+
+  it('marks a database from before the ledger with schema null', async () => {
+    const { client } = fakeClient({ tracks: 1 });
+    const manifest = await runExport({ client, runner: fakeRunner([Buffer.from('PGDMP')]).runner, plan, dir: tmp(), now: fixedNow, mountInfo: null });
+    expect(manifest.schema).toBeNull();
+    expect(manifest.libraryMounts).toEqual([]);
+  });
+
   it('leaves nothing behind when pg_dump fails, and still ends the transaction', async () => {
     const dir = tmp();
     const { client, queries } = fakeClient();
@@ -160,6 +190,51 @@ describe('retention', () => {
     });
     expect(pruneExports(dir, 2)).toEqual([names[0]]);
     expect(fs.readdirSync(dir).sort()).toEqual([names[1], names[1].replace('.dump', '.json'), names[2], names[2].replace('.dump', '.json')].sort());
+  });
+});
+
+describe('verifyExport', () => {
+  async function exported() {
+    const dir = tmp();
+    const manifest = await runExport({ client: fakeClient().client, runner: fakeRunner([Buffer.from('PGDMP'), Buffer.from('-data')]).runner, plan, dir, now: fixedNow, mountInfo: null });
+    return { dir, manifest, file: resolveExportFile(manifest.name, dir) };
+  }
+
+  it('reads an export back against its manifest', async () => {
+    const { dir, manifest } = await exported();
+    await expect(verifyExport(manifest.name, dir)).resolves.toMatchObject({ name: manifest.name });
+  });
+
+  it('fails on a changed, cut short or foreign file, and a missing manifest', async () => {
+    const changed = await exported();
+    fs.writeFileSync(changed.file, 'PGDMP-dat4');
+    await expect(verifyExport(changed.manifest.name, changed.dir)).rejects.toThrow("doesn't match its manifest's SHA-256");
+    const short = await exported();
+    fs.truncateSync(short.file, 7);
+    await expect(verifyExport(short.manifest.name, short.dir)).rejects.toThrow('is 7 bytes; its manifest says 10');
+    const foreign = await exported();
+    fs.writeFileSync(foreign.file, 'NOTADUMP!!');
+    await expect(verifyExport(foreign.manifest.name, foreign.dir)).rejects.toThrow('is not a pg_dump archive');
+    const lonely = await exported();
+    fs.rmSync(lonely.file.replace(/\.dump$/, '.json'));
+    await expect(verifyExport(lonely.manifest.name, lonely.dir)).rejects.toThrow('has no readable manifest');
+  });
+});
+
+describe('retention of scheduled exports', () => {
+  it('keeps scheduled exports apart, so daily ones never push out the others', () => {
+    const dir = tmp();
+    const write = (stamp: string, label: string | null) => {
+      const name = `aurora-${stamp}-abc1234${label ? `-${label}` : ''}.dump`;
+      fs.writeFileSync(path.join(dir, name), 'x');
+      const iso = `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)}T00:00:00.000Z`;
+      fs.writeFileSync(path.join(dir, name.replace('.dump', '.json')), JSON.stringify({ name, label, createdAt: iso }));
+      return name;
+    };
+    const manual = write('20261001T000000Z', 'pre-update');
+    const scheduled = ['20261005T000000Z', '20261006T000000Z', '20261007T000000Z'].map(stamp => write(stamp, 'scheduled'));
+    expect(pruneExports(dir, 1, 2)).toEqual([scheduled[0]]);
+    expect(listExports(dir).map(m => m.name).sort()).toEqual([manual, scheduled[1], scheduled[2]].sort());
   });
 });
 

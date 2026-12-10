@@ -16,6 +16,9 @@ export type AuthLogOutcome =
   | 'captcha_failed'
   | 'captcha_unavailable'
   | 'rate_limited'
+  // First setup without the setup code from the log, or with a wrong one.
+  | 'setup_code_missing'
+  | 'setup_code_wrong'
   // The password was right, but an admin reset it: a new one is needed first.
   | 'password_change_required';
 

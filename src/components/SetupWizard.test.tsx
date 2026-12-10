@@ -46,7 +46,34 @@ describe('SetupWizard navigation', () => {
     expect(submit.disabled).toBe(false);
     fireEvent.click(submit);
 
-    await waitFor(() => expect(mockStoreState.createSetupAdmin).toHaveBeenCalledWith('admin', 'twelve-chars!'));
+    await waitFor(() => expect(mockStoreState.createSetupAdmin).toHaveBeenCalledWith('admin', 'twelve-chars!', undefined));
+    expect(screen.queryByLabelText('Setup code')).toBeNull();
+  });
+
+  it('asks for the setup code when the server wants it', async () => {
+    setupStore('account');
+    mockStoreState.setupCodeRequired = true;
+    render(<SetupWizard onComplete={jest.fn()} />);
+
+    const submit = screen.getByRole('button', { name: /create admin account/i }) as HTMLButtonElement;
+    fireEvent.change(screen.getByLabelText('Admin username'), { target: { value: 'admin' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'twelve-chars!' } });
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Setup code'), { target: { value: 'abcd-efgh-jkmn-pqrs' } });
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(mockStoreState.createSetupAdmin).toHaveBeenCalledWith('admin', 'twelve-chars!', 'abcd-efgh-jkmn-pqrs'));
+  });
+
+  it('takes the setup code from the link in the log, and clears it from the address', () => {
+    setupStore('account');
+    mockStoreState.setupCodeRequired = true;
+    window.history.replaceState(null, '', '/?setup=ABCD-EFGH-JKMN-PQRS');
+    render(<SetupWizard onComplete={jest.fn()} />);
+
+    expect((screen.getByLabelText('Setup code') as HTMLInputElement).value).toBe('ABCD-EFGH-JKMN-PQRS');
+    expect(window.location.search).toBe('');
   });
 
   it('allows analysis to be skipped but never navigates back to account creation', async () => {

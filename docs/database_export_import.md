@@ -73,9 +73,31 @@ used by both an admin route and a command line (`npm run db:export`).
   - Postgres server version and pgvector version;
   - row count per table;
   - library roots (`directories.path`);
-  - dump size and SHA-256.
-- Keeps the newest **10** exports (`DB_EXPORT_KEEP`) and deletes older ones
+  - dump size and SHA-256;
+  - since 1.0, four more fields (exports made before have none; older Auroras
+    ignore them, so the format version stays 1):
+    - `schema`: the migration ledger's newest migration and its floor
+      (`database/migrations.ts`), or `null` for a database from before the
+      ledger;
+    - `analysis`: the feature, style score and mood score versions and the
+      analysis model files (name and SHA-256) of the exporting build. An
+      import onto a build with the same versions re-analyses nothing;
+    - `libraryMounts`: for each library root, the mount it was on (mount
+      point, file system type, read-only), never the mount's source;
+    - `secrets`: which secrets the file carries, by name and count only
+      (setting names, listeners with scrobbling tokens, rows of app and
+      Subsonic keys, password hashes).
+- Keeps the newest **10** exports (`DB_EXPORT_KEEP`) and, separately, the
+  newest **7** scheduled ones (`DB_EXPORT_KEEP_SCHEDULED`), so daily exports
+  never push out one made by hand or before an update. Older ones are deleted
   only after a new export has completed.
+
+**Schedule:** daily by default, at 03:00 in the server's time zone (`TZ`),
+set in Settings → Database (on or off, and the hour). The label is
+`scheduled`. A run the server missed because it was down happens at the next
+check (every ten minutes); a run that failed or never finished is tried again
+an hour later. The last success and failure are kept in system settings
+(`dbExportStatus`), and Settings shows a failure until an export succeeds.
 
 **Admin surface (Settings → Database):**
 - **Export now** runs in the background. No status text is shown while it
@@ -85,7 +107,11 @@ used by both an admin route and a command line (`npm run db:export`).
 - Delete.
 - Who can use it: admins only (`requireAdmin`), through the existing admin
   rate limits.
-- Downloads stream the file. The manifest is never served to non-admins.
+- Download streams one `.tar` holding the manifest and then the dump
+  (`server/services/exportBundle.ts`; plain ustar, no extra compression since
+  the dump is compressed already). The import needs both files: until M3-4's
+  restore drill found it, Download gave only the `.dump`, which could not be
+  restored. The manifest is never served to non-admins.
 
 **Command line:**
 - `npm run db:export [-- --label pre-phase-1]`
@@ -95,7 +121,11 @@ used by both an admin route and a command line (`npm run db:export`).
 ## Import
 
 Import is a command-line step, run on the target host with Aurora **stopped**:
-`npm run db:import -- <dump> [--rotate-secrets] [--target musicdb]`. A browser
+`npm run db:import -- <export.tar|export.dump> [--rotate-secrets] [--target musicdb]`.
+A `.tar` from Download is unpacked into a private folder beside it (only its
+`.json` and `.dump`; no other names, folders or links) and removed again
+afterwards, so it briefly needs the dump's size once more in free space; a
+`.dump` needs its `.json` beside it. A browser
 upload may come later for small installs and LAN use, but it is not the
 migration path.
 
@@ -111,7 +141,11 @@ migration path.
 3. **Restore into a new database**, never over the live one:
    `CREATE DATABASE <target>_import_<timestamp>`, then `pg_restore` into it,
    with progress reported per table and while indexes build.
-4. **Verify** each table's row count against the manifest.
+4. **Verify** each table's row count and the schema fingerprint against the
+   manifest. Before restoring, the import also refuses an export whose schema
+   needs a newer Aurora (its `schema.floor` is above the migrations this build
+   knows); a newer schema that older versions can still run is taken, with a
+   note.
 5. **With `--rotate-secrets`:** replace the JWT secret (signing out every
    session and token) and clear Turnstile keys and API keys that belong to the
    old host. Without it, secrets are kept, which is what a migration wants.
@@ -123,8 +157,9 @@ migration path.
 
    On a fresh host with an empty database this step simply replaces the empty
    one.
-7. **Start Aurora.** The usual boot-time schema statements bring an older
-   dump up to the current schema; they are idempotent.
+7. **Start Aurora.** Its schema migrations bring an older dump up to the
+   current schema (a dump from before the ledger gets the baseline, which
+   only adds what is missing).
 
 **Rollback:** stop Aurora, rename `<target>_prev_<timestamp>` back, and start
 it again.
@@ -155,9 +190,12 @@ migration before switching the real host.
   database: new tables and nullable columns are fine, renames and drops wait
   for a later release. The previous build then still runs against the new
   schema, so `deploy-prod.sh --rollback` alone undoes a bad deploy.
-- **Before deploying a build whose schema fingerprint differs from prod's,**
-  the local deploy script runs `npm run db:export -- --label pre-<commit>` on
-  prod and refuses to continue if the export fails.
+- **Before deploying a build with schema changes,** the local deploy script
+  runs `npm run db:export -- --label pre-<commit>` on prod and refuses to
+  continue if the export fails. It finds schema changes by searching the diff
+  for DDL keywords; it does not compare schema fingerprints, and data-only
+  changes are invisible to it. With the container image, the update command
+  (M3-3) takes this over.
 - **A migration that cannot be additive** is rehearsed first on an import into
   a second container.
 

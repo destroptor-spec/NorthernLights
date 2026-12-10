@@ -7,8 +7,10 @@
 import fs from 'fs';
 import path from 'path';
 import { normalizeGenreIdentity } from '../../utils/genreIdentity';
+import { APP_ROOT } from '../../config/appRoot';
 
-export const DATA_DIR = path.join(__dirname, '..', '..', 'data', 'genre-taxonomy');
+// From the app folder: the compiled server (dist-server) has no data files beside it.
+export const DATA_DIR = path.join(APP_ROOT, 'server', 'data', 'genre-taxonomy');
 export const STYLE_SEPARATOR = '---';
 export const EXPECTED_LABELS = 400;
 export const EXPECTED_GENRES = 15;

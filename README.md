@@ -26,15 +26,21 @@ Settings cover library scanning, metadata providers, playback, LLM credentials, 
 
 ## Quick Install
 
-Ubuntu and Debian users can install the runtime dependencies, clone the repository, build the app, create the Python ML environment, and start Aurora under PM2 with:
+Aurora runs as a container image, next to its own PostgreSQL/pgvector database, from the Compose bundle attached to each [GitHub release](https://github.com/destroptor-spec/NorthernLights/releases) (`aurora-compose-<version>.tar.gz`). On a Linux x86-64 host with Docker or Podman:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/destroptor-spec/NorthernLights/main/install.sh | bash
+mkdir -p /opt/aurora && cd /opt/aurora
+tar -xzf ~/aurora-compose-<version>.tar.gz
+cp .env.example .env          # set AURORA_URL and MUSIC_DIR
+mkdir -m 700 secrets
+head -c 32 /dev/urandom | base64 | tr -d '/+=\n' > secrets/db_password
+chmod 644 secrets/db_password
+docker compose up -d          # or: podman compose up -d
 ```
 
-Open the URL printed by the installer, create the database from the setup screen, then create the first admin account.
+Open `AURORA_URL`. A fresh server asks for its setup code first (`docker compose logs aurora | grep Setup` shows it), then you create the first admin account. To update later, run `./aurora-update <version>` in the same folder: it backs up the database first and goes back if the new version doesn't start.
 
-For manual deployment, reverse proxy setup, backups, and update procedures, see [docs/production_guide.md](docs/production_guide.md).
+For rootless Podman, reverse proxies, backups and updates, see [docs/production_guide.md](docs/production_guide.md).
 
 ## Features
 
@@ -74,17 +80,16 @@ Aurora is built to feel like a premium music service that happens to run on your
 
 Minimum recommended server:
 
-- Ubuntu 22.04+ or Debian 12+ for the one-line installer.
-- Node.js 20 or newer.
-- FFmpeg and ffprobe.
-- Podman or Docker for PostgreSQL/pgvector.
+- Linux on x86-64 with Docker (Compose v2) or Podman (with podman-compose or Docker Compose). Tested runtimes: [docs/server-platform-matrix.md](docs/server-platform-matrix.md).
 - 4 GB RAM minimum, 8 GB+ recommended for larger libraries.
 - 4 GB swap recommended on small VPS instances.
-- Enough disk for your music, PostgreSQL data, MusicBrainz import work files, and HLS temp files.
+- Enough disk for your music, PostgreSQL data, the image (about 2 GB), backups and HLS temp files.
 
-The installer uses `uv` to create a Python 3.14 virtual environment with `essentia-tensorflow==2.1b6.dev1438` for Essentia TensorFlow analysis. Manual installs should do the same.
+The image carries everything else: Node.js 22, FFmpeg, and the Python 3.14 environment with Essentia TensorFlow for analysis.
 
-## Manual Setup
+## From a checkout (development)
+
+A checkout is for development; servers run the image. It needs Node.js 22, FFmpeg, Podman or Docker for the database container, and `uv` for the Python 3.14 environment (`essentia-tensorflow==2.1b6.dev1438`, pinned with hashes in `server/workers/requirements.txt`):
 
 ```bash
 git clone https://github.com/destroptor-spec/NorthernLights.git
@@ -94,7 +99,7 @@ npm ci
 curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 uv venv --python 3.14 .venv
-uv pip install --python .venv/bin/python "essentia-tensorflow==2.1b6.dev1438"
+uv pip install --python .venv/bin/python --require-hashes -r server/workers/requirements.txt
 npm run build
 npx tsx server/index.ts
 ```
@@ -105,7 +110,7 @@ The setup flow will let you create the PostgreSQL container if one is not alread
 
 ## Configuration
 
-Copy `.env.example` to `.env` and review at least:
+In a checkout, copy `.env.example` to `.env` and review at least (the Compose bundle has its own short `.env`, see the production guide):
 
 - `PORT`: default `3001`.
 - `ALLOWED_ORIGINS`: comma-separated browser origins allowed by CORS. The example permits both the Vite dev server on `http://localhost:3000` and the built app on `http://localhost:3001`.
@@ -122,30 +127,22 @@ Third-party Subsonic clients should connect to the Aurora base URL and use an AP
 
 Recommended production shape:
 
-1. Run Aurora as an unprivileged user.
-2. Keep PostgreSQL data outside the repo or in a backed-up `DB_DATA_DIR`.
-3. Run the Node server with PM2 or systemd.
-4. Put Nginx, Caddy, or another TLS reverse proxy in front of port `3001`.
-5. Set `SERVER_URL` and `ALLOWED_ORIGINS` to your public HTTPS URL.
-6. Set `TRUSTED_PROXY_MODE` to match your ingress (`cloudflare` behind Cloudflare, `proxy` behind a bare reverse proxy) so login rate limiting sees real client IPs instead of the proxy's.
-7. Back up PostgreSQL data and `.env`.
+1. Run the image with the Compose bundle (Quick Install above).
+2. Put Caddy, Nginx, or another TLS reverse proxy in front of port `3001`.
+3. Set `AURORA_URL` in the bundle's `.env` to your public HTTPS URL.
+4. Set `TRUSTED_PROXY_MODE` to match your ingress (`cloudflare` behind Cloudflare, `proxy` behind a bare reverse proxy) so login rate limiting sees real client IPs instead of the proxy's.
+5. Keep the daily database export on (Settings → Database → Backups) and copy the exports off the host now and then.
 
 See [docs/production_guide.md](docs/production_guide.md) for concrete commands.
 
 ## Updating
 
 ```bash
-cd ~/NorthernLights
-git pull
-npm ci
-# Recreates the venv when the Python version or Essentia pin changed (safe to repeat)
-uv venv --clear --python 3.14 .venv
-uv pip install --python .venv/bin/python "essentia-tensorflow==2.1b6.dev1438"
-npm run build
-pm2 restart aurora
+cd /opt/aurora
+./aurora-update <version>     # or --check to see whether it would go ahead
 ```
 
-If you use the installer defaults, the PM2 process may be named `aurora` or `northernlights` depending on when it was installed. Check with `pm2 list`.
+It checks first, backs up the database, switches the image, and goes back to the old one if the new one doesn't become ready. See "Updates" in the production guide.
 
 ## Development
 

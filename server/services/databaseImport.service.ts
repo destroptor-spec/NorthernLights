@@ -1,9 +1,14 @@
 import { spawn, spawnSync } from 'child_process';
+import { trackChild } from '../shutdown';
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { getContainerRuntime, getContainerStatus } from './containerControl.service';
-import { dbSettings, EXPORT_FORMAT_VERSION, type ExportManifest, type QueryClient } from './databaseExport.service';
+import { isDatabaseExternal } from '../config/database';
+import { dbSettings, EXPORT_FORMAT_VERSION, SCHEMA_FINGERPRINT_SQL, type ExportManifest, type QueryClient } from './databaseExport.service';
+import { KNOWN_SCHEMA_VERSION } from '../database/schemaMigrations';
+import { BundleError, isBundlePath, unpackBundle } from './exportBundle';
 
 /**
  * Database import: restore an export into a NEW database, verify it against
@@ -37,7 +42,7 @@ export interface RestoreProcess {
 export type RestoreRunner = (plan: RestorePlan) => RestoreProcess;
 
 const defaultRunner: RestoreRunner = (plan) =>
-  spawn(plan.command, plan.args, { env: plan.env ?? process.env, stdio: [plan.stdinFile ? 'pipe' : 'ignore', 'ignore', 'pipe'] }) as unknown as RestoreProcess;
+  trackChild(spawn(plan.command, plan.args, { env: plan.env ?? process.env, stdio: [plan.stdinFile ? 'pipe' : 'ignore', 'ignore', 'pipe'] })) as unknown as RestoreProcess;
 
 export async function planRestore(database: string, dumpPath: string): Promise<{ plan: RestorePlan } | { plan: null; reason: string }> {
   const db = dbSettings();
@@ -68,11 +73,16 @@ export async function planRestore(database: string, dumpPath: string): Promise<{
       },
     };
   }
-  return { plan: null, reason: `No running database container named "${db.container}" and no pg_restore on this host.` };
+  return {
+    plan: null,
+    reason: isDatabaseExternal()
+      ? `No pg_restore on this host. Install the PostgreSQL client tools (the same major version as the database or newer).`
+      : `No running database container named "${db.container}" and no pg_restore on this host.`,
+  };
 }
 
 export function readManifest(dumpPath: string): ExportManifest {
-  if (!dumpPath.endsWith('.dump')) throw new ImportRefusedError('The export file must end in .dump');
+  if (!dumpPath.endsWith('.dump')) throw new ImportRefusedError('The export must be a .tar downloaded from Settings, or a .dump with its .json beside it.');
   const manifestPath = `${dumpPath.slice(0, -'.dump'.length)}.json`;
   let manifest: ExportManifest;
   try {
@@ -150,6 +160,8 @@ export interface ImportOptions {
   plan?: (database: string, dumpPath: string) => Promise<{ plan: RestorePlan } | { plan: null; reason: string }>;
   rootExists?: (dir: string) => boolean;
   now?: () => Date;
+  /** The newest schema migration this Aurora knows (database/schemaMigrations.ts). */
+  knownSchema?: number;
 }
 
 export interface ImportResult {
@@ -160,7 +172,36 @@ export interface ImportResult {
   rotated: string[];
 }
 
+/** A private folder for an unpacked download: beside the archive (same disk), else the system's temp folder. */
+function unpackFolder(archive: string): string {
+  try {
+    return fs.mkdtempSync(path.join(path.dirname(archive), '.import-'));
+  } catch {
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-import-'));
+  }
+}
+
 export async function importDatabase(options: ImportOptions): Promise<ImportResult> {
+  const input = path.resolve(options.dumpPath);
+  if (!isBundlePath(input)) return importDump({ ...options, dumpPath: input });
+  // A download from Settings (exportBundle.ts): unpack the dump and its manifest, import, clean up.
+  if (!fs.existsSync(input)) throw new ImportRefusedError(`No such file: ${input}`);
+  const folder = unpackFolder(input);
+  try {
+    let dumpPath: string;
+    try {
+      dumpPath = await unpackBundle(input, folder);
+    } catch (error) {
+      throw error instanceof BundleError ? new ImportRefusedError(error.message) : error;
+    }
+    options.log?.(`Unpacked ${path.basename(input)}`);
+    return await importDump({ ...options, dumpPath });
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+async function importDump(options: ImportOptions): Promise<ImportResult> {
   const log = options.log ?? (() => undefined);
   const dumpPath = path.resolve(options.dumpPath);
   const target = options.target || dbSettings().name;
@@ -173,6 +214,18 @@ export async function importDatabase(options: ImportOptions): Promise<ImportResu
     throw new ImportRefusedError('The export file does not match its manifest (size or SHA-256); it is incomplete or altered.');
   }
   log(`Export ${manifest.name}: ${manifest.rowCounts.tracks ?? 0} tracks, Aurora ${manifest.app.version} (${manifest.app.commit}), checksum OK`);
+
+  // 1b. This Aurora can run the export's schema (database/migrations.ts).
+  const known = options.knownSchema ?? KNOWN_SCHEMA_VERSION;
+  if (manifest.schema && manifest.schema.floor > known) {
+    throw new ImportRefusedError(
+      `The export's schema (migration ${manifest.schema.version}) needs an Aurora that knows migration ${manifest.schema.floor} or later; `
+      + `this one knows up to ${known}. Import it with Aurora ${manifest.app.version} or newer. Nothing has been changed.`,
+    );
+  }
+  if (manifest.schema && manifest.schema.version > known) {
+    log(`The export's schema (migration ${manifest.schema.version}) is newer than this Aurora's ${known}, and compatible with it.`);
+  }
 
   // 2. The music is where the database says it is.
   const missing = missingLibraryRoots(manifest.libraryRoots, options.rootExists);
@@ -234,8 +287,13 @@ export async function importDatabase(options: ImportOptions): Promise<ImportResu
         const { rows } = await client.query<{ n: string }>(`SELECT count(*) AS n FROM public.${quoteIdent(table)}`);
         if (Number(rows[0]?.n) !== expected) problems.push(`${table}: ${rows[0]?.n} rows, expected ${expected}`);
       }
+      // Same columns, types and nullability as the exported database.
+      if (manifest.schemaFingerprint) {
+        const { rows } = await client.query<{ fingerprint: string }>(SCHEMA_FINGERPRINT_SQL);
+        if (rows[0]?.fingerprint !== manifest.schemaFingerprint) problems.push('schema: its columns differ from the exported database\'s');
+      }
       if (problems.length) throw new Error(`The restored data does not match the export:\n  ${problems.join('\n  ')}`);
-      log(`Verified ${Object.keys(manifest.rowCounts).length} tables against the manifest`);
+      log(`Verified ${Object.keys(manifest.rowCounts).length} tables and the schema against the manifest`);
 
       // 7. A copy gets its own identity; a migration keeps it.
       if (options.rotate) {

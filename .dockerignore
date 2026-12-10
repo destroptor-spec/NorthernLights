@@ -1,0 +1,22 @@
+# Only what the image build needs goes into the build context.
+# Every hidden file or folder at the top (.git, .github, editor and local
+# tool folders); the example settings are let back in below.
+.*
+node_modules
+dist
+dist-server
+.venv
+**/.env
+**/.env.*
+!.env.example
+!deploy/.env.example
+deploy/secrets
+logs
+data
+backups
+postgres-data
+mbdb-data
+server/models
+coverage
+*.log
+**/__pycache__

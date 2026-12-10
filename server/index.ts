@@ -7,7 +7,10 @@
 // came after the other modules had loaded. That left TRUSTED_PROXY_MODE,
 // LOG_HLS, LOG_FFMPEG and ART_CACHE_DIR from .env unread
 // (prod 2026-11-02: every auth.log line showed the proxy's IP).
-import 'dotenv/config';
+import './env.load';
+// SIGTERM/SIGINT run server/shutdown.ts's steps, within 7.5 s (M1-4).
+import { installShutdownHandlers, onShutdown, shutdownHttpServer } from './shutdown';
+installShutdownHandlers();
 // Right after .env (it reads LOG_DIR and the limits): the console is also
 // recorded in Aurora's rotating log files from here on.
 import './logging.install';
@@ -41,6 +44,8 @@ import adminRoutes from './routes/admin.routes';
 import libraryRoutes from './routes/library.routes';
 import settingsRoutes from './routes/settings.routes';
 import publicRoutes from './routes/public.routes';
+import { APP_ROOT } from './config/appRoot';
+import statusRoutes from './routes/status.routes';
 import artistsRoutes from './routes/artists.routes';
 import albumsRoutes from './routes/albums.routes';
 import genresRoutes from './routes/genres.routes';
@@ -259,7 +264,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
 // Serve static files from the 'dist' directory in production
-const distPath = path.join(__dirname, '../dist');
+const distPath = path.join(APP_ROOT, 'dist');
 if (fs.existsSync(distPath)) {
   console.log(`[Server] Serving static files from ${distPath}`);
 
@@ -403,6 +408,10 @@ app.use('/api/v1', apiV1Routes);
 // the global JWT middleware; the module is self-contained and read-only.
 app.use('/api/public', publicRoutes);
 
+// Liveness, readiness and version (/api/live, /api/ready, /api/version) for
+// orchestrators and the image's HEALTHCHECK: no session needed.
+app.use('/api', statusRoutes);
+
 // Apply JWT auth middleware to all API routes
 app.use(jwtAuthMiddleware);
 
@@ -454,15 +463,19 @@ app.get('/api/health', async (req, res) => {
     if (probe.ok) dbLatency = probe.latencyMs;
   }
 
-  try {
-    containerStatus = await healthContainerStatus(getConfiguredDatabaseInfo().name);
-  } catch (e) {}
+  // An externally managed database (AURORA_DB_MANAGED=external) has no container to ask about.
+  if (!isDatabaseExternal()) {
+    try {
+      containerStatus = await healthContainerStatus(getConfiguredDatabaseInfo().name);
+    } catch (e) {}
+  }
 
   res.json({ 
     status: 'ok', 
     dbConnected, 
     dbLiveness,
     dbLatency: dbLatency !== -1 ? `${dbLatency}ms` : 'N/A',
+    dbManaged: isDatabaseExternal() ? 'external' : 'container',
     container: containerStatus ? {
       status: containerStatus.status,
       runtime: require('./services/containerControl.service').containerRuntime || 'unknown',
@@ -488,21 +501,44 @@ function checkFfmpegAvailability() {
 }
 
 // Start server
+// The folders Aurora writes to (config/paths.ts): each must be writable. Without
+// the cover cache or the work folder the server can't run; the others warn.
+import { checkWritableDirs, describeDirProblem, paths, removeStaleDirs } from './config/paths';
+import { databaseManagement, isDatabaseExternal } from './config/database';
+if (databaseManagement.error) {
+  console.error(`[Config] ${databaseManagement.error}`);
+  process.exit(1);
+}
+if (isDatabaseExternal()) console.log('[Config] Database managed outside Aurora (AURORA_DB_MANAGED=external): no container control.');
+for (const problem of checkWritableDirs()) {
+  const message = describeDirProblem(problem);
+  if (problem.required) {
+    console.error(message);
+    process.exit(1);
+  }
+  console.warn(message);
+}
 checkFfmpegAvailability();
 
 // Clean up HLS sessions on shutdown
-import { cleanupAllSessions as cleanupHlsSessions } from './services/hlsStream.service';
+import { cleanupAllSessions as cleanupHlsSessions, SESSION_TTL_MS as HLS_SESSION_TTL_MS } from './services/hlsStream.service';
 import { cleanupAllAdaptiveHlsSessions } from './services/adaptiveHlsStream.service';
-const cleanupStreamingSessions = () => {
+// …and what a server that didn't shut down cleanly left behind.
+removeStaleDirs(paths.hlsDir, HLS_SESSION_TTL_MS);
+removeStaleDirs(paths.adaptiveHlsDir, HLS_SESSION_TTL_MS);
+onShutdown('streaming sessions', 'processes', () => {
   cleanupHlsSessions();
   cleanupAllAdaptiveHlsSessions();
-};
-process.on('SIGINT', cleanupStreamingSessions);
-process.on('SIGTERM', cleanupStreamingSessions);
+});
 
-// Start container health monitoring (background)
+// Start container health monitoring (background); with an externally managed
+// database, a watchdog that notices it going away and reconnects instead.
 import { startHealthMonitoring, containerEvents } from './services/containerControl.service';
 startHealthMonitoring();
+if (isDatabaseExternal()) {
+  import('./services/databaseWatchdog').then(m => m.startServerDatabaseWatchdog())
+    .catch((e: any) => console.error('[DB] Watchdog failed to start:', e?.message || e));
+}
 
 // Listen for container restarts to trigger DB reconnection automatically
 containerEvents.on('containerRestarted', ({ name }) => {
@@ -510,13 +546,54 @@ containerEvents.on('containerRestarted', ({ name }) => {
   initDatabaseConnection();
 });
 
-app.listen(port, () => {
+const httpServer = app.listen(port, () => {
   console.log(`Aurora Media Server listening at http://localhost:${port}`);
 });
+shutdownHttpServer(httpServer);
 
-// Download ML models in background (non-blocking) — skips if already cached
-import('./services/downloadModels').then(({ downloadModels }) => {
-  downloadModels().catch(err => console.warn('[Models] Initial download failed:', err.message));
+// Download ML models in background (non-blocking); verified files are kept.
+// Then, once the database is up, finish the library work a restart cut short
+// (an unfinished walk, tracks left without analysis or loudness). If the
+// download failed, it is tried again in the background, and the analysis
+// left waiting starts once the models are there.
+const resumeAfterStart = () => resumeInterruptedWork()
+  .catch(err => console.error('[Scanner] Resume after start failed:', err?.message || err));
+import('./services/downloadModels')
+  .then(({ downloadModelsAtStart }) => downloadModelsAtStart(resumeAfterStart))
+  .then(resumeAfterStart);
+
+async function resumeInterruptedWork(): Promise<void> {
+  const state = await import('./state');
+  if (!state.dbConnected) {
+    await new Promise<void>(resolve => {
+      const onChange = (connected: boolean) => {
+        if (!connected) return;
+        state.dbEmitter.off('connectionStatusChanged', onChange);
+        resolve();
+      };
+      state.dbEmitter.on('connectionStatusChanged', onChange);
+    });
+  }
+  // Waits for a scan that is already running (a first scan during the model
+  // download) instead of skipping the work.
+  const { resumeLibraryWorkWhenIdle } = await import('./routes/library.routes');
+  resumeLibraryWorkWhenIdle();
+}
+
+// A fresh server prints its one-time setup code as soon as the database
+// answers and holds no account (services/setupCode.service.ts).
+import('./state').then(state => {
+  const announce = async (connected: boolean) => {
+    if (!connected) return;
+    try {
+      const { hasUsers } = await import('./database');
+      if (!(await hasUsers())) (await import('./services/setupCode.service')).getSetupCode();
+    } catch (err: any) {
+      console.warn('[Setup] Could not check for accounts:', err?.message || err);
+    }
+  };
+  state.dbEmitter.on('connectionStatusChanged', announce);
+  if (state.dbConnected) void announce(true);
 });
 
 // Initial DB connection attempt

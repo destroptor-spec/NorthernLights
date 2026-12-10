@@ -1,7 +1,8 @@
 import { spawn, execSync } from 'child_process';
-import path from 'path';
 import fs from 'fs';
 import { EventEmitter } from 'events';
+import { paths } from '../config/paths';
+import { isDatabaseExternal } from '../config/database';
 
 export const containerEvents = new EventEmitter();
 
@@ -64,11 +65,13 @@ function detectRuntime(): 'podman' | 'docker' | null {
   return null;
 }
 
-// Initial detection at import time
-containerRuntime = detectRuntime();
+// Initial detection at import time; never with an externally managed database
+// (AURORA_DB_MANAGED=external), which runs no container CLI at all.
+containerRuntime = isDatabaseExternal() ? null : detectRuntime();
 
 /** The detected container runtime and the binary to spawn, for callers that stream (pg_dump). */
 export function getContainerRuntime(): { runtime: 'podman' | 'docker'; bin: string } | null {
+  if (isDatabaseExternal()) return null;
   if (!containerRuntime) containerRuntime = detectRuntime();
   return containerRuntime ? { runtime: containerRuntime, bin: containerRuntimeBin || containerRuntime } : null;
 }
@@ -113,7 +116,7 @@ function getContainerName(config: ContainerConfig, useEnv = true): string {
 }
 
 function getDataDir(): string {
-  return process.env.DB_DATA_DIR || './postgres-data';
+  return paths.postgresDataDir;
 }
 
 function getDefaultPort(): string {
@@ -121,6 +124,9 @@ function getDefaultPort(): string {
 }
 
 async function runContainer(args: string[], timeout = 60000): Promise<string> {
+  if (isDatabaseExternal()) {
+    throw new Error('The database is managed outside Aurora (AURORA_DB_MANAGED=external).');
+  }
   if (!containerRuntime) {
     containerRuntime = detectRuntime();
   }
@@ -277,7 +283,7 @@ export async function stopContainer(containerName: string): Promise<CreateResult
 
 export async function createContainer(config: ContainerConfig): Promise<CreateResult> {
   const containerName = getContainerName(config);
-  const dataDir = path.resolve(process.cwd(), getDataDir());
+  const dataDir = getDataDir();
   const port = getDefaultPort();
 
   try {
@@ -414,11 +420,11 @@ export function getConfiguredDatabaseInfo() {
   };
 }
 
-let isMonitoring = false;
+let monitor: ReturnType<typeof setInterval> | null = null;
 
+/** Restarts a stopped database container every intervalMs. Not with an externally managed database. */
 export function startHealthMonitoring(intervalMs = 30000) {
-  if (isMonitoring) return;
-  isMonitoring = true;
+  if (monitor || isDatabaseExternal()) return;
 
   console.log(`[ContainerControl] Starting background health monitoring (interval: ${intervalMs}ms)`);
 
@@ -445,7 +451,14 @@ export function startHealthMonitoring(intervalMs = 30000) {
     }
   };
 
-  setInterval(check, intervalMs);
+  // Doesn't keep the process alive on its own; shutdown clears it.
+  monitor = setInterval(check, intervalMs);
+  monitor.unref();
   // Run initial check immediately
   check();
+}
+
+export function stopHealthMonitoring(): void {
+  if (monitor) clearInterval(monitor);
+  monitor = null;
 }

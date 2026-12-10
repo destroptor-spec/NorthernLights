@@ -86,3 +86,12 @@ describe('Sync playback across devices', () => {
   });
 });
 
+
+test('Service shows the Server card and no pm2 or systemd setup (M3-5)', async () => {
+  render(<SystemTab />);
+  fireEvent.click(screen.getByRole('button', { name: 'Service' }));
+  expect(await screen.findByRole('heading', { name: 'Server' })).toBeTruthy();
+  expect(fetchMock.mock.calls.some(([url]) => url === '/api/admin/server')).toBe(true);
+  expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/service/status'))).toBe(false);
+  expect(document.body.textContent).not.toMatch(/pm2|systemd|Auto-Start/i);
+});

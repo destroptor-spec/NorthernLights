@@ -63,9 +63,10 @@ describe('DELETE /api/auth/delete-account', () => {
 
 it('the setup wizard creates the server owner', async () => {
   jest.mocked(hasUsers).mockResolvedValue(false);
-  jest.mocked(createUser).mockResolvedValue({ id: 'u1', username: 'andreas', role: 'admin' } as never);
-  await call(authRouter, 'post', '/setup/complete', { body: { username: 'andreas', password: 'a-long-enough-password' } });
-  expect(createUser).toHaveBeenCalledWith('andreas', 'hash', 'admin', { isOwner: true });
+  jest.mocked(createUser).mockResolvedValue({ id: 'u1', username: 'owner', role: 'admin' } as never);
+  // From the server's own machine, so no setup code is needed (setup.routes.test.ts covers the code).
+  await call(authRouter, 'post', '/setup/complete', { socket: { remoteAddress: '127.0.0.1' }, body: { username: 'owner', password: 'a-long-enough-password' } });
+  expect(createUser).toHaveBeenCalledWith('owner', 'hash', 'admin', { isOwner: true });
 });
 
 it('GET /api/auth/account-protection reports the signed-in account', async () => {

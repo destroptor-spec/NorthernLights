@@ -4,7 +4,7 @@
  * container) without relying on that process manager to rotate them.
  *
  * Policy (from .env, with defaults):
- *   LOG_DIR             where the files live (default: <app>/logs)
+ *   LOG_DIR             where the files live (default: <data>/logs, config/paths.ts)
  *   LOG_MAX_FILE_MB     a file rotates when it would pass this size (50)
  *   LOG_KEEP_FILES      files kept per log, the current one included (5)
  *   LOG_RETENTION_DAYS  files not written for this long are deleted (30)
@@ -16,6 +16,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { pathsFromEnv } from '../config/paths';
 
 const MB = 1024 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -34,7 +35,7 @@ export interface LogPolicy {
 
 export function logPolicyFromEnv(env: NodeJS.ProcessEnv = process.env): LogPolicy {
   return {
-    dir: env.LOG_DIR ? path.resolve(env.LOG_DIR) : path.join(__dirname, '..', '..', 'logs'),
+    dir: pathsFromEnv(env).logDir,
     maxFileBytes: positiveNumber(env.LOG_MAX_FILE_MB, 50) * MB,
     keepFiles: Math.max(1, Math.round(positiveNumber(env.LOG_KEEP_FILES, 5))),
     retentionMs: positiveNumber(env.LOG_RETENTION_DAYS, 30) * DAY_MS,

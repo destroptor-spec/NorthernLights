@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "concurrently \"VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite\" \"tsx watch server/index.ts\"",
     "build": "tsc --noEmit && VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite build",
+    "build:server": "node scripts/build-server.mjs",
+    "start": "node --enable-source-maps dist-server/server/index.js",
     "api:generate": "tsx scripts/generate-aurora-api.ts",
     "api:check": "tsx scripts/generate-aurora-api.ts --check",
     "generate:pwa-assets": "node scripts/generate-pwa-assets.mjs",
@@ -14,6 +16,9 @@
     "verify:receiver": "node scripts/check-receiver-syntax.mjs",
     "db:export": "tsx scripts/db-export.ts",
     "db:import": "tsx scripts/db-import.ts"
+  },
+  "engines": {
+    "node": ">=22.12"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",

@@ -9,6 +9,8 @@ import { EventEmitter } from 'events';
 import { PassThrough } from 'stream';
 import { importDatabase, ImportRefusedError, missingLibraryRoots, readManifest, type ClosableClient, type RestorePlan, type RestoreProcess } from './databaseImport.service';
 import type { ExportManifest } from './databaseExport.service';
+import { openBundle } from './exportBundle';
+import { pipeline } from 'stream/promises';
 
 jest.mock('./containerControl.service', () => ({ getContainerRuntime: () => null, getContainerStatus: jest.fn() }));
 
@@ -31,7 +33,7 @@ function writeExport(overrides: Partial<ExportManifest> = {}, content = 'PGDMP-d
 }
 
 /** A fake Postgres: the admin connection, plus the restored database's tables and counts. */
-function fakePostgres({ targetExists = true, connected = 0, serverVersionNum = '160013', restored = { tracks: 2, users: 1 } as Record<string, number> } = {}) {
+function fakePostgres({ targetExists = true, connected = 0, serverVersionNum = '160013', restored = { tracks: 2, users: 1 } as Record<string, number>, fingerprint = 'abc' } = {}) {
   const adminSql: string[] = [];
   const copySql: string[] = [];
   const admin = {
@@ -48,6 +50,7 @@ function fakePostgres({ targetExists = true, connected = 0, serverVersionNum = '
     query: async (text: string) => {
       copySql.push(text.trim());
       if (/information_schema.tables/.test(text)) return { rows: Object.keys(restored).map(table_name => ({ table_name })) };
+      if (/information_schema.columns/.test(text)) return { rows: [{ fingerprint }] };
       const counted = text.match(/count\(\*\) AS n FROM public\."([^"]+)"/);
       if (counted) return { rows: [{ n: String(restored[counted[1]]) }] };
       if (/WITH gone AS/.test(text)) return { rows: [{ n: '1' }] };
@@ -88,6 +91,37 @@ describe('importDatabase', () => {
     expect(pg.adminSql).toContain('ALTER DATABASE "musicdb" RENAME TO "musicdb_prev_20261013080451"');
     expect(pg.adminSql).toContain('ALTER DATABASE "musicdb_import_20261013080451" RENAME TO "musicdb"');
     expect(result).toMatchObject({ switched: true, previous: 'musicdb_prev_20261013080451', rotated: [] });
+  });
+
+  it('imports a .tar downloaded from Settings, then removes what it unpacked', async () => {
+    const dumpPath = writeExport();
+    const bundle = openBundle(NAME, path.dirname(dumpPath));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-import-tar-'));
+    const tar = path.join(dir, bundle.name);
+    await pipeline(bundle.stream(), fs.createWriteStream(tar));
+    const pg = fakePostgres();
+    const { runner, plans } = fakeRestore();
+    const lines: string[] = [];
+    const result = await importDatabase({ ...base(pg, tar), runner, log: (line: string) => lines.push(line) });
+    expect(result).toMatchObject({ switched: true, manifest: { name: NAME } });
+    expect(lines[0]).toBe(`Unpacked ${bundle.name}`);
+    expect(lines[1]).toMatch(/checksum OK/);
+    const unpacked = plans[0].stdinFile!;
+    expect(path.basename(unpacked)).toBe(NAME);
+    expect(path.dirname(path.dirname(unpacked))).toBe(dir); // beside the archive
+    expect(fs.existsSync(path.dirname(unpacked))).toBe(false);
+    expect(fs.readdirSync(dir)).toEqual([bundle.name]);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('refuses a .tar that is not one export, and cleans up', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-import-tar-'));
+    const tar = path.join(dir, 'aurora-20261210T135618Z-abc1234.tar');
+    fs.writeFileSync(tar, Buffer.alloc(1024));
+    await expect(importDatabase(base(fakePostgres(), tar))).rejects.toBeInstanceOf(ImportRefusedError);
+    await expect(importDatabase(base(fakePostgres(), path.join(dir, 'missing.tar')))).rejects.toBeInstanceOf(ImportRefusedError);
+    expect(fs.readdirSync(dir)).toEqual(['aurora-20261210T135618Z-abc1234.tar']);
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 
   it('on a fresh host with no database, only renames the import into place', async () => {
@@ -141,6 +175,37 @@ describe('importDatabase', () => {
     await expect(importDatabase(base(pg, writeExport(), extra))).rejects.toThrow(message);
     expect(pg.adminSql).toContain('DROP DATABASE IF EXISTS "musicdb_import_20261013080451"');
     expect(pg.adminSql.some(sql => /RENAME/.test(sql))).toBe(false);
+  });
+});
+
+describe('importDatabase: schema', () => {
+  it('fails, and drops the copy, when the restored columns differ from the exported database', async () => {
+    const pg = fakePostgres({ fingerprint: 'different' });
+    await expect(importDatabase(base(pg, writeExport()))).rejects.toThrow(/schema: its columns differ/);
+    expect(pg.adminSql.some(q => q.startsWith('DROP DATABASE IF EXISTS'))).toBe(true);
+    expect(pg.adminSql.some(q => q.includes('RENAME TO'))).toBe(false);
+  });
+
+  it('refuses an export whose schema needs a newer Aurora, before touching the database', async () => {
+    const pg = fakePostgres();
+    const dumpPath = writeExport({ schema: { version: 4, floor: 3 }, app: { version: '1.2.0', commit: 'f00ba12' } });
+    await expect(importDatabase(base(pg, dumpPath, { knownSchema: 2 }))).rejects.toThrow(
+      "The export's schema (migration 4) needs an Aurora that knows migration 3 or later; this one knows up to 2. Import it with Aurora 1.2.0 or newer.",
+    );
+    expect(pg.adminSql.some(q => q.startsWith('CREATE DATABASE'))).toBe(false);
+  });
+
+  it('takes a newer schema that left older versions able to run it, and says so', async () => {
+    const pg = fakePostgres();
+    const lines: string[] = [];
+    const result = await importDatabase(base(pg, writeExport({ schema: { version: 4, floor: 1 } }), { knownSchema: 2, log: (l: string) => lines.push(l) }));
+    expect(result.switched).toBe(true);
+    expect(lines).toContain("The export's schema (migration 4) is newer than this Aurora's 2, and compatible with it.");
+  });
+
+  it('takes exports made before the ledger (no schema field)', async () => {
+    const result = await importDatabase(base(fakePostgres(), writeExport()));
+    expect(result.switched).toBe(true);
   });
 });
 

@@ -1,7 +1,10 @@
+import { isOutageStatus, noteProviderTrouble } from '../providerHealth';
+
 export class RateLimitError extends Error {
   constructor(public provider: 'lastfm' | 'genius' | 'musicbrainz' | 'theaudiodb' | 'fanarttv' | 'listenbrainz', retryAfter?: number) {
     super(`${provider} rate limited${retryAfter ? `, retry after ${retryAfter}s` : ''}`);
     this.name = 'RateLimitError';
+    noteProviderTrouble(provider, 'rate-limited');
   }
 }
 
@@ -9,6 +12,8 @@ export class ProviderError extends Error {
   constructor(public provider: string, message: string, public statusCode?: number) {
     super(message);
     this.name = 'ProviderError';
+    // Shows in /api/version's provider status (providerHealth.ts).
+    if (isOutageStatus(provider, statusCode)) noteProviderTrouble(provider, 'failing');
   }
 }
 

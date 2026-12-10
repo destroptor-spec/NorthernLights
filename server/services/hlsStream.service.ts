@@ -2,9 +2,9 @@ import { spawn, execFileSync, ChildProcess } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import os from 'os';
 import { writeHlsServerLog, writeHlsSessionLog, type HlsLogDetail } from './debugLogger.service';
 import { logHls, logFfmpeg } from './loggingConfig';
+import { paths } from '../config/paths';
 import { hlsOutputSampleRate, MAX_HLS_SAMPLE_RATE, probeSourceAudioSync, type SourceAudio } from './sourceAudio.service';
 
 // ─── Types ──────────────────────────────────────────────────────────────
@@ -26,8 +26,8 @@ interface HlsSession {
 
 // ─── Constants ──────────────────────────────────────────────────────────
 
-const HLS_BASE_DIR = path.join(os.tmpdir(), 'nl-hls-streams');
-const SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes of inactivity
+export const HLS_BASE_DIR = paths.hlsDir;
+export const SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes of inactivity
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000; // check every 5 minutes
 const HLS_SEGMENT_DURATION = 10; // seconds per chunk
 

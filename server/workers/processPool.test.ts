@@ -149,3 +149,16 @@ test('active worker diagnostics follow live toggles while failures and results s
   await expect(result).resolves.toMatchObject({ ok: true });
   expect(children).toHaveLength(1);
 });
+
+describe('worker scripts in the source and the compiled server', () => {
+  const { workerScript, workerArgs } = require('./processPool') as typeof import('./processPool');
+
+  it('starts TypeScript workers through tsx and compiled ones directly', () => {
+    expect(workerArgs('/app/server/workers/scanTrack.ts')).toEqual(['--import', 'tsx', '/app/server/workers/scanTrack.ts']);
+    expect(workerArgs('/app/dist-server/server/workers/scanTrack.js')).toEqual(['/app/dist-server/server/workers/scanTrack.js']);
+  });
+
+  it('picks the worker beside the pool, with the pool\'s own extension', () => {
+    expect(workerScript('analyzeTrack')).toBe(require('path').join(__dirname, 'analyzeTrack.ts'));
+  });
+});

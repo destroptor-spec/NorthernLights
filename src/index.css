@@ -5451,6 +5451,13 @@ a.rays-chip:focus-visible {
   gap: 5px;
 }
 
+.library-model-row__error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
 .artist-entities-manual__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

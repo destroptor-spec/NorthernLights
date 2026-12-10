@@ -1,3 +1,4 @@
+import { onShutdown } from '../shutdown';
 /**
  * Moods from the sound for tracks analysed before mood scores existed
  * (track_moods, shared/audioMoods.ts): the mood classifiers run on each
@@ -74,6 +75,8 @@ export function startMoodBackfill(getDb: () => Promise<Pool>): Promise<void> {
   }).finally(() => { running = null; });
   return running;
 }
+
+onShutdown('mood backfill', 'jobs', () => stopMoodBackfill());
 
 export function stopMoodBackfill() {
   stopRequested = true;

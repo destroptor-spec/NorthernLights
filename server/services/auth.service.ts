@@ -12,9 +12,9 @@ const TOKEN_EXPIRY_SESSION = '12h';
 
 let cachedSecret: string | null = null;
 
-export async function getJwtSecret(): Promise<string> {
-  if (cachedSecret) return cachedSecret;
+let loadingSecret: Promise<string> | null = null;
 
+async function loadOrCreateJwtSecret(): Promise<string> {
   let secret = await getSystemSetting('jwtSecret');
   if (!secret) {
     // Generate a new secret on first use
@@ -24,6 +24,17 @@ export async function getJwtSecret(): Promise<string> {
   }
   cachedSecret = secret;
   return secret;
+}
+
+export async function getJwtSecret(): Promise<string> {
+  if (cachedSecret) return cachedSecret;
+  // One lookup at a time. On a fresh server, setup signs the session, media
+  // and event-stream tokens at once; each used to generate and store its own
+  // secret, so the tokens setup handed out were refused at once.
+  if (!loadingSecret) {
+    loadingSecret = loadOrCreateJwtSecret().finally(() => { loadingSecret = null; });
+  }
+  return loadingSecret;
 }
 
 /** The secret once loaded (any signed-in request loads it), for synchronous callers; null before. */

@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Node10",
+    "target": "ES2023",
+    "rootDir": ".",
+    "outDir": "dist-server",
+    "noEmit": false,
+    "sourceMap": true,
+    "resolveJsonModule": true
+  },
+  "include": ["server", "shared", "scripts/db-export.ts", "scripts/db-import.ts", "scripts/aurora-info.ts"],
+  "exclude": ["**/*.test.ts", "**/__tests__/**"]
+}

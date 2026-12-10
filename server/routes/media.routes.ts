@@ -2,6 +2,7 @@ import { Router } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
+import { trackChild } from '../shutdown';
 import { parseAudioFile } from '../utils/parseAudioFile';
 import { isPathAllowed, pathToBuffer } from '../state';
 import { initDB, getArtworkInfoForPath, getTrackLoudnessByIds, getAlbumLoudness } from '../database';
@@ -755,7 +756,7 @@ router.all('/stream', async (req, res) => {
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Accept-Ranges', 'none');
 
-    const ffmpeg = spawn('ffmpeg', [
+    const ffmpeg = trackChild(spawn('ffmpeg', [
       '-i', fileBuf.toString('utf8'),
       '-map', '0:a:0',
       '-vn',
@@ -765,7 +766,7 @@ router.all('/stream', async (req, res) => {
       '-fflags', '+genpts',
       '-f', 'mp3',
       '-'
-    ]);
+    ]));
 
     ffmpeg.stderr.on('data', (data) => {
       logFfmpeg('[FFmpeg]', data.toString());

@@ -1,5 +1,6 @@
 import { ServerLoggingSettings } from './ServerLoggingSettings';
-import React, { useEffect, useState, useCallback } from 'react';
+import { ServerCard } from './ServerCard';
+import React, { useState } from 'react';
 import { usePlayerStore } from '../../store/index';
 import { useToast } from '../../hooks/useToast';
 import { ConfirmModal } from '../ConfirmModal';
@@ -96,33 +97,6 @@ export const SystemTab: React.FC = () => {
     const [confirmDialog, setConfirmDialog] = useState<{ title: string; message: string; confirmLabel?: string; onConfirm: () => void } | null>(null);
     const [subsonicToggleSaving, setSubsonicToggleSaving] = useState(false);
     const [turnstileToggleSaving, setTurnstileToggleSaving] = useState(false);
-
-    type ServiceStatus = {
-        runtime: 'pm2' | 'systemd' | 'manual';
-        pid: number;
-        uptimeSeconds: number;
-        pm2: { active: boolean; configured: boolean; processName: string | null; pmId: string | null; instance: string | null };
-        systemd: { active: boolean; configured: boolean; unitPath: string | null; invocationId: string | null };
-    };
-    const [serviceStatus, setServiceStatus] = useState<ServiceStatus | null>(null);
-    const [serviceStatusLoading, setServiceStatusLoading] = useState(false);
-
-    const fetchServiceStatus = useCallback(async () => {
-        setServiceStatusLoading(true);
-        try {
-            const res = await fetch('/api/admin/service/status', { headers: getAuthHeader() });
-            if (res.ok) setServiceStatus(await res.json());
-            else setServiceStatus(null);
-        } catch {
-            setServiceStatus(null);
-        } finally {
-            setServiceStatusLoading(false);
-        }
-    }, [getAuthHeader]);
-
-    useEffect(() => {
-        if (activeSubTab === 'service') fetchServiceStatus();
-    }, [activeSubTab, fetchServiceStatus]);
 
     const effectiveSystemPlaylistConfig = {
         ...defaultSystemPlaylistConfig,
@@ -406,6 +380,8 @@ export const SystemTab: React.FC = () => {
 
             {activeSubTab === 'service' && (
                 <div>
+                    <ServerCard />
+
                     <div className="mb-6 rounded-xl bg-[var(--color-surface)] p-4">
                         <h4 className="text-lg font-semibold text-[var(--color-text-primary)]">Sync playback across devices</h4>
                         <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
@@ -450,113 +426,6 @@ export const SystemTab: React.FC = () => {
                             Status: {subsonicToggleSaving ? 'Updating OpenSubsonic access' : openSubsonicEnabled ? 'OpenSubsonic client access enabled' : 'OpenSubsonic client access disabled'}
                         </p>
                     </div>
-
-                    <div className="flex items-center justify-between gap-3 mb-3">
-                        <h4 className="text-lg font-semibold text-[var(--color-text-primary)]">Aurora Auto-Start</h4>
-                        <button
-                            type="button"
-                            onClick={fetchServiceStatus}
-                            disabled={serviceStatusLoading}
-                            className="text-xs px-3 py-1.5 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
-                        >
-                            {serviceStatusLoading ? 'Checking…' : '↻ Refresh'}
-                        </button>
-                    </div>
-                    <p className="text-sm text-[var(--color-text-muted)] mb-4 leading-relaxed">
-                        Configure Aurora to automatically start when your computer starts. Aurora detects whichever process supervisor is managing the running server.
-                    </p>
-
-                    {(() => {
-                        const pm2Active = serviceStatus?.pm2.active ?? false;
-                        const pm2Configured = serviceStatus?.pm2.configured ?? false;
-                        const systemdActive = serviceStatus?.systemd.active ?? false;
-                        const systemdConfigured = serviceStatus?.systemd.configured ?? false;
-                        const runtime = serviceStatus?.runtime ?? 'manual';
-
-                        const runtimeBadge = runtime === 'pm2'
-                            ? { label: 'Running under PM2', cls: 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 dark:border-emerald-500/30' }
-                            : runtime === 'systemd'
-                                ? { label: 'Running under systemd', cls: 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 dark:border-emerald-500/30' }
-                                : { label: 'Running manually', cls: 'bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/20 dark:border-amber-500/30' };
-
-                        const statusPill = (active: boolean, configured: boolean) => {
-                            if (active) return { label: 'Active', cls: 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 dark:border-emerald-500/30' };
-                            if (configured) return { label: 'Configured', cls: 'bg-sky-500/10 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 border-sky-500/20 dark:border-sky-500/30' };
-                            return { label: 'Not Configured', cls: 'bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/20 dark:border-amber-500/30' };
-                        };
-                        const pm2Pill = statusPill(pm2Active, pm2Configured);
-                        const systemdPill = statusPill(systemdActive, systemdConfigured);
-
-                        return (
-                            <>
-                                <div className="bg-[var(--color-surface)] rounded-xl p-4 mb-4">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-sm font-medium text-[var(--color-text-primary)]">Current Runtime:</span>
-                                        <span className={`text-xs px-2 py-1 rounded border ${runtimeBadge.cls}`}>{runtimeBadge.label}</span>
-                                        {serviceStatus && (
-                                            <span className="text-xs text-[var(--color-text-muted)]">
-                                                pid {serviceStatus.pid} · up {Math.floor(serviceStatus.uptimeSeconds / 60)}m
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className={`bg-[var(--color-surface)] rounded-xl p-4 mb-4 ${runtime === 'pm2' ? 'border border-emerald-500/40' : ''}`}>
-                                    <div className="flex items-center gap-2 mb-3 flex-wrap">
-                                        <span className="text-sm font-medium text-[var(--color-text-primary)]">PM2:</span>
-                                        <span className={`text-xs px-2 py-1 rounded border ${pm2Pill.cls}`}>{pm2Pill.label}</span>
-                                        {pm2Active && serviceStatus?.pm2.processName && (
-                                            <span className="text-xs text-[var(--color-text-muted)]">name: {serviceStatus.pm2.processName}{serviceStatus.pm2.pmId !== null ? ` · pm_id ${serviceStatus.pm2.pmId}` : ''}</span>
-                                        )}
-                                    </div>
-                                    <p className="text-xs text-[var(--color-text-muted)] mb-3 leading-relaxed">
-                                        Cross-platform Node.js process manager. Works on macOS, Linux, and Windows.
-                                    </p>
-                                    <div className="bg-gray-950 dark:bg-black/40 rounded-lg p-3 font-mono text-xs text-green-400 overflow-x-auto border border-black/20 dark:border-white/5 shadow-inner">
-                                        <p className="mb-1">npm install -g pm2</p>
-                                        <p className="mb-1">npm run build</p>
-                                        <p className="mb-1">pm2 start "npx tsx server/index.ts" --name aurora</p>
-                                        <p className="mb-1">pm2 save</p>
-                                        <p className="mb-1">pm2 startup   <span className="text-gray-500"># follow the printed command to enable on boot</span></p>
-                                    </div>
-                                </div>
-
-                                <div className={`bg-[var(--color-surface)] rounded-xl p-4 ${runtime === 'systemd' ? 'border border-emerald-500/40' : ''}`}>
-                                    <div className="flex items-center gap-2 mb-3 flex-wrap">
-                                        <span className="text-sm font-medium text-[var(--color-text-primary)]">systemd (user unit):</span>
-                                        <span className={`text-xs px-2 py-1 rounded border ${systemdPill.cls}`}>{systemdPill.label}</span>
-                                        {systemdConfigured && serviceStatus?.systemd.unitPath && (
-                                            <span className="text-xs text-[var(--color-text-muted)] break-all">{serviceStatus.systemd.unitPath}</span>
-                                        )}
-                                    </div>
-                                    <p className="mb-3 text-xs text-amber-700 dark:text-amber-200/80 italic">
-                                        Note: You must run <b>npm run build</b> once before starting the service.
-                                    </p>
-                                    <div className="bg-gray-950 dark:bg-black/40 rounded-lg p-3 font-mono text-xs text-green-400 overflow-x-auto border border-black/20 dark:border-white/5 shadow-inner">
-                                        <p className="mb-1">mkdir -p ~/.config/systemd/user</p>
-                                        <p className="mb-1">cat &gt; ~/.config/systemd/user/aurora.service &lt;&lt; 'EOF'</p>
-                                        <p className="mb-1">[Unit]</p>
-                                        <p className="mb-1">Description=Aurora Music Player</p>
-                                        <p className="mb-1">After=default.target</p>
-                                        <p className="mb-1"></p>
-                                        <p className="mb-1">[Service]</p>
-                                        <p className="mb-1">Type=simple</p>
-                                        <p className="mb-1">ExecStart=/bin/bash -c 'cd "/var/home/andreas/VS Code/Music App" && npx tsx server/index.ts'</p>
-                                        <p className="mb-1">Restart=on-failure</p>
-                                        <p className="mb-1">RestartSec=10</p>
-                                        <p className="mb-1"></p>
-                                        <p className="mb-1">[Install]</p>
-                                        <p className="mb-1">WantedBy=default.target</p>
-                                        <p className="mb-1">EOF</p>
-                                        <p className="mb-1"></p>
-                                        <p className="mb-1">systemctl --user daemon-reload</p>
-                                        <p className="mb-1">systemctl --user enable aurora.service</p>
-                                        <p className="mb-1">systemctl --user start aurora.service</p>
-                                    </div>
-                                </div>
-                            </>
-                        );
-                    })()}
                 </div>
             )}
 

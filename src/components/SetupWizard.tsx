@@ -78,6 +78,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
     const addLibraryFolder = usePlayerStore(state => state.addLibraryFolder);
     const rescanLibrary = usePlayerStore(state => state.rescanLibrary);
     const getAuthHeader = usePlayerStore(state => state.getAuthHeader);
+    const setupCodeRequired = usePlayerStore(state => state.setupCodeRequired);
 
     const step = setupStep || 'account';
     const activeStepIndex = SETUP_STEPS.findIndex(item => item.id === step);
@@ -85,6 +86,15 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
     const previousStepRef = useRef(step);
 
     const [username, setUsername] = useState('');
+    // The link Aurora prints with the code (/?setup=CODE) fills it in.
+    const [setupCode, setSetupCode] = useState(() => new URLSearchParams(window.location.search).get('setup') ?? '');
+    useEffect(() => {
+        // Read once; keep the code out of the address bar and history.
+        const url = new URL(window.location.href);
+        if (!url.searchParams.has('setup')) return;
+        url.searchParams.delete('setup');
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    }, []);
     const [password, setPassword] = useState('');
     const [libraryPath, setLibraryPath] = useState('');
     const [operationError, setOperationError] = useState('');
@@ -180,7 +190,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
         const size = files.reduce((sum, file) => sum + (file.cached ? file.size : 0), 0);
         return { ...group, files, downloading, ready, readyFiles, bytes, total, size };
     }).filter(group => group.files.length > 0), [flattenedModels, modelProgress]);
-    const accountValid = username.trim().length >= 3 && password.length >= 12;
+    const accountValid = username.trim().length >= 3 && password.length >= 12
+        && (!setupCodeRequired || setupCode.trim().length > 0);
     const libraryValid = libraryPath.trim().length > 0;
 
     const handleCreateAdmin = async (event: React.FormEvent) => {
@@ -188,7 +199,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
         if (!accountValid || isSubmitting) return;
         setOperationError('');
         setIsSubmitting(true);
-        const result = await createSetupAdmin(username, password);
+        const result = await createSetupAdmin(username, password, setupCodeRequired ? setupCode : undefined);
         if (!result.success) setOperationError(result.error);
         setIsSubmitting(false);
     };
@@ -290,6 +301,24 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                             </div>
 
                             <div className="setup-wizard__fields">
+                                {setupCodeRequired ? (
+                                    <div className="setup-wizard__field">
+                                        <label htmlFor="setup-code">Setup code</label>
+                                        <input
+                                            id="setup-code"
+                                            type="text"
+                                            value={setupCode}
+                                            onChange={event => setSetupCode(event.target.value)}
+                                            autoComplete="one-time-code"
+                                            autoCapitalize="characters"
+                                            spellCheck={false}
+                                            autoFocus={!setupCode}
+                                            aria-describedby="setup-code-help"
+                                            aria-invalid={operationError ? true : undefined}
+                                        />
+                                        <p id="setup-code-help">Aurora prints it in its log when it starts. On the server: <code>docker compose logs aurora</code></p>
+                                    </div>
+                                ) : null}
                                 <div className="setup-wizard__field">
                                     <label htmlFor="setup-username">Admin username</label>
                                     <input
@@ -298,7 +327,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                                         value={username}
                                         onChange={event => setUsername(event.target.value)}
                                         autoComplete="username"
-                                        autoFocus
+                                        autoFocus={!setupCodeRequired || !!setupCode}
                                         aria-describedby="setup-username-help"
                                         aria-invalid={operationError ? true : undefined}
                                     />
