@@ -14,20 +14,40 @@ interface ExportManifest {
   dump: { bytes: number };
 }
 
+interface ExportSchedule {
+  enabled: boolean;
+  hour: number;
+  nextRunAt: string | null;
+  lastSuccessAt: string | null;
+  lastFailureAt: string | null;
+  lastError: string | null;
+  failing: boolean;
+}
+
 interface ExportsResponse {
   available: { ok: true; method: 'container' | 'host' } | { ok: false; reason: string };
   job: { state: 'running' | 'done' | 'failed'; name?: string; error?: string } | null;
   exports: ExportManifest[];
   keep: number;
+  keepScheduled?: number;
+  schedule?: ExportSchedule;
+  /** Aurora runs from the container image: restore with its own import tool. */
+  container?: boolean;
 }
+
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 
 const formatSize = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 const RESTORE_GUIDE_URL = 'https://github.com/destroptor-spec/NorthernLights/blob/main/docs/production_guide.md#moving-to-a-new-server';
 
 /** How an export comes back: on the server, from the shell, with Aurora stopped. */
-const RestoreHelp: React.FC<{ latest: string | null }> = ({ latest }) => {
-  const command = `npm run db:import -- backups/${latest ?? '<export>.dump'} --keep-secrets`;
+const RestoreHelp: React.FC<{ latest: string | null; container: boolean }> = ({ latest, container }) => {
+  const file = latest ?? '<export>.dump';
+  const command = container
+    ? `docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/${file} --keep-secrets`
+    : `npm run db:import -- backups/${file} --keep-secrets`;
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -41,10 +61,18 @@ const RestoreHelp: React.FC<{ latest: string | null }> = ({ latest }) => {
   return (
     <div className="bg-[var(--color-surface)] rounded-xl p-4">
       <h4 className="text-lg font-semibold text-[var(--color-text-primary)]">Restoring an export</h4>
-      <p className="text-sm text-[var(--color-text-muted)] mt-1">
-        Restore on the server, from the Aurora folder. To move to a new server, copy the export's <code>.dump</code> and{' '}
-        <code>.json</code> into its <code>backups/</code> folder first. Stop Aurora, then run:
-      </p>
+      {container ? (
+        <p className="text-sm text-[var(--color-text-muted)] mt-1">
+          Restore on the server, in the folder with <code>compose.yaml</code> (use <code>podman-compose</code> with Podman). To
+          move to a new server, copy the downloaded <code>.tar</code> into its <code>/data/backups</code> first and put its
+          name in the command. Stop Aurora (<code>docker compose stop aurora</code>), run the command, then start it again:
+        </p>
+      ) : (
+        <p className="text-sm text-[var(--color-text-muted)] mt-1">
+          Restore on the server, from the Aurora folder. To move to a new server, copy the downloaded <code>.tar</code> into
+          its <code>backups/</code> folder first and put its name in the command. Stop Aurora, then run:
+        </p>
+      )}
       <div className="flex items-center gap-2 mt-3">
         <code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap font-mono text-xs bg-[var(--glass-bg)] border border-[var(--glass-border)] rounded-lg px-3 py-2 text-[var(--color-text-primary)] select-all">
           {command}
@@ -65,6 +93,51 @@ const RestoreHelp: React.FC<{ latest: string | null }> = ({ latest }) => {
   );
 };
 
+/** The daily export: on or off, at which hour; text only for the last run and a failure. */
+const ExportScheduleControls: React.FC<{ schedule: ExportSchedule; saving: boolean; onChange: (next: { enabled: boolean; hour: number }) => void }> = ({ schedule, saving, onChange }) => (
+  <div className="border-t border-[var(--glass-border)] pt-3 mb-3">
+    <div className="library-toggle-row">
+      <div>
+        <h5 id="export-schedule-label">Export automatically</h5>
+        <p id="export-schedule-description">Every day at the hour you pick, in the server's time zone.</p>
+      </div>
+      <button
+        type="button" role="switch" aria-checked={schedule.enabled}
+        aria-labelledby="export-schedule-label" aria-describedby="export-schedule-description"
+        aria-busy={saving} disabled={saving}
+        className="account-switch after:absolute after:-inset-2 disabled:cursor-wait disabled:opacity-50"
+        data-state={schedule.enabled ? 'on' : 'off'}
+        onClick={() => onChange({ enabled: !schedule.enabled, hour: schedule.hour })}
+      >
+        <span aria-hidden="true" className="account-switch__thumb" />
+      </button>
+    </div>
+    {schedule.enabled && (
+      <div className="flex flex-wrap items-center gap-3 mt-2">
+        <label htmlFor="export-schedule-hour" className="text-sm text-[var(--color-text-primary)]">At</label>
+        <select
+          id="export-schedule-hour"
+          value={schedule.hour}
+          disabled={saving}
+          onChange={e => onChange({ enabled: true, hour: Number(e.target.value) })}
+          className="p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
+        >
+          {HOURS.map(hour => <option key={hour} value={hour}>{hourLabel(hour)}</option>)}
+        </select>
+        {schedule.lastSuccessAt && (
+          <span className="text-xs text-[var(--color-text-muted)]">Last: {new Date(schedule.lastSuccessAt).toLocaleString()}</span>
+        )}
+      </div>
+    )}
+    {schedule.failing && (
+      <p role="alert" className="text-sm text-[var(--color-error)] mt-2">
+        The automatic export failed{schedule.lastFailureAt ? ` (${new Date(schedule.lastFailureAt).toLocaleString()})` : ''}: {schedule.lastError?.replace(/\.$/, '')}.
+        {schedule.enabled ? ' Aurora tries again within an hour.' : ''}
+      </p>
+    )}
+  </div>
+);
+
 /**
  * Database exports (docs/database_export_import.md): export now, then download
  * or delete. A running export shows only the button's spinner; text appears
@@ -76,6 +149,7 @@ export const DatabaseBackups: React.FC<{ pollIntervalMs?: number }> = ({ pollInt
   const [data, setData] = useState<ExportsResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [savingSchedule, setSavingSchedule] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -138,7 +212,8 @@ export const DatabaseBackups: React.FC<{ pollIntervalMs?: number }> = ({ pollInt
     // A native download streams the file instead of buffering it in memory.
     const link = document.createElement('a');
     link.href = body.url;
-    link.download = name;
+    // One .tar with the dump and its manifest (the import needs both).
+    link.download = name.replace(/\.dump$/, '.tar');
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -154,6 +229,25 @@ export const DatabaseBackups: React.FC<{ pollIntervalMs?: number }> = ({ pollInt
     await load();
   };
 
+  const saveSchedule = async (next: { enabled: boolean; hour: number }) => {
+    setSavingSchedule(true);
+    try {
+      const res = await fetch('/api/admin/db/exports/schedule', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify(next),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        addToast(body.error || 'Failed to save the schedule', 'error');
+        return;
+      }
+      setData(current => (current ? { ...current, schedule: body.schedule } : current));
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
+
   const unavailable = data && !data.available.ok ? data.available.reason : null;
 
   return (
@@ -163,8 +257,8 @@ export const DatabaseBackups: React.FC<{ pollIntervalMs?: number }> = ({ pollInt
           <div>
             <h4 className="text-lg font-semibold text-[var(--color-text-primary)]">Database exports</h4>
             <p className="text-sm text-[var(--color-text-muted)]">
-              A complete copy of the database for backups and moving to a new server.
-              Stored on the server; the newest {data?.keep ?? 10} are kept.
+              A complete copy of the database for backups and moving to a new server. Stored on the server: the newest{' '}
+              {data?.keepScheduled ?? 7} automatic exports and the newest {data?.keep ?? 10} others are kept.
             </p>
           </div>
           <button
@@ -176,6 +270,8 @@ export const DatabaseBackups: React.FC<{ pollIntervalMs?: number }> = ({ pollInt
             {running ? <Loader2 size={16} className="animate-spin" /> : <HardDriveDownload size={16} />} Export now
           </button>
         </div>
+
+        {data?.schedule && <ExportScheduleControls schedule={data.schedule} saving={savingSchedule} onChange={next => void saveSchedule(next)} />}
 
         {unavailable && <p className="text-sm text-[var(--color-error)] mb-3">{unavailable}</p>}
         {loadError && <p className="text-sm text-[var(--color-error)] mb-3">{loadError}</p>}
@@ -217,7 +313,7 @@ export const DatabaseBackups: React.FC<{ pollIntervalMs?: number }> = ({ pollInt
         )}
       </div>
 
-      <RestoreHelp latest={data?.exports[0]?.name ?? null} />
+      <RestoreHelp latest={data?.exports[0]?.name ?? null} container={data?.container === true} />
 
       {pendingDelete && (
         <ConfirmModal

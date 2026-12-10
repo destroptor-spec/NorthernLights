@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "source": "Essentia models (essentia.upf.edu), CC BY-NC-SA 4.0. Checked against a fresh download on 2026-12-08.",
+  "files": [
+    {
+      "name": "Discogs-EffNet",
+      "filename": "discogs-effnet-bs64-1.pb",
+      "url": "https://essentia.upf.edu/models/feature-extractors/discogs-effnet/discogs-effnet-bs64-1.pb",
+      "size": 18366619,
+      "sha256": "3ed9af50d5367c0b9c795b294b00e7599e4943244f4cbd376869f3bfc87721b1"
+    },
+    {
+      "name": "Discogs-400 styles",
+      "filename": "genre_discogs400-discogs-effnet-1.pb",
+      "url": "https://essentia.upf.edu/models/classification-heads/genre_discogs400/genre_discogs400-discogs-effnet-1.pb",
+      "size": 2057977,
+      "sha256": "3885ba078a35249af94b8e5e4247689afac40deca4401a4bc888daf5a579c01c"
+    },
+    {
+      "name": "Danceability",
+      "filename": "danceability-discogs-effnet-1.pb",
+      "url": "https://essentia.upf.edu/models/classification-heads/danceability/danceability-discogs-effnet-1.pb",
+      "size": 514458,
+      "sha256": "e1251f02cdc846445e2bc1fb3fe9963e32728c5c000e009188ae47c8963cb4c4"
+    },
+    {
+      "name": "Acoustic",
+      "filename": "mood_acoustic-discogs-effnet-1.pb",
+      "url": "https://essentia.upf.edu/models/classification-heads/mood_acoustic/mood_acoustic-discogs-effnet-1.pb",
+      "size": 514458,
+      "sha256": "96a48d403f52fe9047214437fe396dd2f46699da765c911cd6dfbd456a20f733"
+    },
+    {
+      "name": "Voice / instrumental",
+      "filename": "voice_instrumental-discogs-effnet-1.pb",
+      "url": "https://essentia.upf.edu/models/classification-heads/voice_instrumental/voice_instrumental-discogs-effnet-1.pb",
+      "size": 514458,
+      "sha256": "c8033548e17c292874265db62e82a051247768d10375a35a769e7bf695f16acf"
+    },
+    {
+      "name": "Mood: happy",
+      "filename": "mood_happy-discogs-effnet-1.pb",
+      "url": "https://essentia.upf.edu/models/classification-heads/mood_happy/mood_happy-discogs-effnet-1.pb",
+      "size": 514458,
+      "sha256": "de322aee7f4da29ecbd149c86e7964bd6fabe41ca85698a0be40a39d49e88633"
+    },
+    {
+      "name": "Mood: sad",
+      "filename": "mood_sad-discogs-effnet-1.pb",
+      "url": "https://essentia.upf.edu/models/classification-heads/mood_sad/mood_sad-discogs-effnet-1.pb",
+      "size": 514458,
+      "sha256": "4865cba49968b6ec295db3e8af6b4a7bb506b1a646628b9f07ee9910d52df82c"
+    },
+    {
+      "name": "Mood: relaxed",
+      "filename": "mood_relaxed-discogs-effnet-1.pb",
+      "url": "https://essentia.upf.edu/models/classification-heads/mood_relaxed/mood_relaxed-discogs-effnet-1.pb",
+      "size": 514458,
+      "sha256": "2c5aa6666b58fe80429a2dc677a135e9995922889b5a399af87d1c15f0ebb71d"
+    },
+    {
+      "name": "Mood: aggressive",
+      "filename": "mood_aggressive-discogs-effnet-1.pb",
+      "url": "https://essentia.upf.edu/models/classification-heads/mood_aggressive/mood_aggressive-discogs-effnet-1.pb",
+      "size": 514458,
+      "sha256": "7705284e3a67f23f04d3f2fd75e18a82c0e70db8875b7b6f7061f2432de80858"
+    },
+    {
+      "name": "Mood: party",
+      "filename": "mood_party-discogs-effnet-1.pb",
+      "url": "https://essentia.upf.edu/models/classification-heads/mood_party/mood_party-discogs-effnet-1.pb",
+      "size": 514458,
+      "sha256": "bbd773a27002978179dd6fc5ffb75b7c41e6a7e412b5c5254d51a025e5b9373e"
+    },
+    {
+      "name": "Mood / theme",
+      "filename": "mtg_jamendo_moodtheme-discogs-effnet-1.pb",
+      "url": "https://essentia.upf.edu/models/classification-heads/mtg_jamendo_moodtheme/mtg_jamendo_moodtheme-discogs-effnet-1.pb",
+      "size": 2739668,
+      "sha256": "03f2b047020aee4ab39f8880da7bdae2a36d06a1508d656c6d424ad4d6de07a9"
+    }
+  ]
+}

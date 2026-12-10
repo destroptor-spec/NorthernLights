@@ -1,3 +1,4 @@
+import { trackStream } from '../shutdown';
 import { SEARCH_MAX_LIMIT, SEARCH_PAGE_SIZE } from '../../shared/librarySearch';
 import { Router, type Request, type Response } from 'express';
 import { playlistPermissions, type PlaylistPermissions } from '../../shared/playlistPermissions';
@@ -204,10 +205,11 @@ import { signedArtworkLinks } from '../middleware/signedArtwork';
 import { artworkUrlFor } from '../services/artworkLink.service';
 import { artCachePath, DEFAULT_ART_SIZE, isValidArtSize } from '../services/artCache';
 import { MOOD_NAMES, VOCALS, type Mood } from '../../shared/descriptors';
+import { APP_ROOT } from '../config/appRoot';
 
 const router = Router();
 const startedAt = new Date().toISOString();
-const packageJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as { version?: string };
+const packageJson = JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'package.json'), 'utf8')) as { version?: string };
 const SERVER_VERSION = packageJson.version || 'unknown';
 const LIST_DEFAULT = 50;
 const LIST_MAX = 200;
@@ -1793,6 +1795,7 @@ router.get('/events', async (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders();
+  trackStream(res);
   const write = (event: { id: string; type: string; data: unknown }) => {
     res.write(`id: ${event.id}\n`);
     res.write(`event: ${event.type}\n`);

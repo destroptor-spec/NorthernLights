@@ -1,6 +1,8 @@
 # Dependencies
 node_modules
 .env
+# Compose bundle secrets (deploy/compose.yaml)
+/deploy/secrets/
 
 # Build output (regenerated on npm run build)
 dist/
@@ -59,3 +61,6 @@ road_to_v1.md
 
 # Python bytecode (extractor tests and tools)
 __pycache__/
+
+# Compiled server (npm run build:server)
+dist-server/

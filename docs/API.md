@@ -492,7 +492,7 @@ All authenticated requests must include the following header:
 `Authorization: Bearer <your_jwt_token>`
 
 ### [GET] `/api/setup/status`
-Check whether Aurora needs first-run setup and which step should resume. Existing installations created before resumable onboarding are treated as complete when users already exist.
+Check whether Aurora needs first-run setup and which step should resume. Existing installations created before resumable onboarding are treated as complete when users already exist. While no account exists it also says `setupCodeRequired`: whether creating the owner needs the setup code from the server's log (false only for a request from the server's own machine).
 - **How to use**: Call this upon launch before choosing between account creation, resumed admin login, or the application shell.
 - **Example Response**:
   ```json
@@ -506,13 +506,14 @@ Check whether Aurora needs first-run setup and which step should resume. Existin
   ```
 
 ### [POST] `/api/setup/complete`
-Create the first admin account and initialize resumable onboarding.
-- **How to use**: Submit the admin credentials. Only works while no user exists.
+Create the first admin account (the owner) and initialize resumable onboarding.
+- **How to use**: Submit the admin credentials. Only works while no user exists. Unless the request comes from the server's own machine (a loopback peer whose forwarding headers name only loopback addresses), it needs `setupCode`: the one-time code the server prints to its log when it finds no account (`[Setup]` lines; case, spaces and dashes don't matter). The code lives in memory only, changes when the server restarts and is gone once the owner exists. Without it: `403` `SETUP_CODE_REQUIRED`; a wrong one: `403` `SETUP_CODE_WRONG` (both counted by the setup attempt limit and logged in `auth.log`). Two requests at once: the second gets `409`.
 - **Example Request**:
   ```json
   {
     "username": "admin",
-    "password": "supersecurepassword123"
+    "password": "supersecurepassword123",
+    "setupCode": "K7QM-2XRT-9PLD-HW4N"
   }
   ```
 - **Example Response**:
@@ -989,20 +990,25 @@ Test connection to the configured LLM API (Admin only).
 
 ### ML Model Management
 
-Local machine learning models can be managed dynamically for audio categorization.
+The analysis models (Discogs-EffNet and its classifiers) are pinned in `server/data/models.manifest.json` by URL, size and sha256. A file is ready only when both match; a verified file is never downloaded again. If the download at start fails, the server tries again after 1, 5 and 15 minutes, then hourly, and starts the analysis left waiting once the models are there.
 
 ### [GET] `/api/settings/models/status`
-Check download status of ML models (Admin only).
+Status of each model file (Admin only). `state` is `missing`, `downloading`, `failed` (with `error`: the last download's error, or a file on disk that doesn't match) or `ready`; `cached` is `state === "ready"`.
 - **Example Response**:
   ```json
   {
-    "models": { "essentia": { "downloaded": true, "size": 15000000 } },
+    "models": [
+      { "name": "Discogs-EffNet", "dir": "/models", "files": [
+        { "name": "Discogs-EffNet", "filename": "discogs-effnet-bs64-1.pb", "url": "https://essentia.upf.edu/models/feature-extractors/discogs-effnet/discogs-effnet-bs64-1.pb",
+          "size": 0, "expectedSize": 18366619, "state": "failed", "error": "fetch failed", "cached": false, "downloading": false }
+      ] }
+    ],
     "isDownloading": false
   }
   ```
 
 ### [POST] `/api/settings/models/download`
-Trigger a full redownload of ML models in the background (Admin only).
+Start a download in the background (Admin only). `{ "missingOnly": true }` (the setup wizard) fetches what is missing or doesn't match; without it (Settings → Check again) every file is hashed anew first. Either way only files that fail the check are downloaded.
 - **Example Response**:
   ```json
   { "status": "started" }
@@ -1325,8 +1331,38 @@ Clear the local metadata cache (Admin only).
 
 ## 🌍 Miscellaneous
 
+### [GET] `/api/live` (Unauthenticated)
+The process answers: `200 {"status":"ok"}`, also while the database is down. For a container `HEALTHCHECK` or a process supervisor.
+
+### [GET] `/api/ready` (Unauthenticated)
+Aurora can serve listeners: the database answers, its schema is set up, and the folders it can't run without (`ART_CACHE_DIR`, `AURORA_CACHE_DIR`, `TMPDIR`) are writable. `200` when ready, `503` otherwise, with the same body. Metadata providers, the AI and analysis are optional and never make it 503. `database` is `ok`, `connecting`, `unreachable`, or `unsupported` when the database answers but lacks an extension Aurora needs (`extensions` then names them, e.g. `["vector"]`; the server log says how to fix it); `schema` is `ok` or `pending`; a folder problem names the setting, never the path.
+- **Example Response**:
+  ```json
+  { "ready": false, "checks": { "database": "connecting", "schema": "pending", "folders": { "ok": true, "notWritable": [] } } }
+  ```
+
+### [GET] `/api/version` (Unauthenticated; details for an admin session)
+Version, commit (12 characters, or `null`) and build date (`null` outside an image build). With an admin session (`Authorization: Bearer`, not a scoped token) it adds `details`: runtime, database (who manages it, PostgreSQL and pgvector versions), analysis models (`state` `ready`, `downloading`, `failed` or `missing`, plus `retryAt` while an automatic retry is planned), and optional features. A provider's `status` is `ok`, `rate-limited` or `failing` for 15 minutes after its last outage (network failure, 5xx, 429); a 404 or a wrong key doesn't count. No answer carries a secret, host or path.
+- **Example Response** (admin):
+  ```json
+  {
+    "name": "Aurora", "version": "1.0.0-rc.7", "commit": "abc1234def56", "buildDate": null, "apiVersion": "1.0",
+    "details": {
+      "runtime": { "node": "22.12.0", "platform": "linux-x64", "uptimeSeconds": 3600 },
+      "database": { "managed": "external", "connected": true, "postgres": "16.13", "pgvector": "0.8.2" },
+      "models": { "state": "ready", "ready": 11, "total": 11 },
+      "features": {
+        "analysis": { "available": true },
+        "ffmpeg": { "available": true, "version": "7.1.1" },
+        "llm": { "configured": false },
+        "providers": { "genius": { "configured": true, "status": "failing", "lastFailureAt": "2026-12-06T21:10:00.000Z" }, "...": {} }
+      }
+    }
+  }
+  ```
+
 ### [GET] `/api/health`
-General server-wide diagnostics (database connectivity, latency, container engine).
+General server-wide diagnostics (database connectivity, latency, container engine). Polled by current clients; new probes should use `/api/live` and `/api/ready`.
 - **Example Response**:
   ```json
   {

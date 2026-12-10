@@ -251,7 +251,10 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://localhost:3001',
-        changeOrigin: true
+        changeOrigin: true,
+        // Tells the server who is asking: with `vite --host`, a LAN visitor
+        // must not pass for this machine (first setup, setupCode.service.ts).
+        xfwd: true
       }
     }
   },

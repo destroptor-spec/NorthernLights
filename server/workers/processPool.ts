@@ -2,6 +2,36 @@ import type { ProcessingLogChannel } from '../../shared/logging';
 import { logProcessing } from '../services/loggingConfig';
 import { forwardWorkerLog } from '../services/workerLogging';
 import { ChildProcess, spawn } from 'child_process';
+import path from 'path';
+import { APP_ROOT } from '../config/appRoot';
+import { isShuttingDown, onShutdown } from '../shutdown';
+
+/**
+ * A worker script beside this file: `.ts` run through tsx from the source,
+ * `.js` from the compiled server (dist-server, M1-6).
+ */
+export function workerScript(name: 'scanTrack' | 'analyzeTrack'): string {
+  return path.join(__dirname, `${name}${path.extname(__filename) === '.js' ? '.js' : '.ts'}`);
+}
+
+/** How a worker script is started: compiled JavaScript directly, TypeScript through tsx. */
+export function workerArgs(scriptPath: string): string[] {
+  return scriptPath.endsWith('.ts') ? ['--import', 'tsx', scriptPath] : [scriptPath];
+}
+
+/** Every pool not yet terminated, so shutdown can stop them all (M1-4). */
+const livePools = new Set<ChildProcessPool>();
+
+export function livePoolCount(): number {
+  return livePools.size;
+}
+
+/** Terminates every live pool and kills its workers' process groups. */
+export function terminateAllPools(): void {
+  for (const pool of [...livePools]) pool.terminate();
+}
+
+onShutdown('worker pools', 'processes', terminateAllPools);
 
 export interface PoolJob {
   id: string;
@@ -24,7 +54,11 @@ export class ChildProcessPool {
   private stoppedGroups = new WeakSet<ChildProcess>();
   private refillTimer?: ReturnType<typeof setTimeout>;
 
-  constructor(private scriptPath: string, private poolSize: number, private cwd?: string, private logChannel?: ProcessingLogChannel) {}
+  constructor(private scriptPath: string, private poolSize: number, private cwd?: string, private logChannel?: ProcessingLogChannel) {
+    // A pool made while the server stops never starts a worker.
+    if (isShuttingDown()) this.terminated = true;
+    else livePools.add(this);
+  }
 
   public getActiveCount() { return this.workerTasks.size; }
   public getWorkerCount() { return this.workers.size; }
@@ -40,8 +74,9 @@ export class ChildProcessPool {
   private spawnWorker() {
     // Avoid the tsx CLI's extra launcher process. Each worker owns a separate
     // process group so a wedged Python/ffmpeg descendant can be killed with it.
-    const child = spawn(process.execPath, ['--import', 'tsx', this.scriptPath], {
-      stdio: ['pipe', 'pipe', 'pipe'], cwd: this.cwd,
+    const child = spawn(process.execPath, workerArgs(this.scriptPath), {
+      // From the app folder: `--import tsx` resolves tsx from the working directory.
+      stdio: ['pipe', 'pipe', 'pipe'], cwd: this.cwd ?? APP_ROOT,
       detached: process.platform !== 'win32',
     });
     this.workers.add(child);
@@ -194,6 +229,7 @@ export class ChildProcessPool {
 
   public terminate() {
     this.terminated = true;
+    livePools.delete(this);
     clearTimeout(this.refillTimer);
     this.refillTimer = undefined;
     for (const task of [...this.jobQueue, ...this.workerTasks.values()]) {

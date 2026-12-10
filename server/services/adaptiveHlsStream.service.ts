@@ -1,10 +1,10 @@
 import { spawn, type ChildProcess } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { writeHlsServerLog, writeHlsSessionLog, type HlsLogDetail } from './debugLogger.service';
 import { logFfmpeg, logHls } from './loggingConfig';
+import { paths } from '../config/paths';
 import { hlsOutputSampleRate, probeSourceAudioSync } from './sourceAudio.service';
 
 export const ADAPTIVE_RENDITION_KBPS = [64, 128, 160, 320] as const;
@@ -47,7 +47,7 @@ export interface AdaptiveHlsSessionInfo {
   renditions: AdaptiveRenditionInfo[];
 }
 
-const HLS_BASE_DIR = path.join(os.tmpdir(), 'nl-adaptive-hls-streams');
+export const HLS_BASE_DIR = paths.adaptiveHlsDir;
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 const HLS_SEGMENT_DURATION = 10;

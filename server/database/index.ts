@@ -1,7 +1,12 @@
+import { onShutdown, DATABASE_CLOSE_MS } from '../shutdown';
 import { Pool, type PoolClient } from 'pg';
 import { MOOD_SCORE_VERSION, type AudioMood } from '../../shared/audioMoods';
 import { GENIUS_PLACEHOLDER_IMAGE_PATTERN } from '../../shared/metadataProviders';
 import { databaseHost } from './dbHost';
+import { ensureExtensions } from './extensions';
+import { migrateSchema, type SchemaState } from './migrations';
+import { BASELINE_MIGRATION_ID, NUMBERED_MIGRATIONS } from './schemaMigrations';
+import { buildInfo } from '../services/buildInfo';
 import path from 'path';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -29,6 +34,9 @@ export type { StoredProviderImage, ArtistHeroImageSource, AlbumArtworkImageSourc
 
 let pool: Pool | null = null;
 let initPromise: Promise<Pool> | null = null;
+let schemaState: SchemaState | null = null;
+/** The schema's version and bounds after the last successful start-up (migrations.ts). */
+export const getSchemaState = (): SchemaState | null => schemaState;
 
 export async function initDB(): Promise<Pool> {
   if (pool) return pool;
@@ -36,6 +44,8 @@ export async function initDB(): Promise<Pool> {
 
   initPromise = (async () => {
     let client;
+    // Ended if the set-up fails, so retries don't leave pools behind.
+    let failedPool: Pool | null = null;
     try {
       const instance = new Pool({
         user: process.env.DB_USER || 'musicuser',
@@ -139,8 +149,14 @@ export async function initDB(): Promise<Pool> {
 
       // Test connection and initialize schema
       client = await instance.connect();
+      failedPool = instance;
+      // The extensions first, so a database without them says so (extensions.ts).
+      await ensureExtensions(client);
 
-      await client.query(`
+      // Migration 0001, the baseline (database/migrations.ts). It is no longer
+      // sent on every boot: only when the database has no ledger yet or this
+      // text has changed. New schema changes go in schemaMigrations.ts.
+      const baselineSql = `
         CREATE EXTENSION IF NOT EXISTS vector;
         CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
@@ -1499,7 +1515,12 @@ export async function initDB(): Promise<Pool> {
             CREATE UNIQUE INDEX IF NOT EXISTS artist_audio_profiles_artist_idx ON artist_audio_profiles (artist_id);
         EXCEPTION WHEN OTHERS THEN null;
         END $$;
-      `);
+      `;
+      schemaState = await migrateSchema(
+        client,
+        [{ id: BASELINE_MIGRATION_ID, name: 'baseline', sql: baselineSql, rerunWhenChanged: true }, ...NUMBERED_MIGRATIONS],
+        { appVersion: buildInfo().version },
+      );
 
       // One-time backfill of user_track_play_buckets from user_playback_stats.
       // Lossy: attributes all historical plays to the month of last_played_at.
@@ -1542,6 +1563,7 @@ export async function initDB(): Promise<Pool> {
       if (client) {
         try { client.release(); } catch {}
       }
+      failedPool?.end().catch(() => {});
       initPromise = null;
       throw e;
     }
@@ -1596,23 +1618,9 @@ export async function getPoolStats() {
   };
 }
 
-// Ensure the local dev server gracefully cleans up the database lock on restarts or exits.
-let isShuttingDown = false;
-async function handleShutdown(signal: string) {
-  if (isShuttingDown) return;
-  isShuttingDown = true;
-  console.log(`[PGlite] Received ${signal}, shutting down...`);
-  await closeDB();
-  if (signal === 'SIGUSR2') {
-    process.kill(process.pid, 'SIGUSR2');
-  } else {
-    process.exit(0);
-  }
-}
-
-process.on('SIGINT', () => handleShutdown('SIGINT'));
-process.on('SIGTERM', () => handleShutdown('SIGTERM'));
-process.once('SIGUSR2', () => handleShutdown('SIGUSR2'));
+// The pool closes as the server's last shutdown step (server/shutdown.ts).
+// pool.end() waits for checked-out clients, so the step has a deadline.
+onShutdown('database pool', 'database', closeDB, DATABASE_CLOSE_MS);
 
 function parseStringArrayField(value: any): string[] {
   if (Array.isArray(value)) {

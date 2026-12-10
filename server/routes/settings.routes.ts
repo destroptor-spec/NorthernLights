@@ -1,3 +1,5 @@
+import { trackStream } from '../shutdown';
+import { SECRET_SERVER_SETTINGS } from '../config/secretSettings';
 import { isLogLevel, LOG_LEVELS, SERVER_LOGGING_SETTINGS } from '../../shared/logging';
 import { applyLoggingSettings, getLoggingSettings } from '../services/loggingConfig';
 import { Router } from 'express';
@@ -16,7 +18,7 @@ const router = Router();
 
 const userKeys = new Set(['discoveryLevel', 'genreStrictness', 'artistAmnesiaLimit', 'playedThresholdPercent', 'llmPlaylistDiversity', 'llmVetoMode', 'llmGenreCohesion', 'llmDiscoveryBias', 'llmArtistSpread', 'llmRecoveryStrength', 'llmAdjacentReach', 'llmTracksPerPlaylist', 'llmPlaylistCount', 'lastFmScrobbleEnabled', 'listenBrainzScrobbleEnabled', 'subsonicProviderScrobbleEnabled', 'subsonicProviderLoveSyncEnabled', 'concertsEnabled', 'concertsLat', 'concertsLng', 'concertsLocationLabel', 'concertsRadiusKm', 'concertsAutoAddEnabled', 'loudnessNormEnabled', 'loudnessTargetLufs', 'loudnessPreampDb', 'loudnessMode', 'playbackSyncEnabled', 'newBrowseEnabled']);
 const serverKeys = new Set(['metadataProviderPriority', 'theAudioDbApiKey', 'fanartTvApiKey', 'llmBaseUrl', 'llmApiKey', 'llmModelName', 'hubGenerationSchedule', 'systemPlaylistConfig', 'audioAnalysisCpu', 'scannerConcurrency', 'loudnessComputeMode', 'geniusApiKey', 'lastFmApiKey', 'lastFmSharedSecret', 'musicBrainzEnabled', 'musicBrainzClientId', 'musicBrainzClientSecret', 'musicBrainzRedirectUri', 'providerArtistImage', 'providerArtistArtwork', 'providerArtistBio', 'providerAlbumArt', 'autoFolderWalk', 'jambaseEnabled', 'jambaseMaxSubscriptionsPerUser', 'jambaseCacheTtlDays', 'jambaseMonthlyCap', 'jambaseHardStop', 'youtubeEnabled', 'youtubeApiKey', 'youtubeCacheTtlDays', 'youtubeDailyQuotaCap', 'youtubeHardStop', ...Object.keys(SERVER_LOGGING_SETTINGS), 'logLevel', 'openSubsonicEnabled', 'turnstileEnabled', 'turnstileSiteKey', 'turnstileSecretKey', 'playbackSyncMode']);
-const secretServerKeys = new Set(['theAudioDbApiKey', 'fanartTvApiKey', 'llmApiKey', 'geniusApiKey', 'lastFmApiKey', 'lastFmSharedSecret', 'musicBrainzClientSecret', 'youtubeApiKey', 'turnstileSecretKey']);
+const secretServerKeys = new Set(SECRET_SERVER_SETTINGS);
 const nonAdminReadableServerKeys = new Set(['hubGenerationSchedule', 'systemPlaylistConfig', 'musicBrainzEnabled', 'musicBrainzConnected', 'openSubsonicEnabled', 'jambaseEnabled', 'youtubeEnabled', 'playbackSyncMode']);
 // Keys that are written by OAuth2/connect flows server-side, not exposed to frontend
 const protectedKeys = new Set(['musicBrainzAccessToken', 'musicBrainzRefreshToken', 'musicBrainzTokenExpiresAt', 'musicBrainzConnected', 'musicBrainzUsername', 'lastFmSessionKey', 'lastFmUsername', 'lastFmConnected', 'listenBrainzUserToken', 'listenBrainzUsername', 'listenBrainzConnected', 'jwtSecret']);
@@ -193,7 +195,7 @@ router.post('/health/llm', requireAdmin, async (req, res) => {
 });
 
 // ─── ML Model Management ──────────────────────────────────────────────────
-import { getModelStatus, clearAndRedownloadModels, downloadModels, modelProgressEmitter, isDownloadInProgress } from '../services/downloadModels';
+import { getModelStatus, recheckModels, downloadModels, modelProgressEmitter, isDownloadInProgress } from '../services/downloadModels';
 
 // Get model download status
 router.get('/settings/models/status', requireAdmin, async (_req, res) => {
@@ -205,8 +207,9 @@ router.get('/settings/models/status', requireAdmin, async (_req, res) => {
   }
 });
 
-// Trigger a model download: every model again (Settings), or only the
-// missing ones ({ missingOnly: true }, the setup wizard).
+// Trigger a model download: only what is missing or doesn't match
+// ({ missingOnly: true }, the setup wizard), or after hashing every file
+// anew (Settings → Check again). A verified file is never downloaded again.
 router.post('/settings/models/download', requireAdmin, async (req, res) => {
   try {
     if (isDownloadInProgress()) {
@@ -214,7 +217,7 @@ router.post('/settings/models/download', requireAdmin, async (req, res) => {
       return;
     }
     // Start download in background
-    (req.body?.missingOnly === true ? downloadModels(false) : clearAndRedownloadModels()).catch(err => {
+    (req.body?.missingOnly === true ? downloadModels() : recheckModels()).catch(err => {
       console.error('[Models] Redownload failed:', err.message);
     });
     res.json({ status: 'started' });
@@ -236,6 +239,7 @@ router.get('/settings/models/progress', requireAdmin, (req, res) => {
   };
 
   modelProgressEmitter.on('progress', onProgress);
+  trackStream(res);
 
   // Send current status immediately
   getModelStatus().then(models => {

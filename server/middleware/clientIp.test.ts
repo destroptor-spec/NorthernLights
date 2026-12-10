@@ -68,6 +68,15 @@ describe('getTrustedClientIp', () => {
   it('server/index.ts loads .env in its first import, before any module reads it', () => {
     const source = fs.readFileSync(path.join(__dirname, '..', 'index.ts'), 'utf8');
     const firstImport = source.match(/^import\s[^;]*;/m)?.[0];
-    expect(firstImport).toBe("import 'dotenv/config';");
+    expect(firstImport).toBe("import './env.load';");
+    // …which loads .env before anything else.
+    const loader = fs.readFileSync(path.join(__dirname, '..', 'env.load.ts'), 'utf8');
+    expect(loader.match(/^import\s[^;]*;/gm)).toEqual([
+      "import path from 'path';",
+      "import dotenv from 'dotenv';",
+      "import { APP_ROOT } from './config/appRoot';",
+      "import { applySecretFiles, SecretFileError } from './config/secretFiles';",
+    ]);
+    expect(loader).toMatch(/^dotenv\.config\(/m);
   });
 });

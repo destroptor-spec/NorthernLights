@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import { parseAudioFile } from '../utils/parseAudioFile';
 import { spawn } from 'child_process';
+import { trackChild } from '../shutdown';
 import { initDB, touchSubsonicApiKey, getActiveSubsonicApiKeyByPrefix, updateSubsonicApiKeyHash, getPlaylists, getPlaylistTracks, getPlaylistMeta, createPlaylist, addTracksToPlaylist, deletePlaylist, recordPlaybackForUser, setTrackRatingForUser, getUserSetting, setUserSetting, getSystemSetting, getArtworkInfoForPath } from '../database';
 import { fetchCandidatePool, computeArtistCentroids } from '../services/candidatePool.service';
 import { isPathAllowed, pathToBuffer } from '../state';
@@ -976,7 +977,7 @@ function streamTranscoded(req: Request, res: Response, fileBuf: Buffer, plan: St
     }
   }
 
-  const ffmpeg = spawn('ffmpeg', buildTranscodeArgs(fileBuf.toString('utf8'), plan, timeOffsetSec));
+  const ffmpeg = trackChild(spawn('ffmpeg', buildTranscodeArgs(fileBuf.toString('utf8'), plan, timeOffsetSec)));
 
   ffmpeg.stderr.on('data', (data) => logFfmpeg('[FFmpeg subsonic]', data.toString()));
   ffmpeg.stdout.pipe(res);

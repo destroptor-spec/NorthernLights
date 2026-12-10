@@ -3,7 +3,12 @@ import { Database, Power, PowerOff, RotateCcw, Loader2, AlertTriangle, CheckCirc
 import { usePlayerStore } from '../store';
 
 interface DatabaseStatus {
-  status: 'running' | 'stopped' | 'not_found' | 'error';
+  /** unreachable: an externally managed database Aurora can't connect to. */
+  status: 'running' | 'stopped' | 'not_found' | 'error' | 'unreachable';
+  /** external: something other than Aurora runs it (AURORA_DB_MANAGED=external). */
+  managed?: 'container' | 'external';
+  /** host:port, for an externally managed database. */
+  host?: string;
   name: string;
   image?: string;
   ports?: string;
@@ -65,6 +70,32 @@ const LoadingOverlay = ({ action }: { action: string | null }) => (
   </div>
 );
 
+/** Is the database managed outside Aurora? From the public health answer, which works while the database is down. */
+async function fetchDatabaseManagement(): Promise<'container' | 'external'> {
+  try {
+    const res = await fetch('/api/health', { cache: 'no-store' });
+    const data = await res.json();
+    return data?.dbManaged === 'external' ? 'external' : 'container';
+  } catch {
+    // No answer: offer the container controls, as before.
+    return 'container';
+  }
+}
+
+// Sub-component: an externally managed database that doesn't answer. Nothing
+// to start or create from here; the app carries on once it is back.
+const ExternalDatabaseDown = () => (
+  <div className="flex flex-col items-center text-center space-y-3 py-2" role="alert">
+    <div className="w-16 h-16 rounded-full flex items-center justify-center bg-red-500/20">
+      <Database className="w-8 h-8 text-red-400" />
+    </div>
+    <h2 className="text-xl font-bold tracking-tight">Can't reach the database</h2>
+    <p className="text-sm text-[var(--color-text-secondary)] max-w-xs">
+      Aurora's database runs outside Aurora. Check that it is running and reachable; Aurora keeps trying and carries on as soon as it answers.
+    </p>
+  </div>
+);
+
 // Sub-component: Recreate Modal Content
 const RecreateModalContent = ({
   confirmRecreate,
@@ -112,6 +143,7 @@ export function DatabaseControl({ onReady, inline = false, variant = 'full' }: D
   const [recoveryToken, setRecoveryToken] = useState('');
   const [showRecreateModal, setShowRecreateModal] = useState(false);
   const [confirmRecreate, setConfirmRecreate] = useState(false);
+  const [managed, setManaged] = useState<'container' | 'external' | null>(null);
   const onReadyCalled = useRef(false);
   const onReadyRef = useRef(onReady);
 
@@ -173,11 +205,23 @@ export function DatabaseControl({ onReady, inline = false, variant = 'full' }: D
   }, [apiFetch, dbStatus?.status]);
 
   useEffect(() => {
+    let cancelled = false;
+    void fetchDatabaseManagement().then(value => { if (!cancelled) setManaged(value); });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Externally managed and down: the admin status needs a login the server
+  // can't check without its database, and there is nothing to control, so
+  // don't ask; the app's own health poll notices when it is back.
+  const externalDown = managed === 'external' && variant === 'full' && dbStatus?.status !== 'running';
+
+  useEffect(() => {
+    if (managed === null || (managed === 'external' && variant === 'full')) return;
     fetchDbStatus();
-    // Background polling ogni 30 seconds
+    // Background polling every 30 seconds
     const interval = setInterval(fetchDbStatus, 30000);
     return () => clearInterval(interval);
-  }, [fetchDbStatus]);
+  }, [fetchDbStatus, managed, variant]);
 
   useEffect(() => {
     if (variant === 'stats' && dbStatus?.status === 'running') {
@@ -209,6 +253,7 @@ export function DatabaseControl({ onReady, inline = false, variant = 'full' }: D
   const status = dbStatus?.status;
 
   const renderContent = () => {
+    if (externalDown) return <ExternalDatabaseDown />;
     if (actionInProgress) return <LoadingOverlay action={actionInProgress} />;
 
     if (showRecreateModal) return (
@@ -237,7 +282,7 @@ export function DatabaseControl({ onReady, inline = false, variant = 'full' }: D
           </div>
         )}
 
-        {!authToken && (
+        {!authToken && dbStatus?.managed !== 'external' && (
           <div className="p-4 rounded-xl bg-[var(--color-bg-secondary)] border border-[var(--color-border)] text-left space-y-2">
             <label htmlFor="db-recovery-token" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
               Database recovery token
@@ -272,13 +317,18 @@ export function DatabaseControl({ onReady, inline = false, variant = 'full' }: D
             )}
           </div>
           <div>
-            <h2 className="text-xl font-bold tracking-tight">Database {status === 'running' ? 'Online' : status === 'stopped' ? 'Stopped' : status === 'error' ? 'Error' : 'Not Found'}</h2>
+            <h2 className="text-xl font-bold tracking-tight">Database {status === 'running' ? 'Online' : status === 'stopped' ? 'Stopped' : status === 'error' ? 'Error' : status === 'unreachable' ? 'Unreachable' : 'Not Found'}</h2>
             {dbStatus?.error && status === 'error' && (
               <p className="text-sm text-red-400 mt-1 max-w-xs">{dbStatus.error}</p>
             )}
             {dbStatus?.configuredData && (
               <p className="text-sm text-[var(--color-text-muted)] mt-1 font-medium bg-black/10 px-3 py-0.5 rounded-full inline-block">
                 {dbStatus.configuredData.name} • Port {dbStatus.configuredData.port}
+              </p>
+            )}
+            {dbStatus?.managed === 'external' && (
+              <p className="text-sm text-[var(--color-text-muted)] mt-1 font-medium bg-black/10 px-3 py-0.5 rounded-full inline-block">
+                {dbStatus.name} • {dbStatus.host} • managed outside Aurora
               </p>
             )}
           </div>
@@ -329,7 +379,7 @@ export function DatabaseControl({ onReady, inline = false, variant = 'full' }: D
         )}
 
         {/* Action Buttons - Hidden if variant === 'stats' */}
-        {variant === 'full' && (
+        {variant === 'full' && dbStatus?.managed !== 'external' && (
             <div className="flex flex-col gap-3">
             {(status === 'not_found' || status === 'error') && (
                 <button
@@ -422,15 +472,20 @@ export function DatabaseControl({ onReady, inline = false, variant = 'full' }: D
       <div className="max-w-md w-full p-8 rounded-[2rem] border border-[var(--glass-border)] bg-[var(--color-bg-secondary)] shadow-2xl overflow-hidden relative group">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
         <div className="relative z-10">
-          <div className="flex items-center justify-center mb-6">
-            <div className="p-4 rounded-2xl bg-primary/10 text-[var(--color-primary)] shadow-inner ring-1 ring-primary/20">
-              <Database className="w-10 h-10" />
-            </div>
-          </div>
-          <h1 className="text-2xl font-bold text-center mb-1">Database Control</h1>
-          <p className="text-sm text-[var(--color-text-secondary)] text-center mb-8">
-            Manage your PostgreSQL container instance
-          </p>
+          {/* Externally managed: nothing to control, so no control-panel header; the message has its own. */}
+          {managed !== 'external' && (
+            <>
+              <div className="flex items-center justify-center mb-6">
+                <div className="p-4 rounded-2xl bg-primary/10 text-[var(--color-primary)] shadow-inner ring-1 ring-primary/20">
+                  <Database className="w-10 h-10" />
+                </div>
+              </div>
+              <h1 className="text-2xl font-bold text-center mb-1">Database Control</h1>
+              <p className="text-sm text-[var(--color-text-secondary)] text-center mb-8">
+                Manage your PostgreSQL container instance
+              </p>
+            </>
+          )}
           {renderContent()}
         </div>
       </div>

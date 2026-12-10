@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import sharp from 'sharp';
 import type { IPicture } from 'music-metadata';
 import { ARTWORK_EXTRACTION_VERSION } from './artworkVersion';
+import { paths } from '../config/paths';
 
 // Pre-encoded album-art cache.
 //
@@ -17,8 +18,8 @@ import { ARTWORK_EXTRACTION_VERSION } from './artworkVersion';
 // This module is intentionally DB-free so the scanTrack worker (spawned as a
 // separate process) can import it without pulling in the pg pool.
 
-// Sibling to the Postgres data dir by convention (see DB_DATA_DIR usage).
-export const ART_CACHE_DIR = path.resolve(process.env.ART_CACHE_DIR || './art-cache');
+// ART_CACHE_DIR, else <data>/art-cache (config/paths.ts).
+export const ART_CACHE_DIR = paths.artCacheDir;
 
 // Square bounding boxes (px). Covers are resized "inside" this box without
 // enlargement, so non-square art keeps its aspect ratio.

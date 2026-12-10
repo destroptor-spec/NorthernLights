@@ -1,5 +1,6 @@
 /**
- * Import a database export: `npm run db:import -- <export.dump> [options]`.
+ * Import a database export: `npm run db:import -- <export.tar|export.dump> [options]`.
+ * A .tar is a download from Settings → Database; a .dump needs its .json beside it.
  * Run on the target host with Aurora stopped. See docs/database_export_import.md.
  *
  *   --keep-secrets     keep the original's secrets (a migration: logins and apps keep working)
@@ -8,8 +9,8 @@
  *   --yes              switch without asking once the import is verified
  *   --no-switch        verify and leave the copy beside the current database
  */
-import dotenv from 'dotenv';
-dotenv.config();
+// The server's own loader: .env from the app folder, then the *_FILE secrets (M1-1).
+import '../server/env.load';
 
 import readline from 'readline';
 import { connectDatabase, dbSettings } from '../server/services/databaseExport.service';
@@ -34,7 +35,7 @@ async function connect(database: string): Promise<ClosableClient> {
 
 async function main() {
   if (!dumpPath) {
-    console.error('Usage: npm run db:import -- <export.dump> [--keep-secrets|--rotate-secrets] [--target <db>] [--yes|--no-switch]');
+    console.error('Usage: npm run db:import -- <export.tar|export.dump> [--keep-secrets|--rotate-secrets] [--target <db>] [--yes|--no-switch]');
     process.exit(2);
   }
   if (flag('--keep-secrets') && flag('--rotate-secrets')) throw new ImportRefusedError('Choose either --keep-secrets or --rotate-secrets.');

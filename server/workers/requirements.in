@@ -1,0 +1,9 @@
+# Python packages for audio analysis (extractor.py). Exact versions: the
+# Essentia build decides analysis results, so change them only with a blind A/B.
+# essentia-tensorflow 2.1b6.dev1438 is built for CPython 3.14 on x86_64 only.
+# requirements.txt is generated from this file:
+#   uv pip compile requirements.in --python-version 3.14 --python-platform x86_64-manylinux_2_17 --generate-hashes -o requirements.txt
+essentia-tensorflow==2.1b6.dev1438
+numpy==2.5.4
+pyyaml==6.0.3
+six==1.17.0

@@ -2,6 +2,7 @@ import { logLoudness } from './loggingConfig';
 import { spawn } from 'child_process';
 import { initDB, setTrackLoudness, getUserSetting, getSystemSetting } from '../database';
 import { isPathAllowed } from '../state';
+import { isShuttingDown, trackChild } from '../shutdown';
 
 // ─── Loudness measurement (EBU R128 via ffmpeg) ───────────────────────
 // The library is untagged for loudness, so we compute it. This is a separate,
@@ -43,17 +44,18 @@ export async function measureLoudness(fsPath: string): Promise<{ lufs: number; t
       clearTimeout(timer);
       const context = { filePath: fsPath, durationMs: Date.now() - startedAt };
       if (v) logLoudness('[Loudness] Measurement completed', { ...context, ...v });
-      else console.warn('[Loudness] Measurement failed', { ...context, reason, stderr: stderr.slice(-4096) });
+      // A measurement the shutdown killed isn't worth a warning.
+      else if (!isShuttingDown()) console.warn('[Loudness] Measurement failed', { ...context, reason, stderr: stderr.slice(-4096) });
       resolve(v);
     };
 
     let child;
     try {
-      child = spawn(
+      child = trackChild(spawn(
         'ffmpeg',
         ['-hide_banner', '-nostats', '-i', fsPath, '-af', 'loudnorm=print_format=json', '-f', 'null', '-'],
         { stdio: ['ignore', 'ignore', 'pipe'] },
-      );
+      ));
     } catch (error) {
       return finish(null, `Unable to start ffmpeg: ${String(error)}`);
     }
@@ -105,7 +107,9 @@ export function fireLoudnessMeasurement(trackId: string, fsPath: string): void {
       const r = await db.query('SELECT loudness_measured_at FROM track_features WHERE track_id = $1', [trackId]);
       if (r.rows[0]?.loudness_measured_at) return; // already attempted (success or recorded failure)
       const result = await measureLoudness(fsPath);
-      // (null, null) records a failure sentinel so we don't retry forever.
+      // (null, null) records a failure sentinel so we don't retry forever; a
+      // measurement the shutdown killed is no failure.
+      if (!result && isShuttingDown()) return;
       await setTrackLoudness(trackId, result?.lufs ?? null, result?.truePeakDbfs ?? null);
     } catch (e) {
       console.error('[Loudness] measurement failed', trackId, (e as Error).message);

@@ -294,7 +294,7 @@ describe('a Cast receiver as the output', () => {
       on: (event: string, handler: () => void) => { if (event === 'close') close = handler; },
     } as unknown as Request;
     const res = {
-      status: jest.fn().mockReturnThis(), setHeader: jest.fn(), flushHeaders: jest.fn(),
+      status: jest.fn().mockReturnThis(), setHeader: jest.fn(), flushHeaders: jest.fn(), once: jest.fn(),
       write: jest.fn((chunk: string) => { written.push(chunk); return true; }),
     };
     await layer.route!.stack[0].handle(req, res as unknown as Response, jest.fn());

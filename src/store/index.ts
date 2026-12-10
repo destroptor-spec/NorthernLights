@@ -688,8 +688,10 @@ export interface PlayerState {
   setupOnboardingCompleted: boolean | null;
   setupStep: SetupStep | null;
   setupStatusError: string | null;
+  /** A fresh server wants the one-time setup code from its log (not from this machine itself). */
+  setupCodeRequired: boolean;
   checkSetupStatus: () => Promise<void>;
-  createSetupAdmin: (username: string, password: string) => Promise<StoreActionResult>;
+  createSetupAdmin: (username: string, password: string, setupCode?: string) => Promise<StoreActionResult>;
   updateSetupProgress: (nextStep: Exclude<SetupStep, 'account'>) => Promise<StoreActionResult>;
   finalizeSetup: () => Promise<StoreActionResult>;
 
@@ -1489,6 +1491,7 @@ export const usePlayerStore = create<PlayerState>()(
         setupOnboardingCompleted: null as boolean | null,
         setupStep: null as SetupStep | null,
         setupStatusError: null as string | null,
+        setupCodeRequired: false as boolean,
 
         currentIndex: null as number | null,
         playbackState: 'stopped' as PlaybackState,
@@ -1713,6 +1716,7 @@ export const usePlayerStore = create<PlayerState>()(
               setupOnboardingCompleted: typeof data.onboardingCompleted === 'boolean' ? data.onboardingCompleted : null,
               setupStep: nextStep,
               setupStatusError: null,
+              setupCodeRequired: data.setupCodeRequired === true,
             });
           } catch (error) {
             console.error('Failed to check setup status', error);
@@ -1721,12 +1725,12 @@ export const usePlayerStore = create<PlayerState>()(
           }
         },
 
-        createSetupAdmin: async (username: string, password: string) => {
+        createSetupAdmin: async (username: string, password: string, setupCode?: string) => {
           try {
             const res = await fetch('/api/setup/complete', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ username: username.trim(), password }),
+              body: JSON.stringify({ username: username.trim(), password, ...(setupCode ? { setupCode: setupCode.trim() } : {}) }),
             });
             if (!res.ok) {
               return { success: false, error: await getResponseError(res, 'Failed to create the admin account.') };
@@ -1746,6 +1750,7 @@ export const usePlayerStore = create<PlayerState>()(
               setupOnboardingCompleted: false,
               setupStep: 'analysis',
               setupStatusError: null,
+              setupCodeRequired: false,
               authExpired: false,
               authExpiredMessage: null,
             });

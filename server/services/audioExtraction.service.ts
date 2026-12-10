@@ -1,8 +1,10 @@
 import { workerLog } from '../workers/workerLog';
-import fs from 'fs';
 import path from 'path';
 import { ChildProcessWithoutNullStreams, spawn } from 'child_process';
+import { trackChild } from '../shutdown';
 import { MODELS_DIR } from './downloadModels';
+import { paths } from '../config/paths';
+import { APP_ROOT } from '../config/appRoot';
 import { AUDIO_FEATURE_VERSION, STYLE_SCORE_COUNT } from './audioFeatureVersion';
 import { AUDIO_MOODS, MOOD_THEMES, type AudioMood } from '../../shared/audioMoods';
 
@@ -65,12 +67,13 @@ class PersistentPythonAnalyzer {
   }>();
 
   private get pythonExecutable(): string {
-    const venvPythonPath = path.join(__dirname, '..', '..', '.venv', 'bin', 'python3');
-    return fs.existsSync(venvPythonPath) ? venvPythonPath : 'python3';
+    // AURORA_PYTHON, else the checkout's .venv, else python3 on PATH (config/paths.ts).
+    return paths.python;
   }
 
   private get extractorScript(): string {
-    return path.join(__dirname, '..', 'workers', 'extractor.py');
+    // From the app folder: the compiled server (dist-server) has no .py files beside it.
+    return path.join(APP_ROOT, 'server', 'workers', 'extractor.py');
   }
 
   private ensureStarted() {
@@ -79,14 +82,16 @@ class PersistentPythonAnalyzer {
     }
 
     let stdoutBuffer = '';
-    const child = this.child = spawn(this.pythonExecutable, [
+    // Tracked: in the server (mood scores) it is killed at shutdown; in an
+    // analysis worker the pool kills the worker's process group.
+    const child = this.child = trackChild(spawn(this.pythonExecutable, [
       this.extractorScript,
       '--worker',
       // extractor.py resolves its model files (EffNet + classifiers) here.
       MODELS_DIR,
     ], {
       stdio: ['pipe', 'pipe', 'pipe'],
-    });
+    }));
 
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {

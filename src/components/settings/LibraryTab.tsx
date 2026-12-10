@@ -22,6 +22,8 @@ interface ModelFileStatus {
     filename: string;
     url: string;
     size: number;
+    /** Set by servers since the model manifest (M1-5). */
+    state?: 'missing' | 'downloading' | 'failed' | 'ready';
     cached: boolean;
     downloading: boolean;
     error?: string;
@@ -574,7 +576,7 @@ export const LibraryTab: React.FC = () => {
                     >
                         {isModelDownloading
                             ? <><Loader2 size={14} className="animate-spin" aria-hidden="true" /> Downloading...</>
-                            : <><Download size={14} aria-hidden="true" /> {allModelsCached ? 'Re-download' : 'Download Models'}</>
+                            : <><Download size={14} aria-hidden="true" /> {allModelsCached ? 'Check again' : 'Download Models'}</>
                         }
                     </button>
                 </div>
@@ -602,9 +604,12 @@ export const LibraryTab: React.FC = () => {
                                         <code>{m.filename}</code>
                                     </div>
                                     <span className="library-model-row__size">
-                                        {m.cached ? formatBytes(m.size) : 'Not downloaded'}
+                                        {m.cached ? formatBytes(m.size) : m.state === 'failed' ? 'Failed' : 'Not downloaded'}
                                     </span>
                                 </div>
+                                {m.state === 'failed' && m.error && !isActive && (
+                                    <p className="library-model-row__error">{m.error}</p>
+                                )}
                                 {isActive && (
                                     <div className="library-model-row__progress">
                                         <div className="library-progress__label">

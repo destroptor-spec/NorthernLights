@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { migrateEntityIds } from './database';
 
 import { EventEmitter } from 'events';
+import { isDatabaseExternal } from './config/database';
 
 export const settingsEmitter = new EventEmitter();
 export const dbEmitter = new EventEmitter();
@@ -18,14 +19,37 @@ export function setDbConnected(val: boolean) {
 }
 
 let isInitializing = false;
+
+/** A connection attempt (with its retries) is under way. */
+export const isDatabaseConnecting = (): boolean => isInitializing;
+
+let databaseProblems: string[] | null = null;
+let unsupportedExtensions: string[] | null = null;
+/** The extensions the database lacks or has too old, from the last attempt (names only); null when none. */
+export const getUnsupportedExtensions = (): string[] | null => unsupportedExtensions;
+/** failed: a schema migration failed; too-new: the database needs a newer Aurora (database/migrations.ts). */
+let schemaProblem: 'failed' | 'too-new' | null = null;
+export const getSchemaProblem = () => schemaProblem;
+
+/** The longest wait between attempts with an externally managed database. */
+export const EXTERNAL_RETRY_MAX_DELAY_MS = 30_000;
+
 export async function initDatabaseConnection(retries = 15, initialDelay = 1000) {
   if (isInitializing) return;
   isInitializing = true;
+  // An externally managed database comes back on its own schedule and nothing
+  // else here would reconnect (the container health monitor does in container
+  // mode), so keep trying, at most EXTERNAL_RETRY_MAX_DELAY_MS apart.
+  const external = isDatabaseExternal();
+  if (external) retries = Infinity;
 
   for (let i = 0; i < retries; i++) {
     try {
       const { initDB } = await import('./database');
       await (await initDB()).query('SELECT 1');
+      databaseProblems = null;
+      unsupportedExtensions = null;
+      schemaProblem = null;
       setDbConnected(true);
       console.log('[DB] Connected.');
       // Backfill entity IDs for existing tracks
@@ -50,6 +74,14 @@ export async function initDatabaseConnection(retries = 15, initialDelay = 1000) 
       } catch (e: any) {
         console.error('[DB] Logging settings load failed (non-fatal):', e.message || e);
       }
+      // Which build ran before this one, for the Server card (Settings → System → Service).
+      Promise.all([import('./services/versionHistory.service'), import('./services/buildInfo')])
+        .then(([history, build]) => history.recordRunningVersion(build.buildInfo()))
+        .catch((e: any) => console.error('[Version] Failed to record the running version (non-fatal):', e?.message || e));
+      // Scheduled database exports (daily by default; Settings → Database).
+      import('./services/backupSchedule.service')
+        .then(m => m.startBackupSchedule())
+        .catch((e: any) => console.error('[Backup] Schedule failed to start (non-fatal):', e?.message || e));
       // Genre & style taxonomy: seeding, track-tag backfill and tag mapping run
       // in the background so they never delay startup.
       import('./services/genreTaxonomy')
@@ -71,8 +103,36 @@ export async function initDatabaseConnection(retries = 15, initialDelay = 1000) 
       return;
     } catch (e: any) {
       setDbConnected(false);
-      const delay = initialDelay * Math.pow(2, i);
-      console.error(`[DB] Connection attempt ${i + 1}/${retries} failed (retrying in ${delay}ms):`, e.message || e);
+      const delay = external ? Math.min(EXTERNAL_RETRY_MAX_DELAY_MS, initialDelay * Math.pow(2, i)) : initialDelay * Math.pow(2, i);
+      if (e?.name === 'DatabaseExtensionError') {
+        // Connected, but the database can't hold Aurora's schema. Said once per
+        // change; the check runs again with every retry, so fixing the
+        // database is enough.
+        const problems: string[] = e.problems ?? [String(e.message)];
+        if (databaseProblems?.join('\n') !== problems.join('\n')) {
+          console.error('[DB] The database lacks what Aurora needs; Aurora will check again until it is fixed:');
+          for (const p of problems) console.error(`[DB]   - ${p}`);
+        }
+        databaseProblems = problems;
+        unsupportedExtensions = e.extensions ?? [];
+      } else if (e?.name === 'SchemaMigrationError' || e?.name === 'SchemaTooNewError') {
+        // The database answers but its schema can't be brought to this
+        // version. Nothing was changed (a failed migration rolls back);
+        // Aurora stays up, not ready, and tries again in case it's fixed.
+        const problem = e.name === 'SchemaTooNewError' ? 'too-new' : 'failed';
+        if (databaseProblems?.join('\n') !== String(e.message)) {
+          console.error(`[DB] ${e.message}`);
+          if (problem === 'failed') console.error('[DB] Nothing was changed. Aurora stays not ready and tries again; restore a backup or fix the cause, see docs/production_guide.md.');
+        }
+        databaseProblems = [String(e.message)];
+        unsupportedExtensions = null;
+        schemaProblem = problem;
+      } else {
+        databaseProblems = null;
+        unsupportedExtensions = null;
+        schemaProblem = null;
+        console.error(`[DB] Connection attempt ${i + 1}${external ? '' : `/${retries}`} failed (retrying in ${delay}ms):`, e.message || e);
+      }
       if (i < retries - 1) {
         await new Promise(resolve => setTimeout(resolve, delay));
       }

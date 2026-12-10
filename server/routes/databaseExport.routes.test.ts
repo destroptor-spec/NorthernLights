@@ -9,6 +9,7 @@ import type { Request, Response } from 'express';
 import adminRouter from './admin.routes';
 import { requireAdmin, requireAuth } from '../middleware/auth';
 import { issueDownloadTicket } from '../services/databaseExport.service';
+import { unpackBundle } from '../services/exportBundle';
 
 /** Database export routes: everything is admin-only except the ticketed download. */
 const layerFor = (method: string, routePath: string) =>
@@ -45,8 +46,9 @@ describe('database export routes', () => {
       dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-export-route-'));
       process.env.DB_EXPORT_DIR = dir;
       fs.writeFileSync(path.join(dir, name), 'PGDMP-data');
+      fs.writeFileSync(path.join(dir, name.replace('.dump', '.json')), '{"name":"x"}');
     });
-    afterEach(() => { delete process.env.DB_EXPORT_DIR; });
+    afterEach(() => { delete process.env.DB_EXPORT_DIR; fs.rmSync(dir, { recursive: true, force: true }); });
 
     const download = (query: Record<string, unknown>) => {
       const handlers = layerFor('get', '/db/exports/download').route.stack.map((h: any) => h.handle);
@@ -56,7 +58,7 @@ describe('database export routes', () => {
       });
       const chunks: Buffer[] = [];
       res.on('data', (chunk: Buffer) => chunks.push(chunk));
-      const done = new Promise<string>(resolve => res.on('end', () => resolve(Buffer.concat(chunks).toString())));
+      const done = new Promise<Buffer>(resolve => res.on('end', () => resolve(Buffer.concat(chunks))));
       handlers[handlers.length - 1]({ query } as unknown as Request, res as unknown as Response, jest.fn());
       return { res, done };
     };
@@ -71,12 +73,25 @@ describe('database export routes', () => {
       expect(download({ ticket }).res.status).toHaveBeenCalledWith(403);
     });
 
-    it('streams the export as an uncached attachment for a valid ticket', async () => {
+    it('streams the dump and its manifest as one uncached .tar for a valid ticket', async () => {
       const { res, done } = download({ ticket: issueDownloadTicket(name) });
-      expect(await done).toBe('PGDMP-data');
-      expect(res.setHeader).toHaveBeenCalledWith('Content-Disposition', `attachment; filename="${name}"`);
+      const body = await done;
+      const tar = name.replace('.dump', '.tar');
+      expect(res.setHeader).toHaveBeenCalledWith('Content-Disposition', `attachment; filename="${tar}"`);
+      expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'application/x-tar');
       expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
-      expect(res.setHeader).toHaveBeenCalledWith('Content-Length', '10');
+      expect(res.setHeader).toHaveBeenCalledWith('Content-Length', String(body.length));
+      const out = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-export-route-out-'));
+      fs.writeFileSync(path.join(out, tar), body);
+      expect(fs.readFileSync(await unpackBundle(path.join(out, tar), out), 'utf8')).toBe('PGDMP-data');
+      expect(fs.readFileSync(path.join(out, name.replace('.dump', '.json')), 'utf8')).toBe('{"name":"x"}');
+      fs.rmSync(out, { recursive: true, force: true });
+    });
+
+    it('answers 404 for an export whose manifest is gone', () => {
+      fs.rmSync(path.join(dir, name.replace('.dump', '.json')));
+      const { res } = download({ ticket: issueDownloadTicket(name) });
+      expect(res.status).toHaveBeenCalledWith(404);
     });
   });
 });

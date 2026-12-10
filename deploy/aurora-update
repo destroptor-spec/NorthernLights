@@ -1,0 +1,404 @@
+#!/bin/sh
+# aurora-update: move this Aurora to another release image, safely.
+#
+#   ./aurora-update 1.0.1            the release 1.0.1 (same image name, new tag)
+#   ./aurora-update ghcr.io/destroptor-spec/aurora:1.0.1
+#   ./aurora-update --check 1.0.1    preflight only: change nothing
+#
+# Run it on the host, in the folder with compose.yaml and .env (with sudo if
+# your containers need it). It works with Docker Compose and podman-compose.
+#
+# 1. Preflight, changing nothing: the database is up; automatic exports aren't
+#    failing; room for a backup and the image; the image is pulled; the image
+#    knows enough of the schema to use this database.
+# 2. Stops Aurora (it finishes what it can and stops its jobs), so nothing
+#    writes while the backup is made.
+# 3. Exports the database with the current image and reads the export back
+#    against its manifest: the recovery point.
+# 4. Points .env at the new image and starts it. It runs its schema migrations
+#    and must report ready within --timeout seconds.
+# 5. If it doesn't: when the old image can still use the database (no
+#    migration broke older versions), it goes back to the old image. Otherwise
+#    Aurora stays stopped on the old image, and this prints the restore steps.
+#    It never restores a backup on its own.
+#
+# Exit status: 0 updated (or nothing to do, or --check passed); 1 not updated,
+# Aurora as before; 2 the new image failed and Aurora is back on the old one;
+# 3 Aurora is stopped and needs the restore printed above; 64 usage.
+# Every run is recorded in aurora-update.log beside compose.yaml.
+#
+# Options:
+#   --yes          don't ask before stopping Aurora (needed without a terminal)
+#   --check        preflight only
+#   --no-pull      use an image already on this host (localhost/... never pulls)
+#   --timeout SEC  how long the new image may take to get ready (default 600)
+#   --force        go ahead although Aurora isn't ready now or the automatic
+#                  exports are failing (the update still makes its own backup)
+#
+# Env: AURORA_COMPOSE (e.g. "docker compose", podman-compose) and AURORA_ENGINE
+# (docker, podman) when the guess is wrong.
+set -u
+
+BUNDLE=${AURORA_BUNDLE:-$(cd "$(dirname "$0")" && pwd)}
+LOG="$BUNDLE/aurora-update.log"
+LOCK="$BUNDLE/.aurora-update.lock"
+ENV_FILE="$BUNDLE/.env"
+ENV_BEFORE="$BUNDLE/.env.before-update"
+POLL=${AURORA_UPDATE_POLL:-3}
+IMAGE_SPACE_MB=${AURORA_UPDATE_IMAGE_SPACE_MB:-2048}
+
+TARGET=""; YES=0; CHECK=0; NO_PULL=0; FORCE=0; TIMEOUT=600
+STEP=preflight; STARTED=$(date +%s); HAVE_LOCK=0
+CURRENT=""; TARGET_IMAGE=""; BACKUP=""; OLD_KNOWN=""; NEW_KNOWN=""
+
+usage() { sed -n '2,/^set -u$/p' "$0" | sed '$d; s/^# \{0,1\}//'; }
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+say() { printf '%s\n' "$*"; printf '%s %s\n' "$(now)" "$*" >> "$LOG" 2>/dev/null; }
+note() { printf '%s %s\n' "$(now)" "$*" >> "$LOG" 2>/dev/null; }
+logged() { "$@" >> "$LOG" 2>&1; }
+
+record() { # result [message]
+  note "result=$1 from=${CURRENT:-?} to=${TARGET_IMAGE:-?} backup=${BACKUP:--} step=$STEP seconds=$(( $(date +%s) - STARTED ))${2:+ message=$2}"
+}
+
+finish() { # status result [message]
+  record "$2" "${3:-}"
+  exit "$1"
+}
+
+# --- arguments -------------------------------------------------------------
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -y|--yes) YES=1 ;;
+    --check) CHECK=1 ;;
+    --no-pull) NO_PULL=1 ;;
+    --force) FORCE=1 ;;
+    --timeout) [ $# -ge 2 ] || { echo "--timeout needs seconds" >&2; exit 64; }; TIMEOUT=$2; shift ;;
+    --timeout=*) TIMEOUT=${1#--timeout=} ;;
+    -h|--help) usage; exit 0 ;;
+    -*) echo "Unknown option $1 (see --help)" >&2; exit 64 ;;
+    *) [ -z "$TARGET" ] || { echo "Give one image or version (see --help)" >&2; exit 64; }; TARGET=$1 ;;
+  esac
+  shift
+done
+[ -n "$TARGET" ] || { usage >&2; exit 64; }
+case "$TIMEOUT" in ''|*[!0-9]*) echo "--timeout needs whole seconds" >&2; exit 64 ;; esac
+[ -f "$BUNDLE/compose.yaml" ] && [ -f "$ENV_FILE" ] || {
+  echo "No compose.yaml and .env in $BUNDLE: run aurora-update from the Aurora bundle folder." >&2; exit 64; }
+
+# --- compose and engine ----------------------------------------------------
+
+# The tool that runs this stack: the engine whose containers carry its Compose
+# project label (a host can have the docker command without a Docker daemon).
+PROJECT=$(sed -n 's/^name: *//p' "$BUNDLE/compose.yaml" | head -n 1)
+PROJECT=${COMPOSE_PROJECT_NAME:-${PROJECT:-aurora}}
+runs_stack() { [ -n "$($1 ps -a -q --filter "label=com.docker.compose.project=$PROJECT" 2>/dev/null)" ]; }
+if [ -n "${AURORA_COMPOSE:-}" ]; then
+  COMPOSE=$AURORA_COMPOSE
+else
+  COMPOSE=""; fallback=""
+  for candidate in "docker compose" podman-compose docker-compose "podman compose"; do
+    case "$candidate" in
+      "docker compose") docker compose version >/dev/null 2>&1 || continue ;;
+      "podman compose") podman compose version >/dev/null 2>&1 || continue ;;
+      *) command -v "$candidate" >/dev/null 2>&1 || continue ;;
+    esac
+    case "$candidate" in *podman*) engine=podman ;; *) engine=docker ;; esac
+    if runs_stack "$engine"; then COMPOSE=$candidate; break; fi
+    [ -n "$fallback" ] || ! $engine info >/dev/null 2>&1 || fallback=$candidate
+  done
+  COMPOSE=${COMPOSE:-$fallback}
+  [ -n "$COMPOSE" ] || { echo "No Docker Compose or podman-compose that can reach a running engine (set AURORA_COMPOSE)." >&2; exit 64; }
+fi
+case "${AURORA_ENGINE:-$COMPOSE}" in *podman*) ENGINE=${AURORA_ENGINE:-podman} ;; *) ENGINE=${AURORA_ENGINE:-docker} ;; esac
+
+# $COMPOSE is split on purpose ("docker compose").
+dc() { (cd "$BUNDLE" && $COMPOSE "$@"); }
+sql() { dc exec -T db psql -U aurora -d aurora -tAc "$1" 2>> "$LOG"; }
+
+READY_JS='fetch("http://127.0.0.1:"+(process.env.PORT||3001)+"/api/ready",{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).then(j=>{const c=j.checks||{};console.log((j.ready?"ready":"not-ready")+" schema="+(c.schema||"?")+" database="+(c.database||"?"))}).catch(()=>console.log("down"))'
+VERSION_JS='fetch("http://127.0.0.1:"+(process.env.PORT||3001)+"/api/version",{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).then(j=>console.log(j.schema?j.schema.known:"")).catch(()=>{})'
+
+# "ready schema=ok database=ok", "not-ready schema=failed ...", or "down".
+ready_state() {
+  out=$(dc exec -T aurora node -e "$READY_JS" 2>/dev/null | tail -n 1)
+  case "$out" in ready*|not-ready*) printf '%s\n' "$out" ;; *) echo down ;; esac
+}
+
+# The image's {"version":…,"schemaKnown":N} line (empty for images before aurora-update).
+image_info() {
+  $ENGINE run --rm --network none --entrypoint node "$1" dist-server/scripts/aurora-info.js 2>> "$LOG" | tail -n 1
+}
+json_field() { printf '%s\n' "$1" | sed -n "s/.*\"$2\":\"\{0,1\}\([^\",}]*\).*/\1/p"; }
+
+# "<version> <floor>" from the database's migration ledger ("0 0" before it).
+db_schema() {
+  sql "SELECT CASE WHEN to_regclass('schema_migrations') IS NULL THEN '0 0' ELSE (SELECT COALESCE(MAX(id),0)||' '||COALESCE(MAX(min_app_schema),0) FROM schema_migrations) END" | tail -n 1
+}
+
+wait_ready() { # timeout → 0 ready, 1 schema failed or too new (at once), 2 timed out
+  deadline=$(( $(date +%s) + $1 )); LAST_STATE=down
+  while :; do
+    LAST_STATE=$(ready_state)
+    case "$LAST_STATE" in
+      ready*) return 0 ;;
+      *schema=failed*|*schema=too-new*) return 1 ;;
+    esac
+    [ "$(date +%s)" -lt "$deadline" ] || return 2
+    sleep "$POLL"
+  done
+}
+
+app_logs() { note "---- aurora log (last 60 lines) ----"; logged dc logs --tail 60 aurora; }
+
+start_old_app() { # after a failure before the switch: the stopped container comes back as it was
+  say "Starting Aurora again on $CURRENT…"
+  logged dc start aurora || logged dc up -d --no-deps aurora
+  if wait_ready "$TIMEOUT"; then
+    say "Aurora is running on $CURRENT again."
+  else
+    say "Aurora didn't report ready again ($LAST_STATE). Check: $COMPOSE logs aurora"
+  fi
+}
+
+restore_hint() {
+  cat <<EOF
+
+To restore the backup made before this update (it discards nothing made since,
+because the new version never became ready):
+
+  cd $BUNDLE
+  $COMPOSE run --rm aurora node dist-server/scripts/db-import.js /data/backups/$BACKUP --keep-secrets
+  $COMPOSE up -d
+
+The import keeps the current database as aurora_prev_<time>, so the step can be undone.
+Details: docs/production_guide.md, "Updates".
+EOF
+}
+
+# After the switch went wrong: back to the old image when the schema allows it, else maintenance.
+after_switch_failed() { # reason
+  reason=$1
+  say "The new image didn't get ready: $reason"
+  app_logs
+  set -- $(db_schema); dbv=${1:-?}; floor=${2:-?}
+  note "database schema now: version $dbv, floor $floor; $CURRENT knows ${OLD_KNOWN:-?}"
+  STEP=rollback
+  if [ -n "$OLD_KNOWN" ] && [ "$floor" != "?" ] && [ "$floor" -le "$OLD_KNOWN" ]; then
+    say "The database still works with $CURRENT (schema floor $floor, it knows $OLD_KNOWN): going back to it."
+    cp -p "$ENV_BEFORE" "$ENV_FILE"
+    logged dc up -d --no-deps aurora
+    if wait_ready "$TIMEOUT"; then
+      say "Aurora is running on $CURRENT again. Nothing was restored; the backup $BACKUP is kept."
+      finish 2 rolled-back "$reason"
+    fi
+    say "$CURRENT didn't get ready either ($LAST_STATE)."
+  else
+    say "A migration of the new image changed the database so that $CURRENT can't use it (schema floor $floor; it knows ${OLD_KNOWN:-?})."
+  fi
+  STEP=maintenance
+  cp -p "$ENV_BEFORE" "$ENV_FILE"
+  logged dc stop aurora
+  say "Aurora is stopped, with .env back on $CURRENT."
+  restore_hint
+  printf '%s restore: %s run --rm aurora node dist-server/scripts/db-import.js /data/backups/%s --keep-secrets\n' "$(now)" "$COMPOSE" "$BACKUP" >> "$LOG"
+  finish 3 maintenance "$reason"
+}
+
+on_signal() {
+  trap - INT TERM HUP
+  say "Interrupted during $STEP."
+  case "$STEP" in
+    stop|backup|verify) start_old_app; finish 1 interrupted ;;
+    switch|ready) say "Aurora is starting $TARGET_IMAGE; .env before the update is in $ENV_BEFORE." ; finish 1 interrupted ;;
+    *) finish 1 interrupted ;;
+  esac
+}
+
+cleanup() { [ "$HAVE_LOCK" -eq 1 ] && rm -rf "$LOCK"; }
+
+# --- lock ------------------------------------------------------------------
+
+if ! mkdir "$LOCK" 2>/dev/null; then
+  other=$(cat "$LOCK/pid" 2>/dev/null || true)
+  if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then
+    echo "Another aurora-update is running (pid $other)." >&2; exit 1
+  fi
+  rm -rf "$LOCK"; mkdir "$LOCK" 2>/dev/null || { echo "Can't create $LOCK." >&2; exit 1; }
+fi
+HAVE_LOCK=1; echo $$ > "$LOCK/pid"
+trap cleanup EXIT
+trap on_signal INT TERM HUP
+
+note "==== aurora-update $TARGET (compose: $COMPOSE)"
+
+# The terminal stays on fd 3 for the one question; nothing the script runs may
+# read it (an exec or run that takes stdin would swallow what the user types).
+exec 3<&0 </dev/null
+
+# --- preflight -------------------------------------------------------------
+
+CURRENT=$(sed -n 's/^AURORA_IMAGE=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")
+[ -n "$CURRENT" ] || CURRENT=$(sed -n 's/^ *image: \${AURORA_IMAGE:-\(.*\)}$/\1/p' "$BUNDLE/compose.yaml" | head -n 1)
+[ -n "$CURRENT" ] || { say "Can't tell which image Aurora runs (AURORA_IMAGE in .env)."; finish 1 refused; }
+
+case "$TARGET" in
+  */*) TARGET_IMAGE=$TARGET ;;
+  *)
+    base=${CURRENT%%@*}; last=${base##*/}
+    case "$last" in *:*) repo=${base%:*} ;; *) repo=$base ;; esac
+    tag=$TARGET; case "$tag" in v[0-9]*) tag=${tag#v} ;; esac
+    TARGET_IMAGE="$repo:$tag" ;;
+esac
+
+say "Aurora runs $CURRENT; updating to $TARGET_IMAGE."
+if [ "$TARGET_IMAGE" = "$CURRENT" ]; then
+  say "That's the image it already runs. Nothing to do."
+  finish 0 nothing-to-do
+fi
+
+if ! dc exec -T db pg_isready -U aurora -d aurora >> "$LOG" 2>&1; then
+  say "The database isn't running. Start the stack first ($COMPOSE up -d), then update."
+  finish 1 refused "database down"
+fi
+
+NOW_STATE=$(ready_state)
+case "$NOW_STATE" in
+  ready*) ;;
+  *)
+    if [ "$FORCE" -eq 1 ]; then say "Aurora isn't ready now ($NOW_STATE); going ahead (--force)."
+    else say "Aurora isn't ready now ($NOW_STATE). Fix that first, or run again with --force."; finish 1 refused "not ready"; fi ;;
+esac
+
+# Only that row's value is read as JSON (CASE keeps Postgres from casting other rows).
+failing=$(sql "SELECT f FROM (SELECT CASE WHEN key = 'dbExportStatus' THEN CASE WHEN (value::jsonb->>'lastFailureAt') > COALESCE(value::jsonb->>'lastSuccessAt', '') THEN (value::jsonb->>'lastFailureAt')||' '||COALESCE(value::jsonb->>'lastError', '') END END AS f FROM system_settings WHERE key = 'dbExportStatus') s WHERE f IS NOT NULL" | tail -n 1)
+if [ -n "$failing" ]; then
+  if [ "$FORCE" -eq 1 ]; then say "The last automatic export failed ($failing); going ahead (--force)."
+  else
+    say "The last automatic export failed ($failing). Fix that first (Settings → Database shows it; it tries again hourly), or run again with --force."
+    finish 1 refused "automatic exports failing"
+  fi
+fi
+
+db_bytes=$(sql "SELECT pg_database_size('aurora')" | tail -n 1)
+free_kb=$(dc exec -T aurora df -Pk /data 2>> "$LOG" | awk 'NR==2 {print $4}')
+[ -n "$free_kb" ] || free_kb=$(dc run --rm --no-deps -T aurora df -Pk /data 2>> "$LOG" | awk 'NR==2 {print $4}')
+need_kb=$(( ${db_bytes:-0} / 1024 + 262144 ))
+note "database ${db_bytes:-?} bytes; free for backups ${free_kb:-?} KB; needed $need_kb KB"
+if [ -z "$free_kb" ] || [ "$free_kb" -lt "$need_kb" ]; then
+  say "Not enough room for the backup in /data: $(( ${free_kb:-0} / 1024 )) MB free, $(( need_kb / 1024 )) MB needed (the database plus 256 MB). Free some space (old exports in Settings → Database), then update."
+  finish 1 refused "no room for the backup"
+fi
+
+case "$TARGET_IMAGE" in localhost/*) NO_PULL=1 ;; esac
+if [ "$NO_PULL" -eq 0 ]; then
+  if [ "$ENGINE" = podman ]; then root=$($ENGINE info --format '{{.Store.GraphRoot}}' 2>> "$LOG")
+  else root=$($ENGINE info --format '{{.DockerRootDir}}' 2>> "$LOG"); fi
+  img_free_kb=$(df -Pk "${root:-/}" 2>/dev/null | awk 'NR==2 {print $4}')
+  if [ -n "$img_free_kb" ] && [ "$img_free_kb" -lt $(( IMAGE_SPACE_MB * 1024 )) ]; then
+    say "Not enough room for the new image in ${root:-/}: $(( img_free_kb / 1024 )) MB free, $IMAGE_SPACE_MB MB needed. Remove unused images ($ENGINE image prune), then update."
+    finish 1 refused "no room for the image"
+  fi
+  say "Pulling $TARGET_IMAGE…"
+  if ! logged $ENGINE pull "$TARGET_IMAGE"; then
+    say "Pulling $TARGET_IMAGE failed (see $LOG). Nothing was changed."
+    finish 1 refused "pull failed"
+  fi
+fi
+if ! $ENGINE image inspect "$TARGET_IMAGE" > /dev/null 2>> "$LOG"; then
+  say "$TARGET_IMAGE isn't on this host. Nothing was changed."
+  finish 1 refused "image missing"
+fi
+
+OLD_INFO=$(image_info "$CURRENT")
+NEW_INFO=$(image_info "$TARGET_IMAGE")
+OLD_KNOWN=$(json_field "$OLD_INFO" schemaKnown)
+NEW_KNOWN=$(json_field "$NEW_INFO" schemaKnown)
+NEW_VERSION=$(json_field "$NEW_INFO" version)
+if [ -z "$OLD_KNOWN" ]; then
+  OLD_KNOWN=$(dc exec -T aurora node -e "$VERSION_JS" 2>/dev/null | tail -n 1)
+fi
+if [ -z "$OLD_INFO" ]; then
+  say "$CURRENT is older than aurora-update (it has no dist-server/scripts/aurora-info.js). Update it by hand this once: docs/production_guide.md, \"Updates\"."
+  finish 1 refused "current image predates aurora-update"
+fi
+if [ -z "$NEW_KNOWN" ]; then
+  say "$TARGET_IMAGE isn't an Aurora image this command can check (no dist-server/scripts/aurora-info.js)."
+  finish 1 refused "target image not checkable"
+fi
+set -- $(db_schema); DB_VERSION=${1:-0}; DB_FLOOR=${2:-0}
+note "schema: database $DB_VERSION (floor $DB_FLOOR); $CURRENT knows ${OLD_KNOWN:-?}; $TARGET_IMAGE knows $NEW_KNOWN"
+if [ "$NEW_KNOWN" -lt "$DB_FLOOR" ]; then
+  say "$TARGET_IMAGE knows the schema up to migration $NEW_KNOWN, but this database needs $DB_FLOOR or later. It can't run on it. Nothing was changed."
+  finish 1 refused "target too old for the schema"
+fi
+if [ "$NEW_KNOWN" -lt "$DB_VERSION" ]; then
+  say "Note: the database has migrations up to $DB_VERSION and $TARGET_IMAGE knows up to $NEW_KNOWN. It runs without them (none of them breaks older versions)."
+fi
+say "Preflight passed: Aurora ${NEW_VERSION:-?} (schema $NEW_KNOWN; the database is at $DB_VERSION)."
+
+if [ "$CHECK" -eq 1 ]; then finish 0 checked; fi
+
+if [ "$YES" -eq 0 ]; then
+  if [ -t 3 ]; then
+    printf 'Aurora stops for the backup and the switch (about a minute or two; open streams end). Update to %s? [y/N] ' "$TARGET_IMAGE"
+    read -r answer <&3 || answer=""
+    case "$answer" in y|Y|yes|YES) ;; *) say "Not updated."; finish 1 declined ;; esac
+  else
+    say "Without a terminal, add --yes to update."; finish 1 refused "no --yes"
+  fi
+fi
+
+# --- stop, back up, verify -------------------------------------------------
+
+STEP=stop
+say "Stopping Aurora…"
+if ! logged dc stop aurora; then
+  say "Stopping Aurora failed (see $LOG)."
+  start_old_app; finish 1 failed "stop failed"
+fi
+
+STEP=backup
+say "Backing up the database…"
+export_out=$(dc run --rm --no-deps -T aurora node dist-server/scripts/db-export.js --label pre-update 2>> "$LOG")
+export_status=$?
+printf '%s\n' "$export_out" >> "$LOG"
+BACKUP=$(printf '%s\n' "$export_out" | sed -n 's/^Exported \(aurora-[^ ]*\.dump\) .*/\1/p' | tail -n 1)
+if [ "$export_status" -ne 0 ] || [ -z "$BACKUP" ]; then
+  say "The backup failed (see $LOG). Nothing was changed."
+  start_old_app; finish 1 failed "backup failed"
+fi
+
+STEP=verify
+if ! logged dc run --rm --no-deps -T aurora node dist-server/scripts/db-export.js --verify "$BACKUP"; then
+  say "The backup $BACKUP didn't verify against its manifest (see $LOG). Nothing was changed."
+  start_old_app; finish 1 failed "backup didn't verify"
+fi
+say "Backup $BACKUP made and verified."
+
+# --- switch ----------------------------------------------------------------
+
+STEP=switch
+cp -p "$ENV_FILE" "$ENV_BEFORE"
+tmp="$ENV_FILE.aurora-update.tmp"
+cp -p "$ENV_FILE" "$tmp" \
+  && awk -v img="$TARGET_IMAGE" '/^AURORA_IMAGE=/ { if (!done) print "AURORA_IMAGE=" img; done = 1; next } { print } END { if (!done) print "AURORA_IMAGE=" img }' "$ENV_BEFORE" > "$tmp" \
+  && mv "$tmp" "$ENV_FILE" || { say "Can't write $ENV_FILE."; rm -f "$tmp"; start_old_app; finish 1 failed "can't write .env"; }
+say "Starting $TARGET_IMAGE (it runs its schema migrations first)…"
+if ! logged dc up -d --no-deps aurora; then
+  after_switch_failed "it didn't start (see $LOG)"
+fi
+
+STEP=ready
+wait_ready "$TIMEOUT"; result=$?
+case $result in
+  0) ;;
+  1) after_switch_failed "$LAST_STATE" ;;
+  *) after_switch_failed "not ready within $TIMEOUT s ($LAST_STATE)" ;;
+esac
+
+STEP=done
+set -- $(db_schema)
+say "Updated: Aurora ${NEW_VERSION:-?} on $TARGET_IMAGE is ready (schema ${1:-?}). The backup from before is $BACKUP."
+finish 0 updated

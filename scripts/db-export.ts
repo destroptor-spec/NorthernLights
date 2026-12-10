@@ -1,12 +1,13 @@
 /**
  * Export the database: `npm run db:export [-- --label <name>]`.
+ * `--verify <name>.dump` reads an existing export back against its manifest.
  * Writes backups/<name>.dump and its .json manifest (docs/database_export_import.md)
  * and exits non-zero on any failure, so a deploy can refuse to go ahead without one.
  */
-import dotenv from 'dotenv';
-dotenv.config();
+// The server's own loader: .env from the app folder, then the *_FILE secrets (M1-1).
+import '../server/env.load';
 
-import { connectDatabase, runExport } from '../server/services/databaseExport.service';
+import { connectDatabase, runExport, verifyExport } from '../server/services/databaseExport.service';
 
 function argValue(flag: string): string | undefined {
   const index = process.argv.indexOf(flag);
@@ -14,6 +15,13 @@ function argValue(flag: string): string | undefined {
 }
 
 async function main() {
+  const verify = argValue('--verify');
+  if (verify !== undefined) {
+    // Read an export back and check it against its manifest (no database needed).
+    const manifest = await verifyExport(verify);
+    console.log(`Verified ${manifest.name} (${(manifest.dump.bytes / 1024 / 1024).toFixed(1)} MB, sha256 ${manifest.dump.sha256.slice(0, 16)}…)`);
+    return;
+  }
   // A plain client with Aurora's settings; importing the server would run its schema statements.
   const client = await connectDatabase();
   try {
