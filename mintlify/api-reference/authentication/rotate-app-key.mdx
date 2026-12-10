@@ -1,0 +1,70 @@
+---
+title: "Rotate an app key"
+openapi: "POST /app-keys/{id}/rotate"
+description: "Replace an app key's secret, keeping its client record. The old secret stops working at once."
+---
+<Info>Needs a signed-in browser session (the Aurora web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/app-keys/71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368/rotate" \
+  -H "Cookie: $AURORA_WEB_COOKIE"
+```
+
+```javascript JavaScript
+// Runs in the Aurora web app, where the browser sends the session cookie.
+const id = "71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368";
+const res = await fetch(`${AURORA_URL}/api/v1/app-keys/${encodeURIComponent(id)}/rotate`, {
+  method: "POST",
+  credentials: "include", // the browser session cookie
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "key": "aurora_app_Rt5nW1cY8bK3pM6qZ0vL2xH9sD4gF7jA_tU3iE5oN8k",
+    "clientId": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74"
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 403
+{
+  "error": {
+    "code": "WEB_SESSION_REQUIRED",
+    "message": "This needs a signed-in browser session.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `403` | `WEB_SESSION_REQUIRED` | Called with an app key. |
+| `404` | `APP_KEY_NOT_FOUND` | No key with this id for this user. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [List keys](/api-reference/authentication/list-app-keys)

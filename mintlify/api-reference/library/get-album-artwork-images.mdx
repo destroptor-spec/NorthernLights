@@ -1,0 +1,77 @@
+---
+title: "Get extra album artwork"
+openapi: "GET /albums/{id}/artwork-images"
+description: "Artwork beyond the front cover (back, booklet, disc), from the server's metadata providers."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/albums/9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44/artwork-images" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44";
+const res = await fetch(`${AURORA_URL}/api/v1/albums/${encodeURIComponent(id)}/artwork-images`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "images": [
+      {
+        "url": "https://coverartarchive.org/release/d3c1e4f2-5a6b-4c7d-8e9f-0a1b2c3d4e5f/40125832517.jpg",
+        "provider": "musicbrainz",
+        "label": "Back"
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 404
+{
+  "error": {
+    "code": "ALBUM_NOT_FOUND",
+    "message": "Album not found.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `404` | `ALBUM_NOT_FOUND` | No album with this id. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Get the album](/api-reference/library/get-album)

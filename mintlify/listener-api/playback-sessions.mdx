@@ -1,0 +1,396 @@
+---
+title: "Durable playback sessions and handoff"
+sidebarTitle: "Playback sessions"
+description: "Server-backed queue snapshots with transport state: outputs, reports, remote control, queue edits and Listen together."
+keywords:
+  - "playback sessions"
+  - "handoff"
+  - "output"
+  - "cast"
+  - "receiver"
+  - "remote control"
+  - "queue"
+  - "listen together"
+  - "infinity"
+  - "revision"
+---
+
+Playback sessions are server-backed queue snapshots with transport state. Paths on this page are relative to `/api/v1`.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/playback-sessions` | List this user's recent sessions. |
+| `POST` | `/playback-sessions` | Create a session for this user. |
+| `GET` | `/playback-sessions/:id` | Read a session and its path-free tracks. |
+| `PATCH` | `/playback-sessions/:id` | Apply queue/transport operations. |
+| `POST` | `/playback-sessions/:id/output` | Play here: make the calling device the output and get its output credential. |
+| `POST` | `/playback-sessions/:id/output/refresh` | Mint a fresh output credential for the current output grant. |
+| `POST` | `/playback-sessions/:id/output/renew` | A Cast receiver renews its own receiver credential (receiver credential only). |
+| `POST` | `/playback-sessions/:id/reports` | The output reports what it is playing (output credential only). |
+| `POST` | `/playback-sessions/:id/handoff` | Legacy alias: claim the output as a browser at an expected revision. |
+| `DELETE` | `/playback-sessions/:id` | Delete a session with `{ "expectedRevision": n }`. |
+
+## Ownership
+
+A session belongs to its user, never to a device. Any of the user's devices (a web session or an app key) may read, change or delete it; there is no device-level owner check and no handoff step. `ownerClientId` is deprecated and only records the client that last created or claimed the session.
+
+## Availability
+
+Playback sessions exist for "Sync playback across devices", which the server admin turns off, on, or over to each user (a server setting, outside v1). While it is off for the account, every `/playback-sessions` route answers `403 PLAYBACK_SYNC_DISABLED`, to the web app, the PWA and every other client alike, and `playbackSync.changed` on `/events` announces each change. Stored sessions are kept and come back when sync is turned on again.
+
+## The output
+
+The output is the one device playing the session (`output: { id, kind, name, generation, claimedAt } | null`). A new session has none.
+
+`POST /playback-sessions/:id/output` with `{ "kind": "browser" | "cast", "name"?: string }` makes the calling device (its `X-Aurora-Client-Id`) the output at any time, with no revision check, so moving playback between devices is seamless.
+
+- `kind` is `browser` when the device plays the session itself, and `cast` when it sends it to a Cast device it controls. Then `name` is the Cast device's, and `castSessionId` may name the Cast session; the server returns it as `output.castSessionId` while it knows it, which it does not across a restart.
+- Each claim raises `output.generation` and publishes `playbackSession.handedOff` with `{ outputId, outputKind, outputName, generation }`.
+- The response is `{ session, credential }`, where `credential` is `{ token, expiresAt, outputId, generation }`: a one-hour **output credential** whose claims name the session, the output and the generation. Keep it in memory only. It authenticates exactly one thing: reports for its own session. `POST /auth/scoped-token` never mints one.
+
+`POST /playback-sessions/:id/output/refresh` with `{ outputId, generation }` returns a fresh credential while that pair is still the current grant. Once another claim has replaced it, the answer is `409 OUTPUT_GRANT_REPLACED` with the current session in `error.details.current`; a replaced grant is never revived, so the device must claim again.
+
+### A Cast receiver as the output
+
+A device casting to a receiver that can follow the session on its own claims the output _for the receiver_: `{ "kind": "receiver", "name"?: string, "castSessionId": string }`. `castSessionId` is required: the Cast session the receiver runs in. The output is then the receiver, with ID `receiver:<castSessionId>`, not the calling device.
+
+The `credential` in the response is a **receiver credential** for the caller to hand to the receiver: it lasts up to 12 hours and carries `renewableUntil`, 24 hours ahead. A refresh of a receiver grant returns a new receiver credential with a new `renewableUntil`. The receiver credential authenticates exactly:
+
+- its own session: `GET /playback-sessions/:id`, reports, and `POST /playback-sessions/:id/output/renew`;
+- `GET /events`, as a bearer token or in the `token` query parameter, carrying only its own session's events and `playbackSync.changed`; the stream registers the receiver's output ID, so commands reach it;
+- `POST /tracks/:id/playback`, `POST /recommendations/next`, `POST /playback/reports` and `GET /preferences`.
+
+Any other session is refused with `403 SCOPED_TOKEN_NOT_ALLOWED`, as is everything else.
+
+`POST /playback-sessions/:id/output/renew` (empty body) is the receiver renewing its own credential while its grant is current: it returns `{ token, expiresAt, renewableUntil, outputId, generation, mediaToken }` with the same `renewableUntil`, and no credential reaches beyond it. `mediaToken` is a fresh 12-hour media token for the receiver's stream and artwork URLs, so it never needs the owner's login media token. A replaced grant gets `409 OUTPUT_GRANT_REPLACED`. Past `renewableUntil` only a controller's refresh helps. `POST /auth/scoped-token` never mints a receiver credential.
+
+## Reports
+
+Only the output reports, with its output credential as the bearer token: `POST /playback-sessions/:id/reports` with `{ seq, state, queueEntryId, positionMs, reason?, outputId?, outputGeneration? }`. `state` is `playing`, `paused`, `buffering`, `stopped`, `idle` or `error`. Send one on every state or track change, every ~10 s while playing, and every ~30 s while paused or buffering.
+
+- The output's identity comes from the credential. `outputId`/`outputGeneration` in the body are optional and must match it (`422 OUTPUT_IDENTITY_MISMATCH`). A web session or app key is refused (`403 OUTPUT_CREDENTIAL_REQUIRED`), however much it knows about the grant. A credential for another session is refused (`403 SCOPED_TOKEN_NOT_ALLOWED`), and a replaced grant gets `409 OUTPUT_GRANT_REPLACED`.
+- `seq` increases with every report within one grant and starts afresh with each claim. A report at or below the last accepted `seq` is dropped and answered `{ accepted: false }`, which also covers a delayed report from before a seek.
+- A report that only moves the position changes no revision, so edits from other devices don't conflict with playback. A change of track (to an entry still in the queue) or of play state updates `currentEntryId`/`playbackState`, bumps the revision and publishes `playbackSession.updated`. The session's `positionMs` follows the report only while the report's entry is the current one.
+- A report may carry `volume` (0 to 1): the output's volume, so other devices can show it and send `setVolume`. The server keeps the last one for the grant in memory (a restart forgets it until the next report) and returns it as `output.report.volume`; a report without it keeps the last one.
+- Every accepted report is also published as `playbackSession.progress` with `{ sessionId, revision, outputId, generation, report: { seq, state, reason, queueEntryId, positionMs, reportedAt, volume? } }`, so other devices can show live progress without fetching the session. Progress events go to connected clients only and are never replayed.
+- `output.report` holds the latest accepted report, with the server time it arrived (`reportedAt`); interpolate from it while playing. `output.status` is `active`, `unreachable` after a minute without reports (the last state is kept), or `ended` once the output itself reported `stopped`, `idle` or `error`. Silence never ends an output: only its own report or a new claim does, and any later report on the grant makes it `active` again.
+
+### Plays, skips and scrobbles
+
+The server counts them from the output's accepted reports, whatever plays the session (a browser, a casting device, or a Cast receiver on its own):
+
+- When an entry starts playing, it sends "now playing" to the user's connected scrobbling providers.
+- Once the reported position passes the user's `playedThresholdPercent` of the track (at most 4 minutes; tracks of 30 s or less never count), it records the play once and scrobbles it with the time the listen started.
+- An entry left before that point counts as a skip.
+- Starting the same entry over from near the start is a new listen.
+
+A scrobble that fails on the network (no answer, a timeout, or the provider temporarily down) is held in server memory and sent again with its original time, over about 52 minutes; a restart drops what is still waiting. This applies to every scrobble the server sends, including bridged Subsonic scrobbles. The listen in progress lives in server memory; after a server restart, a listen first seen past its threshold is not counted.
+
+<Warning>
+  A client that plays a session must not report the same listen through `POST /playback/reports` or its own scrobbling, or it is counted twice.
+</Warning>
+
+## Remote control
+
+Any of the user's devices may ask the session's output to act: `POST /playback-sessions/:id/commands` with `{ requestId, outputId, outputGeneration, command }`, where `command` is one of:
+
+- `{ type: "play" | "pause" | "next" | "previous" }`
+- `{ type: "seek", positionMs }`
+- `{ type: "setVolume", level }` (0 to 1; send it only to an output that reports a volume)
+- `{ type: "jump", entryId }`
+- `{ type: "load", revision, entryId }`
+
+An output ignores a command type it does not know.
+
+- `outputId`/`outputGeneration` name the output the caller means. A newer claim since then gets `409 OUTPUT_GRANT_REPLACED`, a session with no active output gets `409 OUTPUT_NOT_ACTIVE`, and an output with no event stream open (its app closed or offline) gets `409 OUTPUT_UNREACHABLE` (all with `details.current`).
+- Commands reach an output only through its `/events` stream, so an output that wants them keeps one open, naming itself: `X-Aurora-Client-Id` with a bearer token, or `?clientId=` with an `sse` token (EventSource cannot send headers).
+- An output reports right after carrying out a command, so a controller can tell a device that took the command from one that is connected but not acting (asleep).
+- The answer is `202 { accepted }`. The command goes to the user's event stream as `playbackSession.command` (`{ sessionId, outputId, generation, requestId, issuedBy, command }`), live only, never replayed. A repeated `requestId` within five minutes is answered `{ accepted: false }` and not sent again.
+- The output carries the command out. Its next report confirms the effect; nothing else is stored.
+- To start something new remotely, replace the queue with a normal `PATCH` (`replaceQueue`), then send `load` with the resulting revision and the entry to start from. The output adopts the session queue at that revision before playing.
+- Output and receiver credentials cannot send commands. A receiver output receives them on its own `/events` stream.
+
+## Devices and transfers
+
+`GET /devices` lists the user's devices that have Aurora open now: one `{ clientId, name, kind }` per device with an event stream open. `kind` is `browser`, `receiver` (a Cast receiver following a session) or `app`. A browser names itself with `clientName` on `/events`; other clients are named by their `X-Aurora-Client-Name`. The list changes live: whenever a device opens or closes its stream, every stream hears `devices.changed` with the new list (live only).
+
+`POST /playback-sessions/:id/transfer` with `{ targetClientId }` asks one of those devices to take the session over. It hears `playbackSession.transferRequested` (`{ sessionId, revision, targetClientId, requestedBy }`, live only), claims the output and plays from where the session is. The device that played is displaced as for any claim. A device without a stream open, or a Cast receiver, is refused with `409 DEVICE_NOT_CONNECTED`; a receiver is reached by casting. A browser may need a tap before it can start sound, in which case it waits for one and the session keeps playing where it was.
+
+## Editing the queue
+
+Every queue mutation includes `expectedRevision`. A stale revision returns `409 REVISION_CONFLICT` with the current session in `error.details.current`.
+
+Supported patch operations are `replaceQueue`, `insert`, `remove`, `move`, and `setTransport`. Queue entries have stable UUIDs so duplicate track IDs remain independently addressable.
+
+### The entry that plays is not removable
+
+It is not queued any more: skipping moves past it. A `remove` that names the session's `currentEntryId` is refused with `409 CURRENT_ENTRY_PLAYING` (`details.entryId`, `details.current`) and nothing in the patch is applied. `replaceQueue` still replaces everything, the current entry included, and `replaceQueue` with no tracks empties the queue.
+
+### Anchors
+
+`insert` and `move` take either a numeric position (`index` / `toIndex`) or `afterEntryId`, never both. `afterEntryId: null` means the head of the queue. An anchor means the same thing after other clients' edits, so a client can rebase a rejected patch by resending it; positions cannot. If the anchor has been removed, the server answers `409 ANCHOR_NOT_FOUND` with `details.anchorEntryId` and the current session in `details.current`. Moving an entry that no longer exists is a no-op, and moving an entry after itself leaves it in place. First-party clients use only anchors; the position forms remain for existing clients.
+
+### Proposed entry IDs
+
+`insert` and `replaceQueue` accept `entryIds`, one unique UUID per track, so an optimistic local entry and the confirmed server entry share an ID from the start. On `insert`, an ID that is already in the queue rejects the whole patch with `409 ENTRY_ID_CONFLICT` (`details.entryIds`, `details.current`). On `replaceQueue`, an ID that names an existing entry for the same track keeps that entry; for a different track it is a conflict. Without `entryIds` the server generates IDs.
+
+### Retries
+
+A patch may carry `requestId`, a client-generated UUID covering the whole patch. It is checked before the revision:
+
+- same key, same body: nothing is applied again; the response is `200` with the current session and `meta: { appliedRevision, replayed: true }`, where `appliedRevision` is the revision the original attempt produced;
+- same key, different body: `422 IDEMPOTENCY_KEY_REUSED`, nothing applied;
+- a rejected patch records no key, so after rebasing send a new `requestId`.
+
+Keys are scoped to the session, kept for 24 hours and capped at the newest 1,000 per session. A successful patch answers `meta: { appliedRevision, replayed: false }`.
+
+## Infinity, kept by the server
+
+`setTransport` takes `infinity` (boolean) alongside `repeatMode` and `shuffle`, and the session returns it as `infinity`. While it is on and something plays the session (an output that has not ended, of any kind), the server keeps three entries after the current one. It asks the recommendation engine, seeded from the end of the queue and excluding what is queued, and appends the result as an ordinary queue change (`playbackSession.updated`), at most one run at a time per session. It checks after a report moves the output to another entry, after any patch, and when the output is claimed.
+
+An output takes the session's queue as the one that counts, so it plays what the server appends; a client that holds the output (or casts to a receiver that does) must not append Infinity tracks itself. `POST /recommendations/next` stays for clients that play without a session.
+
+### Which entries are Infinity picks
+
+Every queue entry has `addedBy`: `infinity` for an Infinity pick, `user` for anything else. The server marks its own appends. A client that picks a track itself (with sync off before, or before its claim lands) marks it by sending `addedBy: "infinity"` on the `insert`. The marking stays with the entry when it is moved, or kept by a `replaceQueue` that keeps its entry ID. Show Infinity picks apart from the user's own until they play; first-party clients dim them.
+
+## Listen together
+
+### Owner and guests
+
+- **The owner** is the user who started a session. The owner may do everything, and alone chooses where it plays.
+- **A guest** may do what its scopes allow:
+  - `transport`: play, pause, seek, next, previous, jump, volume;
+  - `queue`: insert, move, remove, repeat, shuffle;
+  - `replace`: start something new, Infinity.
+- **Every session** carries the caller's `access` (`{ role: owner | guest, permissions }`) and its `visibility` (`private | invite | discoverable`). A guest sees the queue with its own loves and ratings.
+- **Refusals:**
+  - outside a guest's scopes: `403 SESSION_SCOPE_DENIED` (`details.need`);
+  - claiming the output, transfer, credential refresh, or delete by a guest: `403 SESSION_OWNER_ONLY`;
+  - anyone else: `404 PLAYBACK_SESSION_NOT_FOUND`, so a session ID never confirms a session exists.
+- **Events:** a session's events reach its owner and its guests. Remote commands go only to the owner's devices.
+- **Sync for a guest** follows the owner's setting, not the guest's own; with sync off server-wide it is off for everyone.
+
+### Join links
+
+Everything here except joining is the owner's (`403 SESSION_OWNER_ONLY` for a guest):
+
+- **A link:** `POST /playback-sessions/:id/invites` with `{ permissions? }` (all scopes when left out) returns `{ token, path: "/listen/<token>", permissions, createdAt }`. Anyone signed in on this server who opens it can join, as many as want, until the owner revokes it (`DELETE …/invites/:token`) or ends listening together. A private session becomes `invite`, with only the new link working. `GET …/invites` lists the working links, newest first.
+- **Sharing:** `PATCH /playback-sessions/:id/sharing` with `{ visibility?: private | invite | discoverable, permissions? }` (at least one). Private keeps the guests already in, but no one new can join, and revokes every link: a closed session's old link never works again. Discoverable also shows the session to users nearby. `permissions` apply at once to the working links and to every guest already in; guests hear `playbackSession.accessChanged` (`{ sessionId, permissions }`). The web app offers three stacked levels: Queue Editor (`queue`), Playback Control (`queue`, `transport`), Music Manager (all three).
+- **Nearby:** `GET /playback-sessions/nearby` lists discoverable sessions whose owner has an event stream open from the same public address as the request, as previews. `POST /playback-sessions/:id/join` (body `{}`) joins one at its level, the permissions of its newest working link (`queue` without one). A session that isn't discoverable, or isn't nearby, is `404 PLAYBACK_SESSION_NOT_FOUND`. Users nearby hear `playbackSession.discoverable` (`{ sessionId, discoverable }`, live only) when one appears or goes.
+- **Prompting:** `POST …/invites/:token/prompt` with `{ userIds }` (1–20 users of this server) sends each of them `playbackSession.invitePrompt` with the link and its preview. `GET /users/online` lists the others with Aurora open now (`{ username, avatar }`), whom an owner can prompt.
+- **Before joining:** `GET /session-invites/:token` answers `{ ownerName, owner, guests, sessionId, joined }`: `"{ownerName}'s session"` with avatars (`{ userId, initial, pictureUrl }`), no guest names, nothing about what plays.
+- **Joining:** `POST /session-invites/:token/join` (body `{}`) makes the caller a guest with the link's scopes and returns the session. A guest in another session leaves that one first; the owner opening its own link gets its session back. Both preview and join are limited to 30 a minute per user.
+- **Members:** `GET /playback-sessions/:id/members` (owner and guests) lists `{ owner, guests }` with names, avatars, scopes and `joinedAt`. `DELETE …/members/:userId` removes a guest (owner) or leaves (the guest itself).
+- **Ending:** `POST /playback-sessions/:id/together/end` (body `{}`) removes every guest, revokes every link and makes the session private. The music plays on.
+- **Refusals:** a revoked or unknown link, or one whose session is gone: `404 SESSION_INVITE_NOT_FOUND`; a private session: `409 SESSION_NOT_JOINABLE`; sync off for the owner: `403 PLAYBACK_SYNC_DISABLED`.
+
+## Walkthrough: play a session on this device
+
+Five steps: create a session, claim its output, play and report, keep the credential fresh, and follow commands from other devices. The code uses the [request helper](/listener-api/authentication#a-request-helper), `play()` from [Playback sources](/listener-api/playback-sources#play-a-track-in-the-browser) and the event stream from [Events](/listener-api/events#subscribe-in-the-browser).
+
+### 1. Create the session
+
+```javascript
+import { aurora, AuroraError } from "./aurora.js";
+
+const { data: created } = await aurora("/playback-sessions", {
+  method: "POST",
+  body: { name: "Living room", trackIds: albumTrackIds, currentIndex: 0, positionMs: 0, source: { kind: "album", id: albumId } },
+});
+// created.revision === 1, created.output === null: nothing plays yet.
+```
+
+### 2. Claim the output ("play here")
+
+```javascript
+const { data: claim } = await aurora(`/playback-sessions/${created.id}/output`, {
+  method: "POST",
+  body: { kind: "browser", name: "Chrome on Linux" },
+});
+// claim.session.output -> { id: <your clientId>, generation: 1, status: "active", ... }
+// claim.credential     -> { token, expiresAt, outputId, generation }
+```
+
+The output's `id` is the `X-Aurora-Client-Id` that claimed it. Open the event stream with the **same** client ID, or commands meant for this device will not reach it.
+
+### 3. Play, and report what plays
+
+The output is the only device that reports. It sends its output credential, never the app key. Report on every change and every 5 seconds while playing, and raise `seq` each time.
+
+```javascript
+export class SessionOutput {
+  constructor(audio, session, credential) {
+    Object.assign(this, { audio, session, credential, seq: 0, stopped: false });
+    this.entryId = session.currentEntryId ?? session.queue[0]?.queueEntryId ?? null;
+    for (const ev of ["playing", "pause", "waiting", "seeked", "volumechange"]) {
+      audio.addEventListener(ev, () => this.report());
+    }
+    audio.addEventListener("ended", () => this.next());
+    audio.addEventListener("error", () => this.report("error", "mediaError"));
+    this.timer = setInterval(() => this.report(), 5000);
+    this.scheduleRefresh();
+  }
+
+  entry(id = this.entryId) {
+    return this.session.queue.find((e) => e.queueEntryId === id);
+  }
+
+  async start(id = this.entryId, positionMs = 0) {
+    this.entryId = id;
+    await play(this.audio, this.entry().track.id);
+    this.audio.currentTime = positionMs / 1000;
+  }
+
+  next(step = 1) {
+    const at = this.session.queue.findIndex((e) => e.queueEntryId === this.entryId);
+    const target = this.session.queue[at + step];
+    if (target) return this.start(target.queueEntryId);
+    this.audio.pause();
+    return this.report("stopped", "endOfQueue");
+  }
+
+  state() {
+    if (this.audio.error) return "error";
+    if (this.audio.ended) return "stopped";
+    if (this.audio.paused) return "paused";
+    return this.audio.readyState < 3 ? "buffering" : "playing";
+  }
+
+  async report(state = this.state(), reason) {
+    if (this.stopped) return;
+    try {
+      await aurora(`/playback-sessions/${this.session.id}/reports`, {
+        method: "POST",
+        token: this.credential.token,                 // the output credential
+        body: {
+          seq: ++this.seq,
+          state,
+          ...(reason && { reason }),
+          queueEntryId: this.entryId,
+          positionMs: Math.round(this.audio.currentTime * 1000),
+          volume: this.audio.volume,                   // lets others send setVolume
+        },
+      });
+    } catch (e) {
+      if (e.code === "OUTPUT_GRANT_REPLACED") return this.stop();   // another device took over
+      throw e;
+    }
+  }
+
+  stop() {
+    this.stopped = true;
+    clearInterval(this.timer);
+    clearTimeout(this.refreshTimer);
+    this.audio.pause();
+  }
+}
+
+const output = new SessionOutput(audioElement, claim.session, claim.credential);
+await output.start(output.entryId, claim.session.positionMs);
+```
+
+The answer to a report is `{ accepted, revision }`. `accepted: false` only means that a later report already arrived, so ignore it. Plays, skips and scrobbles are counted from these reports. An output does not also call `POST /playback/reports`.
+
+This simple `next()` follows the queue order. A full client also honours `repeatMode`, `shuffle` and entries with `queuedBy`, which play right after the current entry.
+
+### 4. Keep the credential fresh
+
+The output credential is short-lived. Refresh it a minute before `expiresAt`, with the app key:
+
+```javascript
+SessionOutput.prototype.scheduleRefresh = function () {
+  const ms = new Date(this.credential.expiresAt) - Date.now() - 60_000;
+  this.refreshTimer = setTimeout(async () => {
+    try {
+      const { data } = await aurora(`/playback-sessions/${this.session.id}/output/refresh`, {
+        method: "POST",
+        body: { outputId: this.credential.outputId, generation: this.credential.generation },
+      });
+      this.credential = data;                          // { token, expiresAt, outputId, generation }
+      this.scheduleRefresh();
+    } catch (e) {
+      if (e.code === "OUTPUT_GRANT_REPLACED") return this.stop();
+      throw e;
+    }
+  }, Math.max(ms, 0));
+};
+```
+
+### 5. Follow the other devices
+
+Other devices change the session and send commands. The output hears them on `/events`. Check every command against your own session, output and generation before you act:
+
+```javascript
+const mine = (d) => d.sessionId === output.session.id;
+
+events.addEventListener("playbackSession.command", async (e) => {
+  const { data: c } = JSON.parse(e.data);
+  if (!mine(c) || c.outputId !== output.credential.outputId || c.generation !== output.credential.generation) return;
+  const cmd = c.command;
+  switch (cmd.type) {
+    case "play":      await output.audio.play(); break;
+    case "pause":     output.audio.pause(); break;
+    case "next":      await output.next(1); break;
+    case "previous":  await output.next(-1); break;
+    case "seek":      output.audio.currentTime = cmd.positionMs / 1000; break;
+    case "setVolume": output.audio.volume = cmd.level; break;
+    case "jump":      await output.start(cmd.entryId); break;
+    case "load": {
+      // Adopt the queue at cmd.revision or later, then play cmd.entryId.
+      const { data } = await aurora(`/playback-sessions/${output.session.id}`);
+      output.session = data;
+      await output.start(cmd.entryId);
+      break;
+    }
+  }
+  await output.report();                               // confirms the command
+});
+
+events.addEventListener("playbackSession.updated", async (e) => {
+  const { data } = JSON.parse(e.data);                 // { sessionId, revision }
+  if (!mine(data) || data.revision <= output.session.revision) return;
+  output.session = (await aurora(`/playback-sessions/${data.sessionId}`)).data;
+});
+
+events.addEventListener("playbackSession.handedOff", (e) => {
+  const { data } = JSON.parse(e.data);
+  if (mine(data) && data.outputId !== output.credential.outputId) output.stop();
+});
+
+events.addEventListener("playbackSession.deleted", (e) => {
+  if (mine(JSON.parse(e.data).data)) output.stop();
+});
+```
+
+## Walkthrough: remote control from another device
+
+A controller never plays. It reads the session, then sends commands addressed to the current output and generation:
+
+```javascript
+async function send(sessionId, command) {
+  const { data: s } = await aurora(`/playback-sessions/${sessionId}`);
+  if (!s.output || s.output.status !== "active") throw new Error("Nothing plays this session: claim the output instead.");
+  try {
+    const { data } = await aurora(`/playback-sessions/${sessionId}/commands`, {
+      method: "POST",
+      body: {
+        requestId: crypto.randomUUID(),                // reuse it if you retry this same command
+        outputId: s.output.id,
+        outputGeneration: s.output.generation,
+        command,
+      },
+    });
+    return data;                                       // { accepted: true }, status 202
+  } catch (e) {
+    if (e.code === "OUTPUT_GRANT_REPLACED") return send(sessionId, command); // the output changed: re-read and resend
+    throw e;
+  }
+}
+
+await send(sessionId, { type: "pause" });
+await send(sessionId, { type: "seek", positionMs: 120000 });
+await send(sessionId, { type: "setVolume", level: 0.4 });
+```
+
+`202` means the output received the command, not that it has acted on it. Watch `playbackSession.progress` events for the result. To change the queue itself, use `PATCH /playback-sessions/:id` at the `expectedRevision`; on `409 REVISION_CONFLICT`, read the session again and reapply. See [Change a session](/api-reference/sessions/update-session).

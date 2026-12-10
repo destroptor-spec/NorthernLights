@@ -1,0 +1,109 @@
+---
+title: "Look up artist pictures"
+openapi: "POST /artists/image-lookups"
+description: "Ask for pictures of artists shown without one (`imageUrl: null`). Pictures not known yet are looked up in the background."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/artists/image-lookups" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "names": [
+    "Borealis",
+    "Night Ferry"
+  ]
+}'
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${AURORA_URL}/api/v1/artists/image-lookups`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "names": [
+      "Borealis",
+      "Night Ferry"
+    ]
+  }),
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "artists": [
+      {
+        "name": "Borealis",
+        "status": "found",
+        "imageUrl": "https://assets.fanart.tv/fanart/music/borealis-thumb.jpg"
+      },
+      {
+        "name": "Night Ferry",
+        "status": "queued",
+        "imageUrl": null
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 400
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "The request body is invalid.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87",
+    "details": {
+      "formErrors": [],
+      "fieldErrors": {
+        "title": [
+          "String must contain at least 1 character(s)"
+        ]
+      }
+    }
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+For each `queued` name, ask again later (for example after 30 seconds, then a few minutes). Do not ask again for `none` or `unknown` names in this session.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | `names` is empty or has more than 100 names. |
+| `500` | `ARTIST_IMAGE_LOOKUP_FAILED` | Server error; retry later. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [List artists](/api-reference/library/list-artists)

@@ -1,0 +1,98 @@
+---
+title: "Update preferences"
+openapi: "PATCH /preferences"
+description: "Change one or more preferences; send only the fields that change."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X PATCH "https://aurora.example.com/api/v1/preferences" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "streamingQuality": "320k",
+  "loudnessNormEnabled": true
+}'
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${AURORA_URL}/api/v1/preferences`, {
+  method: "PATCH",
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "streamingQuality": "320k",
+    "loudnessNormEnabled": true
+  }),
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "streamingQuality": "auto",
+    "prebufferPolicy": "conservative",
+    "playedThresholdPercent": 50,
+    "loudnessNormEnabled": false,
+    "loudnessTargetLufs": -18,
+    "loudnessPreampDb": 0,
+    "loudnessMode": "track",
+    "subsonicProviderScrobbleEnabled": false,
+    "subsonicProviderLoveSyncEnabled": true,
+    "newBrowseEnabled": false
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 400
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "The request body is invalid.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87",
+    "details": {
+      "formErrors": [],
+      "fieldErrors": {
+        "title": [
+          "String must contain at least 1 character(s)"
+        ]
+      }
+    }
+  }
+}
+```
+
+</ResponseExample>
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | A value is out of range (for example `loudnessTargetLufs` outside -30 to -5). |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Get preferences](/api-reference/listening/get-preferences)

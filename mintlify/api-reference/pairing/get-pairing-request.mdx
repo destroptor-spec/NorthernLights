@@ -1,0 +1,75 @@
+---
+title: "Preview a pairing request"
+openapi: "GET /pairing/requests/{code}"
+description: "For the server's own pairing page: show which app asks to pair before the signed-in user approves it."
+---
+<Info>Needs a signed-in browser session (the Aurora web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/pairing/requests/WDJB-MJHT" \
+  -H "Cookie: $AURORA_WEB_COOKIE"
+```
+
+```javascript JavaScript
+// Runs in the Aurora web app, where the browser sends the session cookie.
+const code = "WDJB-MJHT";
+const res = await fetch(`${AURORA_URL}/api/v1/pairing/requests/${encodeURIComponent(code)}`, {
+  credentials: "include", // the browser session cookie
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "requestId": "8e2b6f14-3c9a-4d70-b1e5-0f7a2c9d4e68",
+    "userCode": "WDJB-MJHT",
+    "clientName": "Aurora for Desktop",
+    "platform": "linux",
+    "status": "pending",
+    "expiresAt": "2026-12-09T14:40:00.000Z",
+    "expired": false
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 403
+{
+  "error": {
+    "code": "WEB_SESSION_REQUIRED",
+    "message": "This needs a signed-in browser session.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `403` | `WEB_SESSION_REQUIRED` | Called with an app key; only a browser session may approve pairings. |
+| `404` | `PAIRING_NOT_FOUND` | No request has this code. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Approve it](/api-reference/pairing/approve-pairing-request)
+- [Cancel it](/api-reference/pairing/cancel-pairing-request)

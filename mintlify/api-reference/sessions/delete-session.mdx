@@ -1,0 +1,85 @@
+---
+title: "Delete a session"
+openapi: "DELETE /playback-sessions/{id}"
+description: "Delete a session at an expected revision. Returns `204` with no body."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X DELETE "https://aurora.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "expectedRevision": 15
+}'
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017";
+const res = await fetch(`${AURORA_URL}/api/v1/playback-sessions/${encodeURIComponent(id)}`, {
+  method: "DELETE",
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "expectedRevision": 15
+  }),
+});
+if (res.status !== 204) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```text 204
+(no content)
+```
+
+```json 409
+{
+  "error": {
+    "code": "REVISION_CONFLICT",
+    "message": "The playback session changed on another client.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87",
+    "details": {
+      "current": {
+        "id": "5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017",
+        "revision": 16,
+        "…": "the whole session as it is now"
+      }
+    }
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Other devices get `playbackSession.deleted`; an output playing it should stop.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `409` | `REVISION_CONFLICT` | Someone changed the session first. `details.current` is the session now: re-apply your change on it and send again with its `revision`. |
+| `403` | `SESSION_OWNER_ONLY` | Only the session's owner can do this. |
+| `404` | `PLAYBACK_SESSION_NOT_FOUND` | No session with this id that the user can see. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [List sessions](/api-reference/sessions/list-sessions)

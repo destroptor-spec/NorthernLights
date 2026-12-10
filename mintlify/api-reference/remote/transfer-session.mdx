@@ -1,0 +1,86 @@
+---
+title: "Transfer to another device"
+openapi: "POST /playback-sessions/{id}/transfer"
+description: "Ask another of the user's devices that has Aurora open to take over playback."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017/transfer" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "targetClientId": "e9d1a6b2-4c73-4085-b2f7-0a5c8e3d1f96"
+}'
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017";
+const res = await fetch(`${AURORA_URL}/api/v1/playback-sessions/${encodeURIComponent(id)}/transfer`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "targetClientId": "e9d1a6b2-4c73-4085-b2f7-0a5c8e3d1f96"
+  }),
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 202
+{
+  "data": {
+    "accepted": true
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 409
+{
+  "error": {
+    "code": "DEVICE_NOT_CONNECTED",
+    "message": "That device does not have Aurora open.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+The target gets a `playbackSession.transferRequested` event and claims the output itself.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `409` | `DEVICE_NOT_CONNECTED` | That device does not have Aurora open (or is a Cast receiver). |
+| `403` | `SESSION_OWNER_ONLY` | Only the session's owner can do this. |
+| `404` | `PLAYBACK_SESSION_NOT_FOUND` | No session with this id that the user can see. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [List devices](/api-reference/remote/list-devices)

@@ -1,0 +1,74 @@
+---
+title: "Stream track bytes"
+openapi: "GET /media/tracks/{id}"
+description: "Download or stream the original file, with HTTP Range support. Use the `url` of a `direct` source from the resolve endpoint."
+---
+<Info>Authenticated by the `token` query parameter: a media token from the URL that [Resolve playback sources](/api-reference/playback/resolve-playback) returns, or a `media` [scoped token](/api-reference/authentication/create-scoped-token). No header needed, so the URL works in `<audio>` and download managers.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/media/tracks/L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzY29wZSI6Im1lZGlhIn0.Q2xhdWRlRXhhbXBsZVNpZ25hdHVyZQ" \
+  -H "Range: bytes=0-1048575" \
+  -o first-megabyte.flac
+```
+
+```javascript JavaScript
+// `url` comes from a `direct` source of POST /tracks/{id}/playback
+const source = descriptor.sources.find((s) => s.kind === "direct");
+const audio = new Audio(new URL(source.url, AURORA_URL).href);
+await audio.play(); // the browser sends Range requests itself
+
+// Or fetch one byte range yourself:
+const res = await fetch(new URL(source.url, AURORA_URL), { headers: { Range: "bytes=0-1048575" } });
+console.log(res.status, res.headers.get("Content-Range")); // 206 "bytes 0-1048575/32184512"
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```text 206
+HTTP/1.1 206 Partial Content
+Content-Type: audio/flac
+Content-Range: bytes 0-1048575/32184512
+Content-Length: 1048576
+Accept-Ranges: bytes
+ETag: "q3Zx1VbN0cR8sW2tY5uA7kLm"
+
+(binary audio)
+```
+
+```json 401
+{
+  "error": {
+    "code": "INVALID_MEDIA_TOKEN",
+    "message": "The media token is invalid or expired.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Send `Range: bytes=<start>-<end>` to seek; the answer is `206`. Without `Range` it is `200` with the whole file. Send `If-None-Match` with the `ETag` to get `304` when the file has not changed. Rate limit: 1800 requests a minute.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `401` | `INVALID_MEDIA_TOKEN` | The token expired or is wrong: resolve playback again for a fresh URL. |
+| `403` | `PLAYBACK_SYNC_DISABLED` | A receiver credential was used while playback sync is off. |
+| `404` | `TRACK_NOT_FOUND` | No track with this id. |
+| `404` | `MEDIA_NOT_FOUND` | The file is missing on the server. |
+| `416` | — | The `Range` is outside the file. `Content-Range: bytes */<size>` gives the size. |
+| `500` | `MEDIA_FAILED` | Read error on the server. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Report what plays](/api-reference/sessions/report-output)

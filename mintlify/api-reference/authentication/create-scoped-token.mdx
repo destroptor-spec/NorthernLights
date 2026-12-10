@@ -1,0 +1,97 @@
+---
+title: "Mint a scoped token"
+openapi: "POST /auth/scoped-token"
+description: "Mint a short-lived token for places that cannot send headers: `media` for `<audio>`/`<img>` URLs, `sse` for `EventSource`."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/auth/scoped-token" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "scope": "sse",
+  "expiresIn": "1h"
+}'
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${AURORA_URL}/api/v1/auth/scoped-token`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "scope": "sse",
+    "expiresIn": "1h"
+  }),
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzY29wZSI6Im1lZGlhIn0.Q2xhdWRlRXhhbXBsZVNpZ25hdHVyZQ",
+    "scope": "sse",
+    "expiresAt": "2026-12-09T15:30:00.000Z"
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 400
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "The request body is invalid.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87",
+    "details": {
+      "formErrors": [],
+      "fieldErrors": {
+        "title": [
+          "String must contain at least 1 character(s)"
+        ]
+      }
+    }
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Mint a new token a minute before `expiresAt`. A scoped token works only for its scope; any other endpoint answers `403 SCOPED_TOKEN_NOT_ALLOWED`.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `VALIDATION_FAILED` | `scope` is not `media` or `sse`, or `expiresIn` is not one of `5m`, `15m`, `1h`, `12h`. |
+| `403` | `SCOPED_TOKEN_NOT_ALLOWED` | Called with a scoped token: mint new ones with your app key or session. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Use an sse token with the event stream](/api-reference/events/subscribe-events)
+- [Use a media token to stream](/api-reference/playback/stream-track)

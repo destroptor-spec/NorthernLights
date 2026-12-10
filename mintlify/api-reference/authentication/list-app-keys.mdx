@@ -1,0 +1,79 @@
+---
+title: "List app keys"
+openapi: "GET /app-keys"
+description: "List the signed-in user's app keys, for a settings screen. Needs a browser session."
+---
+<Info>Needs a signed-in browser session (the Aurora web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/app-keys" \
+  -H "Cookie: $AURORA_WEB_COOKIE"
+```
+
+```javascript JavaScript
+// Runs in the Aurora web app, where the browser sends the session cookie.
+const res = await fetch(`${AURORA_URL}/api/v1/app-keys`, {
+  credentials: "include", // the browser session cookie
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": [
+    {
+      "id": "71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368",
+      "clientId": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74",
+      "name": "Aurora for Desktop",
+      "kind": "desktop",
+      "platform": "linux",
+      "scope": "listener",
+      "prefix": "aurora_app_x7Qm",
+      "createdAt": "2026-11-02T09:12:44.000Z",
+      "lastUsedAt": "2026-12-09T14:30:00.000Z",
+      "revokedAt": null
+    }
+  ],
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 403
+{
+  "error": {
+    "code": "WEB_SESSION_REQUIRED",
+    "message": "This needs a signed-in browser session.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `403` | `WEB_SESSION_REQUIRED` | Called with an app key or scoped token. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Create a key](/api-reference/authentication/create-app-key)
+- [Rotate a key](/api-reference/authentication/rotate-app-key)
+- [Revoke a key](/api-reference/authentication/delete-app-key)

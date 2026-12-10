@@ -1,0 +1,256 @@
+{
+  "theme": "mint",
+  "version": 2,
+  "name": "Aurora API",
+  "colors": {
+    "primary": "#16A34A",
+    "light": "#07C983",
+    "dark": "#15803D"
+  },
+  "favicon": "/favicon.png",
+  "navbar": {
+    "links": [
+      {
+        "href": "https://github.com/destroptor-spec/NorthernLights",
+        "label": "GitHub"
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/destroptor-spec/NorthernLights"
+    }
+  },
+  "contextual": {
+    "options": [
+      "copy",
+      "view",
+      "chatgpt",
+      "claude",
+      "perplexity",
+      "mcp",
+      "cursor",
+      "vscode"
+    ],
+    "display": "header"
+  },
+  "api": {
+    "openapi": "https://raw.githubusercontent.com/destroptor-spec/NorthernLights/main/docs/openapi/aurora-v1.json",
+    "playground": {
+      "display": "simple"
+    }
+  },
+  "$schema": "https://mintlify.com/docs.json",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Guides",
+        "pages": [
+          {
+            "group": "Get started",
+            "pages": [
+              "index",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Fundamentals",
+            "pages": [
+              "listener-api/discovery-and-compatibility",
+              "listener-api/authentication",
+              "listener-api/pairing"
+            ]
+          },
+          {
+            "group": "Listener API",
+            "pages": [
+              "listener-api/resources",
+              "listener-api/browse",
+              "listener-api/playback-sources",
+              "listener-api/playback-sessions",
+              "listener-api/events"
+            ]
+          },
+          {
+            "group": "Compatibility",
+            "pages": [
+              "listener-api/offline",
+              "listener-api/legacy-routes"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API reference",
+        "groups": [
+          {
+            "group": "Server",
+            "pages": [
+              "api-reference/server/get-meta",
+              "api-reference/server/get-openapi"
+            ]
+          },
+          {
+            "group": "Authentication",
+            "pages": [
+              "api-reference/authentication/get-me",
+              "api-reference/authentication/create-scoped-token",
+              "api-reference/authentication/list-app-keys",
+              "api-reference/authentication/create-app-key",
+              "api-reference/authentication/rotate-app-key",
+              "api-reference/authentication/delete-app-key"
+            ]
+          },
+          {
+            "group": "Pairing",
+            "pages": [
+              "api-reference/pairing/create-pairing-request",
+              "api-reference/pairing/exchange-pairing-request",
+              "api-reference/pairing/get-pairing-request",
+              "api-reference/pairing/approve-pairing-request",
+              "api-reference/pairing/cancel-pairing-request"
+            ]
+          },
+          {
+            "group": "Library",
+            "pages": [
+              "api-reference/library/list-artists",
+              "api-reference/library/get-artist",
+              "api-reference/library/lookup-artist-images",
+              "api-reference/library/get-artist-hero-images",
+              "api-reference/library/list-albums",
+              "api-reference/library/get-album",
+              "api-reference/library/get-album-recording-places",
+              "api-reference/library/get-album-artwork-images",
+              "api-reference/library/list-genres",
+              "api-reference/library/get-genre",
+              "api-reference/library/get-track",
+              "api-reference/library/get-track-rays",
+              "api-reference/library/get-lyrics",
+              "api-reference/library/list-recently-played",
+              "api-reference/library/get-catalog-revision",
+              "api-reference/library/create-artwork-links",
+              "api-reference/library/get-artwork"
+            ]
+          },
+          {
+            "group": "Search",
+            "pages": [
+              "api-reference/search/search",
+              "api-reference/search/search-ranked"
+            ]
+          },
+          {
+            "group": "Browse",
+            "pages": [
+              "api-reference/browse/list-browse-genres",
+              "api-reference/browse/get-browse-genre",
+              "api-reference/browse/get-browse-style",
+              "api-reference/browse/list-browse-tracks",
+              "api-reference/browse/get-browse-mix",
+              "api-reference/browse/list-browse-albums",
+              "api-reference/browse/list-browse-artists",
+              "api-reference/browse/search-browse",
+              "api-reference/browse/get-sound-map",
+              "api-reference/browse/get-browse-unsorted",
+              "api-reference/browse/get-album-styles",
+              "api-reference/browse/get-artist-styles"
+            ]
+          },
+          {
+            "group": "Playlists",
+            "pages": [
+              "api-reference/playlists/list-playlists",
+              "api-reference/playlists/create-playlist",
+              "api-reference/playlists/list-discover-playlists",
+              "api-reference/playlists/get-playlist",
+              "api-reference/playlists/update-playlist",
+              "api-reference/playlists/delete-playlist",
+              "api-reference/playlists/get-playlist-suggestions",
+              "api-reference/playlists/replace-playlist-tracks",
+              "api-reference/playlists/update-playlist-state",
+              "api-reference/playlists/share-playlist"
+            ]
+          },
+          {
+            "group": "Hub and recommendations",
+            "pages": [
+              "api-reference/hub/get-hub",
+              "api-reference/hub/get-smart-hub",
+              "api-reference/hub/regenerate-hub",
+              "api-reference/hub/get-artist-radio-eligibility",
+              "api-reference/hub/create-artist-radio",
+              "api-reference/hub/create-custom-playlist",
+              "api-reference/hub/get-next-recommendation"
+            ]
+          },
+          {
+            "group": "Listening state",
+            "pages": [
+              "api-reference/listening/set-loved",
+              "api-reference/listening/set-rating",
+              "api-reference/listening/create-playback-report",
+              "api-reference/listening/get-preferences",
+              "api-reference/listening/update-preferences"
+            ]
+          },
+          {
+            "group": "Playback",
+            "pages": [
+              "api-reference/playback/resolve-playback",
+              "api-reference/playback/get-stream-format",
+              "api-reference/playback/stream-track"
+            ]
+          },
+          {
+            "group": "Playback sessions",
+            "pages": [
+              "api-reference/sessions/list-sessions",
+              "api-reference/sessions/create-session",
+              "api-reference/sessions/get-session",
+              "api-reference/sessions/update-session",
+              "api-reference/sessions/delete-session",
+              "api-reference/sessions/claim-output",
+              "api-reference/sessions/refresh-output",
+              "api-reference/sessions/renew-receiver-credential",
+              "api-reference/sessions/report-output",
+              "api-reference/sessions/handoff-session"
+            ]
+          },
+          {
+            "group": "Remote control",
+            "pages": [
+              "api-reference/remote/send-command",
+              "api-reference/remote/transfer-session",
+              "api-reference/remote/list-devices"
+            ]
+          },
+          {
+            "group": "Listen together",
+            "pages": [
+              "api-reference/together/update-sharing",
+              "api-reference/together/list-members",
+              "api-reference/together/remove-member",
+              "api-reference/together/list-invites",
+              "api-reference/together/create-invite",
+              "api-reference/together/revoke-invite",
+              "api-reference/together/prompt-invite",
+              "api-reference/together/end-together",
+              "api-reference/together/preview-invite",
+              "api-reference/together/join-invite",
+              "api-reference/together/list-nearby",
+              "api-reference/together/join-nearby",
+              "api-reference/together/list-online-users"
+            ]
+          },
+          {
+            "group": "Events",
+            "pages": [
+              "api-reference/events/subscribe-events"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

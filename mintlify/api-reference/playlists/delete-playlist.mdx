@@ -1,0 +1,69 @@
+---
+title: "Delete a playlist"
+openapi: "DELETE /playlists/{id}"
+description: "Delete a playlist the user owns. Returns `204` with no body."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X DELETE "https://aurora.example.com/api/v1/playlists/user_1765280400000_a1b2c3d4" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "user_1765280400000_a1b2c3d4";
+const res = await fetch(`${AURORA_URL}/api/v1/playlists/${encodeURIComponent(id)}`, {
+  method: "DELETE",
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (res.status !== 204) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```text 204
+(no content)
+```
+
+```json 403
+{
+  "error": {
+    "code": "PLAYLIST_READ_ONLY",
+    "message": "This playlist cannot be changed.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Other devices of the user get a `playlist.changed` event with `{ "playlistId", "action" }`.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `403` | `PLAYLIST_READ_ONLY` | The user does not own the playlist, or it is a system playlist that does not allow this change. |
+| `404` | `PLAYLIST_NOT_FOUND` | No playlist with this id that the user can read. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [List playlists](/api-reference/playlists/list-playlists)

@@ -1,0 +1,92 @@
+---
+title: "Get stream format"
+openapi: "GET /tracks/{id}/stream-format"
+description: "A track's source audio (codec, sample rate, bit depth) and what an HLS stream of it carries at a quality, for a \"playing in\" badge."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/tracks/L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj/stream-format?quality=source" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj";
+const res = await fetch(`${AURORA_URL}/api/v1/tracks/${encodeURIComponent(id)}/stream-format?${new URLSearchParams({"quality": "source"})}`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "trackId": "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj",
+    "source": {
+      "codec": "flac",
+      "container": "flac",
+      "sampleRate": 44100,
+      "bitDepth": 16,
+      "channels": 2,
+      "bitrate": 1011,
+      "lossless": true
+    },
+    "output": {
+      "quality": "320k",
+      "mode": "transcode",
+      "codec": "flac",
+      "bitrate": 1011,
+      "sampleRate": 44100
+    }
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 404
+{
+  "error": {
+    "code": "TRACK_NOT_FOUND",
+    "message": "Track not found.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+`quality` is `64k`, `128k`, `160k`, `192k`, `256k`, `320k`, `source` or `auto` (default `128k`); `codec` is `aac`, `mp3`, `ac3` or `eac3`.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `404` | `TRACK_NOT_FOUND` | No track with this id. |
+| `404` | `MEDIA_NOT_FOUND` | The file is missing on the server. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Resolve playback](/api-reference/playback/resolve-playback)

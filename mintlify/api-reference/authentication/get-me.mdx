@@ -1,0 +1,82 @@
+---
+title: "Get the current user"
+openapi: "GET /me"
+description: "Check that a credential works and learn which user and client it belongs to. Call it at startup and after pairing."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/me" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${AURORA_URL}/api/v1/me`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "user": {
+      "id": "a8c3e1f0-5d27-4b96-8e04-3c1f9b7d2a65",
+      "username": "mira",
+      "role": "admin"
+    },
+    "client": {
+      "id": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74",
+      "name": "Aurora for Desktop",
+      "authKind": "appKey",
+      "scope": "listener"
+    }
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 401
+{
+  "error": {
+    "code": "INVALID_APP_KEY",
+    "message": "The app key is invalid or revoked.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `401` | `INVALID_APP_KEY` | The app key was revoked or mistyped: pair again. |
+| `401` | `AUTHENTICATION_REQUIRED` | No `Authorization` header. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Load the library](/api-reference/library/list-artists)
+- [Open the event stream](/api-reference/events/subscribe-events)
+- [Get preferences](/api-reference/listening/get-preferences)

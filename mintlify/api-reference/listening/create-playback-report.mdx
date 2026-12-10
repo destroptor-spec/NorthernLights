@@ -1,0 +1,91 @@
+---
+title: "Report playback"
+openapi: "POST /playback/reports"
+description: "Record now-playing, played and skipped events for history, stats and scrobbling, when the client does not use a playback session."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/playback/reports" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "eventId": "3c8e1a52-9f04-4b7d-a6e3-1d5f8b2c0e97",
+  "trackId": "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj",
+  "kind": "played",
+  "occurredAt": "2026-12-09T14:30:00.000Z",
+  "positionMs": 254000
+}'
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${AURORA_URL}/api/v1/playback/reports`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    "eventId": "3c8e1a52-9f04-4b7d-a6e3-1d5f8b2c0e97",
+    "trackId": "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj",
+    "kind": "played",
+    "occurredAt": "2026-12-09T14:30:00.000Z",
+    "positionMs": 254000
+  }),
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "status": "recorded"
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 404
+{
+  "error": {
+    "code": "TRACK_NOT_FOUND",
+    "message": "Track not found.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Make a new random `eventId` per event and keep it until the call succeeds: sending it again returns `status: "duplicate"`, so retries are safe. Send `played` once the track passed the user's `playedThresholdPercent` (see preferences). An output that reports to a playback session does not need this.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `404` | `TRACK_NOT_FOUND` | No track with this id. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Recently played](/api-reference/library/list-recently-played)

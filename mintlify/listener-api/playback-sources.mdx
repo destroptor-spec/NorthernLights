@@ -1,0 +1,159 @@
+---
+title: "Playback sources"
+description: "Resolve a playable stream for a track immediately before playback."
+keywords:
+  - "playback"
+  - "stream"
+  - "hls"
+  - "direct play"
+  - "loudness"
+  - "lufs"
+  - "range"
+---
+
+Resolve a playable source immediately before playback:
+
+```http
+POST /api/v1/tracks/<track-id>/playback
+Content-Type: application/json
+
+{
+  "quality": "auto",
+  "capabilities": {
+    "hls": true,
+    "directPlay": true,
+    "codecs": ["audio/flac", "audio/mpeg"]
+  }
+}
+```
+
+The response contains the path-free track, measured loudness metadata (`trackLufs`, `albumLufs`, and `truePeakDbfs`), byte length, ETag, and one or more short-lived source URLs.
+
+- **Loudness.** LUFS values are measurements, not precomputed gain; clients calculate gain from their chosen target and preamp.
+- **HLS** is available for normal adaptive/fixed-quality playback.
+- **Direct source playback** is returned only when requested at `source` quality and compatible with the declared request. Direct media at `/api/v1/media/tracks/:id` supports `Range`, `Content-Range`, `Accept-Ranges`, and ETag headers and accepts only its short-lived media token.
+
+<Warning>
+  Refresh expired source URLs by resolving the descriptor again. Never persist the short-lived token embedded in a source URL as an account credential.
+</Warning>
+
+## Play a track in the browser
+
+Resolve, pick a source, make its URL absolute, play it, and resolve again when the URL stops working. The response looks like this (sources are relative to your server):
+
+```json
+{
+  "data": {
+    "track": { "id": "L211c2ljL0JvcmVhbGlzLzAxLmZsYWM", "title": "Polar Night", "durationMs": 254000 },
+    "sources": [
+      {
+        "kind": "hls",
+        "url": "/api/stream/L211c2ljL0JvcmVhbGlzLzAxLmZsYWM/playlist.m3u8?quality=auto&token=eyJhbGciOi...",
+        "mimeType": "application/vnd.apple.mpegurl",
+        "quality": "auto",
+        "expiresAt": "2026-12-09T14:45:00.000Z"
+      }
+    ],
+    "loudness": { "trackLufs": -9.8, "albumLufs": -10.4, "truePeakDbfs": -0.3 },
+    "byteLength": 31457280,
+    "etag": "\"1e00000-18c4f2a9b10\"",
+    "acceptRanges": true
+  },
+  "meta": { "requestId": "3f6a2c1e-8b4d-4f0a-9c7e-5d2b1a0f6e93" }
+}
+```
+
+This uses the [request helper](/listener-api/authentication#a-request-helper) and [hls.js](https://github.com/video-dev/hls.js) where the browser cannot play HLS itself (Chrome and Firefox on desktop):
+
+```javascript
+import Hls from "hls.js";
+import { aurora, AURORA_URL } from "./aurora.js";
+
+const canPlayHls = (audio) => audio.canPlayType("application/vnd.apple.mpegurl") !== "";
+
+export async function resolve(trackId, quality = "auto") {
+  const { data } = await aurora(`/tracks/${encodeURIComponent(trackId)}/playback`, {
+    method: "POST",
+    body: {
+      quality,
+      capabilities: {
+        hls: true,
+        directPlay: quality === "source",
+        codecs: ["audio/flac", "audio/mpeg", "audio/aac", "audio/ogg"],
+      },
+    },
+  });
+  return data;
+}
+
+let hls;
+export async function play(audio, trackId, quality = "auto") {
+  const descriptor = await resolve(trackId, quality);
+  // Prefer a direct source when one came back (only for quality "source").
+  const source = descriptor.sources.find((s) => s.kind === "direct")
+    ?? descriptor.sources.find((s) => s.kind === "hls");
+  const url = new URL(source.url, AURORA_URL).href;   // sources are relative
+
+  hls?.destroy();
+  hls = undefined;
+  if (source.kind === "hls" && !canPlayHls(audio)) {
+    hls = new Hls();
+    hls.loadSource(url);
+    hls.attachMedia(audio);
+  } else {
+    audio.src = url;                                  // Safari HLS, or direct with Range
+  }
+  audio.volume = Math.min(1, gainToVolume(descriptor.loudness));
+  await audio.play();
+  return descriptor;
+}
+```
+
+When the token in the URL expires (15 minutes) playback that is already buffered carries on, but a seek or the next segment fails. Resolve again and continue from where you were:
+
+```javascript
+audio.addEventListener("error", async () => {
+  const at = audio.currentTime;
+  await play(audio, currentTrackId);
+  audio.currentTime = at;
+});
+```
+
+### Loudness
+
+Turn the measured loudness into gain yourself. A common target is −14 LUFS. Never let the gain push the true peak above −1 dBFS:
+
+```javascript
+export function gainDb({ trackLufs, truePeakDbfs }, targetLufs = -14) {
+  if (trackLufs == null) return 0;                    // not measured yet
+  let gain = targetLufs - trackLufs;
+  if (truePeakDbfs != null) gain = Math.min(gain, -1 - truePeakDbfs);
+  return gain;
+}
+
+// An <audio> element cannot amplify; use a Web Audio GainNode for positive gain.
+export const gainToVolume = (loudness) => 10 ** (gainDb(loudness) / 20);
+```
+
+In album order, use `albumLufs` in place of `trackLufs` so the album keeps its own dynamics.
+
+### Direct download with Range
+
+A direct source serves byte ranges, so a native player can seek without downloading the whole file:
+
+```bash
+curl -s -D - -o part.flac \
+  -H "Range: bytes=0-1048575" \
+  "$AURORA_URL/api/v1/media/tracks/L211c2ljL0JvcmVhbGlzLzAxLmZsYWM?token=$MEDIA_TOKEN"
+```
+
+```http
+HTTP/1.1 206 Partial Content
+Accept-Ranges: bytes
+Content-Range: bytes 0-1048575/31457280
+Content-Length: 1048576
+ETag: "1e00000-18c4f2a9b10"
+Content-Type: audio/flac
+```
+
+A `401` means the token expired: resolve again to get a new URL. The [resolve endpoint](/api-reference/playback/resolve-playback) lists every field and error.

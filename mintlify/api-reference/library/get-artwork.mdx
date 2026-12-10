@@ -1,0 +1,61 @@
+---
+title: "Get artwork"
+openapi: "GET /artwork/{hash}"
+description: "Download cover art as AVIF. Use a signed link from the links endpoint, or send your credential."
+---
+<Info>Use a signed link (`sig`) from [Get signed artwork links](/api-reference/library/create-artwork-links), a `media` scoped token as `token`, or your app key header.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/artwork/4f9a1c0e7b2d58e36a0c9f1b7e4d2a85?size=640&sig=Sx8k2Lq0" \
+  -o cover.avif
+```
+
+```javascript JavaScript
+const hash = "4f9a1c0e7b2d58e36a0c9f1b7e4d2a85";
+// Signed links load with no header, so a plain <img> works:
+img.src = `${AURORA_URL}/api/v1/artwork/${hash}?size=640&sig=${sig}`;
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```text 200
+(binary AVIF image)
+
+Content-Type: image/avif
+Cache-Control: private, max-age=31536000, immutable
+```
+
+```json 400
+{
+  "error": {
+    "code": "INVALID_ARTWORK_ID",
+    "message": "The artwork ID is invalid.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+`size` is `256`, `640` (default) or `1024`; other values fall back to 640. The response is immutable, so cache it for as long as you like.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `INVALID_ARTWORK_ID` | `hash` is not lowercase hex. |
+| `404` | `ARTWORK_NOT_FOUND` | No cached image of that size. |
+| `401` | `AUTHENTICATION_REQUIRED` | No valid `sig`, token or credential. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Get signed links](/api-reference/library/create-artwork-links)

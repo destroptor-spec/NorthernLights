@@ -1,0 +1,143 @@
+---
+title: "Events"
+description: "The user-scoped Server-Sent Events stream for playback-session, playlist, annotation and library changes."
+keywords:
+  - "events"
+  - "sse"
+  - "server-sent events"
+  - "eventsource"
+  - "last-event-id"
+  - "resync"
+---
+
+`GET /api/v1/events` is a user-scoped Server-Sent Events stream for playback-session, playlist, annotation, and library-revision changes. Scanner/auto-walk changes and mutations made through Aurora web or OpenSubsonic publish the same invalidations, so a dedicated client does not stay stale when another surface changes state.
+
+## Connect
+
+- **Browser `EventSource`** callers first mint a short-lived `sse` token using `POST /api/v1/auth/scoped-token`, then pass it in the `token` query parameter.
+- **Native clients** may use a normal bearer header.
+
+The query parameter accepts only an `sse` token or a receiver credential; a full session token is refused there. With an `sse` token, `clientId` names the device the stream belongs to (see [Remote control](/listener-api/playback-sessions#remote-control)).
+
+## Event types
+
+| Event | Payload | Notes |
+| --- | --- | --- |
+| `playbackSync.changed` | `{ enabled }` | Whether the playback-session API works for this account now. See [Availability](/listener-api/playback-sessions#availability). |
+| `playbackSession.created`, `updated`, `handedOff`, `deleted` |  | Fetch the session when the revision is newer than yours. |
+| `playbackSession.progress` |  | See [Reports](/listener-api/playback-sessions#reports). |
+| `cast.status` | `{ castSessionId, status }` | Live only. Carries a Cast receiver's status to the user whose media it plays, so a sender with a one-way Cast connection hears the receiver. |
+| `playbackSession.memberJoined` | `{ sessionId, userId, avatar }` | Listen together; reaches the owner and every guest. |
+| `playbackSession.memberLeft` | `{ sessionId, userId, reason }`, where `reason` is `left`, `removed` or `ended` | Listen together; reaches the owner and every guest. |
+| `playbackSession.visibilityChanged` | `{ sessionId, visibility }` | Listen together; reaches the owner and every guest. |
+| `playbackSession.togetherEnded` | `{ sessionId }` | Listen together; reaches the owner and every guest. |
+| `playbackSession.invitePrompt` | `{ sessionId, token, path, preview }` | Sent to a prompted user. |
+
+[Playback sessions](/listener-api/playback-sessions) describes further session events, including `playbackSession.command`, `playbackSession.accessChanged`, `playbackSession.transferRequested`, `playbackSession.discoverable` and `devices.changed`.
+
+## Subscribe in the browser
+
+`EventSource` cannot send headers, so a browser mints a short-lived `sse` token and passes it in the query with its client ID and name. Each message's `data` is the whole event, `{ id, type, occurredAt, data }`, and its SSE `event:` field is the type. Listen per type with `addEventListener`, because `onmessage` never fires.
+
+```javascript events.js
+import { aurora, clientId, AURORA_URL } from "./aurora.js";
+
+const TYPES = [
+  "library.revision", "playlist.changed", "annotation.changed", "playbackSync.changed",
+  "playbackSession.created", "playbackSession.updated", "playbackSession.deleted",
+  "playbackSession.progress", "playbackSession.command", "playbackSession.handedOff",
+  "playbackSession.transferRequested", "devices.changed", "resync.required",
+];
+
+export function connectEvents(handlers) {
+  let source;
+  let lastEventId = sessionStorage.getItem("aurora-last-event-id") ?? undefined;
+  let renewTimer;
+
+  async function open() {
+    const { data: sse } = await aurora("/auth/scoped-token", {
+      method: "POST",
+      body: { scope: "sse", expiresIn: "1h" },
+    });
+    const url = new URL("/api/v1/events", AURORA_URL);
+    url.searchParams.set("token", sse.token);
+    url.searchParams.set("clientId", clientId);      // the same id you claim outputs with
+    url.searchParams.set("clientName", "Chrome on Linux");
+    if (lastEventId) url.searchParams.set("lastEventId", lastEventId);
+
+    source?.close();
+    source = new EventSource(url);
+    for (const type of TYPES) {
+      source.addEventListener(type, (e) => {
+        const event = JSON.parse(e.data);            // { id, type, occurredAt, data }
+        // Progress events are never replayed: do not resume from one.
+        if (type !== "playbackSession.progress") {
+          lastEventId = event.id;
+          sessionStorage.setItem("aurora-last-event-id", lastEventId);
+        }
+        handlers[type]?.(event.data, event);
+      });
+    }
+    // The browser retries on its own; once the token has expired it gives up (CLOSED).
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED) setTimeout(open, 2000);
+    };
+    // Swap to a fresh token a minute before this one expires.
+    clearTimeout(renewTimer);
+    renewTimer = setTimeout(open, new Date(sse.expiresAt) - Date.now() - 60_000);
+  }
+
+  open();
+  return { close: () => { clearTimeout(renewTimer); source?.close(); } };
+}
+```
+
+Then handle what your app cares about:
+
+```javascript
+import { connectEvents } from "./events.js";
+
+connectEvents({
+  "library.revision": () => refreshLibraryViews(),
+  "playlist.changed": ({ playlistId, action }) => reloadPlaylist(playlistId, action),
+  "playbackSession.progress": ({ sessionId, report }) => showNowPlaying(sessionId, report),
+  "resync.required": () => {
+    // Events were missed: refetch sessions, playlists and anything you cache.
+    sessionStorage.removeItem("aurora-last-event-id");
+    refetchEverything();
+  },
+});
+```
+
+`scope` is `sse` or `media`, and `expiresIn` is `5m`, `15m` (the default), `1h` or `12h`. The answer is `{ token, scope, expiresAt }`.
+
+### From a native app or a terminal
+
+Native clients send the app key in the header and resume with `Last-Event-ID`:
+
+```bash
+curl -N \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: 3ad0dcad-b445-4b5a-a217-f9de3dd86ad5" \
+  -H "X-Aurora-Client-Name: Aurora Desktop on Linux" \
+  -H "Last-Event-ID: 9b2e7c41-5f3a-4d8e-b6a0-1c4f7e2d9a58" \
+  "$AURORA_URL/api/v1/events"
+```
+
+```text
+id: 6d1f0a3b-9c2e-4b7a-8f51-2e4c9d7a0b16
+event: playlist.changed
+data: {"id":"6d1f0a3b-9c2e-4b7a-8f51-2e4c9d7a0b16","type":"playlist.changed","occurredAt":"2026-12-09T14:31:02.418Z","data":{"playlistId":"5e0c3a9d-1b7f-4e62-a8d4-9f3b2c6e1a70","action":"tracksReplaced"}}
+
+: keepalive
+```
+
+A `: keepalive` comment arrives every 20 seconds. If nothing, not even a keepalive, arrives for about 45 seconds, treat the connection as dead and reconnect.
+
+## Reconnect
+
+Reconnect with `Last-Event-ID`. If the in-memory replay window no longer includes that ID, Aurora emits `resync.required`; refetch affected resources and sessions.
+
+<Note>
+  SSE is a cache-invalidation signal, not a complete event-sourced history. Progress events are not part of the replay window, so a client whose last seen event was one of them gets `resync.required`.
+</Note>

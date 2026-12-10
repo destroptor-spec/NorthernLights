@@ -1,0 +1,65 @@
+---
+title: "Remove a guest or leave"
+openapi: "DELETE /playback-sessions/{id}/members/{userId}"
+description: "The owner removes a guest, or a guest leaves (pass their own user id). Returns `204`."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X DELETE "https://aurora.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017/members/f2b7d940-1e6c-4a58-93d1-7c0e5a8b4f26" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017";
+const userId = "f2b7d940-1e6c-4a58-93d1-7c0e5a8b4f26";
+const res = await fetch(`${AURORA_URL}/api/v1/playback-sessions/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`, {
+  method: "DELETE",
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (res.status !== 204) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```text 204
+(no content)
+```
+
+```json 403
+{
+  "error": {
+    "code": "SESSION_OWNER_ONLY",
+    "message": "Only the session's owner can do this.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `403` | `SESSION_OWNER_ONLY` | Only the session's owner can do this. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [List members](/api-reference/together/list-members)

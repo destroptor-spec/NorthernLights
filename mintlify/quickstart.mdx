@@ -1,0 +1,79 @@
+---
+title: "Quickstart"
+description: "Make your first authenticated call to the Aurora Listener API."
+keywords:
+  - "quickstart"
+  - "app key"
+  - "first request"
+  - "curl"
+---
+
+This guide takes you from an Aurora server address to an authenticated request against the Listener API v1. The examples use `https://aurora.example.com` as the server address; replace it with your own.
+
+## Prerequisites
+
+- The address of a running Aurora server.
+- An Aurora account on that server, signed in to Aurora web.
+
+## Make your first call
+
+<Steps>
+  <Step title="Discover the server">
+    `GET /api/v1/meta` is public. It returns the server version, API version, current opaque `libraryRevision`, authentication methods, OpenAPI URL, and capability flags.
+
+    ```bash
+    curl https://aurora.example.com/api/v1/meta
+    ```
+
+    Inspect the capability flags instead of inferring support from an Aurora version string. See [Discovery and compatibility](/listener-api/discovery-and-compatibility).
+  </Step>
+  <Step title="Get an app key">
+    In Aurora web, create an app key in **Settings**. The key starts with `aurora_app_` and is shown only once, so copy it now.
+
+    A desktop app can instead ask the user to approve a short code in the browser. See [Browser-assisted pairing](/listener-api/pairing).
+  </Step>
+  <Step title="Call an authenticated endpoint">
+    Send the key as a bearer token, plus the stable client identity headers:
+
+    ```bash
+    curl https://aurora.example.com/api/v1/me \
+      -H "Authorization: Bearer aurora_app_..." \
+      -H "X-Aurora-Client-Id: 3ad0dcad-b445-4b5a-a217-f9de3dd86ad5" \
+      -H "X-Aurora-Client-Name: Aurora Desktop on Linux"
+    ```
+
+    `GET /me` returns the user and the client behind the credential, wrapped in the standard success envelope:
+
+    ```json
+    {
+      "data": {
+        "user": { "id": "...", "username": "...", "role": "..." },
+        "client": { "id": "...", "name": "...", "authKind": "appKey", "scope": "..." }
+      },
+      "meta": { "requestId": "..." }
+    }
+    ```
+  </Step>
+  <Step title="Page through the library">
+    List endpoints use opaque cursor pagination. Request the first page, then pass `nextCursor` back as `cursor`:
+
+    ```bash
+    curl "https://aurora.example.com/api/v1/artists?limit=100" \
+      -H "Authorization: Bearer aurora_app_..."
+    ```
+
+    Don't decode or construct cursors.
+  </Step>
+</Steps>
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Authentication" icon="key" href="/listener-api/authentication">
+    Manage app keys and understand scoped tokens.
+  </Card>
+
+  <Card title="Listener resources" icon="library" href="/listener-api/resources">
+    Library, search, playlists, discovery and listening state.
+  </Card>
+</Columns>
