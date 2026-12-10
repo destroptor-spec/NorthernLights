@@ -172,7 +172,7 @@ export const LibraryTab: React.FC = () => {
         setPromptDialog({
             title: 'Map Folder Path',
             label: 'Enter the absolute path to your music folder on the server.',
-            placeholder: '/home/andreas/Music',
+            placeholder: '/srv/music',
             onSubmit: async (path) => {
                 setPromptDialog(null);
                 await addLibraryFolder(path);
