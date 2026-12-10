@@ -9,9 +9,25 @@ describe('setup code', () => {
     expect(generateSetupCode()).not.toBe(code);
   });
 
-  it('maps each byte to a symbol, modulo 32', () => {
-    const code = generateSetupCode(size => Buffer.from(Array.from({ length: size }, (_, i) => i * 32 + i)));
+  it('picks each symbol from the whole alphabet', () => {
+    const asked: number[] = [];
+    let next = 0;
+    const code = generateSetupCode(max => { asked.push(max); return next++; });
     expect(code).toBe('ABCD-EFGH-JKLM-NPQR');
+    expect(asked).toEqual(Array(16).fill(32));
+  });
+
+  it('uses every symbol about equally often', () => {
+    const counts = new Map<string, number>();
+    for (let i = 0; i < 2000; i++) {
+      for (const symbol of generateSetupCode().replace(/-/g, '')) counts.set(symbol, (counts.get(symbol) ?? 0) + 1);
+    }
+    // 32,000 symbols over 32: 1,000 each expected; ±20 % is far outside chance.
+    expect(counts.size).toBe(32);
+    for (const n of counts.values()) {
+      expect(n).toBeGreaterThan(800);
+      expect(n).toBeLessThan(1200);
+    }
   });
 
   it('is printed once, with the link when the server knows its address', () => {

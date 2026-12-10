@@ -7,15 +7,17 @@ import fs from 'fs';
  * In the image (AURORA_CONTAINER=1) the usual causes are a folder that isn't
  * mounted, and with rootless Podman a folder only its owner can read.
  */
-export function libraryFolderProblem(
+export async function libraryFolderProblem(
   dirPath: string,
   env: NodeJS.ProcessEnv = process.env,
   uid: number | undefined = process.getuid?.(),
-): string | null {
+): Promise<string | null> {
+  // Asynchronous on purpose: on a network share that has hung, a synchronous
+  // stat would stop the whole server (every stream) until the mount answers.
   const inContainer = env.AURORA_CONTAINER === '1';
   let stat: fs.Stats;
   try {
-    stat = fs.statSync(dirPath);
+    stat = await fs.promises.stat(dirPath);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code !== 'EACCES' && code !== 'EPERM') {
@@ -27,8 +29,10 @@ export function libraryFolderProblem(
   }
   if (!stat.isDirectory()) return 'Path does not exist or is not a directory';
   try {
-    fs.accessSync(dirPath, fs.constants.R_OK | fs.constants.X_OK);
-    fs.readdirSync(dirPath);
+    await fs.promises.access(dirPath, fs.constants.R_OK | fs.constants.X_OK);
+    // Opening the folder proves it can be listed without reading every entry.
+    const dir = await fs.promises.opendir(dirPath);
+    await dir.close();
   } catch {
     return unreadable(inContainer, uid);
   }

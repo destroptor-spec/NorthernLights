@@ -900,7 +900,7 @@ router.post('/add', requireAdmin, async (req, res) => {
   if (!dirPath || typeof dirPath !== 'string') {
     return res.status(400).json({ error: 'Missing absolute path parameter' });
   }
-  const problem = libraryFolderProblem(dirPath);
+  const problem = await libraryFolderProblem(dirPath);
   if (problem) return res.status(400).json({ error: problem });
   try {
     await addDirectory(dirPath);
@@ -919,7 +919,7 @@ router.post('/scan', requireAdmin, async (req, res) => {
     return res.status(400).json({ error: 'Missing absolute path parameter in body' });
   }
 
-  const problem = libraryFolderProblem(dirPath);
+  const problem = await libraryFolderProblem(dirPath);
   if (problem) return res.status(400).json({ error: problem });
 
   if (scanStatus.isScanning) {

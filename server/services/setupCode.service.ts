@@ -27,11 +27,12 @@ const ADDRESS_HEADERS = ['x-forwarded-for', 'x-real-ip', 'cf-connecting-ip', 'tr
 // Headers that only say a proxy was involved: never local.
 const PROXY_HEADERS = ['forwarded', 'via'];
 
-export function generateSetupCode(randomBytes: (size: number) => Buffer = crypto.randomBytes): string {
-  const bytes = randomBytes(LENGTH);
+/** `pick(n)` returns a whole number from 0 to n - 1, each equally likely. */
+export function generateSetupCode(pick: (max: number) => number = crypto.randomInt): string {
   let code = '';
-  // 256 is a multiple of 32, so taking each byte modulo 32 is unbiased.
-  for (const byte of bytes) code += ALPHABET[byte % ALPHABET.length];
+  // randomInt draws again rather than folding a byte, so every symbol is
+  // equally likely whatever the alphabet's length.
+  for (let i = 0; i < LENGTH; i++) code += ALPHABET[pick(ALPHABET.length)];
   return code.match(/.{4}/g)!.join('-');
 }
 
