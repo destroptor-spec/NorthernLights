@@ -24,7 +24,7 @@ let dir: string;
 beforeAll(async () => {
   server = http.createServer((req, res) => {
     requests.push(req.url!);
-    const route = routes[req.url!];
+    const route = Object.hasOwn(routes, req.url!) ? routes[req.url!] : undefined;
     if (route) route(req, res);
     else { res.statusCode = 404; res.end(); }
   });

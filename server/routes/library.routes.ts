@@ -1235,7 +1235,7 @@ async function markWalkPending(dirPath: string, pending: boolean): Promise<void>
   try {
     await setSystemSetting(WALK_PENDING_SETTING, withPendingWalk(await getSystemSetting(WALK_PENDING_SETTING), dirPath, pending));
   } catch (e: any) {
-    console.warn(`[Scanner] Could not note the walk of ${dirPath} for a restart:`, e?.message || e);
+    console.warn(`[Scanner] Could not note the walk of ${dirPath} for a restart: ${e?.message || e}`);
   }
 }
 
