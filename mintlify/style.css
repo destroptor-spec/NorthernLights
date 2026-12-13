@@ -1,0 +1,37 @@
+/* Aurora's type rules (DESIGN.md): Cal Sans has a single regular face,
+   so headings stay at 400 with 0.05em tracking and no synthetic bold. */
+#page-title,
+#content h1,
+#content h2,
+#content h3,
+#content h4,
+[data-component-part="card-title"] {
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  font-synthesis: none;
+}
+
+/* Versions, sizes, ports and counts line up in tables. */
+#content table {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The app's one card hover: a 2px lift and a soft emerald glow. */
+.card {
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(5, 150, 105, 0.14);
+}
+html.dark .card:hover {
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .card:hover {
+    transition: none;
+    transform: none;
+  }
+}
