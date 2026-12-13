@@ -1,0 +1,125 @@
+---
+title: "Configuration"
+description: "Every setting of the Compose bundle: .env, aurora.env, music folders, volumes and the analysis models."
+keywords:
+  - "configuration"
+  - ".env"
+  - "aurora.env"
+  - "environment variables"
+  - "volumes"
+---
+
+The Compose bundle reads settings from two files beside `compose.yaml`. Most settings, though, are changed in the web app under **Settings**, and stored in the database.
+
+| File | Holds | Read by |
+| --- | --- | --- |
+| `.env` | The bundle's own settings, listed below | Compose only: it fills in `compose.yaml` and never reaches Aurora |
+| `aurora.env` | Any other Aurora setting, one `NAME=value` per line. Optional. | The Aurora container |
+| `secrets/db_password` | The database password | Both containers, mounted read-only at `/run/aurora/db_password` |
+
+After a change, apply it with:
+
+```bash
+docker compose up -d
+```
+
+<Note>
+  podman-compose 1.3 (Debian 13's package) doesn't replace running containers. After changing `compose.yaml` or `.env`, run `podman-compose down`, then `podman-compose up -d`. The volumes stay.
+</Note>
+
+## `.env`
+
+| Name | Default | What it does |
+| --- | --- | --- |
+| `AURORA_URL` | required | The address people open Aurora at, as typed in the browser: scheme, host and port, no path. Requests from any other address are refused. Also the base of pairing links and OAuth callbacks. |
+| `AURORA_EXTRA_ORIGINS` | none | More addresses that open the same server, comma-separated, for example `http://aurora.lan:3001,http://localhost:3001`. |
+| `MUSIC_DIR` | required | The music folder on the host. Mounted read-only at the same path in the container. |
+| `AURORA_PUBLISH` | `3001` | Where Aurora is published: a port on every address of the host, or `address:port`. Use `127.0.0.1:3001` when a reverse proxy runs on the same host. |
+| `TRUSTED_PROXY_MODE` | `direct` | Whose word to take for a client's address (rate limits, the sign-in log, nearby devices): `direct`, `proxy` (Caddy, nginx) or `cloudflare`. See [Reverse proxy](/server/reverse-proxy). |
+| `TZ` | `UTC` | Time zone for logs, the daily export and the daylist, for example `Europe/Copenhagen`. |
+| `LOG_LEVEL` | `info` | `warn`, `info` or `debug`. **Settings → System → Logging** overrides it. |
+| `CAST_RECEIVER_APP_ID`, `CAST_RECEIVER_ORIGIN` | none | A custom Chromecast receiver. Not needed for casting. |
+| `AURORA_IMAGE` | this release's image | Another image, for example one built locally. `aurora-update` sets it. |
+| `AURORA_DB_IMAGE` | pgvector 0.8.7 on PostgreSQL 16, pinned by digest | Another database image. Keep pgvector on PostgreSQL 16: the data folder only works with the major version that made it. |
+
+## `aurora.env`
+
+Anything that isn't in the table above goes in `aurora.env`, for example:
+
+```bash aurora.env
+JAMBASE_API_KEY=...
+AURORA_ANALYSIS_THREADS=4
+LOG_SCANNER=1
+```
+
+```bash
+chmod 600 aurora.env
+```
+
+Lock the file down when it holds a key: anyone who can inspect the container can read its values. The bundle's own values (database, folders, `SERVER_URL`, `ALLOWED_ORIGINS`, `TRUSTED_PROXY_MODE`) win over the same names in `aurora.env`.
+
+Settings that take a secret can also read it from a file: `LLM_API_KEY_FILE`, `JAMBASE_API_KEY_FILE`. A value set directly wins; a file that can't be read stops the server at start.
+
+Some useful ones:
+
+| Name | What it does |
+| --- | --- |
+| `JAMBASE_API_KEY` | Turns on concert discovery (**Settings → Live Music**). |
+| `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL_NAME` | Defaults for the AI playlist endpoint. Values saved in **Settings → GenAI** win. |
+| `AURORA_ANALYSIS_THREADS` | Threads per analysis process (default 2). The number of processes is set by CPU usage in **Settings → System**. |
+| `LOG_SCANNER` | `1` records the scanner's detail in `scanner.log`. |
+| `LOG_MAX_FILE_MB`, `LOG_KEEP_FILES`, `LOG_RETENTION_DAYS` | Log rotation; see [Health and logs](/server/health-and-logs#logs). |
+| `DB_EXPORT_KEEP`, `DB_EXPORT_KEEP_SCHEDULED` | How many manual (10) and automatic (7) exports to keep. |
+
+## Several music folders
+
+`MUSIC_DIR` mounts one folder. For more, add a line per folder under the `aurora` service's `volumes:` in `compose.yaml`, with the same path inside as outside:
+
+```yaml compose.yaml
+    volumes:
+      # …the bundle's own lines…
+      - ${MUSIC_DIR:?set MUSIC_DIR in .env}:${MUSIC_DIR}:ro,z
+      - /mnt/nas/classical:/mnt/nas/classical:ro,z
+```
+
+Then `docker compose up -d`, and add the folder in **Settings → Library**.
+
+- Keep the paths stable: track IDs are made from file paths. A file that moves *inside* the library keeps its ID, playlist entries and history, but a whole library that changes path doesn't.
+- `z` lets the container read the folder on SELinux hosts and does nothing elsewhere. Never use `Z`: it makes the folder one container's only.
+- Remember the extra lines when you replace `compose.yaml` with a newer bundle's.
+
+## Volumes
+
+| Volume | Mounted at | Holds | Keep it? |
+| --- | --- | --- | --- |
+| `aurora-db` | `/var/lib/postgresql/data` in `db` | The database | Yes, through [exports](/server/backups) |
+| `aurora-data` | `/data` | The cover cache, logs and database exports (`backups/`) | Yes |
+| `aurora-cache` | `/cache` | HLS segments and temporary files | No, disposable |
+| `aurora-models` | `/models` | The analysis models | No, downloaded again |
+
+The project is named `aurora`, so the volumes on the host are `aurora_aurora-data` and so on. `docker compose down` keeps them; `docker compose down -v` deletes them. The image's root filesystem is read-only, and Aurora runs as uid 1000.
+
+## Analysis models offline
+
+Audio analysis needs 11 model files, about 27 MB: Discogs-EffNet and its classifiers, from the Essentia project, under CC BY-NC-SA 4.0. Aurora downloads them into the `aurora-models` volume on its first start. Each file is pinned by size and SHA-256, so a verified file is never downloaded again.
+
+If the download fails, browsing and playback work as usual and analysis waits. **Settings → Library → ML Models** shows the error per file. Aurora tries again after 1, 5 and 15 minutes, then every hour. **Check again** there verifies every file anew.
+
+For a server without internet, fetch the files on another machine (it needs `jq`, `curl` and `sha256sum`). Use the manifest of the release you run:
+
+```bash
+mkdir models && cd models
+docker run --rm --entrypoint cat ghcr.io/destroptor-spec/aurora:1.0.0-rc.9 \
+  /app/server/data/models.manifest.json > ../models.manifest.json
+jq -r '.files[].url' ../models.manifest.json | xargs -n1 curl -fsSLO
+jq -r '.files[] | "\(.sha256)  \(.filename)"' ../models.manifest.json | sha256sum -c
+```
+
+Copy the `models` folder to the server, into the folder with `compose.yaml`, and run there:
+
+```bash
+docker compose run --rm --no-deps -v "$PWD/models:/in:ro,z" --entrypoint cp aurora -r /in/. /models/
+docker compose restart aurora
+```
+
+This copies as Aurora's own user, so the files get the right owner. A file that doesn't match the manifest is reported, never used.

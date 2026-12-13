@@ -1,0 +1,102 @@
+---
+title: "Health, logs and migrations"
+description: "Health endpoints, version and schema status, log files, log levels and how Aurora stops."
+keywords:
+  - "health check"
+  - "logs"
+  - "monitoring"
+  - "schema migrations"
+  - "version"
+---
+
+## Health endpoints
+
+| Endpoint | Answers | Use it for |
+| --- | --- | --- |
+| `GET /api/live` | `200` while the process answers | A process supervisor or container health check |
+| `GET /api/ready` | `200` once Aurora can serve listeners, `503` otherwise | A load balancer, monitoring, update scripts |
+| `GET /api/version` | Version, commit, build date and database schema | Checking what runs; admins get more |
+
+```bash
+curl -s http://localhost:3001/api/ready
+```
+
+```json
+{
+  "ready": true,
+  "checks": {
+    "database": "ok",
+    "schema": "ok",
+    "folders": { "ok": true, "notWritable": [] }
+  }
+}
+```
+
+Ready means the database answers, the schema is set up, and the cover cache and work folder are writable. A metadata provider outage never makes it `503`. While Aurora shuts down it answers `503` with `"stopping": true`.
+
+Signed in as an admin, `/api/version` also reports runtime, database, model and feature status, including metadata providers that failed in the last 15 minutes. **Settings → System → Service → Server** shows the same in the web app.
+
+The database needs the `vector` (0.5.0 or later), `pg_trgm` and `pgcrypto` extensions. The bundle's database image has them. If one is missing, `/api/ready` answers `"database": "unsupported"` with the extension's name, and the log says how to fix it.
+
+## Schema migrations
+
+Aurora changes its database through numbered migrations, recorded in the `schema_migrations` table. A new version runs the ones it brings when it starts, before `/api/ready` turns `200`; the log names each one (`[DB] Schema migration 0002 …`). Only one Aurora migrates a database at a time.
+
+`/api/version` shows `schema`:
+
+| Field | Meaning |
+| --- | --- |
+| `version` | The newest migration in the database |
+| `known` | The newest migration this Aurora has |
+| `floor` | The oldest migration an Aurora must know to use the database |
+
+An older image on a database migrated by a newer one is fine as long as `floor` isn't above the older image's `known`; it then runs without changing the schema.
+
+If `/api/ready` stays `503`:
+
+- **`"schema": "failed"`**: a migration failed and was rolled back, so the database is as it was. The log says which migration and why. Go back to the image you ran before (`AURORA_IMAGE` in `.env`), or fix the cause and restart. Aurora also retries every 30 seconds.
+- **`"schema": "too-new"`**: a newer Aurora migrated the database in a way older versions can't use. Run that newer image again, or [restore](/server/backups#restore) the backup taken before the update.
+
+## Logs
+
+The console output:
+
+```bash
+docker compose logs -f aurora
+```
+
+The container engine rotates it at 10 MB, three files per container. Aurora also writes its own files in the `aurora-data` volume, under `/data/logs`:
+
+| File | What |
+| --- | --- |
+| `production.log` | Everything the server records, timestamped, with its level |
+| `scanner.log`, `analyzer.log`, `loudness.log` | Each area's errors and warnings, always; its detail when that area's switch is on |
+| `hls-server.log`, `hls-sessions/` | Streaming diagnostics |
+| `cast-receiver.log` | The Chromecast receiver |
+| `auth.log` | Sign-ins, with the client's address |
+| `subsonic-api.log` | Subsonic requests |
+
+```bash
+docker compose exec aurora tail -f /data/logs/production.log
+```
+
+**Levels.** Errors and warnings are always recorded. **Settings → System → Logging → Log level** sets the rest: Warnings and errors, Info (the default) or Debug. The switches below it add an area's detail (scanner, analyzer, loudness, HLS, FFmpeg).
+
+**Rotation.** Each file rotates at 50 MB and keeps 5 files; files not written for 30 days are deleted. Only Aurora's own files are touched. Change it in `aurora.env`:
+
+```bash aurora.env
+LOG_MAX_FILE_MB=50
+LOG_KEEP_FILES=5
+LOG_RETENTION_DAYS=30
+```
+
+## Stopping
+
+On `SIGTERM` or `SIGINT` (`docker compose stop`, a reboot, an update), Aurora exits within 7.5 seconds. In order, it:
+
+1. stops accepting connections, and `/api/ready` answers `503`;
+2. ends event streams, and clients reconnect on their own;
+3. tells scans and analysis to stop, and ends every worker, ffmpeg, `pg_dump` and Python process it started;
+4. gives requests in flight a moment, and closes the database connection.
+
+A second signal exits at once. Work cut short isn't recorded as failed: the next scan or analysis picks it up. Docker and Podman wait 10 seconds before `SIGKILL` (`stop_grace_period` in the bundle); anything else that runs Aurora should give it at least 8 seconds.

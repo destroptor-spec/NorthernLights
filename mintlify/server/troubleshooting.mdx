@@ -1,0 +1,81 @@
+---
+title: "Troubleshooting"
+description: "Fixes for the problems self-hosters meet most: refused addresses, setup codes, permissions, analysis and Chromecast."
+keywords:
+  - "troubleshooting"
+  - "errors"
+  - "faq"
+---
+
+Start with the logs and the readiness check:
+
+```bash
+docker compose ps
+docker compose logs --tail 100 aurora
+docker compose logs --tail 50 db
+curl -s http://localhost:3001/api/ready
+```
+
+`/api/ready` names the failing part (`database`, `schema`, `folders`); see [Health, logs and migrations](/server/health-and-logs).
+
+<AccordionGroup>
+  <Accordion title="This address is not allowed">
+    The browser's address isn't `AURORA_URL`. Set `AURORA_URL` to the address people use, or add the displayed origin to `AURORA_EXTRA_ORIGINS` in `.env`, then `docker compose up -d` and select **Try again**. The address includes the scheme and port: `http://192.168.1.10:3001` and `http://aurora.lan:3001` are different origins.
+  </Accordion>
+
+  <Accordion title="The setup code is wrong or missing">
+    The code changes every time Aurora restarts. Read the newest one with `docker compose logs --since 10m aurora | grep Setup`. If no `[Setup]` lines appear, the server already has an owner: sign in instead.
+  </Accordion>
+
+  <Accordion title="Aurora's user (uid 1000) can't read this folder, or the scan logs EACCES">
+    - The folder must be mounted in the container: `MUSIC_DIR`, or an [extra folder](/server/configuration#several-music-folders), at the same path.
+    - Aurora runs as uid 1000. Make the music readable by others (folders `755`, files `644`), or under rootless Podman use the [`keep-id` override](/server/rootless-podman#music-only-you-can-read).
+    - On SELinux hosts, keep the bundle's `:z` on the mount, or use `label=disable` for NFS and SMB.
+  </Accordion>
+
+  <Accordion title="The volume belongs to another user than Aurora's">
+    The rootless Podman user mapping changed after the volumes were created. Fix the owner as in [Rootless Podman](/server/rootless-podman#music-only-you-can-read).
+  </Accordion>
+
+  <Accordion title="Connection terminated due to connection timeout (database)">
+    Usually Podman as root on a host that also runs Docker: Docker's firewall drops the traffic between root Podman's containers. Use one runtime, or rootless Podman. Otherwise check `docker compose logs db`.
+  </Accordion>
+
+  <Accordion title="Analysis returns simulated features, or doesn't start">
+    The models aren't ready. **Settings → Library → ML Models** shows each file's state and error; **Settings → System → Service → Server** shows whether the models and Python are ready. The models download at start and retry on their own; for a server without internet see [Analysis models offline](/server/configuration#analysis-models-offline).
+  </Accordion>
+
+  <Accordion title="The server runs out of memory during analysis">
+    Lower the CPU usage in **Settings → System** to Background or Balanced, add swap (see [Install](/get-started/install#before-you-start)), or give the host more RAM. Analysis resumes where it stopped.
+  </Accordion>
+
+  <Accordion title="Sign-in or OAuth callback mismatch (Last.fm, MusicBrainz)">
+    The callback is built from `AURORA_URL`. Set it to the public `https://` address.
+  </Accordion>
+
+  <Accordion title="Devices learn about changes late, or the event stream drops">
+    A proxy is buffering the event stream. In nginx, set `proxy_buffering off`; see [Reverse proxy](/server/reverse-proxy).
+  </Accordion>
+
+  <Accordion title="502 from the proxy while Aurora answers on 127.0.0.1">
+    The proxy can't reach the port. With the proxy on another machine, `AURORA_PUBLISH` must not be `127.0.0.1:3001`; keep the default and restrict the port with a firewall. Then check the host's firewall for port 3001.
+  </Accordion>
+
+  <Accordion title="Chromecast is discovered but launches time out with SESSION_START_FAILED">
+    If the domain is behind Cloudflare, let the Chromecast through Bot Fight Mode and JS challenges; see [Reverse proxy](/server/reverse-proxy). Otherwise make sure the Chromecast can reach your HTTPS address, and that a custom receiver's origin is allowed.
+  </Accordion>
+
+  <Accordion title="All clients show the same address, or rate limits hit everyone at once">
+    Aurora sees every client as one address: behind a proxy in `direct` mode, or under rootless Podman. Use a reverse proxy with `TRUSTED_PROXY_MODE=proxy` and `AURORA_PUBLISH=127.0.0.1:3001`.
+  </Accordion>
+
+  <Accordion title="Containers don't come back after a reboot (Podman)">
+    Enable `podman-restart.service`: as root `sudo systemctl enable podman-restart.service`; rootless `systemctl --user enable podman-restart.service` and `loginctl enable-linger "$USER"`.
+  </Accordion>
+
+  <Accordion title="A change to .env has no effect">
+    Run `docker compose up -d`. With podman-compose 1.3, run `down`, then `up -d`. Settings other than the bundle's own belong in `aurora.env`, not `.env`; see [Configuration](/server/configuration).
+  </Accordion>
+</AccordionGroup>
+
+Still stuck? Open an issue on [GitHub](https://github.com/destroptor-spec/NorthernLights/issues) with the output of `/api/version` (as admin) and the relevant log lines. Remove addresses and keys first.

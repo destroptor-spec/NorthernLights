@@ -1,0 +1,197 @@
+---
+title: "Install Aurora"
+description: "Run Aurora and its database from the Compose bundle on a Linux server with Docker or Podman."
+keywords:
+  - "install"
+  - "docker compose"
+  - "podman"
+  - "self-hosted"
+---
+
+Aurora runs as one container image, `ghcr.io/destroptor-spec/aurora`, next to its own PostgreSQL/pgvector database. Each [GitHub release](https://github.com/destroptor-spec/NorthernLights/releases) carries a Compose bundle, `aurora-compose-<version>.tar.gz`, that starts both. It contains three files:
+
+| File | What it is |
+| --- | --- |
+| `compose.yaml` | The two services, set to this release's image |
+| `.env.example` | The settings you fill in: the address, the music folder, the port |
+| `aurora-update` | The command that [updates Aurora](/server/updates) with a backup first |
+
+The Compose bundle is the only supported way to run a server. A source checkout is for development.
+
+## Before you start
+
+You need:
+
+- **A Linux x86-64 host.** There is no arm64 image yet.
+- **Docker with Compose, or Podman** with `podman-compose` or Docker Compose. Tested with Docker 29 and Podman 5.4 and 6.2; Docker before 27 and Podman before 5 aren't tested.
+- **Your music in a folder on that host.** Aurora mounts it read-only.
+- **Internet on the first start**, to download the analysis models (about 27 MB). Without it, see [Analysis models offline](/server/configuration#analysis-models-offline).
+
+Size the host for your library. Audio analysis is the heavy part, and runs once per track:
+
+| Library size | RAM | CPU |
+| --- | --- | --- |
+| Under 2,000 tracks | 4 GB | 2 threads |
+| 2,000 to 10,000 tracks | 8 GB | 4 threads |
+| 10,000 tracks or more | 16 GB or more | 8 threads |
+
+<Tip>
+  On a small server, add at least 4 GB of swap before the first scan:
+
+  ```bash
+  sudo fallocate -l 4G /swapfile
+  sudo chmod 600 /swapfile
+  sudo mkswap /swapfile
+  sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+  ```
+</Tip>
+
+## Install
+
+<Steps>
+  <Step title="Unpack the bundle in a folder of its own">
+    Download the bundle of the release you want and unpack it, for example in `/opt/aurora`:
+
+    ```bash
+    VERSION=1.0.0-rc.9
+    sudo mkdir -p /opt/aurora && sudo chown "$USER" /opt/aurora && cd /opt/aurora
+    curl -fsSLO "https://github.com/destroptor-spec/NorthernLights/releases/download/v$VERSION/aurora-compose-$VERSION.tar.gz"
+    tar -xzf "aurora-compose-$VERSION.tar.gz"
+    ls -A   # .env.example  aurora-compose-….tar.gz  aurora-update  compose.yaml
+    ```
+
+    Every command below runs in this folder.
+  </Step>
+
+  <Step title="Set the address and the music folder">
+    ```bash
+    cp .env.example .env
+    ```
+
+    Edit `.env` and set the two required values:
+
+    ```bash .env
+    # The address people type in the browser: scheme, host and port, no path.
+    AURORA_URL=http://192.168.1.10:3001
+    # The music folder on this host.
+    MUSIC_DIR=/srv/music
+    ```
+
+    - **`AURORA_URL`** must be exactly what people type in the browser. Aurora refuses requests from any other address ("This address is not allowed"). If people use more than one address, list the others, comma-separated, in `AURORA_EXTRA_ORIGINS`. Behind an HTTPS proxy, this is the proxy's `https://` address; see [Reverse proxy](/server/reverse-proxy).
+    - **`MUSIC_DIR`** is mounted read-only at the same path inside the container. Track IDs are made from file paths, so pick the path you will keep. For more than one music folder, see [Several music folders](/server/configuration#several-music-folders).
+
+    The rest of `.env` is optional and described in [Configuration](/server/configuration).
+  </Step>
+
+  <Step title="Create the database password">
+    The password lives in a file, never in `.env`:
+
+    ```bash
+    mkdir -m 700 secrets
+    head -c 32 /dev/urandom | base64 | tr -d '/+=\n' > secrets/db_password
+    chmod 644 secrets/db_password
+    ```
+
+    The file is readable by the containers' own users; the `secrets` folder keeps everyone else out. Back it up together with `.env`.
+  </Step>
+
+  <Step title="Start Aurora">
+    <Tabs>
+      <Tab title="Docker">
+        ```bash
+        docker compose up -d
+        docker compose ps
+        ```
+      </Tab>
+      <Tab title="Podman">
+        ```bash
+        podman compose up -d     # runs podman-compose or Docker Compose, whichever is installed
+        podman compose ps
+        ```
+
+        Running Podman rootless, or with music only your own user can read? Read [Rootless Podman](/server/rootless-podman) **before** the first start: the volumes take the owner of the user mapping that created them.
+      </Tab>
+    </Tabs>
+
+    The first start pulls both images, creates the database and downloads the analysis models. Wait until `aurora` reports `healthy`, or check from the host:
+
+    ```bash
+    curl -fsS http://localhost:3001/api/ready    # {"ready":true,"checks":{…}}
+    ```
+
+    `/api/ready` answers `200` once Aurora can serve listeners and `503` with the reason until then.
+  </Step>
+
+  <Step title="Get the setup code">
+    A fresh server won't let anyone create the first account without its one-time **setup code**, so nobody who reaches it before you can claim it. Aurora prints the code, and a link that fills it in, to its log:
+
+    ```bash
+    docker compose logs aurora | grep Setup     # or: podman compose logs aurora | grep Setup
+    ```
+
+    ```text
+    [Setup] No account exists yet. To create the owner, open Aurora in a browser and enter this setup code:
+    [Setup]     K7QM-2XHD-…
+    [Setup] Or open http://192.168.1.10:3001/?setup=K7QM2XHD…
+    [Setup] The code works once and changes when Aurora restarts.
+    ```
+
+    Case, spaces and dashes don't matter when you type it. A browser running on the server itself doesn't need it.
+  </Step>
+
+  <Step title="Run the setup wizard">
+    Open `AURORA_URL` (or the link from the log) and follow [First launch](/get-started/first-launch): create the admin account, download the analysis models and point Aurora at your music.
+  </Step>
+</Steps>
+
+## Start at boot
+
+Both containers have `restart: always`.
+
+- **Docker** brings them back after a reboot by itself.
+- **Podman** does so only through `podman-restart.service`, which is off by default:
+
+  ```bash
+  # Podman as root
+  sudo systemctl enable podman-restart.service
+  ```
+
+  ```bash
+  # Rootless Podman
+  systemctl --user enable podman-restart.service
+  loginctl enable-linger "$USER"
+  ```
+
+After a restart Aurora picks up library work that was cut short: an unfinished folder walk runs again, then tracks without analysis or loudness are done.
+
+## What runs where
+
+```mermaid
+flowchart LR
+  B[Browser / apps] -->|AURORA_URL| A[aurora container :3001]
+  A --> D[(db container: PostgreSQL 16 + pgvector)]
+  A -->|read-only| M[MUSIC_DIR]
+  A --> V1[aurora-data: covers, logs, backups]
+  A --> V2[aurora-cache: HLS work files]
+  A --> V3[aurora-models: analysis models]
+```
+
+- The database has **no published port**: only Aurora reaches it, on the project's own network. Its data is in the `aurora-db` volume.
+- `docker compose down` keeps every volume. `docker compose down -v` **deletes** them, your database included.
+- Back up `aurora-data` and the database with exports; `aurora-cache` and `aurora-models` are rebuilt when lost. See [Backups](/server/backups).
+
+## Licence
+
+Aurora is free software under the [GNU AGPL-3.0-only](https://github.com/destroptor-spec/NorthernLights/blob/main/LICENCE.md): if you run a modified Aurora for other people over a network, you must offer them its source code. Releases up to and including 1.0.0-rc.9 were published under the MIT License. The image also carries third-party software under its own terms, notably Essentia (AGPL-3.0) and ffmpeg. The analysis models it downloads are from the Essentia project, under CC BY-NC-SA 4.0 (non-commercial).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="First launch" icon="wand-sparkles" href="/get-started/first-launch">
+    Create the admin account, prepare analysis and scan your music.
+  </Card>
+  <Card title="Reverse proxy" icon="lock" href="/server/reverse-proxy">
+    Put Aurora behind HTTPS with Caddy, nginx or Cloudflare.
+  </Card>
+</CardGroup>

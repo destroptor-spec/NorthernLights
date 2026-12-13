@@ -1,58 +1,46 @@
 ---
-title: "Aurora APIs"
+title: "Aurora"
 sidebarTitle: "Introduction"
-description: "The HTTP surfaces Aurora exposes, and the design of the Aurora Listener API v1."
+description: "A self-hosted music server and web player for your own library, with recommendations computed from how your music sounds."
 keywords:
   - "aurora"
-  - "api"
-  - "listener api"
-  - "v1"
-  - "opensubsonic"
+  - "self-hosted"
+  - "music server"
+  - "northernlights"
 ---
 
-Aurora has three HTTP surfaces with deliberately different compatibility promises:
+Aurora is a self-hosted music server for local libraries. It scans the folders on your server, streams your files to a web app you can install on any phone or computer, and builds radio, mixes and AI playlists from your own collection, matched on how each track actually sounds.
 
-| Surface | Base path | Authentication | Stability | Intended caller |
-| --- | --- | --- | --- | --- |
-| Aurora Listener API | `/api/v1` | Aurora app key or web JWT | In development | Future Aurora desktop/mobile apps and Aurora web |
-| OpenSubsonic | `/rest` | Dedicated `aurora_sub_…` key | OpenSubsonic compatibility | Third-party Subsonic clients |
-| Browser/admin API | `/api` | Web JWT | Internal, may evolve with the web client | Aurora web administration and server management |
+- **Your files, untouched.** Lossless passthrough when you want it, adaptive streaming when you need it, gapless playback and optional volume levelling.
+- **A library that understands your music.** Per-role credits, editions folded together, and genres and styles worked out from your tags and the audio itself.
+- **Discovery from your collection.** A Hub with a daylist, artist radio, special lists and Wrapped, Infinity that never runs out, and AI playlists grounded in what you own.
+- **Every screen.** Control playback from any device, listen together with others on your server, cast to Chromecast, or use a Subsonic app.
 
-This site documents the **Aurora Listener API v1**.
+Aurora runs as a container next to its own PostgreSQL database. The current release is **1.0.0-rc.9**: ready for early self-hosted use, with fast iteration and occasional migrations before 1.0.0.
 
-The canonical machine-readable listener contract is [`docs/openapi/aurora-v1.json`](https://github.com/destroptor-spec/NorthernLights/blob/main/docs/openapi/aurora-v1.json) in the Aurora repository. A running server exposes the same document at `GET /api/v1/openapi.json`.
+## Get started
 
-<Warning>
-  API v1 is still under development and has no external compatibility promise yet. Incorrect draft contracts are corrected directly until the first dedicated client is built and v1 is explicitly declared stable.
-</Warning>
-
-The `/api` browser/admin surface is not a desktop-app contract. New listener features belong in `/api/v1`; library scanning, user administration, provider credentials, and server configuration remain intentionally outside it.
-
-## Design boundaries
-
-- V1 is listening-only: library browsing, search, discovery, streaming, playlists, per-user preferences and annotations, playback reporting, and cross-client playback sessions.
-- Track resources never contain filesystem paths, decoded paths, password hashes, provider secrets, or primary tokens.
-- A desktop client never sends an Aurora username and password to itself. The user either creates a one-time-visible app key in Aurora Settings or approves a short pairing code in an authenticated browser.
-- App keys use the `aurora_app_…` prefix and are separate from `aurora_sub_…` OpenSubsonic keys. Neither key works on the other API.
-- Chromecast control remains a web-client responsibility in v1. Desktop Cast is not advertised by server discovery.
-- Offline downloads are not shipped in v1. Stable IDs, library revisions, media ETags, byte ranges, and explicit capability discovery are present now so a later encrypted offline cache does not require breaking the API.
-
-## Where to go next
-
-<Columns cols={2}>
-  <Card title="Quickstart" icon="rocket" href="/quickstart">
-    Make your first authenticated call to an Aurora server.
+<CardGroup cols={2}>
+  <Card title="Install" icon="download" href="/get-started/install">
+    Run Aurora with Docker or Podman from the Compose bundle.
   </Card>
-
-  <Card title="Authentication" icon="key" href="/listener-api/authentication">
-    App keys, web JWTs, scoped tokens and client identity headers.
+  <Card title="First launch" icon="wand-sparkles" href="/get-started/first-launch">
+    Claim the server, prepare analysis and scan your music.
   </Card>
+</CardGroup>
 
-  <Card title="Playback sessions" icon="radio" href="/listener-api/playback-sessions">
-    Server-backed queues, outputs, remote control and Listen together.
-  </Card>
+## Learn more
 
-  <Card title="Events" icon="activity" href="/listener-api/events">
-    The Server-Sent Events stream that keeps clients current.
+<CardGroup cols={3}>
+  <Card title="Running Aurora" icon="server" href="/server/configuration">
+    Configuration, HTTPS, updates, backups and troubleshooting.
   </Card>
-</Columns>
+  <Card title="Using Aurora" icon="headphones" href="/using/library">
+    The library, playback, recommendations and devices.
+  </Card>
+  <Card title="Listener API" icon="code" href="/listener-api/overview">
+    Build an app or integration against Aurora.
+  </Card>
+</CardGroup>
+
+Aurora is free software under the AGPL-3.0. The source is on [GitHub](https://github.com/destroptor-spec/NorthernLights).

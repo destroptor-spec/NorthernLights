@@ -1,0 +1,68 @@
+---
+title: "Hub, radio and AI playlists"
+description: "How Aurora recommends music from your own library: the Hub, daylist, artist radio, Infinity and AI playlists."
+keywords:
+  - "recommendations"
+  - "hub"
+  - "infinity"
+  - "radio"
+  - "ai playlists"
+  - "llm"
+  - "wrapped"
+---
+
+Every recommendation in Aurora comes from your own library, matched on how the music actually sounds (the [analysis](/using/library#what-the-analysis-gives)) and its styles, never from a cloud catalogue. Recommendations improve as analysis covers more of the library.
+
+## The Hub
+
+The Hub is the listener's home. Depending on your library and history it shows:
+
+- **Daylist**: a playlist for the time of day.
+- **On repeat** and **Repeat rewind**: what you play now, and long-tail favourites from earlier.
+- **Artist radio**: a mix around an artist's sound and styles.
+- **Decade and genre mixes**, built from your play history, years and styles.
+- **Special lists**: themes your library is rich in, such as a style, a style from one country, or a style from one decade.
+- **AI playlists**, when an LLM is configured.
+- **Wrapped**: yearly and seasonal recaps of your top tracks, blended with your Last.fm or ListenBrainz history when connected.
+
+Admins choose which system playlists appear and how often the Hub refreshes in **Settings → System → Hub**.
+
+## Artist radio
+
+Start a radio from an artist. It mixes about 13 % of the artist's own most-played tracks with tracks by others near the artist's sound and styles, one version of each song. Each press starts from a slightly different point, so radios differ. An artist needs at least 3 analysed tracks and enough similar music in the library.
+
+## Infinity
+
+With Infinity on, the queue never runs out: Aurora adds the tracks nearest by sound to what you're playing. Tune it in **Settings → Playback → Infinity Mode**:
+
+1. **Repeat Protection** blocks tracks you heard lately, from Off up to Strict (the last 50 tracks). Tracks in the queue are always skipped.
+2. **Discovery Level** sets how many similar-sounding tracks are considered: low values pick near-identical matches, high values bring more variety.
+3. **Style match** sets how much shared styles pull a track closer. Different styles are never penalised.
+
+## AI playlists
+
+AI playlists turn a prompt or a mood ("rainy Sunday morning jazz", "upbeat 80s for cooking") into a playlist from your library. The LLM writes a concept (target styles, sound, things to avoid); Aurora then picks and orders the tracks itself, so every track is yours and exists. When the library can't carry a request, Aurora says how much it has instead of padding the list.
+
+**Setup (admin):** in **Settings → GenAI**, enter an OpenAI-compatible endpoint: a base URL, an API key and a model name. Hosted services and local servers such as LM Studio or Ollama work. **Connection Status** shows whether it answers.
+
+**Hub AI playlists** refresh when you sign in or open the Hub, at most as often as the admin's **Hub Generation Schedule** allows (Manual only, hourly, every 2 or 4 hours, or daily). Without an LLM, nothing is generated.
+
+Each listener tunes them in **Settings → Playback → LLM Playlists**:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Number of playlists | 3 | 2, 3, 6 or 9 per refresh, of which up to 1, 1, 2 or 3 are special lists. |
+| Tracks per playlist | 10 | 5, 10, 15 or 20, for Hub and custom AI playlists. |
+| Genre cohesion | 50 | How much matching styles counts against closeness in sound. |
+| Playlist diversity | 50 | Controlled randomness and variety. |
+| Discovery bias | 45 | A bonus for never-played and long-unplayed tracks. |
+| Artist spread | 70 | How strictly tracks per artist are capped. |
+| Banned genre handling | Hard | **Hard**: banned genres never appear. **Adaptive**: if too few tracks remain, banned ones come back with a penalty. |
+| Recovery strength | 50 | Advanced. How far to widen the search when candidates run short (up to 3×). |
+| Adjacent reach | 50 | Advanced. How much a target style's nearest styles count. |
+
+Custom playlists made from a prompt are saved like any other playlist. Hub AI playlists are replaced on refresh, and only after the new ones are made.
+
+<Note>
+  App developers can do all of this through the Listener API: see the [Hub and recommendations](/api-reference/hub/get-hub) endpoints.
+</Note>

@@ -1,20 +1,26 @@
 {
   "theme": "mint",
   "version": 2,
-  "name": "Aurora API",
+  "name": "Aurora",
+  "description": "Aurora is a self-hosted music server and web player for your own library. Install it with Docker or Podman, run it, and build apps on its Listener API.",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#047857",
+    "light": "#22C983",
+    "dark": "#059669"
   },
   "favicon": "/favicon.png",
   "navbar": {
     "links": [
       {
-        "href": "https://github.com/destroptor-spec/NorthernLights",
-        "label": "GitHub"
+        "type": "github",
+        "href": "https://github.com/destroptor-spec/NorthernLights"
       }
-    ]
+    ],
+    "primary": {
+      "type": "button",
+      "label": "Install",
+      "href": "/get-started/install"
+    }
   },
   "footer": {
     "socials": {
@@ -44,13 +50,49 @@
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "pages": [
           {
             "group": "Get started",
             "pages": [
               "index",
-              "quickstart"
+              "get-started/install",
+              "get-started/first-launch"
+            ]
+          },
+          {
+            "group": "Running Aurora",
+            "pages": [
+              "server/configuration",
+              "server/reverse-proxy",
+              "server/rootless-podman",
+              "server/updates",
+              "server/backups",
+              "server/moving",
+              "server/health-and-logs",
+              "server/troubleshooting"
+            ]
+          },
+          {
+            "group": "Using Aurora",
+            "pages": [
+              "using/library",
+              "using/playback",
+              "using/discovery",
+              "using/devices",
+              "using/integrations"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Listener API",
+        "pages": [
+          {
+            "group": "Get started",
+            "pages": [
+              "listener-api/overview",
+              "listener-api/quickstart"
             ]
           },
           {
@@ -252,5 +294,41 @@
         ]
       }
     ]
+  },
+  "redirects": [
+    {
+      "source": "/quickstart",
+      "destination": "/listener-api/quickstart"
+    }
+  ],
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg"
+  },
+  "fonts": {
+    "heading": {
+      "family": "Cal Sans",
+      "weight": 400
+    },
+    "body": {
+      "family": "DM Sans"
+    }
+  },
+  "appearance": {
+    "default": "dark",
+    "strict": false
+  },
+  "background": {
+    "color": {
+      "light": "#F2F5F8",
+      "dark": "#030208"
+    }
+  },
+  "icons": {
+    "library": "lucide"
+  },
+  "thumbnails": {
+    "appearance": "dark",
+    "surface": "brand"
   }
 }
