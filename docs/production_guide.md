@@ -557,7 +557,7 @@ To undo a switch, stop Aurora and rename `<name>_prev_<time>` back to
 `<name>` in Postgres.
 
 **Time and space** (restore drill, 2026-12-10: a production export onto empty
-volumes on a second host, 35,397 tracks, a 336 MB export of a 1.2 GB
+volumes on a second host, about 35,000 tracks, a 336 MB export of a 1.2 GB
 database): copying the export into the volume took 3 s, the import 97 s with
 every table verified, and Aurora was ready 16 s after `up -d`, with every track
 still analysed (nothing analysed again). The database volume grew to 2.4 GB
