@@ -117,7 +117,7 @@ export function ServerLoggingSettings() {
         Each library switch adds that area's detail to the console, <code>logs/production.log</code> and its own file (<code>scanner.log</code>, <code>analyzer.log</code>, <code>loudness.log</code>); the area's errors are recorded there with the switch off too. HLS diagnostics control <code>logs/hls-server.log</code> and <code>logs/hls-sessions/</code>. Browser and Cast diagnostics are under Playback.
       </p>
       <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-        Aurora rotates its own logs, however the server runs: each file rotates at 50 MB, keeps 5 files, and is deleted after 30 days without writes. <code>LOG_MAX_FILE_MB</code>, <code>LOG_KEEP_FILES</code>, <code>LOG_RETENTION_DAYS</code> and <code>LOG_DIR</code> in <code>.env</code> change that.
+        Aurora rotates its own logs, however the server runs: each file rotates at 50 MB, keeps 5 files, and is deleted after 30 days without writes. <code>LOG_MAX_FILE_MB</code>, <code>LOG_KEEP_FILES</code>, <code>LOG_RETENTION_DAYS</code> and <code>LOG_DIR</code> change that: in <code>aurora.env</code> with the Compose bundle, in <code>.env</code> in a checkout.
       </p>
     </div>
   );
