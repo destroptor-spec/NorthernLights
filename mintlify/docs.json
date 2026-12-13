@@ -1,7 +1,7 @@
 {
   "theme": "mint",
   "version": 2,
-  "name": "Aurora API",
+  "name": "Aurora",
   "colors": {
     "primary": "#16A34A",
     "light": "#07C983",
@@ -44,13 +44,49 @@
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "pages": [
           {
             "group": "Get started",
             "pages": [
               "index",
-              "quickstart"
+              "get-started/install",
+              "get-started/first-launch"
+            ]
+          },
+          {
+            "group": "Running Aurora",
+            "pages": [
+              "server/configuration",
+              "server/reverse-proxy",
+              "server/rootless-podman",
+              "server/updates",
+              "server/backups",
+              "server/moving",
+              "server/health-and-logs",
+              "server/troubleshooting"
+            ]
+          },
+          {
+            "group": "Using Aurora",
+            "pages": [
+              "using/library",
+              "using/playback",
+              "using/discovery",
+              "using/devices",
+              "using/integrations"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Listener API",
+        "pages": [
+          {
+            "group": "Get started",
+            "pages": [
+              "listener-api/overview",
+              "listener-api/quickstart"
             ]
           },
           {
@@ -252,5 +288,11 @@
         ]
       }
     ]
-  }
+  },
+  "redirects": [
+    {
+      "source": "/quickstart",
+      "destination": "/listener-api/quickstart"
+    }
+  ]
 }

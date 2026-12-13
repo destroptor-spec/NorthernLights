@@ -1,0 +1,100 @@
+---
+title: "Backups and restore"
+description: "Automatic database exports, exports on demand, what else to back up, and how to restore."
+keywords:
+  - "backup"
+  - "export"
+  - "import"
+  - "restore"
+  - "pg_dump"
+---
+
+Back Aurora up with **database exports**, not by copying the database's data folder. An export is a consistent `pg_dump` of the whole database, made while Aurora keeps running, with a manifest that the import verifies. It isn't tied to one PostgreSQL version or disk layout.
+
+An export keeps everything that would be slow or impossible to make again: accounts, playlists, listening history, likes, paired apps and, above all, the audio analysis of every track (hours of CPU on a large library). Covers aren't in it; they are rebuilt from the music files.
+
+## Exports
+
+<Tabs>
+  <Tab title="Automatic">
+    Every day at 03:00 in the server's time zone (`TZ` in `.env`), unless switched off or moved to another hour in **Settings → Database**. Settings shows when the last one ran, and an error until an export succeeds again after a failure (it is tried again after an hour). The newest 7 are kept (`DB_EXPORT_KEEP_SCHEDULED`).
+  </Tab>
+  <Tab title="From the web app">
+    **Settings → Database → Backups → Export now**. The newest 10 are kept besides the automatic ones (`DB_EXPORT_KEEP`). Each export can be downloaded or deleted there. A download is one `.tar` holding the dump and its manifest; keep it as it is, the import reads it directly.
+  </Tab>
+  <Tab title="From the shell">
+    ```bash
+    docker compose exec aurora node dist-server/scripts/db-export.js --label before-upgrade
+    ```
+
+    It exits non-zero on failure, so scripts can rely on it.
+  </Tab>
+</Tabs>
+
+Exports are kept on the server, in the `aurora-data` volume under `backups/` (`/data/backups` in the container), each as a `.dump` and its `.json` manifest. `aurora-update` also makes one, labelled `pre-update`, before every update.
+
+## Copy them off the server
+
+A backup on the same disk doesn't survive that disk. Copy the exports somewhere else as well, for example nightly from another machine:
+
+```bash
+# Run on the server: copy the exports out of the volume into ./aurora-backups
+mkdir -p aurora-backups
+docker compose exec -T aurora tar -C /data/backups -cf - . | tar -C aurora-backups -xf -
+```
+
+Then copy `aurora-backups` to a NAS or another machine with your usual tool (rsync, restic, borg).
+
+<Warning>
+  An export contains the server's secrets: the JWT signing secret and stored API keys. Store and move it like a password file.
+</Warning>
+
+## What else to back up
+
+- `.env`, `aurora.env`, `secrets/db_password` and any `compose.override.yaml`, from the folder with `compose.yaml`.
+- Any self-hosted Chromecast receiver files.
+- Logs (`logs/` in `aurora-data`), if you need them for diagnostics.
+
+The cover cache (`art-cache` in `aurora-data`) doesn't need backing up: it rebuilds on the next scan or with **Settings → Library → Refresh Metadata**, though that is slow on a large library.
+
+## Restore
+
+<Steps>
+  <Step title="Put the export in the volume">
+    An export that is still in `/data/backups` needs nothing. To bring one in from outside, copy the `.tar` (or the `.dump` and its `.json`) from a folder on the host, here `~/import`:
+
+    ```bash
+    docker compose run --rm --no-deps --user 0 -v "$HOME/import:/in:ro,z" --entrypoint sh aurora -c \
+      'mkdir -p /data/backups && cp /in/* /data/backups/ && chown -R 1000:1000 /data/backups && chmod 700 /data/backups && chmod 600 /data/backups/*'
+    ```
+  </Step>
+  <Step title="Stop Aurora and import">
+    ```bash
+    docker compose stop aurora
+    docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/aurora-….tar --keep-secrets
+    ```
+
+    **Settings → Database → Backups** shows this command for the newest export, ready to copy. From a script or ssh without a terminal, add `-T` after `run` and `--yes` at the end.
+
+    The import:
+
+    - checks the file against its manifest, and the PostgreSQL and pgvector versions;
+    - refuses to run if a library folder is missing, before a scan could treat its tracks as deleted;
+    - restores into a new database and verifies every table's row count;
+    - asks before switching, and keeps the previous database as `<name>_prev_<time>`.
+  </Step>
+  <Step title="Start Aurora">
+    ```bash
+    docker compose up -d
+    ```
+  </Step>
+</Steps>
+
+| Flag | Use it for |
+| --- | --- |
+| `--keep-secrets` | A restore or a move: sign-ins and paired apps keep working. |
+| `--rotate-secrets` | A test copy: it gets its own JWT secret, app keys are removed and Turnstile is turned off, so its tokens aren't valid on the real server. |
+
+To undo a switch, stop Aurora and rename `<name>_prev_<time>` back to `<name>` in PostgreSQL.
+
+Plan free space of about **twice the database's size plus twice the export's**: a `.tar` is unpacked beside itself during the import. For scale, a library of about 35,000 tracks has a 1.2 GB database and a 336 MB export, which imported in 97 seconds.

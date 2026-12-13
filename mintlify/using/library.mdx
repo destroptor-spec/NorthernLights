@@ -1,0 +1,74 @@
+---
+title: "Library and scanning"
+description: "How Aurora finds, reads and analyses your music, and how genres and styles are worked out."
+keywords:
+  - "library"
+  - "scan"
+  - "metadata"
+  - "genres"
+  - "styles"
+  - "analysis"
+---
+
+Aurora reads music from folders on the server and never changes your files. Your tags stay the source of truth.
+
+## Library folders
+
+Add and remove folders in **Settings → Library → Library Sources** (admins). With the Compose bundle, a folder must also be mounted in the container at the same path; see [Several music folders](/server/configuration#several-music-folders).
+
+Formats: MP3, FLAC, OGG/Opus, M4A (AAC and ALAC), WAV and more, with WMA through FFmpeg.
+
+## How a scan works
+
+A scan runs in three phases, and only changed files are processed again:
+
+| Phase | What happens | When you see it |
+| --- | --- | --- |
+| **Walk** | Finds the audio files. Before removing tracks it no longer finds, it pairs them with new files, so a moved or renamed file keeps its ID, playlist entries, likes and history. | Progress in **Settings → Library** |
+| **Metadata** | Reads the tags and encodes embedded covers to AVIF at several sizes. | Tracks appear in the library |
+| **Analysis** | Listens to three 15-second windows of each track, at 20, 50 and 80 % of its length, and measures its loudness. | Recommendations, radio and styles get better as it goes |
+
+Analysis is the heavy part and runs once per track. Set how much CPU it may use in **Settings → System** (Background uses 1 process, Balanced 4). A stop or restart loses nothing: the work resumes on the next start.
+
+## What Aurora reads from your files
+
+Beyond title, artist and album, Aurora keeps what many players drop:
+
+- **Per-role credits**: composer, producer, remixer, engineer and more.
+- **Release details**: label, catalogue number, original date and recording studios.
+- **Editions**: remasters and deluxe editions fold together, so versions group cleanly.
+
+Tagging with [MusicBrainz Picard](https://picard.musicbrainz.org) gives the best results, but isn't required.
+
+## What the analysis gives
+
+For each track, Discogs-EffNet and small classifiers produce:
+
+- an embedding of how the track sounds, so similar songs are matched by sound rather than by label;
+- scores for 400 Discogs styles;
+- danceability, acoustic or electronic sound, vocals, five moods and 56 mood and theme tags;
+- its loudness (EBU R128), for [volume levelling](/using/playback#volume-levelling).
+
+Open a track's **Rays** page to see its sound fingerprint against your library, its styles, and where it sits on a map of your library's sound.
+
+## Genres and styles
+
+Aurora has a fixed two-level taxonomy: genres, each with styles, from the 400 Discogs styles. A track's genres and styles combine:
+
+1. your files' genre tags, mapped onto the taxonomy;
+2. how the track sounds, from the analysis;
+3. admins' corrections;
+4. optionally, Last.fm and MusicBrainz tags.
+
+Nothing needs to be run: genres and styles update by themselves as scans and analysis go on. No track is hidden or forced into a style, and every original tag is kept. Albums and artists get style profiles from their tracks. **Browse** shows the library by genre and style.
+
+Admins correct the results in **Settings → Library Entities**: merge duplicate artists, mark tags that aren't genres, map a tag to a genre or style, and work through the review queue. Each decision can be undone for 30 days.
+
+## Metadata from providers
+
+Artist biographies, pictures, banners, album descriptions, community tags and popular tracks can come from MusicBrainz, TheAudioDB, fanart.tv, Genius, ListenBrainz and Last.fm. Each is optional and set up in **Settings → Metadata**, where admins also choose the order they are asked in. See [Integrations](/using/integrations).
+
+## Refresh and rescan
+
+- **Settings → Library → Refresh Metadata** reads tags and covers again. On a large library this is slow.
+- A rescan picks up new, changed, moved and removed files.

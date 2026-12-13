@@ -1,0 +1,90 @@
+---
+title: "Move to a new server"
+description: "Move Aurora, with its accounts, playlists, history and analysis, to another host without rescanning."
+keywords:
+  - "migrate"
+  - "move"
+  - "new server"
+  - "export"
+  - "import"
+---
+
+An export carries the whole library state to the new host, so nothing has to be scanned or analysed again. In a restore drill, about 35,000 tracks moved with a 97-second import, and Aurora was ready 16 seconds after starting, with every track still analysed.
+
+<Steps>
+  <Step title="Export on the old server">
+    From **Settings → Database → Backups → Export now**, then download it (one `.tar`), or from the bundle folder:
+
+    ```bash
+    docker compose exec aurora node dist-server/scripts/db-export.js --label move
+    ```
+
+    Then copy both files from the volume's `backups/` folder, the `.dump` and its `.json` (see [Copy them off the server](/server/backups#copy-them-off-the-server)).
+
+    For the least downtime, rehearse the whole move first with `--rotate-secrets` on a test host, and note how long each step takes.
+  </Step>
+
+  <Step title="Set up the bundle on the new server">
+    Follow [Install](/get-started/install) up to and including `docker compose up -d`, so the volumes and the database exist. **Don't create an account.** Then:
+
+    ```bash
+    docker compose stop aurora
+    ```
+  </Step>
+
+  <Step title="Put the music at the same paths">
+    Track IDs are derived from file paths, so the music must be at the same paths as on the old server, mounted the same way (`MUSIC_DIR` and any [extra folders](/server/configuration#several-music-folders)). The import checks every library folder and refuses to run if one is missing.
+  </Step>
+
+  <Step title="Import">
+    Copy the export to `~/import` on the new server, then into the volume, and import:
+
+    ```bash
+    docker compose run --rm --no-deps --user 0 -v "$HOME/import:/in:ro,z" --entrypoint sh aurora -c \
+      'mkdir -p /data/backups && cp /in/* /data/backups/ && chown -R 1000:1000 /data/backups && chmod 700 /data/backups && chmod 600 /data/backups/*'
+    docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/aurora-….tar --keep-secrets
+    ```
+
+    Use the `.dump` instead of the `.tar` if you copied that (with its `.json` beside it). `--keep-secrets` keeps sign-ins and paired apps working.
+  </Step>
+
+  <Step title="Optional: bring the cover cache">
+    Covers aren't in the export; they are rebuilt from the music files as pages ask for them. Copying the cache saves that work:
+
+    ```bash
+    # On the old server, from its bundle folder
+    docker compose exec -T aurora tar -C /data/art-cache -cf - . > art-cache.tar
+    ```
+
+    ```bash
+    # On the new server, after copying art-cache.tar to ~/import
+    docker compose run --rm -T --no-deps --user 0 --entrypoint sh aurora -c \
+      'mkdir -p /data/art-cache && tar -xf - -C /data/art-cache && chown -R 1000:1000 /data/art-cache' < ~/import/art-cache.tar
+    ```
+  </Step>
+
+  <Step title="Carry over the settings and start">
+    Copy `.env` and `aurora.env` from the old server (adjust `AURORA_URL` if the address changes), then:
+
+    ```bash
+    docker compose up -d
+    curl -s http://127.0.0.1:3001/api/ready
+    ```
+
+    Point your proxy or DNS at the new host, and stop the old one with `docker compose down` (its volumes stay, for a way back).
+  </Step>
+</Steps>
+
+Plan free space of about twice the database's size plus twice the export's. Delete `~/import` once the new server runs: the export contains the server's secrets.
+
+<Accordion title="Moving from a source-checkout install (before 1.0.0-rc.8)">
+  Older installs ran from a checkout with PM2 and a `music-postgres` container that Aurora managed. The move is the same, with these differences:
+
+  - Export from the checkout: `npm run db:export -- --label move`. The files land in the checkout's `backups/` folder.
+  - The cover cache, logs and models are folders in the checkout (`art-cache/`, `logs/`, `server/models/`). Pipe each into the volume with `tar`, as above.
+  - Map the old `.env` to the bundle: `ALLOWED_ORIGINS` and `SERVER_URL` become `AURORA_URL` (plus `AURORA_EXTRA_ORIGINS`); `DB_*` settings aren't needed; provider keys such as `JAMBASE_API_KEY` and `LLM_*` go in `aurora.env`.
+  - Mount the music at the paths the old install used; `select path from directories` in the old database lists them.
+  - Keep the checkout, the database files and `music-postgres` (stopped, not started at boot) for two weeks, as a way back.
+
+  The step-by-step runbook is [docs/production-move.md](https://github.com/destroptor-spec/NorthernLights/blob/main/docs/production-move.md) in the repository.
+</Accordion>

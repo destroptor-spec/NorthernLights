@@ -1,0 +1,61 @@
+---
+title: "Connect, Listen together and Cast"
+description: "Control playback from any device, move it between devices, invite others into your session, and cast to Chromecast."
+keywords:
+  - "connect"
+  - "listen together"
+  - "chromecast"
+  - "cast"
+  - "multi-device"
+---
+
+## Sync playback across devices
+
+With sync on, the server holds each listener's playback session: the queue, the position and which device plays. Every other device of yours follows it live. An idle device shows the queue and progress, and **Play** there continues from the same spot.
+
+An admin turns it on in **Settings → System → Sync playback across devices**:
+
+| Choice | Effect |
+| --- | --- |
+| **Off** | Each device plays on its own. |
+| **On for everyone** | Every listener's devices are in sync. |
+| **Each user decides** | Each listener turns it on in **Settings → Playback**. |
+
+## Connect
+
+The **Connect** menu lists your devices that have Aurora open, and Chromecast devices nearby. From it you can:
+
+- see where your music is playing;
+- control that device from this one: play, pause, skip, seek and change the queue;
+- move playback to another device, which continues from the same spot.
+
+Infinity runs on the server, so a queue keeps filling while the controlling phone sleeps.
+
+## Listen together
+
+Everyone is in one place, listening to the same music from one device: your computer, your phone or a Chromecast. Other people with accounts on the same server join your session from their own phones and help choose what plays. Their phones play nothing.
+
+- **You own the session.** Only you decide where the audio plays, manage who is in it, set who can find it, and end it.
+- **Guests** control what plays: play and pause, skip, play next, reorder, remove from the queue, start something new, and repeat, shuffle and Infinity.
+- **Inviting**: pick people on the server, who get a prompt if they are online, and share the join link. The link works for anyone on the server who has it.
+- **Visibility**: private (the default), invite only, or discoverable by others at the same location (the same public IP address).
+- **Before joining**, people see "*owner*'s session" and the members' avatars, not what plays.
+- **Joining** stops the guest's own playback. **Ending** the session removes everyone else; the music keeps playing.
+- **Plays and scrobbles** count for the owner only.
+
+Listen together needs sync playback on. Behind a reverse proxy, set `TRUSTED_PROXY_MODE` so "the same location" uses real addresses; see [Reverse proxy](/server/reverse-proxy).
+
+## Chromecast
+
+Cast a single track or a whole queue from the **Connect** menu, in Chrome or a browser that supports Cast. A Chromecast always gets AAC in HLS, which plays reliably on every Cast device, and Aurora recovers the session if the connection drops.
+
+For casting to work:
+
+- The Chromecast fetches the music from your server itself, so it must reach `AURORA_URL`. Serve Aurora over HTTPS; see [Reverse proxy](/server/reverse-proxy).
+- Behind Cloudflare, let the Chromecast through Bot Fight Mode and JS challenges, or every launch times out with `SESSION_START_FAILED`.
+
+A custom receiver is optional: set `CAST_RECEIVER_APP_ID` and `CAST_RECEIVER_ORIGIN` in `.env` (see [Configuration](/server/configuration)).
+
+<Note>
+  Building your own player or remote? The same sessions, outputs and Listen together are in the Listener API: see [Playback sessions](/listener-api/playback-sessions).
+</Note>

@@ -1,0 +1,125 @@
+---
+title: "Reverse proxy"
+description: "Serve Aurora over HTTPS with HTTP/2 through Caddy, nginx or Cloudflare."
+keywords:
+  - "reverse proxy"
+  - "https"
+  - "caddy"
+  - "nginx"
+  - "cloudflare"
+---
+
+Put an HTTPS reverse proxy in front of Aurora for anything beyond your own LAN: phones away from home, Chromecast, Last.fm and MusicBrainz sign-in. The proxy also brings HTTP/2. Over HTTP/1.1 a browser opens at most about 6 connections per origin, and a library view fires many requests in parallel, so they queue. HTTP/2 or HTTP/3 multiplexes them over one connection.
+
+Any HTTP/2 proxy works. Aurora speaks plain HTTP/1.1 to the proxy; only the browser-facing side needs HTTP/2. Caddy 2.11 in front of the bundle is tested under Docker and rootless Podman.
+
+## Set up the bundle
+
+With the proxy on the same host, set three things in `.env`:
+
+```bash .env
+AURORA_URL=https://music.example.com   # the address people open, with https
+AURORA_PUBLISH=127.0.0.1:3001          # reachable only through the proxy
+TRUSTED_PROXY_MODE=proxy               # take the client's address from the proxy
+```
+
+Then apply it with `docker compose up -d` (podman-compose 1.3: `down`, then `up -d`).
+
+<Warning>
+  `TRUSTED_PROXY_MODE=proxy` makes Aurora believe the last address in `X-Forwarded-For`. It is safe only when nothing but the proxy can reach Aurora. With port 3001 open to the LAN, anyone could skip the proxy and name their own address, and with it their own rate-limit bucket. `AURORA_PUBLISH=127.0.0.1:3001` closes that.
+</Warning>
+
+When the proxy runs on **another machine**, keep `AURORA_PUBLISH` at its default (`3001`), because a loopback-only port can't be reached from there and the proxy answers 502. Restrict port 3001 to the proxy's address with the host's firewall instead.
+
+With the default `direct` mode behind a proxy, every client looks like the proxy: one rate-limit bucket for everyone, and the proxy's address in the sign-in log.
+
+## Proxy configuration
+
+<Tabs>
+  <Tab title="Caddy">
+    Caddy provisions the certificate itself and enables HTTP/2 and HTTP/3:
+
+    ```caddyfile Caddyfile
+    music.example.com {
+        reverse_proxy 127.0.0.1:3001
+    }
+    ```
+
+    To be explicit about protocols, add a global options block:
+
+    ```caddyfile Caddyfile
+    {
+        servers {
+            protocols h1 h2 h3
+        }
+    }
+
+    music.example.com {
+        reverse_proxy 127.0.0.1:3001
+    }
+    ```
+  </Tab>
+  <Tab title="nginx">
+    ```nginx /etc/nginx/conf.d/aurora.conf
+    server {
+        listen 443 ssl;
+        http2 on;                      # multiplexing: avoids the 6-connection cap
+        server_name music.example.com;
+
+        client_max_body_size 0;
+
+        location / {
+            proxy_pass http://127.0.0.1:3001;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+            proxy_buffering off;
+        }
+    }
+    ```
+
+    Add your certificate (`ssl_certificate`, `ssl_certificate_key`), for example from Certbot.
+
+    `proxy_buffering off` matters: with buffering on, nginx holds back the event stream (`/api/v1/events`, scan progress), so devices learn about changes late. The default 60-second read timeout is fine, since Aurora writes to every event stream at least every 20 seconds.
+  </Tab>
+  <Tab title="Cloudflare">
+    Put Cloudflare in front of your own proxy (Caddy or nginx above), and set in `.env`:
+
+    ```bash .env
+    AURORA_URL=https://music.example.com
+    AURORA_PUBLISH=127.0.0.1:3001
+    TRUSTED_PROXY_MODE=cloudflare   # the client's address from CF-Connecting-IP
+    ```
+
+    In the Cloudflare dashboard, keep **HTTP/3 (with QUIC)** on under **Network**.
+
+    <Warning>
+      **Let Chromecast through bot protection.** A Chromecast is a cookie-less client with a bot-like user agent, and it fetches the receiver page (`/receiver.html` or `/cast-receiver`), audio, HLS segments and artwork through Cloudflare. If **Bot Fight Mode** or a JS challenge intercepts those requests, every cast launch times out with `SESSION_START_FAILED`, while the device is still discovered normally. Turn off Bot Fight Mode for the zone, or add a WAF exception that skips bot checks for the receiver and `/api/` paths.
+    </Warning>
+
+    Aurora's Content Security Policy also blocks the JS-detection script that Cloudflare injects into HTML, so challenge-based bot scoring never completes for any client. Keep JS challenges off this host.
+
+    Downloads through Cloudflare are fine, but its free plan takes at most 100 MB per upload request, so database imports are done on the server's command line, not through the browser.
+  </Tab>
+</Tabs>
+
+## Check it
+
+```bash
+curl -sI https://music.example.com | head -1          # HTTP/2 200
+curl -s https://music.example.com/api/ready           # {"ready":true,"checks":{…}}
+```
+
+Then sign in from another machine and check that the sign-in log records that machine's address, not the proxy's:
+
+```bash
+docker compose exec aurora tail -n 5 /data/logs/auth.log
+```
+
+ Pairing a device should give an `https://` link at the proxy's address.
+
+A fresh server still asks for its [setup code](/get-started/first-launch) behind the proxy.

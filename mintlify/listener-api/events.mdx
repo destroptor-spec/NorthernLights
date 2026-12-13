@@ -136,6 +136,8 @@ A `: keepalive` comment arrives every 20 seconds. If nothing, not even a keepali
 
 ## Reconnect
 
+The server also ends every open stream when it shuts down or restarts, for example during an update. `EventSource` reconnects by itself; a native client should treat the closed stream like a dropped connection and reconnect with backoff, since the server may need a few seconds to come back.
+
 Reconnect with `Last-Event-ID`. If the in-memory replay window no longer includes that ID, Aurora emits `resync.required`; refetch affected resources and sessions.
 
 <Note>

@@ -39,7 +39,7 @@ App keys use the `aurora_app_…` prefix and are separate from `aurora_sub_…` 
 
 Short-lived `media` and `sse` JWTs remain scoped credentials even when supplied in an `Authorization` header. They are accepted only by their matching artwork/event transports and can never satisfy the normal-web-session requirement for app-key management or pairing approval.
 
-The same rule holds on the legacy `/api` surface: a scoped token is accepted only on the endpoints mapped to its scope — `media` on `/api/stream/*`, `/api/art`, `/api/cast/log` and `/api/cast/status`; `sse` on `/api/library/scan/status`, `/api/admin/mbdb/status` and `/api/settings/models/progress` — and is refused with `403` anywhere else, including admin routes. Scoped tokens are signed with the same secret as a full session and are distinguished solely by their `scope` claim, so this is enforced explicitly rather than implied by signature verification.
+The same rule holds on the legacy `/api` surface: a scoped token is accepted only on the endpoints mapped to its scope — `media` on `/api/stream/*`, `/api/art`, `/api/cast/log` and `/api/cast/status`; `sse` on `/api/library/scan/status` and `/api/settings/models/progress` — and is refused with `403` anywhere else, including admin routes. Scoped tokens are signed with the same secret as a full session and are distinguished solely by their `scope` claim, so this is enforced explicitly rather than implied by signature verification.
 
 Browser `EventSource` callers mint an `sse` token with `POST /api/v1/auth/scoped-token`. See [Events](/listener-api/events).
 

@@ -1,0 +1,85 @@
+---
+title: "Updates"
+description: "Update Aurora with aurora-update: checks first, a backup, the new image, and a way back if it fails."
+keywords:
+  - "update"
+  - "upgrade"
+  - "aurora-update"
+  - "rollback"
+---
+
+The bundle's `aurora-update` command moves Aurora to another release with a database backup first, and goes back by itself if the new version doesn't start. It works with Docker Compose and podman-compose, and picks the one that runs this stack.
+
+## Update
+
+From the folder with `compose.yaml` (with `sudo` if your containers need it):
+
+```bash
+./aurora-update --check 1.0.1    # only the checks; changes nothing
+./aurora-update 1.0.1            # the release 1.0.1, or a full image name
+```
+
+Releases are listed on [GitHub](https://github.com/destroptor-spec/NorthernLights/releases). Image tags never move across major versions: there is no `latest`. `1.2.3` is also tagged `1.2` and `1`; previews (`1.2.3-rc.4`) are also tagged `rc`.
+
+<Note>
+  `aurora-update` changes the image only. When a release changes `compose.yaml`, its notes say so: replace `compose.yaml` from the new bundle first, and keep `.env`, `aurora.env`, `secrets/` and any `compose.override.yaml`.
+</Note>
+
+## What it does
+
+<Steps>
+  <Step title="Checks, changing nothing">
+    The database is up and Aurora is ready; the automatic exports aren't failing; there is room for a backup (the database plus 256 MB in `/data`) and for the image; the image pulls; and the new version knows enough of the schema to use this database. Going back to an older release is allowed until a migration has broken older versions.
+  </Step>
+  <Step title="Stops Aurora">
+    Aurora finishes what it can and stops its jobs, so nothing writes during the backup. Open streams end, and listeners' apps reconnect once it is back. Aurora is away for a minute or two.
+  </Step>
+  <Step title="Exports the database">
+    With the current image, labelled `pre-update`, and reads the export back against its manifest.
+  </Step>
+  <Step title="Starts the new image">
+    `.env` is pointed at the new image (the old one is kept as `.env.before-update`). The new version runs its schema migrations and must report ready within 10 minutes (`--timeout`).
+  </Step>
+  <Step title="Goes back if it fails">
+    When the old image can still use the database, it goes back to the old image. When a migration has changed the database so the old image can't use it, Aurora stays stopped with `.env` back on the old image, and the command prints the restore. It never restores a backup on its own.
+  </Step>
+</Steps>
+
+## Exit status
+
+| Status | Meaning |
+| --- | --- |
+| `0` | Updated. |
+| `1` | Not updated; Aurora is as before. |
+| `2` | The new image failed; Aurora is back on the old one. |
+| `3` | Aurora is stopped and needs the restore below. |
+
+Every run ends with a `result=` line in `aurora-update.log` beside `compose.yaml`; the container log of a failed start is there too.
+
+### Restore after status 3
+
+The command prints these with the backup's real name:
+
+```bash
+docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/aurora-…-pre-update.dump --keep-secrets
+docker compose up -d
+```
+
+The import asks before switching and keeps the replaced database as `aurora_prev_<time>`.
+
+## Options
+
+| Option | What it does |
+| --- | --- |
+| `--check` | Run the checks only. |
+| `--yes` | Don't ask. Needed without a terminal, for example from cron or ssh. |
+| `--no-pull` | Use an image already on this host. `localhost/…` images never pull. |
+| `--timeout SEC` | How long the new version may take to report ready (default 600). |
+| `--force` | Go ahead although Aurora isn't ready now or the automatic exports fail. The update still makes and checks its own backup. |
+
+## Good to know
+
+- podman-compose recreates both containers when the image changes, so the database restarts too; its data stays in its volume.
+- The `pre-update` exports count toward the newest 10 kept besides the automatic ones.
+- Images from before `aurora-update` (1.0.0-rc.7 and older) lack the checks it needs. Update those by hand once: export (**Settings → Database → Export now**), set `AURORA_IMAGE` in `.env`, then `docker compose up -d`.
+- Each new version migrates the database on its first start, before `/api/ready` turns 200. See [Schema migrations](/server/health-and-logs#schema-migrations).

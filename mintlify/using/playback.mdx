@@ -1,0 +1,53 @@
+---
+title: "Playback"
+description: "Streaming quality, gapless playback, volume levelling and offline replay in Aurora's web app."
+keywords:
+  - "playback"
+  - "quality"
+  - "lossless"
+  - "loudness"
+  - "gapless"
+  - "offline"
+---
+
+Aurora's web app is an installable PWA: open your Aurora address on a phone and add it to the home screen.
+
+## Streaming quality
+
+Pick the quality in **Settings → Playback**. Each device keeps its own choice.
+
+| Quality | What plays |
+| --- | --- |
+| **Auto** | Adaptive AAC between 64 and 320 kbps, chosen from the network and capped at the source's own bitrate. Browser Data Saver limits it to 64 kbps. |
+| **64k**, **128k**, **160k**, **320k** | Fixed AAC. A file already at or below the chosen bitrate, in a fitting codec, is passed through rather than transcoded. |
+| **Source** | Your original file, untouched, when the browser plays its format natively (lossless FLAC, ALAC, Opus, WAV and more). Otherwise it is repackaged, or transcoded to AAC when the codec doesn't fit. |
+
+Streams other than Source are cut into 10-second HLS segments on the fly, so seeking loads only the part it needs. HLS never carries more than 48 kHz: 88.2 and 176.4 kHz sources play at 44.1 kHz, 96 and 192 kHz at 48 kHz. Chromecast always gets AAC, which plays reliably on every Cast device.
+
+## Gapless
+
+The next track is prepared while the current one plays, and takes over in milliseconds, so live albums and DJ mixes play without gaps.
+
+## Volume levelling
+
+Volume levelling is off by default. Turn it on in **Settings → Playback**. It uses each track's measured EBU R128 loudness, with true-peak limiting so nothing clips.
+
+| Setting | Choices |
+| --- | --- |
+| Mode | **Track**: every track at the same loudness. **Album**: consistent between albums, keeping the dynamics within one. |
+| Target loudness | −18 LUFS is the ReplayGain reference (recommended). −14 LUFS matches streaming services: louder, less headroom. |
+| Pre-amp | An extra gain in dB. |
+
+Tracks get their loudness during analysis; until then they play unchanged.
+
+## Everyday controls
+
+- Lock-screen, notification and media-key controls, with scrubbing.
+- Audio-output device selection, and a screen wake lock so a phone doesn't sleep mid-track.
+- A sleep timer that fades out.
+- Playback resumes where you left off.
+- A track counts as played after the share of it you choose in **Settings → Playback**; plays feed your history, the Hub and scrobbling.
+
+## Offline
+
+Tracks you've already played are kept by the app and replay without a connection. Building an app with offline support? See the [Listener API offline guide](/listener-api/offline).

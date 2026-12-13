@@ -1,0 +1,65 @@
+---
+title: "Integrations"
+description: "Metadata providers, scrobbling, lyrics, concerts, music videos, Subsonic apps and public playlist links."
+keywords:
+  - "integrations"
+  - "last.fm"
+  - "listenbrainz"
+  - "musicbrainz"
+  - "subsonic"
+  - "scrobbling"
+---
+
+Every integration is optional. Aurora plays your library without any of them.
+
+## Metadata providers
+
+Admins set these up in **Settings → Metadata**, and choose under **Provider order** which is asked first for each kind of data (bios, pictures, banners, album covers, tags).
+
+| Provider | Gives | Needs |
+| --- | --- | --- |
+| MusicBrainz | Authoritative artist data, relationships, links, and MusicBrainz sign-in | A MusicBrainz application for sign-in |
+| TheAudioDB | Artist bios, pictures, banners, album descriptions | An API key |
+| fanart.tv | Artist pictures and banners, CD art | A project API key |
+| Genius | Lyrics links and artist facts | Genius integration enabled |
+| ListenBrainz | Popular tracks and listening history | A ListenBrainz account |
+| Last.fm | Community tags, and more with its Pro plan | A Last.fm account and API key |
+| YouTube | Music videos on artist pages and as mobile now-playing backgrounds | A YouTube Data API key |
+
+Status badges on the page say whether each provider is configured and answering. Failed providers in the last 15 minutes also show in `/api/version` for admins.
+
+## Scrobbling
+
+Each listener connects Last.fm or ListenBrainz in **Settings → Scrobbling**. Aurora sends now-playing and scrobbles, and says so when a scrobble fails. Options:
+
+- **Sync loved/liked songs across all platforms.**
+- **Bridge Subsonic scrobbles**: plays from Subsonic apps are scrobbled too.
+
+Last.fm and MusicBrainz sign-in call back to `AURORA_URL`, so it must be the public `https://` address.
+
+## Live music
+
+**Settings → Live Music** finds concerts by artists you listen to, near a location you set, within a search radius. Artists are added automatically from your most-played, and you can add or exclude artists by hand. Concerts appear as ticket cards on the Hub.
+
+It needs a JamBase API key: set `JAMBASE_API_KEY` in `aurora.env` (see [Configuration](/server/configuration)).
+
+## Music videos
+
+With the YouTube integration on, artist pages show the artist's music videos, and the mobile now-playing screen can show the matching video, muted, behind your local audio. Videos come only from the artist's own linked YouTube channel (its most recent 100 uploads), never from a search of all of YouTube. The cover art stays as the fallback.
+
+## Subsonic apps
+
+Aurora speaks the OpenSubsonic API at `/rest`, so third-party Subsonic apps work.
+
+1. An admin turns on **Settings → System → OpenSubsonic API**. Turning it off blocks every key without deleting them.
+2. Each listener creates a key per app in **Settings → API Keys**, and enters the server's address and that key in the app.
+
+Subsonic apps use only these `aurora_sub_…` keys: password and token/salt authentication are disabled, so your password never goes into a third-party app.
+
+## Aurora's own apps
+
+Aurora's own apps, and anything you build, use the [Listener API](/listener-api/overview): they pair with a short code that you confirm in the web app, and get a per-device key you can revoke.
+
+## Public playlist links
+
+Share a playlist as a read-only track list with anyone, no account needed. Turn the link off again from the playlist.

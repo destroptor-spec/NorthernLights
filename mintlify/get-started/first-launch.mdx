@@ -1,0 +1,105 @@
+---
+title: "First launch"
+description: "Claim a fresh Aurora server, prepare audio analysis, scan your music and turn on the optional services."
+keywords:
+  - "setup"
+  - "setup code"
+  - "admin account"
+  - "first scan"
+---
+
+Once the containers are up ([Install](/get-started/install)), open `AURORA_URL` in a browser. A fresh server shows the setup wizard with three steps: **Account**, **Analysis** and **Library**.
+
+<Steps>
+  <Step title="Account: secure your server">
+    Enter:
+
+    - **Setup code**: the code from the server's log (`docker compose logs aurora | grep Setup`). The `?setup=` link in the log fills it in for you. Case, spaces and dashes don't matter. A browser on the server itself (`localhost`) isn't asked for it.
+    - **Admin username**: at least 3 characters.
+    - **Password**: at least 12 characters.
+
+    This account is the server's owner and administrator: it manages the library, the users and the system settings.
+
+    <Accordion title="The wizard says the setup code is wrong">
+      The code changes every time Aurora restarts, so a code from an earlier log is no longer valid. Read the newest one:
+
+      ```bash
+      docker compose logs --since 10m aurora | grep Setup
+      ```
+
+      If a second browser finished setup a moment before you, the server already has an owner: sign in instead.
+    </Accordion>
+  </Step>
+
+  <Step title="Analysis: download the models (recommended)">
+    Aurora listens to every track with Discogs-EffNet, and small classifiers read its styles, danceability, acoustic or electronic sound, vocals and moods. Genres from the sound, recommendations, radio and AI playlists all build on it.
+
+    Usually the models have already downloaded on the first start, and the step shows every file as ready: select **Continue**. Otherwise select **Download models** (11 files, about 27 MB).
+
+    You can **Skip for now**: Aurora still imports playable tracks and their tags, and analysis waits until the models are downloaded in **Settings → Library → ML Models**. A server without internet can get them by hand; see [Analysis models offline](/server/configuration#analysis-models-offline).
+  </Step>
+
+  <Step title="Library: add your music">
+    Enter the music folder **as Aurora sees it**. With the Compose bundle that is the `MUSIC_DIR` path from `.env` (for example `/srv/music`), because the bundle mounts it at the same path inside the container.
+
+    The folder must exist and be readable by Aurora. Finish the wizard, and the first scan starts in the background.
+
+    <Accordion title="Aurora's user (uid 1000) can't read this folder">
+      Aurora runs as uid 1000 inside the container. Music readable by others (folders `755`, files `644`) works as it is. Under rootless Podman, a folder only you can read (for example mode `700` in your home folder) needs the `keep-id` override in [Rootless Podman](/server/rootless-podman). On SELinux hosts the bundle's `:z` mount option already relabels the folder.
+    </Accordion>
+  </Step>
+</Steps>
+
+## Watch the first scan
+
+The scan runs in three phases, and you can browse and play while it runs:
+
+1. **Walk**: finds the audio files. A moved or renamed file keeps its ID, playlist entries, likes and history.
+2. **Metadata**: reads the tags and the embedded covers. Tracks appear in the library after this phase.
+3. **Analysis**: listens to each track (three 15-second windows) and measures its loudness. This is the slow, CPU-heavy part, and runs only once per track.
+
+Progress is shown in **Settings → Library**. Genres and styles need nothing from you: Aurora works them out from your files' tags and from the analysis as it goes.
+
+<Tip>
+  Analysis is CPU- and memory-heavy. On a small server, start with **Balanced** or **Background** CPU usage in **Settings → System**. A stop or restart during analysis loses nothing: the work resumes on the next start.
+</Tip>
+
+## Check the server
+
+```bash
+curl -s http://localhost:3001/api/ready     # 200 when the database, schema and folders are usable
+curl -s http://localhost:3001/api/version   # version, commit and database schema
+```
+
+Signed in as an admin, `/api/version` also reports runtime, database, model and feature status. **Settings → System → Service → Server** shows whether the models and Python are ready.
+
+## Turn on what you need
+
+Everything below is optional. Aurora plays your music without any of it.
+
+| Feature | Where | What it needs |
+| --- | --- | --- |
+| Other people on the server | **Settings → Users** | Create an invite and send its link. |
+| AI playlists | **Settings → GenAI** | Any OpenAI-compatible endpoint: a base URL, an API key and a model name. Local servers such as LM Studio and Ollama work. |
+| Artist bios, pictures, banners, tags | **Settings → Metadata** | MusicBrainz, TheAudioDB, fanart.tv, Genius, ListenBrainz or Last.fm, each optional, asked in the order you choose. |
+| Scrobbling | **Settings → Scrobbling** | A Last.fm or ListenBrainz account, per user. |
+| Concerts near you | **Settings → Live Music** | A JamBase API key in `aurora.env` (`JAMBASE_API_KEY`). |
+| Music videos | **Settings → Metadata → YouTube Integration** | A YouTube Data API key. Videos come from the artist's own linked channel. |
+| Connect and Listen together | **Settings → System → Sync playback across devices** | Choose **On for everyone** or **Each user decides**. |
+| Subsonic apps | **Settings → System → OpenSubsonic API**, then **Settings → API Keys** | Turn the API on, then create a key per app. |
+| Chromecast | Works out of the box | HTTPS that the Chromecast can reach; see [Reverse proxy](/server/reverse-proxy). |
+
+<Note>
+  Aurora's own apps connect through the [Listener API](/listener-api/overview) and pair with a code; Subsonic apps use a dedicated `aurora_sub_…` key, never your password.
+</Note>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Reverse proxy" icon="lock" href="/server/reverse-proxy">
+    HTTPS for phones, Chromecast and sign-in from outside.
+  </Card>
+  <Card title="Backups" icon="database" href="/server/backups">
+    Automatic daily exports, and copying them off the server.
+  </Card>
+</CardGroup>
