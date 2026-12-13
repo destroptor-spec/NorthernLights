@@ -1,28 +1,28 @@
-# Moving production to the containers (M2-6)
+# Moving an existing install to the containers (M2-6)
 
-Status: written 2026-12-09, inventory taken 2026-12-10, **rehearsal passed 2026-12-10** with a branch image (section 7). Decided 2026-12-10: the rehearsal runs now with an image built from the branch, on the LXC test host; **the move itself waits for a published release image** (after M3), and the rehearsal is repeated briefly with that image first. Until the move, prod keeps deploying `main` with `scripts/deploy-prod.sh`. One runbook for the whole move ([server-platform-m0.md](server-platform-m0.md), M2-6): first a rehearsal on a test host from a production export, then the move itself. The move happens only when every box in section 4 is ticked.
+A runbook for moving a server that runs Aurora from a checkout (started by pm2 or similar, with the database in a container Aurora starts and watches itself) onto the Compose bundle (`deploy/compose.yaml`): the Aurora image and its own pgvector database. First a rehearsal on a test host from an export, then the move itself ([server-platform-m0.md](server-platform-m0.md), M2-6). Move only when every box in section 4 is ticked, with the published release image the move will use.
 
-Production today is a checkout run by pm2, with its database in a Podman container (`music-postgres`) that Aurora starts and watches itself. After the move it is the Compose bundle (`deploy/compose.yaml`): the Aurora image and its own pgvector database. Music stays where it is and is mounted at the same paths, so track ids, playlists, likes, history and analysis carry over unchanged (PATH-02).
+Music stays where it is and is mounted at the same paths, so track ids, playlists, likes, history and analysis carry over unchanged (PATH-02).
 
-`<prod-host>` and `<test-host>` stand for the two machines, `music.example.com` for the public address, `/path/to/music` for each library folder.
+Placeholders: `<prod-host>` is the server today, `<test-host>` the rehearsal machine, `<checkout>` the folder Aurora runs from (where its `.env` is), `<process>` its pm2 process, `music.example.com` the public address, `/path/to/music` each library folder. `music-postgres`, `musicdb` and `musicuser` are the checkout's defaults (`DB_CONTAINER_NAME`, `DB_NAME`, `DB_USER`); use the install's own values where it changed them.
 
 ## 0. What moves where
 
 | Today (checkout) | After (bundle, in `/opt/aurora`) |
 |---|---|
-| `~/NorthernLights`, pm2 process `northernlights` (no pm2 startup script: nothing starts it at boot) | container `aurora` from the image, started at boot by `podman-restart.service --user` |
-| `music-postgres`: database `musicdb`, user `musicuser`, data in `postgres-data/` | container `db`: database `aurora`, user `aurora`, volume `aurora-db`; data moved by export and import |
+| `<checkout>`, pm2 process `<process>` | container `aurora` from the image, started at boot by the runtime (Docker's restart policy, or `podman-restart.service`) |
+| `music-postgres`: database `musicdb`, user `musicuser`, data in `DB_DATA_DIR` | container `db`: database `aurora`, user `aurora`, volume `aurora-db`; data moved by export and import |
 | `.env` | `.env` (the bundle's settings) and `aurora.env` (the rest), section 2 |
 | `art-cache/` | `/data/art-cache` in the `aurora-data` volume (copied: rebuilding it takes a full rescan) |
 | `logs/` | `/data/logs` (copied, so the receiver and sign-in history stays in one place) |
 | `backups/` | `/data/backups` (the move's export goes there) |
 | `server/models/` | `/models` (copied, or downloaded again on first start) |
-| Caddy (on another host) → prod's port 3001 | unchanged: Aurora is published on port 3001 of the VM (`AURORA_PUBLISH=3001`) |
-| `scripts/deploy-prod.sh` | retired; updates are a new image ([releasing.md](releasing.md)) through `aurora-update` |
+| reverse proxy → port 3001 | unchanged when the bundle runs on the same machine and publishes the same port (`AURORA_PUBLISH`); see section 5.2 for a move to another machine |
+| a deploy script that pulls and restarts the checkout | retired; updates are a new image ([releasing.md](releasing.md)) through `aurora-update` |
 
 ## 1. Inventory (on prod, read only)
 
-Run on `<prod-host>`, **after `cd ~/NorthernLights`** (the `du`, `.env` and `git` lines need it), and write the answers into section 7. Nothing here changes anything.
+Run on `<prod-host>`, **after `cd <checkout>`** (the `du`, `.env` and `git` lines need it), and keep the answers with your own notes for the move. Nothing here changes anything.
 
 ```bash
 cat /etc/os-release | head -3; uname -r; nproc; free -h | sed -n 2p
@@ -37,24 +37,24 @@ grep -vE '^\s*(#|$)' .env | cut -d= -f1          # setting NAMES only, never the
 git log -1 --format='%h %s'; pm2 ls; pm2 startup 2>&1 | head -2; systemctl --user is-enabled podman-restart.service; loginctl show-user $USER -p Linger; timedatectl show -p Timezone --value
 ```
 
-Also note: where Caddy runs (this host or another), and its upstream address for Aurora.
+With Docker instead of Podman, use `docker` in the same commands. Also note where the reverse proxy runs (this host or another) and its upstream address for Aurora.
 
-## 2. Settings: from prod's `.env` to the bundle
+## 2. Settings: from the old `.env` to the bundle
 
 Take each name the inventory listed and put it where this table says. Values are copied by hand on `<prod-host>`; they never go through chat, git or the test host unless the row says so.
 
-| Prod `.env` | In the bundle |
+| Old `.env` | In the bundle |
 |---|---|
 | `ALLOWED_ORIGINS`, `SERVER_URL` | `.env`: `AURORA_URL=https://music.example.com` (sets both); more origins in `AURORA_EXTRA_ORIGINS` |
-| `PORT` | `.env`: `AURORA_PUBLISH=<the port Caddy proxies to>` (3001). Caddy runs on another host, so publish on the VM's addresses, not `127.0.0.1` (Aurora listens on 3001 inside) |
-| `TRUSTED_PROXY_MODE` (`cloudflare`) | `.env`, same value |
+| `PORT` | `.env`: `AURORA_PUBLISH=<the port the proxy forwards to>` (Aurora listens on 3001 inside). A proxy on the same machine: `127.0.0.1:3001`, so nothing else reaches the port. A proxy on another machine: the port alone (published on the machine's addresses) |
+| `TRUSTED_PROXY_MODE` | `.env`, same value |
 | `CAST_RECEIVER_APP_ID`, `CAST_RECEIVER_ORIGIN` | `.env`, same values |
-| `TZ`, `LOG_LEVEL` | `.env`, same values. Prod has no `TZ` (it uses the VM's zone); the container defaults to UTC, so set `TZ=` to `timedatectl show -p Timezone --value` |
+| `TZ`, `LOG_LEVEL` | `.env`, same values. Without `TZ` the checkout used the host's zone, but the container defaults to UTC: set `TZ=` to `timedatectl show -p Timezone --value` |
 | `JAMBASE_API_KEY`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL_NAME`, `AURORA_ANALYSIS_THREADS`, `LOG_SCANNER`, `LOG_ANALYZER`, `LOG_LOUDNESS`, `LOG_HLS`, `LOG_FFMPEG`, `LOG_MAX_FILE_MB`, `LOG_KEEP_FILES`, `LOG_RETENTION_DAYS`, `DB_EXPORT_KEEP`, `DB_SLOW_QUERY_MS`, `DB_LEAK_TIMEOUT_MS` | `aurora.env`, same values (`chmod 600 aurora.env`). An LLM key saved in Settings wins over the env anyway |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME`, `DB_PASSWORD` | dropped: the bundle's database, with a new password in `secrets/db_password` |
 | `DB_CONTAINER_NAME`, `DB_DATA_DIR`, `PODMAN_PATH`, `DOCKER_PATH`, `AURORA_DB_RECOVERY_TOKEN`, `AURORA_DB_MANAGED` | dropped: the image doesn't run containers |
 | `AURORA_DATA_DIR`, `ART_CACHE_DIR`, `DB_EXPORT_DIR`, `LOG_DIR`, `AURORA_MODELS_DIR`, `AURORA_CACHE_DIR`, `AURORA_PYTHON`, `NODE_ENV` | dropped: the image sets them |
-| anything else | ask before the rehearsal |
+| anything else | check [production_guide.md](production_guide.md) before the rehearsal |
 
 Secrets that live in the database (the JWT secret, Last.fm, MusicBrainz, Genius, YouTube and Turnstile keys, app and Subsonic keys) move with the export.
 
@@ -65,26 +65,26 @@ Prod only gives an export. Everything else happens on `<test-host>`, which needs
 1. **Export on prod.** While prod runs (a consistent snapshot; nothing stops):
 
    ```bash
-   cd ~/NorthernLights && npx tsx scripts/db-export.ts --label rehearsal
+   cd <checkout> && npx tsx scripts/db-export.ts --label rehearsal
    ```
 
    It prints the file name: `backups/aurora-<time>-<commit>-rehearsal.dump`, with a `.json` manifest beside it. The export holds every secret in the database: copy it like a password file, and delete the test copy after the rehearsal.
 
-2. **Copy to the test host**: the `.dump` and `.json` into a private folder (`mkdir -m 700 ~/import`), plus the cover cache:
+2. **Copy to the test host**: the `.dump` and `.json` into a private folder (`mkdir -m 700 ~/import`), plus the cover cache. Use the exact name the export printed, so an older export in `backups/` isn't copied too:
 
    ```bash
-   scp <prod-user>@<prod-host>:'NorthernLights/backups/aurora-*-rehearsal.*' ~/import/
-   ssh <prod-user>@<prod-host> 'tar -C NorthernLights/art-cache -cf - .' > ~/import/art-cache.tar
+   scp <prod-user>@<prod-host>:'<checkout>/backups/aurora-<time>-<commit>-rehearsal.*' ~/import/
+   ssh <prod-user>@<prod-host> 'tar -C <checkout>/art-cache -cf - .' > ~/import/art-cache.tar
    ```
 
    Or, from a workstation that reaches both hosts, without letting them reach each other (`scp -3` routes the copy through the workstation; give the test host's key with `-i` so only one host asks for a password, since two prompts at once in a pipe read the same keyboard):
 
    ```bash
-   scp -3 -i <test-host key> '<prod-user>@<prod-host>:NorthernLights/backups/aurora-*-rehearsal.*' <user>@<test-host>:import/
-   ssh <prod-user>@<prod-host> 'tar -C NorthernLights/art-cache -cf - .' | ssh -i <test-host key> <user>@<test-host> 'cat > import/art-cache.tar'
+   scp -3 -i <test-host key> '<prod-user>@<prod-host>:<checkout>/backups/aurora-<time>-<commit>-rehearsal.*' <user>@<test-host>:import/
+   ssh <prod-user>@<prod-host> 'tar -C <checkout>/art-cache -cf - .' | ssh -i <test-host key> <user>@<test-host> 'cat > import/art-cache.tar'
    ```
 
-3. **Music at the same paths**, read only, on `<test-host>`: mount the same share at the same absolute path (or the same folder layout from a copy). The import refuses to run while a library folder is missing, so a scan can't take the tracks for deleted. Prod's music is a virtiofs share from its Proxmox host at `/mnt/music`; for an LXC test host on the same node, add a read-only bind mount of the same host folder on the Proxmox host: `pct set <ctid> -mp0 <host folder>,mp=/mnt/music,ro=1` (then restart the container). In an unprivileged container the files show as owned by `nobody`, which is fine: the library is readable by everyone.
+3. **Music at the same paths**, read only, on `<test-host>`: mount the same share at the same absolute path (or the same folder layout from a copy). The import refuses to run while a library folder is missing, so a scan can't take the tracks for deleted. When the music lives on a Proxmox host (for example a virtiofs share into the production VM), an LXC test host on the same node can see the same folder through a read-only bind mount: `pct set <ctid> -mp0 <host folder>,mp=/path/to/music,ro=1` on the Proxmox host (then restart the container). In an unprivileged container the files show as owned by `nobody`, which is fine as long as the library is readable by everyone.
 
 4. **The bundle** in `/opt/aurora` ([production_guide.md](production_guide.md), "Docker Compose"), with `.env`:
 
@@ -113,15 +113,15 @@ Prod only gives an export. Everything else happens on `<test-host>`, which needs
 
 6. **Start**: `docker compose up -d`, then watch `docker compose logs -f aurora` until `/api/ready` answers 200.
 
-7. **Don't make it talk for prod.** Last.fm and ListenBrainz scrobbling and the provider keys came along. Check playback with `curl` (section 4), which scrobbles nothing. To play in a browser, first turn scrobbling off for your account on the test copy. The copy's background jobs also ask MusicBrainz and the other providers from the same public address as prod (the 2026-12-10 rehearsal got MusicBrainz 503s within minutes), so keep the copy up only as long as the checks take.
+7. **Don't make it talk for prod.** Last.fm and ListenBrainz scrobbling and the provider keys came along. Check playback with `curl` (section 4), which scrobbles nothing. To play in a browser, first turn scrobbling off for your account on the test copy. The copy's background jobs also ask MusicBrainz and the other providers, and when the test host shares prod's public address, MusicBrainz starts answering 503 within minutes; keep the copy up only as long as the checks take.
 
-   For the API checks, a throwaway admin account on the copy, removed afterwards (nobody's password is needed, and it has no scrobble links): hash a random password with the image's bcrypt (`podman exec -i -w /app aurora node -e '…require("bcrypt").hash(s,12)…'`), send `insert into users (username, password_hash, role) values ('rehearsal-check', '<hash>', 'admin')` to `psql` **on stdin** (a hash in a double-quoted remote command loses its `$` parts), then sign in with `POST /api/auth/login`.
+   For the API checks, a throwaway admin account on the copy, removed afterwards (nobody's password is needed, and it has no scrobble links): hash a random password with the image's bcrypt (`docker compose exec -T -w /app aurora node -e '…require("bcrypt").hash(s,12)…'`), send `insert into users (username, password_hash, role) values ('rehearsal-check', '<hash>', 'admin')` to `psql` **on stdin** (a hash in a double-quoted remote command loses its `$` parts), then sign in with `POST /api/auth/login`.
 
 8. **Afterwards**: `docker compose down -v`, and delete `~/import` and the export on the test host.
 
 ## 4. Rehearsal checklist
 
-Write the numbers into section 7. Every line must pass before the move.
+Every line must pass before the move.
 
 - [ ] The import ends with "Verified N tables against the manifest" (row counts equal prod's at export time).
 - [ ] `/api/ready` is 200 within a minute; `/api/version` shows the rehearsed image.
@@ -132,7 +132,7 @@ Write the numbers into section 7. Every line must pass before the move.
   ```
 
 - [ ] A full rescan of every library folder (Settings → Library → Rescan) reports **0 removed** and only tracks added since the export; afterwards the count of analysed tracks hasn't grown by more than the new tracks (nothing analysed again). `removed 0` with `removalSkipped: null` means the walk found every stored path, i.e. the paths line up.
-- [ ] Only `genres` may be lower than the manifest after the first start: the startup migration fills in missing artist/album/genre links and then purges unused genres, as every prod restart does.
+- [ ] Only `genres` may be lower than the manifest after the first start: the startup migration fills in missing artist/album/genre links and then purges unused genres, as every restart of the old install does.
 - [ ] Sign in with your usual password; your playlists, likes and recently played are there; the Hub and an artist page load; covers appear at once (the copied cache), not slowly one by one.
 - [ ] Playback: three tracks, one with non-ASCII letters in its path, over HLS and over the direct stream with a range request:
 
@@ -143,112 +143,85 @@ Write the numbers into section 7. Every line must pass before the move.
 - [ ] The models are ready (Settings → Library), downloaded or copied.
 - [ ] The log has no errors from the first start (`docker compose logs aurora | grep -iE 'error|failed'`).
 - [ ] `docker compose restart aurora` comes back ready; a reboot of the test host brings both containers back.
-- [ ] Recorded: export size, import time, time from `up -d` to ready, disk used (`docker system df -v` or `podman system df -v`), peak memory during the import.
+- [ ] Recorded in your notes: export size, import time, time from `up -d` to ready, disk used (`docker system df -v` or `podman system df -v`), peak memory during the import. Their sum is the move's downtime, plus the checks in section 5.3.
 
 ## 5. The move
 
 ### 5.1 Before the day
 
-- [ ] Section 4 is all green, and repeated with the release image the move will use (a published `ghcr.io/destroptor-spec/aurora` tag).
-- [ ] The image contains everything prod runs: `git merge-base --is-ancestor <prod commit> <image commit>` succeeds, so the move never takes a feature or schema statement away.
-- [ ] On `<prod-host>`: the runtime is installed (rootless Podman 5.4 as the prod user already runs `music-postgres`; add `sudo apt install podman-compose` (1.3.0, the tested pair) or Docker Compose with the socket, [production_guide.md](production_guide.md) "Rootless Podman"), linger and `podman-restart.service --user` are on, and the image is there (`podman pull`, or `podman load` from the test host).
-- [ ] `/opt/aurora` has the bundle, `secrets/db_password`, `.env` and `aurora.env` from section 2, and a `volumes:` line per library folder. Not started yet.
-- [ ] Free disk on prod: the export, the new database (≈ the old one), the cover cache copy, the models.
+- [ ] Section 4 is all green with the release image the move will use (a published `ghcr.io/destroptor-spec/aurora` tag).
+- [ ] The image contains everything prod runs: `git merge-base --is-ancestor <prod commit> <image commit>` succeeds, so the move never takes a feature or schema statement away. Don't deploy the checkout again between the rehearsal and the move.
+- [ ] On the machine that will run the bundle: the runtime is installed (Docker Engine with Compose, or Podman with `podman-compose` 1.3.0 or Docker Compose on its socket; [production_guide.md](production_guide.md) "Rootless Podman"), it starts containers at boot (Docker's service enabled, or linger and `podman-restart.service`), and the image is there (`docker pull` / `podman pull`).
+- [ ] `/opt/aurora` has the bundle, a new `secrets/db_password`, `.env` and `aurora.env` from section 2, and a `volumes:` line per library folder. Not started yet.
+- [ ] Free disk: the export, the new database (≈ the old one), the cover cache copy, the models.
 - [ ] A quiet time; the expected downtime is the rehearsal's export + import + start, plus 15 minutes of checks.
 
 ### 5.2 The switch (downtime starts)
 
+On the same machine:
+
 ```bash
-cd ~/NorthernLights
-pm2 stop northernlights                                  # nobody writes any more
+cd <checkout>
+pm2 stop <process>                                       # nobody writes any more
 npx tsx scripts/db-export.ts --label move                # from music-postgres, which keeps running
 mkdir -m 700 ~/import && cp backups/aurora-*-move.* ~/import/
 cd /opt/aurora
-podman-compose up -d db                                  # or: docker compose up -d db
-podman-compose run --rm --no-deps --user 0 -v "$HOME/import:/in:ro,z" --entrypoint sh aurora -c \
+docker compose up -d db                                  # or: podman-compose up -d db
+docker compose run --rm --no-deps --user 0 -v "$HOME/import:/in:ro,z" --entrypoint sh aurora -c \
   'mkdir -p /data/backups && cp /in/*.dump /in/*.json /data/backups/ && chown -R 1000:1000 /data/backups && chmod 700 /data/backups && chmod 600 /data/backups/*'
-tar -C ~/NorthernLights/art-cache -cf - . | podman-compose run --rm -T --no-deps --user 0 --entrypoint sh aurora -c \
+tar -C <checkout>/art-cache -cf - . | docker compose run --rm -T --no-deps --user 0 --entrypoint sh aurora -c \
   'mkdir -p /data/art-cache && tar -xf - -C /data/art-cache && chown -R 1000:1000 /data/art-cache'
-tar -C ~/NorthernLights/logs -cf - . | podman-compose run --rm -T --no-deps --user 0 --entrypoint sh aurora -c \
+tar -C <checkout>/logs -cf - . | docker compose run --rm -T --no-deps --user 0 --entrypoint sh aurora -c \
   'mkdir -p /data/logs && tar -xf - -C /data/logs && chown -R 1000:1000 /data/logs'
-tar -C ~/NorthernLights/server/models -cf - . | podman-compose run --rm -T --no-deps --user 0 --entrypoint sh aurora -c \
+tar -C <checkout>/server/models -cf - . | docker compose run --rm -T --no-deps --user 0 --entrypoint sh aurora -c \
   'tar -xf - -C /models && chown -R 1000:1000 /models'
-podman-compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/aurora-<…>-move.dump --keep-secrets --yes
-podman-compose up -d
+docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/aurora-<…>-move.dump --keep-secrets --yes
+docker compose up -d
 ```
 
-`--keep-secrets` this time: the same JWT secret, app keys, Subsonic keys and Turnstile keys, so every signed-in device, the apps and Symfonium keep working without signing in again. Caddy, on its own host, keeps forwarding to the VM's port 3001, now served by the container: no change there. If that port ever differs, fix `AURORA_PUBLISH`, not Caddy.
+`--keep-secrets` this time: the same JWT secret, app keys, Subsonic keys and Turnstile keys, so every signed-in device, the apps and Subsonic clients keep working without signing in again. The proxy keeps forwarding to the same port, now served by the container. If that port ever differs, fix `AURORA_PUBLISH`, not the proxy.
+
+**Moving to another machine at the same time** (a new VM or container with the music at the same paths): run the `pm2 stop` and the export on the old machine, copy the `.dump` and `.json`, the cover cache, the logs and the models across as in section 3 step 2 (into `~/import` on the new machine, then into the volumes with the commands above), import, `up -d`, and only then point the proxy's upstream at the new machine. The old machine stays as it was, which makes the rollback in 5.5 a matter of pointing the proxy back.
 
 ### 5.3 Checks (downtime ends when these pass)
 
-- [ ] `curl -s http://127.0.0.1:3001/api/ready` → 200; `https://music.example.com` loads through Cloudflare and Caddy.
-- [ ] Sign in (Turnstile shows and passes); a device that was already signed in still is.
+- [ ] `curl -s http://127.0.0.1:3001/api/ready` → 200 (or the published address); `https://music.example.com` loads through the proxy.
+- [ ] Sign in (Turnstile shows and passes, if on); a device that was already signed in still is.
 - [ ] Playlists, likes and recently played; covers appear at once.
-- [ ] Play on the web, on a phone, and in Symfonium (its Subsonic key kept).
-- [ ] **Cast** to the usual receiver: the receiver page loads and plays (it comes through Cloudflare and Caddy as before; nothing about it changes, so a failure here means rollback, not a fix).
-- [ ] `/data/logs/auth.log` shows real client addresses (`TRUSTED_PROXY_MODE=cloudflare` carried over).
+- [ ] Play on the web, on a phone, and in a Subsonic client (its key kept).
+- [ ] **Cast** to a receiver you use: the receiver page loads and plays (it comes through the proxy as before; nothing about it changes, so a failure here means rollback, not a fix).
+- [ ] `/data/logs/auth.log` shows real client addresses (`TRUSTED_PROXY_MODE` carried over).
 - [ ] The section 4 counts equal the move export's manifest.
 
 ### 5.4 Retire the old setup (once the checks pass)
 
 ```bash
-pm2 save                                          # records northernlights as stopped (kept, for rollback)
+pm2 save                                          # records <process> as stopped (kept, for rollback)
 podman stop music-postgres                        # kept, stopped, for rollback
 ```
 
-Keep `~/NorthernLights`, the database files (`DB_DATA_DIR`) and `music-postgres` for two weeks. It has no restart policy, so once stopped it stays stopped across reboots. After two weeks: `pm2 delete northernlights && pm2 save`, `podman rm music-postgres`, remove the database files and the checkout.
+Keep `<checkout>`, the database files (`DB_DATA_DIR`) and `music-postgres` for two weeks. Check that nothing starts them at boot (`podman inspect music-postgres --format '{{.HostConfig.RestartPolicy.Name}}'` should say `no`). After two weeks: `pm2 delete <process> && pm2 save`, `podman rm music-postgres`, remove the database files and the checkout.
 
 ### 5.5 Rollback
 
 Any failed check in 5.3, or a problem in the first two weeks:
 
 ```bash
-cd /opt/aurora && podman-compose down             # volumes stay
+cd /opt/aurora && docker compose down             # volumes stay
 podman start music-postgres
-cd ~/NorthernLights && pm2 start northernlights
+cd <checkout> && pm2 start <process>
 ```
 
-The old database is exactly as it was at `pm2 stop`. Changes made on the containers since then (plays, likes, new playlists) are lost unless they are exported from the bundle first and imported back: `podman-compose exec aurora node dist-server/scripts/db-export.js --label rollback`, copy it out of the volume, then from the checkout, with `northernlights` stopped in pm2, `npm run db:import -- <dump> --keep-secrets` (it keeps the replaced database as `musicdb_prev_<time>`).
+After a move to another machine: `docker compose down` there, then on the old machine start `music-postgres` and the process, and point the proxy back.
+
+The old database is exactly as it was at `pm2 stop`. Changes made on the containers since then (plays, likes, new playlists) are lost unless they are exported from the bundle first and imported back: `docker compose exec aurora node dist-server/scripts/db-export.js --label rollback`, copy it out of the volume, then from the checkout, with `<process>` stopped in pm2, `npm run db:import -- <dump> --keep-secrets` (it keeps the replaced database as `musicdb_prev_<time>`).
 
 ## 6. After the move
 
 - Updates: `./aurora-update <version>` in `/opt/aurora` (production_guide.md, "Updates"). It makes and checks a backup first, and goes back to the old image when the new one doesn't get ready.
 - Exports, the daily ones included, land in the `aurora-data` volume under `backups/`; copy them off the host as well.
-- `scripts/deploy-prod.sh` is retired for this host; say so at the top of the script and in the docs.
-- Update the server platform issue and the M0 notes with section 7's results.
+- Retire whatever deployed the checkout, so nobody deploys it again by habit.
 
-## 7. Record
+## 7. Reference
 
-**Inventory** (section 1):
-
-| Item | Value |
-|---|---|
-| OS, kernel, CPUs, memory | Debian 13, kernel 6.12, 6 CPUs, 7.8 GiB; a VM on Proxmox |
-| Podman / Docker / Compose versions; rootless? | Podman 5.4.2, rootless (the prod user, linger on); no Docker, no Compose tool yet (install `podman-compose` 1.3.0); `podman-restart.service --user` disabled |
-| `music-postgres` image and restart policy | `docker.io/pgvector/pgvector:pg16`, restart policy `no` |
-| PostgreSQL and pgvector versions; database size | PostgreSQL 16.13, pgvector 0.8.2, 1,551 MB |
-| Library folders and their mounts | `/mnt/music/Artists`, `/mnt/music/Compilations`; `/mnt/music` is virtiofs (`music`) from the Proxmox host; folders 777/755, uid 1000, readable by others (no `keep-id` needed) |
-| art-cache, logs, models, postgres-data sizes; free disk | 370 MB, 120 MB, 30 MB, `postgres-data` empty (the database is at `DB_DATA_DIR`); `backups` 2.6 GB; 38 GB free |
-| `.env` setting names | `PORT`, `ALLOWED_ORIGINS`, `SERVER_URL`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_CONTAINER_NAME`, `DB_DATA_DIR`, `JAMBASE_API_KEY`, `TRUSTED_PROXY_MODE`, `CAST_RECEIVER_APP_ID`, `CAST_RECEIVER_ORIGIN`, `AURORA_DB_RECOVERY_TOKEN` (and a comment line missing its `#`); no `TZ`: the VM's zone is Europe/Copenhagen |
-| Caddy: where, upstream | on another host, forwarding to the VM's port 3001 |
-| Prod commit | `195cad5` (main, #291); pm2 process `northernlights`, no pm2 startup script |
-
-**Rehearsal** (fill in again for the release image):
-
-| Item | 2026-12-10, branch image |
-|---|---|
-| Test host | the LXC test host (Debian 13, unprivileged, on prod's Proxmox node), Podman 5.4 as root, podman-compose 1.3.0; music by read-only bind mount at `/mnt/music` (39,817 files, none unreadable) |
-| Image | branch build `aurora:m2-5` (1.0.0-rc.7, built 2026-12-08) |
-| Export | 336 MB, about 45 s on prod (`195cad5`, from `music-postgres`, prod kept running); 20 users, 35,397 tracks, 635 playlists |
-| Copy | workstation → test host about a minute; export into the volume 2 s; cover cache (370 MB, 11,838 files) 2 s |
-| Import | **109 s**, 64 tables verified, secrets rotated (2 Subsonic keys, 1 app key, Turnstile off); peak memory 450 MB; disk +2.2 GB |
-| First start | ready in 25 s (models downloaded on first start) |
-| Counts | users, tracks, features, style scores, moods, playlists, playlist tracks, loves, play stats, artists, albums, folders: identical. Genres 470 → 364 (startup purge, see section 4). One simulated feature row |
-| Rescan | both folders: 0 added, 0 removed, 0 moved, 2 s; same track ids before and after |
-| Playback | 3 tracks (FLAC and MP3 with non-ASCII paths, an ASCII FLAC): range request 206, HLS 200 with valid MPEG-TS segments |
-| Pages | covers from the copied cache 7–19 ms; Hub 0.32 s, artist 0.16 s, album 0.02 s, playlists 0.14 s |
-| Restart / reboot | restart ready in 23 s; host reboot: Aurora ready 18 s after boot, mount and data back |
-| Log | MusicBrainz 503 ×11 (the copy's background enrichment, see section 3 step 7); one "pool after calling end" from a genre job cut off by SIGTERM (a shutdown-order bug in the app, not the move) |
-| Estimated move downtime | export ≈ 1 min + copies < 1 min + import ≈ 2 min + start < 1 min ≈ **5 minutes**, plus the section 5.3 checks |
-
-**Move**: date, image, downtime from `pm2 stop` to the checks passing, anything that differed from this runbook.
+What a rehearsal on a library of about 35,000 tracks (a 1.2 GB database) took, with a branch image on an LXC test host: export a 336 MB file in about 45 s while the old install kept running; copy it and the cover cache (370 MB) in about a minute; import in about 2 minutes with every table verified (peak memory 450 MB, the database volume about 2.2 GB); ready 25 s after `up -d`; a rescan of every folder found every stored path (0 added, removed or moved). That puts the move's downtime at about **5 minutes**, plus the checks in section 5.3. The restore drill in [production_guide.md](production_guide.md) ("Moving to a new server") has the space needed.
