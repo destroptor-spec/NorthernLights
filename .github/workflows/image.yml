@@ -1,6 +1,6 @@
 name: Image
 
-# The server image (docs/server-platform-m0.md M2-4, docs/releasing.md).
+# The server image (docs/archive/server-platform-m0.md M2-4, docs/releasing.md).
 #
 # Every run builds the image, smoke-tests it (deploy/smoke-test.sh: boots the
 # Compose bundle, sets up with the code from the log, analyses a track with

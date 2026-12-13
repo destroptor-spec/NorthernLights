@@ -1,5 +1,5 @@
 /**
- * Liveness, readiness and version (PKG-08, docs/server-platform-m0.md M1-3).
+ * Liveness, readiness and version (PKG-08, docs/archive/server-platform-m0.md M1-3).
  *
  *   GET /api/live     the process answers. For a container HEALTHCHECK.
  *   GET /api/ready    Aurora can serve listeners: the database answers, its

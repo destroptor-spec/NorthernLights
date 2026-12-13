@@ -1,5 +1,5 @@
 /**
- * The schema migration ledger (UPD-03, docs/server-platform-m0.md M3-1).
+ * The schema migration ledger (UPD-03, docs/archive/server-platform-m0.md M3-1).
  *
  * Every change to the database's shape is a numbered migration, run once and
  * recorded in `schema_migrations`. 0001 is the baseline: the schema block that

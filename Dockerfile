@@ -1,4 +1,4 @@
-# Aurora server image (docs/server-platform-m0.md M2-1).
+# Aurora server image (docs/archive/server-platform-m0.md M2-1).
 #
 #   podman build --format docker -t aurora \
 #     --build-arg AURORA_COMMIT=$(git rev-parse HEAD) \

@@ -1,6 +1,6 @@
 # Server runtime matrix
 
-Which hosts and container runtimes Aurora's server image has been run on, what was checked, and what is not supported. Required by [server-platform.md](server-platform.md) (PKG-03, the runtime matrix gate) and [server-platform-m0.md](server-platform-m0.md) (M2-5). How to install on each runtime is in [production_guide.md](production_guide.md).
+Which hosts and container runtimes Aurora's server image has been run on, what was checked, and what is not supported. Required by [server-platform.md](server-platform.md) (PKG-03, the runtime matrix gate) and [server-platform-m0.md](archive/server-platform-m0.md) (M2-5). How to install on each runtime is in [production_guide.md](production_guide.md).
 
 Last full run: 2026-12-08/09, image built from the `platform/containers` branch (1.0.0-rc.7), Compose bundle `deploy/compose.yaml` as of M2-5. The "old" image in the update check is the M2-2 build of 2026-12-07/08.
 
@@ -23,7 +23,7 @@ Last full run: 2026-12-08/09, image built from the `platform/containers` branch 
 | C | Podman 5.4.2 as root | podman-compose 1.3.0 | pass | | n/a | pass (292 ms) | pass | pass | |
 | C | Docker Engine | Compose 5.8.1 | pass (M2-2 part 1) | | n/a | pass (67 ms, M2-2 part 1) | pass, twice (M2-2 part 1) | not run | |
 
-"M2-2" marks a result from the M2-2 test runs (notes in [server-platform-m0.md](server-platform-m0.md)), made with the M2-2 image; everything else was run with the M2-5 image. Times under "Stop and resume" are Aurora's own shutdown during analysis.
+"M2-2" marks a result from the M2-2 test runs (notes in [server-platform-m0.md](archive/server-platform-m0.md)), made with the M2-2 image; everything else was run with the M2-5 image. Times under "Stop and resume" are Aurora's own shutdown during analysis.
 
 What each check means:
 

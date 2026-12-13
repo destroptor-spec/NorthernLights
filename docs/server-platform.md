@@ -1,6 +1,6 @@
 # Aurora server platform and distribution
 
-Status: draft specification, 2026-11-06. **2026-11-19: accepted for v1 — M0 to M3 land before v1.0; decisions recorded in section 9.** Implementation starts with M0. **M0 baseline: [server-platform-m0.md](server-platform-m0.md)** (inventories, support matrix, M1–M3 work list with acceptance tests).
+Status: draft specification, 2026-11-06. **2026-11-19: accepted for v1 — M0 to M3 land before v1.0; decisions recorded in section 9.** Implementation starts with M0. **M0 baseline: [server-platform-m0.md](archive/server-platform-m0.md)** (inventories, support matrix, M1–M3 work list with acceptance tests).
 
 Direction confirmed: Linux containers first. API v1 is already mostly built for native clients; this work completes and validates that foundation rather than introducing another API. Native application delivery is a separate project.
 

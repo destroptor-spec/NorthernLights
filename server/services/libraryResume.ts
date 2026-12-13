@@ -1,5 +1,5 @@
 /**
- * Picking up library work after a restart (docs/server-platform-m0.md M2-2:
+ * Picking up library work after a restart (docs/archive/server-platform-m0.md M2-2:
  * "Reboot: everything comes back and the scan resumes").
  *
  * Analysis and loudness already know what is left: their work lists are the

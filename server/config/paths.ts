@@ -1,6 +1,6 @@
 /**
  * Every folder Aurora writes to, and the Python it runs, in one place (PATH-01,
- * docs/server-platform-m0.md section 2). Each comes from the environment, with
+ * docs/archive/server-platform-m0.md section 2). Each comes from the environment, with
  * defaults that equal where a checkout install has always kept them:
  *
  *   AURORA_DATA_DIR    parent for the three below when they aren't set (unset: the app folder)

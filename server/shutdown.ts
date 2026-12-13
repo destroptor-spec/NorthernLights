@@ -1,5 +1,5 @@
 /**
- * Graceful shutdown (UPD-04, docs/server-platform-m0.md M1-4).
+ * Graceful shutdown (UPD-04, docs/archive/server-platform-m0.md M1-4).
  *
  * On SIGTERM or SIGINT the server stops in this order, each step bounded, and
  * exits within SHUTDOWN_DEADLINE_MS, inside Compose's 10 s grace period:
