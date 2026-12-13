@@ -93,3 +93,17 @@ test('formatUptime', () => {
   expect(formatUptime(3_600 + 120)).toBe('1 hour, 2 minutes');
   expect(formatUptime(86_400)).toBe('1 day');
 });
+
+test('links the source code: the exact commit for an image, the repository for a checkout (AGPL-3.0)', async () => {
+  const { unmount } = render(<ServerCard />);
+  const link = within(await row('Source')).getByRole('link', { name: /Source code/ });
+  expect(link.getAttribute('href')).toBe('https://github.com/destroptor-spec/NorthernLights/tree/def5678abcde');
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect((await row('Source')).textContent).toContain('AGPL-3.0');
+  unmount();
+
+  response.body = { ...base, container: false };
+  render(<ServerCard />);
+  const checkoutLink = within(await row('Source')).getByRole('link', { name: /Source code/ });
+  expect(checkoutLink.getAttribute('href')).toBe('https://github.com/destroptor-spec/NorthernLights');
+});
