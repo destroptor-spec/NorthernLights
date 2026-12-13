@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [v1.0.0-rc.8] - 2026-12-13
+
+### Features
+- **Aurora as a container image:** the server now ships as one image, `ghcr.io/destroptor-spec/aurora`, with a Compose bundle (Aurora plus PostgreSQL with pgvector) attached to each release. Unpack it, set your music folder and the address people use, and `docker compose up -d`; Podman works too, as root or rootless. The image is now the supported way to run a server: pm2, systemd and `install.sh` are gone, and Settings → System shows a read-only Server card (version, build, database, analysis, backups, how to update) in place of the Auto-Start section. See "Docker Compose" in docs/production_guide.md.
+- **A protected first setup:** a fresh server asks for a one-time setup code before anyone can create the owner account, so whoever reaches it first can't claim it. Aurora prints the code, and a link that fills it in, to its log.
+- **Safe updates:** `./aurora-update <version>` checks first (database, disk space, the new image), stops Aurora, exports the database, starts the new version and waits until it's ready. If it isn't, it goes back to the previous version when that can still use the database, and otherwise stops and prints the restore steps; it never restores a backup on its own. Database changes are now numbered migrations recorded in the database, run once, one server at a time; a version that's too old for its database refuses to touch it instead of damaging it.
+- **Backups that move with you:** Aurora exports the database every day (Settings → Database), and a backup downloaded from Settings is now one `.tar` file that the import takes as it is. Moving to a new server is: export, copy the file, import with `--rotate-secrets`.
+- **Health and version endpoints:** `/api/live`, `/api/ready` and `/api/version` for health checks, proxies and monitoring.
+
 ### Improvements
 - **More about each release:** the album page's At a glance also gives the catalog number and barcode, says when a release is a promotional copy or a bootleg, and where the album was recorded (from MusicBrainz, looked up the first time the album is opened). Discs with their own title show it in place of "Disc 2" ("B-Sides & Bonus Tracks"), explicit tracks carry an E, and the ℗ line sits after the last track. Where the Cover Art Archive has no scan of the disc, the disc that rolls out of the cover can now be fanart.tv's or TheAudioDB's picture of it, if they're in your Album art providers.
 - **The release on the album page:** Aurora now reads the record label, the release date, the original release date and the medium (CD, vinyl, digital) from your files. The album's About card opens with "At a glance": "Wasting Light is an album by Foo Fighters, released on 12 April 2011 by RCA Records. Your copy is the CD release.", and says when a reissue first came out. When there's no scan of the real disc, the disc that rolls out of the cover looks like a CD for CD releases. Files already in your library are read again in the background once, after the update.
