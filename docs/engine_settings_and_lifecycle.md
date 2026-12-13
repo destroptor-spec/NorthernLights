@@ -1,190 +1,45 @@
 # Engine Settings & Hub Lifecycle
 
-This document maps the listener-facing `Playback -> LLM Playlists` controls to the current backend behavior and describes how Hub playlist generation moves from raw LLM concepts to saved playlists.
+What the listener's recommendation settings do, and how the Hub's AI playlists are refreshed. How the score itself works is in [Aurora genre and style redesign](Aurora%20genre%20and%20style%20redesign.md) (AI playlists; its "Settings" table is the reference for each setting's role).
 
-## 1. Playback -> LLM Playlists
+## 1. Settings
 
-Aurora exposes a listener-oriented tuning model. The UI does not send abstract recommendation-engine internals directly; it sends stable numeric settings that shape concept compilation, pool construction, recovery, and final selection.
+Per-user settings, saved through `/api/settings` into `user_settings` (server-wide ones live in `system_settings`). Values are 0–100 unless noted.
 
-### 1.1 Basic Controls
+### Playback → Infinity Mode
 
-- **Number of Playlists** (`llmPlaylistCount`, default `3`)
-  - How many Hub concepts the backend tries to generate per run.
-  - Regeneration retries dropped concepts up to three times to reach this count.
+- **Style match** (`genreStrictness`, default 50): the weight β of shared styles in Infinity's distance (`styleOverlap.service.ts`: β = value × 0.2). Shared styles only pull a track closer; there is no genre penalty.
 
-- **Tracks per Playlist** (`llmTracksPerPlaylist`, default `10`)
-  - Target playlist length for Hub and custom LLM playlists.
-  - Also raises the viability thresholds for artist depth and song count during recovery.
+### Playback → LLM Playlists
 
-- **Genre Cohesion** (`llmGenreCohesion`, default `50`)
-  - Replaces the older `genreBlendWeight` model.
-  - Controls how strongly the recommender keeps a playlist near the compiled target paths versus drifting into adjacent, acoustic, bridge, and discovery pools.
+Read by `getLlmPlaylistSettings` (`hubRefresh.service.ts`) and applied in `getHubCollections` (`recommendation.service.ts`) and `aiPlaylistScore.service.ts`.
 
-- **Playlist Diversity** (`llmPlaylistDiversity`, default `50`)
-  - Controls how much the selector favors novelty, pool spread, album spread, and acoustic spread over pure fit.
-  - Higher values increase the chance of blended, less repetitive playlists.
+| Setting | Key (default) | What it does |
+| --- | --- | --- |
+| Number of Playlists | `llmPlaylistCount` (3) | 2, 3, 6 or 9 per refresh, of which up to 1, 1, 2 or 3 are special lists (`shared/hubPlaylists.ts`). |
+| Tracks per Playlist | `llmTracksPerPlaylist` (10) | 5, 10, 15 or 20: the length L of Hub and custom AI playlists. |
+| Genre Cohesion | `llmGenreCohesion` (50) | β, how much style match counts against sound distance (`scoreBeta`, scaled by how many strong members the concept has). Falls back to the old `genreBlendWeight` if never saved. |
+| Playlist Diversity | `llmPlaylistDiversity` (50) | Controlled randomness and variety in the final selector. |
+| Discovery Bias | `llmDiscoveryBias` (45) | ν, the bonus for never-played and long-unplayed tracks. |
+| Artist Spread | `llmArtistSpread` (70) | The per-artist cap in the selector. |
+| Banned Genre Handling | `llmVetoMode` (`hard`) | `hard`: the concept's banned genres never appear. `adaptive`: if fewer than L songs remain, banned tracks come back with a penalty. |
+| Recovery Strength (advanced) | `llmRecoveryStrength` (50) | When the candidates are short, they are fetched once more, widened by up to 3× (0 = no widening). |
+| Adjacent Reach (advanced) | `llmAdjacentReach` (50) | The weight of each target style's nearest styles by centroid (or its genre's biggest styles) in the concept (`neighbourWeight` in `conceptStyles`). |
 
-- **Discovery Bias** (`llmDiscoveryBias`, default `45`)
-  - Increases pressure toward `discovery` and `bridge` candidates.
-  - Helps weaker concepts recover without becoming artist-locked.
+The mood term for mood-led requests (`moodTerm`) is built but off.
 
-- **Artist Spread** (`llmArtistSpread`, default `70`)
-  - Tightens per-artist concentration limits and artist-repeat penalties.
-  - Higher values push long playlists toward more distinct artists.
+## 2. Hub lifecycle
 
-- **Banned Genre Handling** (`llmVetoMode`, default `hard`)
-  - `hard`: banned genres are absolute exclusions.
-  - `adaptive`: banned genres remain hard during normal generation, but can become strong penalties during late recovery when the playlist would otherwise fail.
+- **Fetch**: `GET /api/v1/hub` returns the saved Hub playlists and the system playlists. It never waits for the LLM, but queues a background refresh.
+- **Refresh**: `runLlmHubRegeneration` (`hubRefresh.service.ts`) runs when a user signs in, opens the Hub, or uses a Subsonic app, and skips while the user's Hub playlists are fresh for the admin's **Hub Generation Schedule** (`hubGenerationSchedule`, Settings → System → Hub: Manual Only, Hourly, Every 2 hours, Every 4 hours, Daily). Without an LLM configured it does nothing.
+- **Regenerate**: `POST /api/v1/hub/regenerate` runs it now; `force: true` also ignores the schedule and replaces every Hub playlist.
+- **Custom**: `POST /api/v1/hub/custom` turns one prompt into a saved playlist, or answers 422 `CUSTOM_PLAYLIST_TOO_THIN` when the library has too little of what was asked for.
 
-### 1.2 Advanced Controls
+One refresh:
 
-- **Recovery Strength** (`llmRecoveryStrength`, default `50`)
-  - Controls how aggressively the ladder expands beyond exact-path matching into adjacent, root, acoustic, bridge, and discovery recovery.
+1. **Special lists first.** `buildThemeMenu` lists the themes this library can carry (at least 2L strong songs from ⌈L/2⌉ artists), leaving out themes made in the last 14 days (user setting `specialListHistory`) while enough others remain. The LLM picks from the menu, plus spares for picks that fail their dry run.
+2. **General concepts** fill the remaining slots (`generateHubConcepts`, with time of day and recent listening as context). General and special lists alternate in one rail.
+3. **Build.** Each concept is scored and selected; concepts the library can't support are dropped, and up to three attempts are made to reach the count.
+4. **Swap.** Old Hub playlists are deleted only after new ones are made; if nothing was made, the rail keeps what it had. Clients get a `playlist.changed` event.
 
-- **Adjacent Reach** (`llmAdjacentReach`, default `50`)
-  - Controls how far the concept compiler may expand into nearby MusicBrainz hierarchy paths.
-  - Higher values allow broader adjacent-path support when the exact local genre slice is weak.
-
-- **Genre Penalty Curve** (`genrePenaltyCurve`, default `50`)
-  - Controls the steepness of hop-cost penalties during genre-aware re-ranking.
-  - Backend mapping:
-
-```ts
-const penaltyCurve = 0.5 + (genrePenaltyCurve / 100) * 1.5;
-```
-
-This yields a working range of `0.5 -> 2.0`.
-
-## 2. Settings Flow
-
-### 2.1 Persistence
-
-- Frontend state lives in the Zustand store.
-- User settings are loaded and saved through `/api/settings`.
-- The backend persists listener-tunable values in `user_settings`.
-- Server-wide settings remain in `system_settings`.
-
-### 2.2 Backward Compatibility
-
-`llmGenreCohesion` falls back to the legacy `genreBlendWeight` value if a user has not resaved settings since the tuning redesign. This keeps old installs working while the new control names are adopted.
-
-## 3. Three-Phase Scanner Architecture
-
-Audio analysis is handled by a Node-managed child-process pool. Each `tsx` analyzer worker keeps a persistent Python extractor process alive, so TensorFlow models load once per worker instead of once per track.
-
-1. **Walk Phase**
-   - Recursively collects candidate audio file paths.
-   - No metadata or feature extraction yet.
-
-2. **Metadata Phase**
-   - Uses `music-metadata` to extract title, artist, album, genre, duration, and IDs.
-   - Tracks become visible in the library after this phase.
-
-3. **Analysis Phase**
-   - Uses `server/workers/processPool.ts` to manage concurrent `tsx analyzeTrack.ts` workers.
-   - Each `tsx` worker communicates with `server/workers/extractor.py` over newline-delimited JSON.
-   - `ffmpeg` seeks to roughly 35% into the track and decodes representative 15-second windows.
-   - Essentia TensorFlow models extract the semantic feature set used by recommendations.
-   - The recommender stores:
-     - 8D acoustic vectors for playlist concept matching and selector spread
-     - 1280D Discogs-EffNet embeddings for richer timbre and production similarity
-
-## 4. Hub Generation Lifecycle
-
-Hub generation is intentionally split into **fetch** and **regenerate**.
-
-### 4.1 Fetch
-
-- `GET /api/v1/hub`
-- Reads existing saved LLM playlists for the user.
-- Does not call the LLM.
-- Does not rebuild playlists on demand.
-
-### 4.2 Regenerate
-
-- `POST /api/v1/hub/regenerate`
-- Deletes stale LLM playlists for the requesting user.
-- Reads recent listening history to provide time-of-day context and short-term taste context to the LLM.
-- Loads the current LLM tuning settings for the user.
-- Requests enough concepts to reach `llmPlaylistCount`, retrying dropped concepts up to three attempts.
-
-### 4.3 Concept Compilation
-
-Each raw LLM concept is compiled into a local-library-relative plan:
-
-- target path resolution against the MusicBrainz hierarchy
-- primary genre health lookup
-- adjacent path expansion
-- target-vector adaptation into local library percentiles
-- bridge-vector generation toward the local library mainstream
-- conflict sanitization against banned genres
-- concept-quality scoring to reject weak broad-only plans before execution
-
-The compiler emits modes such as:
-
-- `genre-anchored`
-- `hybrid`
-- `acoustic-only`
-
-### 4.4 Named Candidate Pools
-
-The generator builds independent candidate pools:
-
-- `core`
-- `adjacent`
-- `root`
-- `acoustic`
-- `discovery`
-- `bridge`
-
-Each pool is deduplicated and measured independently before being merged into the ranked candidate set.
-
-### 4.5 Recovery Ladder
-
-If the concept is weak in the local library, the engine relaxes deterministically:
-
-1. `exact-path`
-2. `adjacent-path`
-3. `same-root`
-4. `acoustic-similarity`
-5. `mood-bridge`
-6. `discovery-backfill`
-
-The highest level reached is logged and also changes downstream behavior:
-
-- genre anchoring remains active only through root-level recovery
-- adaptive veto recovery is only allowed in late recovery
-- long playlists can trigger a second-pass refill if artist spread or diversity is still too weak
-
-### 4.6 Final Selection
-
-Aurora does not do a simple top-N pick.
-
-The final selector is a constrained optimizer that applies:
-
-- same-song deduplication
-- cross-playlist duplicate prevention
-- artist concentration caps
-- album penalties
-- genre-root penalties
-- acoustic-cluster penalties
-- pairwise similarity penalties
-- pool-balance targets
-- controlled randomness
-
-If reranking collapses despite healthy admissible pools, the generator falls back to direct admissible-row selection instead of dropping the playlist.
-
-### 4.7 Diagnostics
-
-Every generated playlist emits a compact diagnostic block summarizing:
-
-- compiled targets and adjacent expansion
-- health and effective blend
-- veto mode
-- pool sizes
-- relaxation ladder snapshots and reached level
-- anchor state
-- selected pool mix
-- diversity metrics
-
-This is the intended live-tuning surface when validating behavior on real local libraries.
+System playlists (Settings → System → Hub) follow the same schedule but are built from play history, years and styles, not the LLM.

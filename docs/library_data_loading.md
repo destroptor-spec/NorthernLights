@@ -32,7 +32,7 @@ linearly with library size:
    (see [Play queue](#play-queue)). No track list is loaded.
 
 The store's `library` array stays **empty** for the entire main app. It is only
-populated lazily for two admin tools (see [On-demand cache](#on-demand-full-library-cache)).
+populated lazily for one admin tool (see [On-demand cache](#on-demand-full-library-cache)).
 
 ## Per-view data sources
 
@@ -48,10 +48,14 @@ populated lazily for two admin tools (see [On-demand cache](#on-demand-full-libr
 | Playlists / detail | `GET /api/v1/playlists`, `/api/v1/playlists/:id` | embedded |
 | Playlist suggestions | `GET /api/v1/playlists/:id/suggestions` (candidate pool) | pooled |
 
-Detail views fetch + hydrate tracks via the shared `useEntityTracks` hook
-(`src/hooks/useEntityTracks.ts`), which calls the endpoint, builds stream/art
-URLs through the store's `hydrateTracks` action, and applies the
-[liked-state overlay](#likedloved-state).
+Album, artist and genre detail views fetch their main track list with
+`useApiV1EntityTracks` (`src/hooks/useApiV1TrackList.ts`): it requests the
+API v1 path, splits the payload into tracks and metadata, converts the tracks
+to playable ones (media token and streaming quality included, as for
+playlists), and applies the [liked-state overlay](#likedloved-state). The
+artist page's "appears on" list still uses the older `useEntityTracks`
+(`src/hooks/useEntityTracks.ts`), which hydrates through the store's
+`hydrateTracks` action and applies the same overlay.
 
 ## Server-precomputed album metadata
 
@@ -71,29 +75,39 @@ fields and only falls back to track derivation if they're absent.
 
 ## Server-side search
 
-`GET /api/v1/search?q=` (`searchLibrary` in `server/database/index.ts`)
-runs three trigram-indexed `ILIKE` queries for tracks, artists, and albums. It
-returns `{ artists, albums, tracks }` with per-user `is_loved`. Exact names are
-ranked before prefixes, word prefixes, and substring matches, including the
-canonical `artists.normalized_key` identity. `GlobalSearch` debounces input and
-aborts the prior request per keystroke. Empty queries return empty arrays and
-each grouped result type is capped.
+Both search endpoints share one query builder in
+`server/database/librarySearch.ts` (`searchLibrary`, `searchLibraryRanked`).
+It matches artists (name and `normalized_key` identity, merged artists
+hidden), albums (title and album artist) and tracks (title, artist and album)
+with `ILIKE`; a multi-word query also matches when every word appears in some
+field. Each hit gets a relevance from 50 to 100: exact title 100, title prefix
+85, a match across fields 82, exact credit 80, word prefix 75, credit prefix
+70, title substring 65, credit word 60, anything else 55. For queries of at
+least four letters or digits, when there are fewer than five literal hits of a
+kind, up to five trigram suggestions per kind (`similarity` ≥ 0.3–0.4) are
+added at relevance 50. Ties sort by trigram similarity, then name.
+
+`GET /api/v1/search?q=` (`searchLibrary`) returns `{ artists, albums, tracks }`,
+each capped (`limit`, or `artistLimit` / `albumLimit` / `trackLimit`; default
+50, at most 100). Track hits come back as ids and go through the v1 track
+lookup, which adds the per-user `loved` flag. `GlobalSearch` debounces input and
+aborts the prior request per keystroke. Empty queries return empty arrays.
 
 Submitting the live search opens `/search?q=`. That page requests
-`mode=ranked`, which returns a single mixed list as
-`{ results: [{ type, relevance, item }], nextCursor }`. Results use a
-deterministic 50–100 relevance scale and stop below 50. The opaque cursor is
+`GET /api/v1/search/ranked`, which returns a single mixed list as
+`{ results: [{ type, relevance, item }], nextCursor }`. The opaque cursor is
 bound to the normalized query and carries the complete sort tuple, so infinite
 loading uses keyset pagination instead of a deep `OFFSET`. The default batch is
-30 and the server clamps requests to 50.
+30 and the server clamps requests to 100.
 
 ## Liked/loved state
 
 Track "like" (heart) is stored in `user_loved_tracks`. The per-entity and search
-endpoints all join it per user, so detail/search tracks carry `is_loved`.
+endpoints all join it per user, so detail/search tracks carry it (`loved` in API v1).
 Because those tracks live in component state (not the store), `toggleTrackLove`
 also writes a `lovedOverlay: Record<string, boolean>` in the store; views apply
-it (via `useEntityTracks`) so a toggle reflects immediately without a refetch.
+it (via `useApiV1EntityTracks` / `useEntityTracks`) so a toggle reflects
+immediately without a refetch.
 
 Note: the UI label is "Like / Liked", but the internal field, table, and the
 Last.fm / ListenBrainz scrobble integration all remain "love" (that is those
@@ -126,11 +140,11 @@ library.
 
 ## On-demand full-library cache
 
-Two admin tools genuinely need per-track data: the Genre Matrix
-(`GenreMatrixTab`) and Library Entities review (`LibraryEntitiesTab`).
-They call `ensureFullLibraryLoaded()` on mount, which fetches
-`/api/library/tracks` once and populates `state.library`. The main app never
-triggers this, so the heavy payload only loads when an admin opens those tabs.
+One admin tool still needs per-track data: the manual artist merge in
+Settings → Library Entities → Artists (`settings/ManualArtistMerge.tsx`). It calls
+`ensureFullLibraryLoaded()` on mount, which fetches `/api/library/tracks` once
+and populates `state.library`. The main app never triggers this, so the heavy
+payload only loads when an admin opens that tool.
 
 ## Play queue
 
@@ -150,6 +164,12 @@ Zustand and restored on reload — it does **not** depend on the library.
   seek to the saved position. If the browser blocks autoplay, `playUrl` treats
   the `NotAllowedError` as paused (no `nextTrack()` cascade); the next user
   gesture resumes from that position.
+- **Sign-out**: signing out, or a session that expires, drops the queue on
+  this device (`haltPlaybackForSignOut` in the store) after reporting the
+  paused position to the playback session. With playback sync on, the user's
+  playback session brings the queue back after signing in again (an idle
+  device takes it over through `SessionFollower`); with sync off it is gone.
+  See [Playback Sessions](playback_sessions.md).
 
 ## Performance & deployment notes
 
@@ -166,9 +186,12 @@ Zustand and restored on reload — it does **not** depend on the library.
 
 - `src/store/index.ts` — `fetchLibraryFromServer`, `reconcileQueue`,
   `ensureFullLibraryLoaded`, `hydrateTracks`, `lovedOverlay`, `toggleTrackLove`
-- `src/hooks/useEntityTracks.ts` — per-entity fetch + hydrate + overlay
+- `src/hooks/useApiV1TrackList.ts` — `useApiV1EntityTracks`: per-entity fetch + playable tracks + overlay
+- `src/hooks/useEntityTracks.ts` — the older fetch + hydrate + overlay (artist "appears on")
 - `src/components/library/{LibraryHome,AlbumDetail,ArtistDetail,GenreDetail,PlaylistDetail}.tsx`, `src/components/{GlobalSearch,Hub}.tsx`
 - `server/database/index.ts` — `getAllAlbums`, `getTracksBy{Album,Artist,Genre}`,
-  `getArtistAppearsOnTracks`, `searchLibrary`, `getPlaylistSuggestionPool`,
-  `getExistingTrackIds`
-- `server/routes/{library,albums,artists,genres,playlists}.routes.ts`
+  `getArtistAppearsOnTracks`, `getPlaylistSuggestionPool`, `getExistingTrackIds`
+- `server/database/librarySearch.ts` — `searchLibrary`, `searchLibraryRanked`
+- `server/routes/apiV1.routes.ts` (entities, search, playlists),
+  `server/routes/{library,artists}.routes.ts` (full list, directories, track
+  existence, appears-on)
