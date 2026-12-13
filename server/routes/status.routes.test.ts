@@ -2,7 +2,7 @@
  * @jest-environment node
  *
  * /api/live, /api/ready and /api/version as a request meets them
- * (docs/server-platform-m0.md M1-3).
+ * (docs/archive/server-platform-m0.md M1-3).
  */
 import express from 'express';
 import fs from 'fs';

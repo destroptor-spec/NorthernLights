@@ -1,5 +1,5 @@
 /**
- * Who runs the database (PKG-04, docs/server-platform-m0.md M1-2):
+ * Who runs the database (PKG-04, docs/archive/server-platform-m0.md M1-2):
  *
  *   AURORA_DB_MANAGED=container  (default) Aurora finds Podman or Docker on the
  *                                host and starts, stops, creates and restarts

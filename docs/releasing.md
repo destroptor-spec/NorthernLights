@@ -1,6 +1,6 @@
 # Releasing the server image
 
-The server ships as one image, `ghcr.io/destroptor-spec/aurora`, built and pushed by `.github/workflows/image.yml` when a `v*` tag is pushed (server platform M2-4, `docs/server-platform-m0.md`). Nobody pushes images by hand.
+The server ships as one image, `ghcr.io/destroptor-spec/aurora`, built and pushed by `.github/workflows/image.yml` when a `v*` tag is pushed (server platform M2-4, `docs/archive/server-platform-m0.md`). Nobody pushes images by hand.
 
 ## Tags and channels
 

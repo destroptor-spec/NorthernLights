@@ -1,5 +1,5 @@
 /**
- * Scheduled database exports (REC-01, docs/server-platform-m0.md M3-2).
+ * Scheduled database exports (REC-01, docs/archive/server-platform-m0.md M3-2).
  *
  * Daily by default, at a whole hour of the server's time zone (TZ). A run the
  * server missed (it was down at that hour) happens at the next check; a run

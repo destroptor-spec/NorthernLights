@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  *
- * The Compose bundle (docs/server-platform-m0.md M2-2) keeps its promises:
+ * The Compose bundle (docs/archive/server-platform-m0.md M2-2) keeps its promises:
  * this release's image, a pinned database, no published database port, and
  * the password as a file. Read as text: the bundle is small and flat.
  */

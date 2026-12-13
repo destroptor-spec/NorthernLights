@@ -1,6 +1,6 @@
 # Moving an existing install to the containers (M2-6)
 
-A runbook for moving a server that runs Aurora from a checkout (started by pm2 or similar, with the database in a container Aurora starts and watches itself) onto the Compose bundle (`deploy/compose.yaml`): the Aurora image and its own pgvector database. First a rehearsal on a test host from an export, then the move itself ([server-platform-m0.md](server-platform-m0.md), M2-6). Move only when every box in section 4 is ticked, with the published release image the move will use.
+A runbook for moving a server that runs Aurora from a checkout (started by pm2 or similar, with the database in a container Aurora starts and watches itself) onto the Compose bundle (`deploy/compose.yaml`): the Aurora image and its own pgvector database. First a rehearsal on a test host from an export, then the move itself (part of milestone M2 in [server-platform.md](server-platform.md), section 8). Move only when every box in section 4 is ticked, with the published release image the move will use.
 
 Music stays where it is and is mounted at the same paths, so track ids, playlists, likes, history and analysis carry over unchanged (PATH-02).
 

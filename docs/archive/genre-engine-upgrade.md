@@ -1,6 +1,6 @@
 # Genre engine upgrade: deploy runbook
 
-Every step needed to take branch `genre-engine-next` to prod, in one place. Each phase of [the genre & style redesign](./Aurora%20genre%20and%20style%20redesign.md) adds its steps here when it is built, so after the complete branch this page is the whole checklist. Steps run in the order listed.
+Every step needed to take branch `genre-engine-next` to prod, in one place. Each phase of [the genre & style redesign](../Aurora%20genre%20and%20style%20redesign.md) adds its steps here when it is built, so after the complete branch this page is the whole checklist. Steps run in the order listed.
 
 | Phase | What it changes on prod | Status |
 | --- | --- | --- |

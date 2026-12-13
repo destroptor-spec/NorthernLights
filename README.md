@@ -54,18 +54,23 @@ Aurora is built to feel like a premium music service that happens to run on your
 
 ### A library that understands your music
 - **Three-phase, incremental scanning** that scales to large collections — only changed files are reprocessed, with live progress as it runs.
-- **Metadata that usually gets dropped on the floor:** per-role artist credits (composer, producer, remixer, engineer, and more), edition/remaster folding so versions group cleanly, embedded cover art re-encoded to crisp AVIF at multiple sizes, and a real MusicBrainz genre *ontology* instead of flat tags.
-- **On-demand enrichment** from Last.fm, MusicBrainz, and Genius for biographies, credits, and artwork.
+- **Metadata that usually gets dropped on the floor:** per-role artist credits (composer, producer, remixer, engineer, and more), release details (label, catalog number, original date, recording studios), edition/remaster folding so versions group cleanly, and embedded cover art re-encoded to crisp AVIF at multiple sizes.
+- **Genres and styles that fit the music:** a 400-style taxonomy that combines your files' tags, how each track actually sounds, and your own corrections, with album and artist profiles and a Browse view by genre and style. Your files' tags stay the source of truth.
+- **Enrichment** from MusicBrainz, TheAudioDB, fanart.tv, Genius, ListenBrainz and Last.fm for biographies, artwork, banners and popular tracks, asked in the order the admin chooses. Every provider is optional (Last.fm beyond scrobbling needs its Pro plan).
 
 ### Discovery computed from *your* collection
-- **Acoustic similarity from real machine-learning embeddings** — 1280-dimension Discogs-EffNet embeddings from three windows per track plus an 8D acoustic vector, indexed with pgvector — so songs are matched by how they actually sound, not by their genre labels.
-- **A Hub of auto-curated surfaces:** a time-of-day daylist, on-repeat, a long-tail "repeat rewind," artist radio, decade and genre mixes, and yearly & seasonal **Wrapped** recaps of your top tracks (blended with your Last.fm / ListenBrainz history when connected).
-- **AI playlists from a prompt or a mood,** grounded in your own library — with genre-ontology-aware blending, diversity / artist-spread / discovery-bias controls, banned genres, and automatic relaxation when a request is too narrow. Recommendations come from your music's actual audio fingerprint, never a cloud catalog.
+- **Acoustic similarity from real machine-learning embeddings** — 1280-dimension Discogs-EffNet embeddings from three windows per track, an 8D acoustic vector, 400 style scores and mood scores, indexed with pgvector — so songs are matched by how they actually sound, not by their genre labels.
+- **A Rays page for every track:** its sound fingerprint against the rest of your library, its styles, and where it sits on a map of your library's sound.
+- **A Hub of auto-curated surfaces:** a time-of-day daylist, on-repeat, a long-tail "repeat rewind," artist radio, decade and genre mixes, special lists built around themes your library is rich in, and yearly & seasonal **Wrapped** recaps of your top tracks (blended with your Last.fm / ListenBrainz history when connected).
+- **AI playlists from a prompt or a mood,** grounded in your own library — matched on sound and style, with diversity / artist-spread / discovery-bias controls and banned genres. When your library can't fill a request, Aurora says so instead of padding the list. Recommendations come from your music's actual audio fingerprint, never a cloud catalog.
 
 ### Plays on every screen
 - **Installable PWA** with offline replay of tracks you've already played.
-- **Chromecast** — cast a single track or a whole queue, losslessly for FLAC/WAV at Source quality, with an optional custom receiver and automatic session recovery if the connection drops.
+- **Connect** — see where your music is playing on any of your devices, control it from another one, move playback between them, and keep the queue in step everywhere.
+- **Listen together** — invite people on the same server into your session, or let nearby listeners find it; you choose where it plays, guests help choose what.
+- **Chromecast** — cast a single track or a whole queue from the Connect menu, with an optional custom receiver and automatic session recovery if the connection drops. Cast streams AAC, which plays reliably on every Cast device.
 - **OpenSubsonic-compatible API** with per-user, rotatable API keys, so third-party Subsonic clients work out of the box.
+- **A documented Listener API (v1)** with per-device app keys, for Aurora's own apps and anyone building one.
 
 ### Connected to the wider ecosystem
 - **Scrobbling and now-playing** to Last.fm and ListenBrainz, with clear feedback if a scrobble fails.
@@ -128,7 +133,7 @@ Third-party Subsonic clients should connect to the Aurora base URL and use an AP
 Recommended production shape:
 
 1. Run the image with the Compose bundle (Quick Install above).
-2. Put Caddy, Nginx, or another TLS reverse proxy in front of port `3001`.
+2. Put Caddy, Nginx, or another TLS reverse proxy in front of port `3001`. With the proxy on the same host, set `AURORA_PUBLISH=127.0.0.1:3001` so nothing can go around it; with the proxy on another host, keep the default.
 3. Set `AURORA_URL` in the bundle's `.env` to your public HTTPS URL.
 4. Set `TRUSTED_PROXY_MODE` to match your ingress (`cloudflare` behind Cloudflare, `proxy` behind a bare reverse proxy) so login rate limiting sees real client IPs instead of the proxy's.
 5. Keep the daily database export on (Settings → Database → Backups) and copy the exports off the host now and then.

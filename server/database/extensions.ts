@@ -1,6 +1,6 @@
 /**
  * The PostgreSQL extensions Aurora needs, checked before the schema is set up
- * (PKG-02, docs/server-platform-m0.md M2-2). A database without them used to
+ * (PKG-02, docs/archive/server-platform-m0.md M2-2). A database without them used to
  * fail in the middle of the boot schema block with a bare SQL error that the
  * start-up loop logged as a failed connection attempt; now it names what is
  * missing and how to get it.
