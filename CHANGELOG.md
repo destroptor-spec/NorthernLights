@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [v1.0.0-rc.9] - 2026-12-13
+
+### Security
+- **Image processing:** sharp 0.34.5 → 0.35.6 (libvips 8.18.8), fixing vulnerabilities in libvips and libheif. Aurora decodes pictures from metadata providers and from your files with it, so these could be reached by a crafted image.
+- **Updated dependencies:** react-router 7.18.7 (denial of service and prototype pollution fixes) and ws 8.23.1.
+- **The server image takes Debian's security fixes when it's built:** the image now installs the security updates Debian has released since its base image, such as this release's glibc and zstd fixes, instead of waiting for a new base image.
+
 ## [v1.0.0-rc.8] - 2026-12-13
 
 ### Features

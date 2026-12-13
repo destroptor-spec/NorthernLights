@@ -1,6 +1,6 @@
 {
   "name": "modern-web-music-player",
-  "version": "1.0.0-rc.8",
+  "version": "1.0.0-rc.9",
   "private": true,
   "scripts": {
     "dev": "concurrently \"VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite\" \"tsx watch server/index.ts\"",
@@ -41,8 +41,8 @@
     "pg-copy-streams": "^2.2.2",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.13.2",
-    "sharp": "^0.34.5",
+    "react-router-dom": "^7.18.7",
+    "sharp": "^0.35.6",
     "strtok3": "^10.3.5",
     "zod": "^4.4.3",
     "zustand": "^4.3.6"

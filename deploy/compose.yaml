@@ -16,7 +16,7 @@ name: aurora
 
 services:
   aurora:
-    image: ${AURORA_IMAGE:-ghcr.io/destroptor-spec/aurora:1.0.0-rc.8}
+    image: ${AURORA_IMAGE:-ghcr.io/destroptor-spec/aurora:1.0.0-rc.9}
     # always, not unless-stopped: older Podman (Debian 13 has 5.4) starts only `always`
     # containers at boot (podman-restart.service). Docker treats both alike
     # at boot, except that `always` also brings back a stack stopped by hand.

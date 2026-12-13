@@ -46,7 +46,10 @@ ARG NODE_IMAGE
 # ffmpeg for decoding, HLS and loudness; the PostgreSQL 16 client from PGDG
 # for backups (pg_dump/pg_restore match the database's major version); tini
 # as PID 1 to forward signals and reap the processes workers leave behind.
+# The upgrade takes Debian's security fixes released since the pinned base
+# image was built (Debian publishes new slim images about once a month).
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends ca-certificates ffmpeg tini postgresql-common \
  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
  && apt-get install -y --no-install-recommends postgresql-client-16 \
