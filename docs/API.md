@@ -1,6 +1,6 @@
 # Aurora APIs
 
-Last audited: 2026-08-30.
+Last audited: 2026-08-30. The scoped-token rule and the admin database routes (container control, exports) were checked against the code on 2026-12-13.
 
 Aurora has three HTTP surfaces with deliberately different compatibility promises:
 
@@ -79,7 +79,7 @@ App keys are listener-scoped, stored as SHA-256 digests, shown only when created
 Those four operations require a normal web JWT; an app key cannot mint or manage other app keys.
 Short-lived `media` and `sse` JWTs remain scoped credentials even when supplied in an `Authorization` header. They are accepted only by their matching artwork/event transports and can never satisfy the normal-web-session requirement for app-key management or pairing approval.
 
-The same rule now holds on the legacy `/api` surface: a scoped token is accepted only on the endpoints mapped to its scope — `media` on `/api/stream/*`, `/api/art`, `/api/cast/log` and `/api/cast/status`; `sse` on `/api/library/scan/status`, `/api/admin/mbdb/status` and `/api/settings/models/progress` — and is refused with `403` anywhere else, including admin routes. Scoped tokens are signed with the same secret as a full session and are distinguished solely by their `scope` claim, so this is enforced explicitly in `requireAuth` rather than implied by signature verification.
+The same rule now holds on the legacy `/api` surface: a scoped token is accepted only on the endpoints mapped to its scope — `media` on `/api/stream/*`, `/api/art`, `/api/cast/log` and `/api/cast/status`; `sse` on `/api/library/scan/status` and `/api/settings/models/progress` — and is refused with `403` anywhere else, including admin routes. Scoped tokens are signed with the same secret as a full session and are distinguished solely by their `scope` claim, so this is enforced explicitly in `requireAuth` rather than implied by signature verification.
 
 ### Browser-assisted pairing
 
@@ -705,16 +705,26 @@ Clean up orphaned playlists (playlists belonging to deleted users).
 
 ### Database Container Control
 
+`status`, `stats`, `start`, `create` and `recreate` accept an admin JWT or, while the database is down and logins can't be checked, `AURORA_DB_RECOVERY_TOKEN` (Bearer header or `?token=`). `stop` needs an admin.
+
 ### [GET] `/api/admin/db/status`
-Check the status of the PostgreSQL container.
+Check the status of the PostgreSQL container that Aurora manages (a development checkout, `AURORA_DB_MANAGED=container`).
 - **Example Response**:
   ```json
   {
-    "running": true,
-    "status": "up",
-    "configuredData": { "user": "musicuser", "port": "5432", "host": "localhost", "database": "musicdb" }
+    "status": "running",
+    "name": "music-postgres",
+    "image": "docker.io/pgvector/pgvector:pg16",
+    "managed": "container",
+    "configuredData": { "image": "pgvector/pgvector:pg16", "dataDir": "…", "port": "5432", "user": "musicuser", "name": "music-postgres", "runtime": "podman" }
   }
   ```
+  `status` is `running`, `stopped`, `not_found` or `error`.
+- **External database** (`AURORA_DB_MANAGED=external`, as in the container image): nothing is asked of a container runtime; the answer says whether Aurora is connected:
+  ```json
+  { "status": "running", "managed": "external", "name": "aurora", "host": "db:5432" }
+  ```
+  `status` is `running` or `unreachable`.
 
 ### [GET] `/api/admin/db/stats`
 Get database statistics (table counts, connection pool status).
@@ -723,8 +733,44 @@ Get database statistics (table counts, connection pool status).
 Control the PostgreSQL container.
 - **Example Response**:
   ```json
-  { "status": "started" }
+  { "status": "started", "message": "Container music-postgres started" }
   ```
+- With an external database all four answer `409` with `{ "code": "DB_EXTERNALLY_MANAGED", "error": "…" }`: start or stop the database where it runs.
+
+### Database Exports
+
+Admin only. See [database_export_import.md](database_export_import.md). Exports live on the server in `DB_EXPORT_DIR` (`/data/backups` in the image); each is a `pg_dump` custom-format `.dump` with a `.json` manifest beside it.
+
+### [GET] `/api/admin/db/exports`
+List exports and the export state.
+- **Response**: `{ available, job, exports, keep, keepScheduled, schedule, container }`
+  - `available`: `{ ok: true, method: "container" | "host" }` (how `pg_dump` runs), or `{ ok: false, reason }`.
+  - `job`: the current or last export, `{ state: "running" | "done" | "failed", startedAt, finishedAt?, name?, error? }`, or `null`.
+  - `exports`: the manifests, newest first (`name`, `label`, `createdAt`, `app`, `database`, `rowCounts`, `libraryRoots`, `dump: { bytes, sha256, method }`, …).
+  - `keep` / `keepScheduled`: how many are kept (`DB_EXPORT_KEEP`, default 10; `DB_EXPORT_KEEP_SCHEDULED`, default 7).
+  - `schedule`: `{ enabled, hour, nextRunAt, lastSuccessAt, lastSuccessName, lastFailureAt, lastError, failing }`.
+  - `container`: `true` in the image (the restore runs the image's own import tool), `false` in a checkout.
+
+### [POST] `/api/admin/db/exports`
+Start an export in the background. One runs at a time; while one runs, the running job is returned.
+- **Body** (optional): `{ "label": "before-upgrade" }` (lower-cased, other characters become `-`, at most 40).
+- **Response** `202`: `{ "job": { "state": "running", "startedAt": "…" } }`. Poll `GET /db/exports` for the result.
+
+### [PUT] `/api/admin/db/exports/schedule`
+Set the daily export.
+- **Body**: `{ "enabled": true, "hour": 3 }` (`hour` 0–23, the server's time zone); anything else is `400`.
+- **Response**: `{ "schedule": { … } }` as in `GET /db/exports`.
+
+### [POST] `/api/admin/db/exports/:name/download-ticket`
+Get a single-use download link for one export, so no login token goes into a URL.
+- **Response**: `{ "url": "/api/admin/db/exports/download?ticket=<64 hex>" }`. `400` for a malformed name, `404` when the dump or its manifest is missing.
+
+### [GET] `/api/admin/db/exports/download?ticket=`
+Download one export as a single `.tar` holding the dump and its manifest (the import reads it as it is). Needs no login: the ticket is the credential, works once and expires after 60 seconds (`403` after that).
+
+### [DELETE] `/api/admin/db/exports/:name`
+Delete an export (dump and manifest).
+- **Response**: `{ "ok": true }`; `400` for a malformed name, `409` while an export is running.
 
 ### [GET] `/api/admin/health`
 Unified admin health check (SSE, DB, container, scanner). The MusicBrainz import and its `/api/admin/mbdb/*` endpoints were removed in phase 4 of the genre redesign; MusicBrainz genre data ships as a snapshot.

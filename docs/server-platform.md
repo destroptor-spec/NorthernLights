@@ -1,6 +1,6 @@
 # Aurora server platform and distribution
 
-Status: draft specification, 2026-11-06. **2026-11-19: accepted for v1 — M0 to M3 land before v1.0; decisions recorded in section 9.** Implementation starts with M0. **M0 baseline: [server-platform-m0.md](archive/server-platform-m0.md)** (inventories, support matrix, M1–M3 work list with acceptance tests).
+Status: specification, accepted for v1 on 2026-11-19 (decisions in section 9). **M0 to M3 are done and shipped** in the released images 1.0.0-rc.8 and 1.0.0-rc.9 (GHCR, public), and production runs the image. M4 and M5 remain. The M0 baseline and the M1–M3 work log, with acceptance tests and results: [server-platform-m0.md](archive/server-platform-m0.md). How to run it: [production_guide.md](production_guide.md); tested runtimes: [server-platform-matrix.md](server-platform-matrix.md).
 
 Direction confirmed: Linux containers first. API v1 is already mostly built for native clients; this work completes and validates that foundation rather than introducing another API. Native application delivery is a separate project.
 
@@ -14,9 +14,9 @@ The first supported deployment is one Linux host running an Aurora application c
 
 This document complements [API.md](API.md), [playback_sessions.md](playback_sessions.md), [database_export_import.md](database_export_import.md), and [production_guide.md](production_guide.md). Existing API and playback contracts remain authoritative until an explicitly documented migration changes them. [PRODUCT.md](../PRODUCT.md) currently defers native apps while the PWA serves the experience; server readiness fits that direction and does not promise an app release.
 
-## 2. Current baseline and gaps
+## 2. Starting point and gaps (November 2026)
 
-Evidence inspected in this working tree on 2026-11-06; concurrent scanner edits exist, so this is not a deployed-build audit.
+The starting point when this specification was written, inspected on 2026-11-06; kept as the record of what the work set out to change. The runtime packaging, paths, database ownership and update rows were closed by M1–M3 (the image, the Compose bundle with `aurora-update`, a migration ledger); `install.sh`, the PM2 guide and `scripts/deploy-prod.sh` have since been removed. The other rows are M4 work.
 
 | Area | Existing foundation | Work required |
 | --- | --- | --- |
@@ -97,17 +97,18 @@ Centralization MUST NOT introduce a server round trip for every progress tick or
 | PKG-07 | Initial required architecture is Linux amd64. Arm64 is a desired follow-up, advertised only after native analysis dependencies and model execution pass on that architecture. GPU support is optional and separate from CPU installation success. |
 | PKG-08 | Provide app version/build, schema version, readiness, liveness and optional-feature status. Database unavailable means not ready; optional metadata provider failure must not take core listening offline. Health checks MUST NOT leak secrets. |
 
-Proposed container path contract (names are design choices, not existing configuration keys):
+Container path contract, as shipped (`Dockerfile`: `VOLUME ["/data", "/cache", "/models"]`; `deploy/compose.yaml`):
 
 | Path | Contents | Persistence / backup |
 | --- | --- | --- |
-| `/app` | Built application and installed runtime | Immutable image; no user state |
-| `/config` | Deployment configuration and secret references | Persistent; securely backed up |
-| `/data` | Non-reconstructible application files, required assets | Persistent; included in backup inventory |
-| `/models` | Verified versioned analysis models | Persistent; recoverable via pinned manifest or offline copy |
-| `/cache` | HLS segments, temporary work, regenerable artwork | Bounded and disposable; classify artwork before excluding it |
-| `/music/<library>` | Host music bind mounts | Read-only by default; administrator separately backs up music |
-| PostgreSQL volume | Catalog, features, users, playlists, sessions, jobs | DB-managed volume; logical backup and restore tested |
+| `/app` | Built application, `node_modules`, data files; the Python venv in `/opt/venv` | Immutable image; no user state; the root filesystem can be read-only |
+| Configuration | No volume: environment values from `.env` (fills `compose.yaml`) and `aurora.env` (`env_file`, any other setting), both beside `compose.yaml` on the host; user-editable settings live in the database | The two files are backed up by the administrator |
+| `/run/aurora/db_password` | The database password, `secrets/db_password` on the host, bind-mounted read-only into both containers (`DB_PASSWORD_FILE`) | Backed up with the two files |
+| `/data` (`aurora-data`) | Art cache (`art-cache/`), logs (`logs/`), database exports (`backups/`) | Persistent; back it up. The art cache is rebuildable but slow to rebuild |
+| `/models` (`aurora-models`) | Verified versioned analysis models | Persistent; downloaded again via the pinned manifest, or an offline copy |
+| `/cache` (`aurora-cache`) | HLS sessions, temporary work (`TMPDIR=/cache/tmp`) | Disposable; stale sessions removed at start |
+| Music | Host folders bind-mounted read-only at the same absolute path as on the host (PATH-02) | The administrator backs up music separately |
+| PostgreSQL volume (`aurora-db`) | Catalog, features, users, playlists, sessions | Database's own volume; logical backup (database export) and restore tested |
 
 **PATH-01:** Configuration MUST use explicit paths and validated precedence (deployment environment/secret files for deployment settings; persisted settings for user-editable application settings). Current working directory must not determine persistent state. Reject invalid or unwritable paths with useful diagnostics.
 
@@ -172,7 +173,17 @@ Performance budgets must distinguish application, analysis workers, PostgreSQL a
 | M4 — Client independence | Close measured listener gaps, durable job recovery, session/output autonomy audit and compatibility CI | Independent client and real-output gates pass; v1 stability declaration matches evidence. |
 | M5 — Distribution expansion | Arm64 if dependencies permit; native OS packages or appliance guides only after demand and support cost review | Same lifecycle contracts and automated gates reused; no parallel business logic. |
 
-M0 precedes implementation. M1–M3 can proceed alongside the M4 gap audit; container delivery does not need to wait for a rewrite of the largely existing API. Every milestone updates TASKS.md and its evidence. Implementation PRs should be scoped separately to preserve reviewability.
+M0 precedes implementation. M1–M3 can proceed alongside the M4 gap audit; container delivery does not need to wait for a rewrite of the largely existing API. Every milestone records its evidence in its milestone notes and tracking issue. Implementation PRs should be scoped separately to preserve reviewability.
+
+Gaps already known for M4, recorded during M1–M3 (details in the [archived work log](archive/server-platform-m0.md), "Not in M1–M3"):
+
+- A durable job table (state, attempts, last error, cancel) for scan, analysis and enrichment (JOB-01, JOB-02). Today work lists are recomputed from the database, and a start resumes an unfinished walk and the analysis and loudness left by it.
+- Idempotency (JOB-03): the credit split runs without a transaction, and a crash skips the refresh's orphan-art cleanup.
+- Resource bounds (JOB-04): an HLS session cap and a global on-play loudness cap, measured against the resource baseline first.
+- Listener calls still outside v1 (API-01).
+- The STATE-01..04 restart audit.
+
+Library relocation (the remaining cases of move detection) comes after v1; arm64 and GPU are M5.
 
 ## 9. Decisions
 
@@ -181,19 +192,19 @@ Decided 2026-11-19 (maintainer):
 - **Scope before v1.0:** M0 through M3 — the container release *and* safe operations (migration ledger, guarded update command, backup manifest, tested restore). M4 (client independence) and M5 (distribution expansion) follow v1.
 - **Registry:** GitHub Container Registry (`ghcr.io/destroptor-spec/…`), public images built and pushed by GitHub Actions on tagged releases.
 - **Models:** downloaded on first start into the persistent `/models` volume (verified against a pinned manifest with checksums, atomic, once); browsing and playback work meanwhile. A documented offline-copy procedure covers hosts without internet. Not bundled in the image.
-- **Prod:** prod moves to the containers before v1.0 as the first real installation, once M2's fresh-install gate passes on a test host: music bind-mounted at the same absolute paths (track ids stay valid, PATH-02), the existing PostgreSQL data carried over, and future deploys become image updates.
+- **Prod:** prod moves to the containers before v1.0 as the first real installation, once M2's fresh-install gate passes on a test host: music bind-mounted at the same absolute paths (track ids stay valid, PATH-02), the existing PostgreSQL data carried over, and future deploys become image updates. Done: production runs the image and updates with `aurora-update`.
 - **Architecture:** Linux amd64 first (PKG-07); arm64 after.
 
-Still to resolve during M0:
+Resolved during M0–M3 (details in the archived work log, "Support matrix"):
 
-- Exact supported Linux/runtime/provider versions, image registry, release channel names and signing mechanism.
-- Pin the Node, Python, FFmpeg, PostgreSQL/extension and model version matrix after a real packaged analysis run; do not infer support from wheel availability.
-- Model bundling versus verified first-run download; document initial download size and fully offline installation procedure.
-- Accept or adjust the proposed client compatibility window and performance/reference hardware targets.
-- Establish which artwork/configuration files are authoritative versus safely reconstructible, and how legacy installations preserve mount paths.
-- Identify any existing session/job restart gaps from implementation and tests; historical phase descriptions can lag current code.
+- **Runtimes, registry, channels, signing:** Docker Engine 27+ with Compose v2; Podman 5.x and 6.x (rootless, or as root on a host without Docker) with podman-compose 1.3+ or Docker Compose on the Podman socket ([server-platform-matrix.md](server-platform-matrix.md)). Images on GHCR; channels stable (`1`, `1.0`, `1.0.0`) and preview (`rc`, `-rc.N`), no `latest`; build provenance attestations and digests in the release notes ([releasing.md](releasing.md)).
+- **Version matrix:** Debian trixie-slim base, Node 22, CPython 3.14 from `uv` with the hash-pinned Essentia build (x86_64 only), Debian's FFmpeg 7.1, PostgreSQL 16 with pgvector 0.8 pinned by digest in the bundle (an external database needs pgvector 0.5.0+). Checked by a packaged analysis run that matched the host's results.
+- **Models:** verified first-run download, about 27 MB, with an offline-copy procedure ([production_guide.md](production_guide.md#analysis-models)).
+- **Compatibility window and reference hardware:** the proposed window accepted (current and previous first-party clients, six months for a breaking change); the production host is the reference host for the resource baseline, which is measured there rather than promised.
+- **Authoritative versus reconstructible files:** the database and `/data` are kept; the art cache is rebuildable but kept in `/data`; `/cache` and `/models` are disposable. Checkout installs keep their paths by mounting music at the same absolute path.
+- **Session/job restart gaps:** inventoried in M0; the remaining ones are listed under M4 in section 8.
 
-These do not block this draft. Native UI frameworks, app-store delivery, GPU acceleration, sample-synchronized multi-room playback and additional package formats are outside the initial implementation scope.
+Native UI frameworks, app-store delivery, GPU acceleration, sample-synchronized multi-room playback and additional package formats are outside the initial implementation scope.
 
 ## 10. External references
 

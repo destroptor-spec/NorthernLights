@@ -32,7 +32,7 @@ What each check means:
 - **SELinux**: enforcing on host A; the bundle's `:z` on the music and password mounts. Hosts B and C have no SELinux.
 - **Stop and resume**: `compose stop` with 4 of 48 tracks analysed, then `start`: Aurora exits 0 well within its 7.5 s, then picks up the walk, the 44 remaining analyses and 48 loudness measurements.
 - **Reboot**: a real reboot of the host with unfinished work staged (20 tracks without analysis and a pending walk): both containers come back without help (Docker's service, or `podman-restart.service`: as root, or `--user` with linger), Aurora is ready (20 s on host C), and the walk, analyses and loudness measurements finish.
-- **Update**: the update as the guide describes it, from the old image to the new one: `down`, change `AURORA_IMAGE`, `up -d`, with a playlist of 3 tracks and a loved track created before. After: same account and sign-in, same 48 track ids, identical stored feature vectors (no track analysed again), playlist and love kept, models verified by hash and not downloaded again. The two Debian hosts produced identical feature vectors for the same files.
+- **Update**: run before `aurora-update` existed, by hand from the old image to the new one: `down`, change `AURORA_IMAGE`, `up -d`, with a playlist of 3 tracks and a loved track created before. After: same account and sign-in, same 48 track ids, identical stored feature vectors (no track analysed again), playlist and love kept, models verified by hash and not downloaded again. The two Debian hosts produced identical feature vectors for the same files. The supported way to update is now `./aurora-update <version>` ([production_guide.md § Updates](production_guide.md#updates)); it was tested on host C (Podman as root, podman-compose 1.3) with a successful update, a way back to an older image, and injected failures (pull failure, disk full, backup failure, failing migration, an image that never starts), each ending as intended (M3-3 in the [archived work log](archive/server-platform-m0.md)).
 - **HTTPS proxy**: Caddy in front, Aurora published on `127.0.0.1` only, `TRUSTED_PROXY_MODE=proxy`. Checked through the proxy:
   - the page over HTTP/2;
   - range requests on the direct stream: 206, with the exact bytes;
@@ -59,14 +59,14 @@ What each check means:
 
 - **Reboot on host A**, the development workstation. The mechanism (`podman-restart.service --user` with linger) is the one that passed on host B.
 - **Update under Docker on host C** (Docker passed fresh install and reboot there in M2-2 part 1; the update passed under Docker on host B).
-- **The published image.** These runs used images built locally from the branch; the first tagged release is checked by its own workflow (pull back by digest, `/api/version`), see [releasing.md](releasing.md).
+- **This matrix with a published image.** These runs used images built locally from the branch. The published images (1.0.0-rc.8 and 1.0.0-rc.9 on GHCR) were each checked by the release workflow (smoke test of the bundle, pull back by digest, `/api/version`), see [releasing.md](releasing.md).
 
 ## Running it again
 
 Before a release that changes the image, the bundle or the runtime support, repeat on one rootless Podman host and one Docker host:
 
 1. `deploy/smoke-test.sh <image>` (fresh install, setup code, analysis, HLS, health).
-2. With the bundle in a folder of its own: start the previous release, scan a library with non-ASCII names, create a playlist and love a track, then update as the guide says and compare account, track ids, playlists and the count of analysed tracks (none analysed again).
+2. With the bundle in a folder of its own: start the previous release, scan a library with non-ASCII names, create a playlist and love a track, then update with `./aurora-update <version>` and compare account, track ids, playlists and the count of analysed tracks (none analysed again).
 3. Stop during analysis and start again: the work resumes. Reboot with work left: both containers come back and finish it.
 4. Behind the proxy: sign in from another machine and check the address in `auth.log`; a range request (`curl -r 1000-1999`) gives 206; `/api/v1/events` delivers an event promptly; pairing gives an `https://` link.
 
