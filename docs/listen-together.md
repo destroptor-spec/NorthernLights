@@ -2,11 +2,11 @@
 
 **Status:** built, 2026-10-27 to 10-30 (6a–6e: #188–#204, then #205–#209
 for remote settings and volume, the gig's panel and removing one guest).
-Deferred: 6f (per-invite toggles) and the "Online now" list. Open: the
-owner's side of the deaf joiner (its own Cast PR), and the device checks
-under **Done when** (Plan), rows 28–30 of
-[cast-design-checklist.md](cast-design-checklist.md). Andreas's direction
-and answers 2026-10-27.
+Deferred: 6f (per-invite toggles) and the "Online now" list. The owner's
+side of the deaf joiner is built too (2026-10-30, merged in #211; see
+[Security](#security)). The device checks under **Done when** (Plan) are
+rows 28–30 of [cast-design-checklist.md](cast-design-checklist.md).
+The owner's direction and answers 2026-10-27.
 Builds on [playback_sessions.md](playback_sessions.md)
 (Phases 0–5) and [cast-receiver-output.md](cast-receiver-output.md).
 
@@ -106,8 +106,8 @@ the server).
 - **More than one:** the owner can hold several links with different scopes,
   once per-invite scopes have a UI (6f).
 
-All three tables are additive. Prod shares its database with the dev channel,
-so the schema needs Andreas's sign-off before it lands.
+All three tables are additive. The schema needed the owner's sign-off before
+it landed (given 2026-10-27, see 6b under [Plan](#plan)).
 
 ## Permissions
 
@@ -460,6 +460,15 @@ Gig"), where the spec said "{owner}'s session".
   Cast device gets the repeat mode). A device that doesn't play shows the
   session's. For a guest, repeat and shuffle need Queue Editor (every level)
   and Infinity Music Manager; a refused change shows the session's again.
+- **On desktop, the gig sits in the queue sidebar** (2026-11-18): with the
+  sidebar expanded, its header (`QueueSidebarHeader`) holds Start Gig, then
+  the running gig (everyone in it, Invite, Guest permissions, Open session,
+  End gig); a "Join {owner}'s Gig" button (`GigJoinButton`) for each gig
+  nearby and for one the user is a guest in on another device; and, on the
+  device that shows a shared gig, its owner and Leave. Connect then leaves
+  out its `GigSection`, Available gigs and the "Listening with {owner} ·
+  Open" row (`useQueueSidebarShowsGig`). On phones, or with the sidebar
+  collapsed, all of it stays in Connect.
 
 ## Plan
 
@@ -532,7 +541,7 @@ One PR each, in this order:
      (`castingElsewhere`, as for the user's own devices).
    - Not in 6d: disabling single controls by scope. The app only makes
      all-scope links until 6f's toggles, and the server refuses the rest.
-     The owner's side of the deaf joiner is its own PR (Cast).
+     The owner's side of the deaf joiner was its own PR (Cast, #211).
 5. **6e: Nearby.** Discoverable sessions by public IP, and the "Join" row,
    named "Available gigs" (Andreas, 2026-10-29). Server built 2026-10-29: each
    open event stream records its trusted client address;

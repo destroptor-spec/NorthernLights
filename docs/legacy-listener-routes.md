@@ -6,7 +6,7 @@ Admin and settings routes stay on `/api`, and the Subsonic API (`/rest`) stays a
 
 ## How calls were recorded
 
-`server/middleware/deprecatedRoute.ts` marked the routes, and stays for the next route on its way out. A call to a marked route:
+`server/middleware/deprecatedRoute.ts` marked the routes, and stays for the next route on its way out; it marks no route at the moment. A call to a marked route:
 
 - gets a `Deprecation: @1794873600` response header (RFC 9745, 17 Nov 2026);
 - writes a warning to the console, which also lands in `production.log`, whatever the log level. The first call to a route is logged at once, then at most one line an hour per route, counting the calls since the last line:
@@ -37,13 +37,19 @@ The week of 17–24 Nov 2026 logged no calls to any of the 41 routes (`productio
 
 ## Checking (for the next deprecation)
 
-On the server, after at least a week with the logging deployed:
+On the server, after at least a week with the logging deployed. With the Compose bundle, from the folder with `compose.yaml` (the logs are in `/data/logs`, the `aurora-data` volume):
 
 ```
-ssh <prod-user>@<prod-host> 'cd ~/NorthernLights && grep -h "\[Deprecated API\]" logs/production.log* | sort'
+docker compose exec aurora sh -c 'grep -h "\[Deprecated API\]" /data/logs/production.log* | sort'
 ```
 
-Use `LOG_DIR` instead of `logs/` if it's set. Logs are kept for 30 days.
+In a development checkout:
+
+```
+grep -h "\[Deprecated API\]" logs/production.log* | sort
+```
+
+Use `LOG_DIR` instead of the default folder if it's set. Logs are kept for 30 days (`LOG_RETENTION_DAYS`), in at most 5 files of 50 MB (`LOG_KEEP_FILES`, `LOG_MAX_FILE_MB`), so a busy server may keep less than a week.
 
 - **No lines:** nothing called them. Remove the routes, one PR per route file, and their sections in `docs/API.md`. Check that `production.log*` reaches back to the start of the week (the first line's date) and holds other warnings, so an empty result means no calls rather than lost logs.
 - **Lines:** the user and client say who still calls them. Move that caller to API v1 first, then wait another week.

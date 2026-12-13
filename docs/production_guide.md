@@ -7,7 +7,7 @@ This guide covers a first production deployment of Aurora Media Server from the 
 Aurora is one Node.js service plus a PostgreSQL/pgvector database:
 
 - Express serves the API and built React app on `PORT` 3001 by default.
-- PostgreSQL can be managed by Aurora through Podman or Docker.
+- PostgreSQL with pgvector runs beside it: the Compose bundle's `db` service for the image, or a `music-postgres` container that Aurora manages through Podman or Docker in a development checkout.
 - FFmpeg handles decoding, transcoding, HLS, and analysis input.
 - A Python 3.14 virtual environment (`essentia-tensorflow==2.1b6.dev1438` and its dependencies, pinned with hashes in `server/workers/requirements.txt`) runs Essentia TensorFlow extraction: Discogs-EffNet plus small classifiers for the Discogs-400 style scores, danceability, acousticness and instrumentalness.
 - A reverse proxy should terminate HTTPS in front of Aurora for public access.
@@ -228,7 +228,7 @@ Notes:
 `AURORA_DB_MANAGED` says who starts and stops PostgreSQL:
 
 - `container` (the default): Aurora finds Podman or Docker on the host and manages its own `music-postgres` container. It restarts a stopped container every 30 s and offers Start/Stop/Create/Recreate in Settings and on the database screen, with `AURORA_DB_RECOVERY_TOKEN` for when the database is down and logins can't be checked.
-- `external`: Docker Compose, a database server or anything else runs it. Aurora never looks for or runs a container CLI. It connects, keeps retrying (at most 30 s apart), and notices when the database stops answering (three failed checks, about 30 s), then reconnects by itself. The container controls and the recovery token are off; the database screen says Aurora can't reach the database. Exports and imports run `pg_dump`/`pg_restore` over the network, so install the PostgreSQL client tools (the database's major version or newer).
+- `external`: Docker Compose, a database server or anything else runs it. Aurora never looks for or runs a container CLI. It connects, keeps retrying (at most 30 s apart), and notices when the database stops answering (three failed checks, about 30 s), then reconnects by itself. The container controls and the recovery token are off; the database screen says Aurora can't reach the database. Exports and imports run `pg_dump`/`pg_restore` over the network: the image carries them; a checkout needs the PostgreSQL client tools installed (the database's major version or newer).
 
 Any other value stops the server at start.
 
@@ -389,16 +389,14 @@ Use Certbot, Caddy, or your platform's TLS tooling to provide HTTPS.
 
 ## First Launch Checklist
 
-1. Open Aurora in the browser.
-2. Create or start the PostgreSQL container from the setup screen.
-3. Create the first admin account, with the setup code from the server's log (not needed when the browser runs on the server itself).
-4. Add music folders in Settings -> Library.
-5. Scan the library.
-6. Check that the ML models are ready in Settings → Library (they download on the first start).
-7. Import MusicBrainz Database if you want hierarchy-aware genre mapping.
-8. Run Genre Matrix after the first scan.
-9. Configure LLM provider settings if you want AI playlists.
-10. Configure Last.fm, Genius, MusicBrainz, ListenBrainz, JamBase, and Chromecast as needed.
+1. Open Aurora in the browser. (In a development checkout, create or start the PostgreSQL container from the setup screen first; the Compose bundle starts its own database.)
+2. Create the first admin account, with the setup code from the server's log (not needed when the browser runs on the server itself).
+3. Add music folders in Settings -> Library.
+4. Scan the library.
+5. Check that the ML models are ready in Settings → Library (they download on the first start).
+6. Nothing to run for genres: genres and styles are worked out by themselves from the files' tags and the audio analysis as the scan and analysis go on.
+7. Configure LLM provider settings if you want AI playlists.
+8. Configure Last.fm, Genius, MusicBrainz, ListenBrainz, JamBase, and Chromecast as needed.
 
 ## Updates
 
@@ -504,14 +502,16 @@ with a manifest that an import can verify. See
 Exports stay on the server's own disk. Copy them somewhere else as well (a
 NAS, another machine); a backup on the same disk doesn't survive that disk.
 
-Aurora runs `pg_dump` inside its managed database container. With an external
-database (`DB_HOST`), it needs `pg_dump` installed on the host instead.
+The image carries the PostgreSQL client, so exports work in the Compose bundle
+as they are. A development checkout runs `pg_dump` inside the database
+container it manages; a checkout with an external database (`DB_HOST`) needs
+`pg_dump` installed on the host instead.
 
 Also back up:
 
-- `.env`
+- `.env`, and with the Compose bundle also `aurora.env` and `secrets/db_password`
 - any manually hosted Chromecast receiver files
-- optional `logs/` if you need diagnostics
+- optional logs (`logs/` in the `aurora-data` volume, or in a checkout) if you need diagnostics
 
 `ART_CACHE_DIR` does **not** need backing up — it is a derived cache of pre-encoded covers and rebuilds on the next scan or via Settings → Library → Refresh Metadata.
 
@@ -564,7 +564,9 @@ still analysed (nothing analysed again). The database volume grew to 2.4 GB
 and the export copy took 0.3 GB, so plan about **twice the database's size
 plus twice the export's** in free space (a `.tar` is unpacked beside itself
 during the import). Covers aren't in the export; they come from the music
-files again as pages ask for them.
+files again as pages ask for them. Copying the cover cache (`art-cache` in the
+`aurora-data` volume) to the new server is optional and saves rebuilding it
+([production-move.md](production-move.md) shows how).
 
 ## Health and version
 
@@ -599,8 +601,7 @@ Work cut short is not recorded as failed: a track being analysed or measured has
 - Chromecast uses AAC-in-HLS for reliability.
 - Hub LLM playlists refresh only for active users on login or Hub access. Prompt-generated playlists are durable.
 - OpenSubsonic `/rest` accepts only Aurora API keys when the server-wide OpenSubsonic switch is enabled. Username/password and token/salt Subsonic authentication are disabled.
-- MusicBrainz import needs temporary disk space and can take a while.
-- If scans fail on unusual filenames, check FFmpeg availability and `logs/`.
+- If scans fail on unusual filenames, check `scanner.log` (see [Logs](#logs)).
 
 ## Logs
 
@@ -615,13 +616,13 @@ Aurora writes and rotates its own logs. The console output is unchanged (`docker
 
 **Levels.** Errors and warnings are recorded at every level. Settings → System → Logging → Log level sets the rest: Warnings and errors, Info (the default) or Debug. The switches below it add an area's detail (scanner, analyzer, loudness, HLS, FFmpeg).
 
-**Rotation and expiry.** Each file rotates at 50 MB and keeps 5 files (the current one included); files not written for 30 days are deleted at start and hourly. Only Aurora's own files are touched: anything else you keep in `logs/` stays. Change it in `.env`:
+**Rotation and expiry.** Each file rotates at 50 MB and keeps 5 files (the current one included); files not written for 30 days are deleted at start and hourly. Only Aurora's own files are touched: anything else you keep in `logs/` stays. With the Compose bundle, set these in `aurora.env` (`LOG_LEVEL` in `.env`); in a checkout, in `.env`:
 
 ```bash
 LOG_MAX_FILE_MB=50
 LOG_KEEP_FILES=5
 LOG_RETENTION_DAYS=30
-LOG_DIR=./logs        # where the files live
+LOG_DIR=./logs        # where the files live (a checkout; the image uses /data/logs)
 LOG_LEVEL=info        # the default level until it is set in Settings
 ```
 

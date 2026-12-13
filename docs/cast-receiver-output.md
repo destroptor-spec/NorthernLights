@@ -345,7 +345,10 @@ follows a browser or plain Cast output.
 - If another sender takes the receiver over inside the same Cast session
   while this device stays connected, this device manages the queue again
   without a window, and its next skip loads in full. The second-sender rules
-  make that rare.
+  make that rare. *Settled by the Cast takeover work (#218–#221, 2026-11-03):*
+  the last caster wins, and the replaced device leaves the Cast session and
+  steps back to local (`cast-taken-over`); it no longer stays connected to
+  manage the queue. See [cast-takeover.md](cast-takeover.md).
 
 ### After the queue ends (sender only, 2026-11-05)
 
@@ -439,16 +442,20 @@ Per device in the matrix:
 - a takeover by another Cast app leaves the session's queue intact;
 - token expiry with no phone ends in the idle state, not mid-track.
 
-`npm run verify:cast` gains the new markers. Every existing checklist row is
-re-run, because PR D changes the receiver.
+`npm run verify:cast` was meant to gain the new markers; it still checks
+only the original five (`REQUIRED_MARKERS` in
+`scripts/verify-cast-design-checklist.mjs`), so the Phase 5 markers are read
+from the log by hand. Every existing checklist row is re-run, because PR D
+changes the receiver.
 
 ## Rollback
 
 - **PR C:** a sender rollback stops handing over credentials, so new sessions
   use today's path.
-- **PR D:** redeploying the previous `receiver.html` (`deploy-prod.sh
-  --rollback`). The receiver page is fetched on each Cast launch, so a
-  rollback reaches the next session.
+- **PR D:** `receiver.html` ships in the server image, so the way back is
+  the previous image (`./aurora-update <previous version>`, when that image
+  can still use the database) or a release with the fix. The receiver page
+  is fetched on each Cast launch, so either reaches the next session.
 - **PRs A and B:** additive API; unused when C is off.
 
 ## Decisions for Andreas
@@ -460,7 +467,8 @@ Decided 2026-10-14 (Andreas):
 1. **No second Cast app ID.** The current app (041FEA05) is tied to this
    server and Andreas is its only user for now, so the probe and PR D are built
    there. The new receiver code still only runs when a sender asks for it (LOAD
-   `customData`), and `deploy-prod.sh --rollback` is the way back.
+   `customData`), and going back to the previous image is the way back
+   (see [Rollback](#rollback)).
 2. **Self-renewal up to 24 h.** While it is the session's active output, the
    receiver may renew its own credential. Each renewal lasts at most 12 h and
    never beyond 24 h after a controller last gave it a credential (the `cap`

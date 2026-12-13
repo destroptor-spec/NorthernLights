@@ -1,7 +1,7 @@
 # Audio Management
 
 ## Playback Engine
-- **HTML5 Audio + hls.js**: Uses a single `HTMLAudioElement` wrapped by a `PlaybackManager` singleton. Audio is delivered via HLS (HTTP Live Streaming) using `hls.js` on desktop browsers and native HLS on iOS Safari.
+- **HTML5 Audio + hls.js**: Uses an `HTMLAudioElement` (plus a prepared one for the next track) wrapped by a `PlaybackManager` singleton. Audio is delivered via HLS (HTTP Live Streaming) using `hls.js` on desktop browsers and native HLS on iOS Safari. At Source quality, formats the browser plays natively skip HLS (see Quality Tiers).
 - **Source Handling**: Audio is served via the `/api/stream/:trackId/playlist.m3u8?quality=<quality>` endpoint. Individual `.ts` transport stream segments are served from `/api/stream/:trackId/<segment>.ts`.
 - **Seeking**: HLS segments are individually addressable — scrubbing/seeking loads only the relevant chunk without re-downloading the entire stream.
 - **AudioContext**: Initialized on the very first user interaction (click/touch in `App.tsx`) to comply with Safari's autoplay policy. The `PlaybackManager.ensureAudioContext()` method creates the context in a suspended state and connects the `MediaElementAudioSourceNode`.
@@ -66,9 +66,13 @@ Remuxing uses negligible CPU and preserves original quality. `source` never beco
 | `128k` | 128 kbps | Normal — good balance |
 | `160k` | 160 kbps | High quality |
 | `320k` | 320 kbps | Very High — near-lossless |
-| `source` | Original | No conversion, direct file remux |
+| `source` | Original | The original file, untouched, when the browser plays its format natively; otherwise HLS remux (or AAC transcode for incompatible codecs) |
 
 Quality is persisted in the Zustand store (`streamingQuality`) and applied when building track URLs.
+
+At `source`, a format the browser plays natively (`canBrowserPlayNative`) streams the original bytes with Range requests, not HLS (`playsDirect` in `PreloadManager.ts`, `PlaybackManager.playUrl`); the next such file is preloaded instead of an HLS session being prewarmed. Casting always uses HLS.
+
+HLS never carries more than 48 kHz (`MAX_HLS_SAMPLE_RATE` in `sourceAudio.service.ts`): a source above it is always transcoded, 88.2/176.4 kHz to 44.1 kHz and 96/192 kHz to 48 kHz. Some Cast speakers stutter on 96 kHz AAC.
 
 `auto` is preserved in hydrated library, playlist, continuity, prepared-track, and runtime playback URLs. Chromecast has a separate resolver: both `auto` and `source` become fixed 128 kbps AAC for the current custom receiver path.
 
@@ -167,7 +171,8 @@ The application extracts acoustic features from audio files to power the recomme
    - **8D Acoustic Vector** (Rhythm, style, and instrumentation)
    - **1280D Discogs-EffNet Embedding** (Neural timbre and production fingerprint)
    - **400 Discogs style scores** (`genre_discogs400`, for the genre & style redesign)
-3. **Feature Storage**: Vectors are stored in `track_features` (pgvector HNSW indexes); style scores in `track_style_scores`, written in the same transaction and versioned separately (`genre_version`).
+   - **Moods from the sound**: five moods and 56 MTG-Jamendo mood/theme tags
+3. **Feature Storage**: Vectors are stored in `track_features` (pgvector HNSW indexes); style scores in `track_style_scores`, written in the same transaction and versioned separately (`genre_version`); moods in `track_moods` in the same transaction (`method = 'analysis'`). Tracks analysed before moods existed are scored from their stored embedding by `moodScores.service.ts` (`method = 'embedding'`), without re-analysis.
 
 ### Technical Implementation
 
@@ -193,6 +198,10 @@ Discogs-EffNet runs once per track over the three concatenated windows. Its grap
 | `danceability-discogs-effnet-1` | P(danceable) |
 | `mood_acoustic-discogs-effnet-1` | P(acoustic) |
 | `voice_instrumental-discogs-effnet-1` | P(instrumental) |
+| `mood_happy`, `mood_sad`, `mood_relaxed`, `mood_aggressive`, `mood_party` (`-discogs-effnet-1`) | P(happy), P(sad), P(relaxed), P(aggressive), P(party), stored in `track_moods` |
+| `mtg_jamendo_moodtheme-discogs-effnet-1` | 56 mood/theme tags (broad and noisy, used as hints), stored in `track_moods.themes` |
+
+The mood models are optional: analysis runs without them. The mood names and the 56 theme classes are listed in `shared/audioMoods.ts`. The 12 ms above was measured before the mood heads were added.
 
 MusiCNN was removed in feature version 3: these classifiers replaced its three MSD tags at about 1 % of the CPU cost (480 ms → 6 ms) and use the full 0–1 range (MusiCNN's acoustic and instrumental tags stayed below ~0.2).
 
@@ -250,13 +259,13 @@ CREATE INDEX track_features_effnet_idx ON track_features USING hnsw (embedding_v
 ```
 
 ### Feature versions and reanalysis
-Version 2 corrects the dance tag and energy mapping and uses a single decode plus resampling. Existing rows migrate to version 1. The next regular scan/analysis selects missing or outdated vectors and rewrites them with version 2; no scan is started by the migration itself. Failed extraction retains the existing explicit simulated-fallback behavior and is stamped with the attempted version, so it does not retry forever. Use **Re-analyze Fallbacks** to retry those failures. Loudness columns are preserved when feature vectors are replaced.
+The current version is 3 (`AUDIO_FEATURE_VERSION` in `server/services/audioFeatureVersion.ts`, kept in sync with `FEATURE_VERSION` in `extractor.py`): three windows instead of one, the EffNet classifiers instead of MusiCNN, and the style scores. Version 2 corrected the dance tag and energy mapping; version 1 is the original. The next regular scan/analysis selects missing or outdated rows (`feature_version` below the current one) and rewrites them; no scan is started by an upgrade itself. Failed extraction retains the existing explicit simulated-fallback behavior and is stamped with the attempted version, so it does not retry forever. Use **Re-analyze Fallbacks** to retry those failures. Loudness columns are preserved when feature vectors are replaced.
 
 Settings → Library reports current analysis coverage using the scanner's own eligibility rule and separates tracks awaiting analysis from those needing analysis updates. A rescan that discovers a few new files can also process an older library-wide analysis backlog. Coverage reaches 100% only when no missing or outdated analysis remains; simulated fallback results are still tracked separately for explicit retries.
 
 The extractor uses fixed per-feature mappings and L2-normalized embeddings. It does not use library-wide z-score statistics; the unused batch statistics query and worker payload have been removed.
 
-Infinity reads acoustic and embedding seed vectors together and restricts similarity comparisons to the newest valid seed's feature version. This prevents mixing version 1's saturated energy/happy-tag values with version 2's RMS energy/dance-tag values during reanalysis. If that version has no eligible neighbors, the fallback can choose another unplayed track without comparing incompatible coordinates; queued/recent tracks and their duplicate editions remain excluded.
+Infinity reads acoustic and embedding seed vectors together and restricts similarity comparisons to the newest valid seed's feature version. This prevents mixing coordinates from different versions (for example version 1's saturated energy values with later RMS energy) while a library is being re-analysed. If that version has no eligible neighbors, the fallback can choose another unplayed track without comparing incompatible coordinates; queued/recent tracks and their duplicate editions remain excluded.
 
 ### Scanner verification
 
@@ -272,7 +281,7 @@ Native model tests require the installed Essentia/TensorFlow environment (Python
 
 ### Processing diagnostics
 
-Admins can enable independent **Library scanner**, **Audio analyzer**, and **Loudness computation** switches in **Settings → System & Processing → Logging**. Each change saves immediately to the server and applies to active jobs without restarting workers. Failed saves show an error and leave the switch unchanged. These settings are server-wide and survive restarts.
+Admins can enable independent **Library scanner**, **Audio analyzer**, and **Loudness computation** switches in **Settings → System → Logging**. Each change saves immediately to the server and applies to active jobs without restarting workers. Failed saves show an error and leave the switch unchanged. These settings are server-wide and survive restarts.
 
 Scanner diagnostics cover auto-walk, scan phases, and metadata jobs. Analyzer diagnostics cover worker activity, per-track timings, and Python/TensorFlow output. Loudness diagnostics cover measurement duration, integrated LUFS, and true peak for both scan-time and lazy playback measurements. They default to off; `LOG_SCANNER`, `LOG_ANALYZER`, and `LOG_LOUDNESS` provide environment defaults until an explicit setting is saved.
 
@@ -318,11 +327,12 @@ The client requests a hash URL when `art_hash` is known (see `buildTrackUrls`) a
 
 **Operational notes.** `ART_CACHE_DIR` is a derived cache — safe to delete; it rebuilds on the next scan or Refresh Metadata, so it does not need to be backed up. `sharp` is a runtime dependency (native module); `npm ci` installs the prebuilt binary on Linux automatically.
 
-## Audio Processing (Planned)
-- **Web Audio API**: The audio element is wrapped with an `AudioContext` (initialized on first user interaction). Currently routes `MediaElementAudioSourceNode` → `destination`.
-- **Future Chain**: `MediaElementAudioSourceNode` → `GainNode` (Volume) → `BiquadFilterNodes` (EQ) → `AnalyserNode` (Visualizer) → `destination`.
-- **Cross-fade**: Orchestrated by dual gain-node ramps during track transitions.
-- **Gapless**: Leveraging `audioContext.currentTime` and look-ahead buffering to schedule next track starts with micro-second precision.
+## Audio Processing
+- **Web Audio API**: The audio element is wrapped with an `AudioContext` (initialized on first user interaction). Each audio element is routed `MediaElementAudioSourceNode` → `GainNode` → output, built once per element (`attachLoudnessChain` in `PlaybackManager.ts`).
+- **Loudness normalization**: The `GainNode` applies the track's or album's gain toward the listener's target loudness (Settings → Playback → Streaming; `loudnessNormEnabled`, `loudnessTargetLufs`, `loudnessPreampDb`, `loudnessMode`). The gain comes from server-measured EBU R128 loudness and true peak (`GET /api/loudness`), with a −1 dBTP peak ceiling and a ±15 dB clamp (`src/utils/loudness.ts`).
+- **Output device**: Where `AudioContext.setSinkId` is missing (Firefox, Safari), the graph exits through a `MediaStream` bridge element so the chosen output device still applies.
+- **Next track**: A second, prepared audio element (with its own gain chain) loads the next queued track and is promoted at the end of the current one, which keeps the gap between tracks short.
+- **Not built**: EQ, a visualizer and cross-fade.
 
 ## WMA Support
 - **Transcoding**: WMA files are transcoded to AAC on-the-fly via the HLS pipeline (same as other formats when quality < source bitrate)

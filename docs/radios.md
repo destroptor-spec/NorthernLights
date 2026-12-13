@@ -1,135 +1,117 @@
 # Artist Radio & Daylist
 
-The smart hub's **artist radio** and **daylist** features run on a shared multi-pool primitive that mirrors the quality safeguards used by the LLM playlist generator. Both features share the same dedup, artist-diversity, novelty-scoring, and banned-genre veto machinery — they only differ in which pools they assemble and how they weight them.
+The smart Hub's **artist radio** and **daylist** live in `server/services/smartHub.service.ts`. They are built two different ways today:
 
-The primitive lives in `server/services/candidatePool.service.ts`. The features that consume it live in `server/services/smartHub.service.ts`.
+- **Artist radio** uses the scored mix (`scoredMix.service.ts`): the same score as AI playlists, around the artist's sound and styles. It won its blind comparison against the old pool radio (3–2, one tie, 14 Nov 2026), and the pool radio is gone.
+- **The daylist** still uses three candidate pools (`candidatePool.service.ts`, `buildPlaylistFromPools`) by default. A scored daylist exists behind the system setting `daylistEngine` (`'pools'` unless set to `'score'`), benched until the daylist is redesigned (see [Aurora genre and style redesign](Aurora%20genre%20and%20style%20redesign.md), AI playlists).
 
-> **Note**: this pipeline is *parallel* to the LLM playlist generator (`recommendation.service.ts` + `llm.service.ts`). It re-implements the same concepts in a smaller, self-contained module so changes to smart-hub features can't perturb LLM playlists, and vice versa.
+AI playlists don't use pools at all; they are scored in `recommendation.service.ts` + `aiPlaylistScore.service.ts` (see [Engine Settings & Hub Lifecycle](engine_settings_and_lifecycle.md)).
 
-## 1. The shared primitive
-
-`candidatePool.service.ts` exports four building blocks plus a few helpers.
+## 1. Shared building blocks (`candidatePool.service.ts`)
 
 ### 1.1 `fetchCandidatePool(opts)`
-A single pool query against `tracks` + `track_features`. Combines the same signals the LLM generator uses:
 
-- **Acoustic distance** — L2 on `acoustic_vector_8d` (8D), optional cosine on `embedding_vector` (1280D Discogs-EffNet), blended via `effnetWeight`.
-- **Novelty boost** — when `enableDiscoveryBoost` is on, never-played tracks get `+0.16`, 180-day-stale tracks `+0.08`, recently-played tracks get a small penalty.
-- **Favorites score** — when `favoritesScore` is on, the pool is restricted to tracks with play history OR a positive rating, and ranked by `play_count + rating * 2`. Plays and hearts (high ratings) are weighted equally.
-- **Dormant filter** — when `dormantOnly` is on, the pool requires `last_played_at` to be null or older than 60 days.
-- **Genre filters** — `pathPrefixes` (must match) and `excludePrefixes` (must not match) using the same `subgenre_mappings` + `genre_tree_paths` lateral join as the LLM generator.
-- **Restrict to artist** — `restrictArtistIds` for the seed pool.
-- **Banned genres** — hard SQL veto, with a soft-veto recovery path available through the orchestrator.
+One query against `tracks` + `track_features`, used by the scored mix, the pool daylist, the radio eligibility check and Subsonic's similar songs:
 
-Always-on filters: Christmas suppression outside the Dec 1 – Jan 5 window, the "Various Artists" pseudo-entity exclusion, and the structural-cue gate (`intro/outro/interlude/skit/...`) so radios and daylists don't surface 40-second album skits.
+- **Acoustic distance**: L2 on `acoustic_vector_8d`, plus cosine on the 1280D EffNet `embedding_vector` weighted by `effnetWeight`.
+- **Novelty** (`enableDiscoveryBoost`): never-played tracks +0.16, lightly played ones a smaller bonus, plus +0.08 when not played for 180 days (+0.04 for 60).
+- **Favourites** (`favoritesScore`): only tracks with plays or a rating, ranked by `play_count + rating × 2`.
+- **Dormant** (`dormantOnly`): not played in the last 60 days.
+- **Genres and styles**: `pathPrefixes` / `excludePrefixes` match the track's fused genre and style paths (`trackGenrePathsJoin` in `genreTaxonomy/paths.ts`); `memberOf` keeps a style's or genre's members above a strength.
+- **Music only** (`musicOnly`): `MUSIC_ONLY_SQL` (no skits, interludes, a cappellas, solos, interviews, spoken word …) and a length window.
+- **Restrictions**: `restrictArtistIds`, `excludeIds`, `excludeArtistIds`, and banned genre paths as a hard SQL veto.
 
-### 1.2 `dedupeCandidateRows(rows)`
-Two-layer key strategy:
+Always on: no Christmas music outside 1 Dec – 5 Jan, no "Various Artists" pseudo-artist, and the structural-title gate (intro, outro, interlude, skit …).
 
-1. **MB recording id** when present (`mb:` prefix). The gold standard — collapses studio + remaster + live versions of the same recording to one entry.
-2. **Normalized `meta:${artist}:${title}`** as fallback. NFKD-normalized, strips remaster / deluxe / anniversary / edition tags and surrounding punctuation.
+### 1.2 Helpers
 
-When the same recording appears in multiple pools, the entry with the best combined score (lower distance, higher pool bias, more novelty) wins.
+- `computeArtistCentroids(userId, artistId, topN, { sampleFrom })`: the mean acoustic and embedding vectors of the artist's most-played analysed tracks. With `sampleFrom`, `topN` are drawn from a wider window, weighted toward the most played, so each radio press starts from a slightly different centroid.
+- `getArtistGenrePaths(artistId)`: from the artist's style profile, the strongest style, up to three more, and the strongest style's genre.
+- `getSongDedupKey(row)`: the MusicBrainz recording id when present, else normalised artist + title (remaster, deluxe and edition tags stripped).
 
-### 1.3 `selectDiverseTracks(rows, count, opts)`
-Picks `count` tracks from the deduped, ranked pool while enforcing:
+## 2. Artist radio
 
-- **Artist diversity floor** — `getTargetArtistFloor(count, relaxationLevel)` yields 65 / 55 / 45 % of `count` as the relaxation level climbs.
-- **Per-artist cap** — `maxTracksPerArtistFromSpread(artistSpread, count)` returns 1–3 depending on the `artistSpread` setting. Optional `protectArtistIds` exempts the seed artist from the cap so the seed pool can actually surface more than one of their tracks.
-- **Pool quota allocation** — `poolTargets` is a soft quota per pool; the scorer rewards picks that move undersubscribed pools toward their target.
-- **Album / root-genre / acoustic-cluster spreading** — small penalties so the playlist doesn't lock onto one album, one sub-tree of the genre graph, or one acoustic cluster.
-- **Acoustic dispersion** — penalises picks that are too close (in 8D) to already-selected tracks; rewards moderate pairwise distance.
+Entry: `generateArtistRadio()` → `generateArtistRadioFresh()` → `scoredArtistRadioIds()`.
 
-Returns selected rows plus diagnostics: distinct artists / albums / roots / pools / clusters, mean pairwise distance, and an overall `diversityScore` ∈ [0, 1].
+### 2.1 Eligibility
 
-### 1.4 `buildPlaylistFromPools(opts)`
-The orchestrator. Per attempt:
+`evaluateArtistRadioEligibility` requires at least 3 analysed tracks by the artist and enough tracks near their centroid to fill the radio. `POST /api/v1/hub/artist-radio` answers 409 `ARTIST_RADIO_UNAVAILABLE` otherwise. The "Various Artists" pseudo-artist never gets a radio.
 
-1. Fetch every pool in `poolSpecs` in parallel.
-2. Apply banned-genre soft veto (hard reject by default; replaced by a `+0.18` penalty when `softVeto` is on, which the relaxation plan can request).
-3. Rank by `distance − pool_bias − novelty * 0.30 − favorites_score(clipped) + vetoPenalty`.
-4. Dedup, then `selectDiverseTracks` with the supplied `poolTargets`.
+### 2.2 Length
 
-If the result has too few tracks or fails the artist floor, the orchestrator advances to the next step in `relaxationPlan`. The best attempt wins.
+`adaptiveRadioLength`: 9 + 0.29 × √(analysed tracks), between 8 and 30, unless the caller passes a limit.
 
-### 1.5 Helpers used by callers
+### 2.3 Tracks
 
-- `computeArtistCentroids(userId, artistId, topN)` — averages the acoustic + embedding vectors of an artist's top-played tracks. Used as the radio's seed centroid (richer than picking a single seed track).
-- `getArtistGenrePaths(artistId)` — resolves the seed artist's dominant `tracks.genre` values to MusicBrainz paths and returns `{ primaryPath, adjacentPaths, rootPath }`.
-- `getLibraryMainstreamVector()` — 1-hour-cached mean of a random 1000-row sample of `acoustic_vector_8d`. Used to build the bridge vector for radios.
-- `resolveGenrePath(genre)` — wraps the `genre_tree_paths` + `genre_alias` lookup.
+- **The artist's own**: 13 % of the radio (at least 3), drawn from their most-played tracks, one version per song, placed at even steps starting with the first track.
+- **Everyone else** from `scoredMix()`:
+  - candidates: the tracks nearest the artist's centroid by sound, and the strong members of the artist's styles nearest that sound;
+  - score: d̂ − β · style match − ν · ½ · novelty + jitter, with cohesion 0.5, discovery 0.45 and jitter 0.6 so each press differs;
+  - selection: best first, one version of each song (`getSongDedupKey`, `versionKey`), an artist cap by the credit's lead name (`leadArtistKey`), the radio's own artist left out under any credit;
+  - music only, 60 s to 20 min.
 
-## 2. Artist Radio
+If the artist has no analysed tracks, or nothing comes back, the radio falls back to the artist's own catalogue ordered by plays.
 
-Path: `generateArtistRadioFresh()` in `smartHub.service.ts`.
+### 2.4 Banned genres
 
-### 2.1 Pool layout
-Given a seed `artistId`:
-
-- **seed** — `restrictArtistIds: [artistId]`, ordered by play count + rating. Target ~4 tracks. The seed artist is protected from the per-artist cap so this pool can land.
-- **core** — embedding K-NN around the artist centroid (`computeArtistCentroids` over the user's top 5 played tracks for that artist). No genre filter. Target ~38 %.
-- **adjacent** — same K-NN, restricted to `pathPrefixes` derived from the artist's own genre + adjacent paths. Target ~18 % (skipped when the artist has no resolvable genre).
-- **bridge** — same K-NN, but the acoustic vector is the midpoint between the artist centroid and the library mainstream vector. Target ~15 %. Pulls in safe non-genre matches.
-- **discovery** — same K-NN with `enableDiscoveryBoost`. Target ~16 %. Surfaces neighbours the user has never tried.
-
-### 2.2 Relaxation
-One relaxation step: drop genre filters, widen `core` and `discovery` K, keep the same pool targets. If multi-pool still returns zero tracks (corrupt centroid, tiny library), a legacy artist-only catalogue dump runs as a last-ditch fallback.
-
-### 2.3 Banned genres
-Artist radio does **not** honor any banned-genre list. There is no user-configurable global ban list, and the radio has no LLM concept that would supply one. `bannedGenres` is left empty.
+Artist radio honours no banned-genre list.
 
 ## 3. Daylist
 
-Path: `computeDaylistFresh()` in `smartHub.service.ts`.
+Entry: `computeDaylist()` → `computeDaylistFresh()` → `daylistTrackIds()`.
 
 ### 3.1 Identity
-The daylist is a **discovery mix**: high-played / hearted tracks the user hasn't reached for, plus tracks they haven't tried but likely enjoy. The time-of-day mood layer survives only as flavor — it shapes the title, the description, and provides a soft acoustic bias, but does **not** dominate track selection.
 
-### 3.2 Mood layer (flavor only)
-`generateDaylistConcept` still calls the LLM with weekday + time-of-day + the user's top-8 7-day genres, asking for:
+A discovery mix: favourites the user hasn't reached for lately, plus tracks they haven't tried but will likely enjoy. The time of day sets the title, the description and a soft acoustic bias, but does not dominate track selection.
 
-- a 3-word title (mood + weekday + time, e.g. `Lazy Wednesday Afternoon`)
-- a short description
-- 2–4 banned genres that clash with the mood (e.g. `metal`, `hardcore` for `late night`)
-- an 8D target vector
+### 3.2 Mood layer
 
-The title and description are surfaced verbatim. The vector becomes a soft acoustic bias on the `acoustic` and `discovery` pools. The banned genres are honored via the orchestrator's veto.
+`generateDaylistConcept` asks the LLM, with the weekday, time of day and the user's top genres of the last 7 days, for:
 
-If the LLM is disabled (`dummy-key`) or fails, the daylist falls back to `DAYLIST_DEFAULT_MOODS[timeOfDay]`.
+- a 3-word title (mood + weekday + time, e.g. `Lazy Wednesday Afternoon`);
+- a short description;
+- 3–5 target genres (used only by the scored daylist);
+- 2–4 banned genres that clash with the mood;
+- an 8D target vector.
 
-### 3.3 Pool layout
-Three pools, totalling `limit` tracks (default 30):
+Without an LLM, or when it fails, `DAYLIST_DEFAULT_MOODS[timeOfDay]` supplies the mood word, vector and bans.
 
-- **favorites** — `favoritesScore: true`, no recency filter. Played + hearted tracks ranked by `play_count + rating * 2`. Target ~40 %.
-- **acoustic** — vector match against the LLM mood vector, no genre restriction. Target ~25 %.
-- **discovery** — vector match + `enableDiscoveryBoost` + `dormantOnly`. Never-played or 60-day-stale neighbours, biased toward the mood vector. Target ~35 %.
+### 3.3 Pools (default)
 
-### 3.4 Relaxation
-1. **Step 1** — soft-veto the banned genres (replace hard SQL exclusion with a `+0.18` rank penalty) and lift the dormant filter on the discovery pool so any unheard track qualifies.
-2. **Step 2** — drop the mood vector entirely from the favorites and discovery pools, widen pool sizes ×3, and broaden the artist floor.
-3. **Last resort** — random by recency, no acoustic guidance.
+`poolDaylistIds()`, three pools totalling `limit` tracks (default 30):
+
+- **favorites**: played and hearted tracks by `play_count + rating × 2`. Target about 40 %.
+- **acoustic**: nearest the mood vector, no genre restriction. Target about 25 %.
+- **discovery**: nearest the mood vector with the novelty bonus, dormant tracks only. Target about 35 %.
+
+`buildPlaylistFromPools` ranks by `distance − pool_bias − novelty × 0.30 − favourites` (banned tracks vetoed), deduplicates, and picks with `selectDiverseTracks`: an artist floor (65 % distinct artists, lower in the later relaxation steps), a per-artist cap from the artist spread, soft pool quotas, and small album, genre-root and acoustic-cluster penalties.
+
+Relaxation:
+
+1. The banned genres become a +0.18 penalty, and the discovery pool drops its dormant filter.
+2. The mood vector is dropped from the favorites and discovery pools, which grow to 3× (55 / 45 % split).
+3. Last resort: tracks by recency, no acoustic guidance.
+
+### 3.4 Scored (behind `daylistEngine`)
+
+`scoredDaylistIds()` uses `scoredMix()` around the mood's sound (its 8 numbers and the embedding imputed from them), loosely held to the LLM's target genres or the listener's styles of the last 7 days (cohesion 0.3), steered by how the time of day should feel on the moods from the sound (`track_moods`), with unheard tracks and favourites both favoured, banned genres vetoed, music only up to 10 minutes.
 
 ### 3.5 Caching
-Untouched from the previous implementation:
 
-- 4-hour TTL.
-- Bucket-aware refresh: if the cached daylist's `created_at` predates the current time-of-day bucket, refresh runs in the background even within TTL — but only for users who have engaged in the last 24 h.
-- Stale-while-revalidate via `getStaleOrFresh` + `fireBackgroundRefresh`.
-- Persists as a system playlist with `generation_source = 'daylist'` and a stable id `smart_daylist_${userId}`.
+- 4-hour TTL, stale-while-revalidate via `getStaleOrFresh` + `fireBackgroundRefresh`.
+- A stale daylist, or one made before the current time-of-day bucket, is refreshed in the background, but only for users who played something in the last 24 h.
+- The first daylist is made only for users who played something in the last 7 days.
 
-## 4. What is *not* shared with LLM playlists
+## 4. Persistence and routes
 
-The candidate pool primitive deliberately reimplements helpers (`getSongDedupKey`, `normalizeTitle`, `selectDiverseTracks`, `getTargetArtistFloor`, `isPathBlockedByBannedGenre`) instead of importing from `recommendation.service.ts`. Two consequences:
+`persistSmart()` writes each result to `playlists` + `playlist_tracks` with a stable id: `smart_artist-radio_${userId}_${artistId}` and `smart_daylist_${userId}`. Routes, in `server/routes/apiV1.routes.ts`:
 
-- Tuning the radio / daylist multi-pool layer (pool biases, scoring weights, relaxation behaviour) does not touch LLM playlist generation.
-- Drift is possible: a future improvement to the LLM playlist scorer will not automatically reach the smart-hub features. Treat the two pipelines as siblings, not as a single shared lib.
+- `POST /api/v1/hub/artist-radio` and `GET /api/v1/hub/artist-radio/eligibility`. A press always builds a fresh radio.
+- `GET /api/v1/hub/smart`: the smart Hub, daylist included.
 
-## 5. Persistence and routes
+## 5. File map
 
-Unchanged. `persistSmart()` in `smartHub.service.ts` writes the result to `playlists` + `playlist_tracks` with the same stable IDs the previous implementations used (`smart_artist-radio_${userId}_${artistId}`, `smart_daylist_${userId}`). The HTTP surface in `server/routes/hub.routes.ts` and the Hub frontend in `src/components/Hub.tsx` and `ArtistDetail.tsx` are untouched.
-
-## 6. File map
-
-- `server/services/candidatePool.service.ts` — shared primitive.
-- `server/services/smartHub.service.ts` — `generateArtistRadioFresh`, `computeDaylistFresh`, plus the surrounding cache / TTL / LLM-concept glue.
-- `server/routes/apiV1.routes.ts` — `POST /api/v1/hub/artist-radio` (and its `/eligibility`), `GET /api/v1/hub/smart` (the daylist is part of the smart Hub).
+- `server/services/smartHub.service.ts`: artist radio, daylist, eligibility, caching, the daylist's LLM concept.
+- `server/services/scoredMix.service.ts`: the scored mix (`scoredMix`, `imputeEffNetCentroid`, `versionKey`, `leadArtistKey`).
+- `server/services/aiPlaylistScore.service.ts`: the score shared with AI playlists (`rankByScore`, `scoreBeta`, `conceptStyles`, `artistCap`).
+- `server/services/candidatePool.service.ts`: the pool query, the pool daylist's orchestrator and helpers.

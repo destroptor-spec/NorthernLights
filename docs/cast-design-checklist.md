@@ -32,43 +32,34 @@ Establish the checklist matrix and map all categories above into a living tracki
 
 ## Phase 2: Cast Button Compliance
 
-| Item | Details |
-|------|---------|
-| Current risk | Using Lucide Cast icon instead of official web Cast launcher behavior/state rendering |
-| Implementation | Replace custom Cast buttons with reusable `CastButton` component; use `<google-cast-launcher>` where possible, wrapped in Aurora styling |
-| Placement | Consistent placement across desktop `PlayerControls`, mobile `MobileNowPlaying`, and any playable screens without global controls |
+Superseded 2026-10-26 (Connect menu step 2): the `CastButton` component, `<google-cast-launcher>` and the coach mark are gone. Cast is the "Cast to a device" choice in the Connect card, which calls the SDK's `CastContext.requestSession()` in the tap through `castManager.openCastPicker()` (with the same launch-intent hooks the launcher tap had) and ignores taps while the picker is open (#40). This departs from Google's guidance to show the Cast icon in the player itself; the owner chose one device menu instead (2026-10-19).
 
 ### States to Implement
 
+The Connect button (`ConnectButton` in `ConnectMenu.tsx`, state from `useCastStatus`) shows them where the Cast button was:
+
 | State | Visual treatment |
 |-------|-----------------|
-| Unavailable | Hidden or greyed out |
-| Disconnected | Outline icon |
-| Connecting | Visibly distinct (animated/pulsing) |
-| Connected | Device name label + filled/active icon |
+| Unavailable | No "Cast to a device" row in the Connect card |
+| Disconnected | Device icon on the Connect button |
+| Connecting / rejoining / recovering | Spinner on the Connect button and on the card's Cast row |
+| Connected | Cast icon on the Connect button; the card names the device |
 
 ### First-Time Education
 
-- Small one-time coach mark when receivers first become available
-- Persist dismissal in `idb-keyval` local storage
+None: the coach mark went with the Cast button.
 
 ### Files to Modify
 
-- `src/components/CastButton.tsx`
-- `src/components/PlayerControls.tsx`
-- `src/components/MobileNowPlaying.tsx`
-- `src/components/MobileMiniPlayer.tsx`
+- `src/components/ConnectMenu.tsx`
+- `src/hooks/useCastStatus.ts`
+- `src/utils/CastManager.ts` (`openCastPicker`)
 
 ### Acceptance Criteria
 
-- [x] Cast button visible on all playable views when receivers are available
+- [x] "Cast to a device" appears in the Connect card when receivers are available (row 1)
 - [x] Connecting state is visibly distinct from other states
-- [x] Connected state shows device name and filled/active visual treatment
-- [x] First-time users get a short Cast explanation (coach mark)
-
-Implementation note: `src/components/cast/CastButton.tsx` is the implemented path, not the original flat `src/components/CastButton.tsx` path listed above.
-
-Superseded 2026-10-26 (Connect menu step 2): `CastButton` and `<google-cast-launcher>` are gone. Cast is the "Cast to a device" choice in the Connect card, which calls the SDK's `CastContext.requestSession()` in the tap through `castManager.openCastPicker()` (with the same launch-intent hooks the launcher tap had) and ignores taps while the picker is open (#40). The Connect button shows casting and connecting. This departs from Google's guidance to show the Cast icon in the player itself; Andreas chose one device menu instead (2026-10-19).
+- [x] Connected state shows the Cast icon and names the device
 
 ---
 
@@ -139,7 +130,7 @@ Implementation note: Cast sender controls are intentionally folded into the exis
 
 | Item | Details |
 |------|---------|
-| Current state | Runtime queue mutation exists — UX compliance incomplete |
+| Current state | Done: runtime queue mutation with undoable toasts and an `Up next` notification (see the note below) |
 | Implementation | Add explicit "Up Next" sender notification/toast before track transition when queue is active |
 
 ### Queue UX
@@ -270,13 +261,13 @@ Implementation note: `PlaybackManager` now exposes a Media Session sync API for 
 - `receiver-paused-timeout`
 - `stale-transport-recovered`
 
-Keep JWT redaction in logs. Add debug toggle in Settings > System or Playback for Cast diagnostics verbosity.
+Keep JWT redaction in logs. The Cast diagnostics switch is in Settings > Playback.
 
 ### Files to Modify
 
 - `src/utils/CastManager.ts`
-- `src/components/cast/CastButton.tsx`
-- `src/components/settings/PlaybackTab.tsx`
+- `src/hooks/useCastStatus.ts` (logs `cast-button-state` for the Connect menu's Cast state)
+- `src/components/settings/PlaybackLoggingSettings.tsx` (shown in the Playback tab)
 - `src/store/index.ts`
 - `public/receiver.html`
 - `server/routes/media.routes.ts`
@@ -285,7 +276,7 @@ Keep JWT redaction in logs. Add debug toggle in Settings > System or Playback fo
 
 - [x] `logs/cast-receiver.log` can reconstruct sender, receiver, queue, and lifecycle state
 
-Implementation note: sender components emit checklist markers for Cast button state and stale transport recovery. The receiver emits `receiver-state`, `receiver-idle-timeout`, and `receiver-paused-timeout` markers independent of verbose network logging. Playback settings now expose separate Browser playback diagnostics and Cast diagnostics switches; Cast diagnostics updates capable active receivers over the Aurora namespace and retains Cast `customData` for initial loads and older receivers. `/api/cast/log` also performs server-side JWT/token/Bearer redaction and newline cleanup before writing to `logs/cast-receiver.log`.
+Implementation note: the sender emits checklist markers for the Cast state (`cast-button-state`, kept as the name since the Cast button went) and stale transport recovery. The receiver emits `receiver-state`, `receiver-idle-timeout`, and `receiver-paused-timeout` markers independent of verbose network logging. Playback settings now expose separate Browser playback diagnostics and Cast diagnostics switches; Cast diagnostics updates capable active receivers over the Aurora namespace and retains Cast `customData` for initial loads and older receivers. `/api/cast/log` also performs server-side JWT/token/Bearer redaction and newline cleanup before writing to `logs/cast-receiver.log`.
 
 ---
 
@@ -311,8 +302,8 @@ Run these against at least one Chromecast and one Google TV target when availabl
 | 10 | Stop casting from this device while playing (Connect → "This device · Stop casting") | Sender disconnects cleanly, receiver stops, and playback continues on this device on the same track from the Cast position, and nothing pauses it again right after | `cast-ended-handoff play=true … userStop=true`, then `hydrate-skipped-no-session` (not a `Hydrated sender … sid=none`) |
 | 11 | Receiver interruption and sender rejoin | Stale `PresentationConnection` recovery or retry path restores sender control when possible. When the transport cannot be brought back, the sender says so once (`stale-transport-dead`, one error toast with Retry) instead of reporting a recovery; lifecycle reconcile bursts stand down while recovery is in flight (#39). A `session_error` from a status refresh while the transport still carries messages (Beoplay A9 mid-LOAD) is not a stale transport and does not detach | `stale-transport-recovered` (or `stale-transport-dead` when unrecoverable); `media-status-error-transport-alive` for a session_error on a live transport |
 | 12 | Cast session ended elsewhere while playing (Google Home, TV off, another phone) | This device leaves Cast mode paused on the Cast track at its position, starts no sound by itself, and Play continues from there | `cast-ended-handoff play=false` |
-| 13 | Second device joins a Cast session that another device plays (pick the playing NAD in the desktop's Cast dialog while the phone casts) | The joining device takes on the receiver's track, position and play state; nothing is reloaded and the music does not jump to the joiner's own queue | `cast-join-adopted` from the joiner's `sender=`, and no `Auto-casting current local queue` |
-| 14 | Two devices attached to one Cast session (row 13), then stop casting from one device's Cast dialog | Only that device continues locally; the other leaves Cast mode paused on the track. "This device" means its dialog was opened in the last 20 s and its page is on screen | one `cast-ended-handoff play=true` (its `sender=`, `visible=true`, `dialogAgoMs` under 20000) and one `play=false` from the other `sender=` |
+| 13 | Second device joins a Cast session that another device plays, with sync off or from another account (pick the playing NAD in the desktop's Cast dialog while the phone casts). With sync on and the same account, see row 15 | Last caster wins ([cast-takeover.md](cast-takeover.md), T1): the joining device plays its own queue from where it was, within about 6 s; the phone goes back to not casting, paused on its track, with no toast. Only a device rejoining media it loaded itself (a reload) takes it on | `cast-takeover` from the joiner's `sender=` (`deaf=true` when its join hears nothing back), then `cast-taken-over` from the phone's; `cast-join-adopted … own=true` only for a rejoin of its own cast |
+| 14 | Row 13, then stop casting on the new caster (the app, or Chrome's Cast dialog) | The NAD stops; the new caster continues locally on the same track (cast-takeover.md, T3); the phone, already stepped back, does nothing more | one `cast-ended-handoff play=true` from the new caster's `sender=` (`visible=true`, `dialogAgoMs` under 20000 when stopped from Chrome's dialog), and no further `cast-ended-handoff` from the phone's (its `reason=taken-over play=false` came in row 13) |
 | 15 | With sync on: the phone casts to the NAD, then pick the NAD in the desktop's Cast dialog | The desktop does not stay a second Cast sender: it leaves the Cast session again, the NAD keeps playing untouched, and the desktop shows "Playing on NAD Forstærker" and controls it (no "Play where?" needed); no "Cast device disconnected" toast (Chrome's own dialog may still list the NAD as casting, from the phone) | `cast-join-left` and `cast-ended-handoff skipped reason=left-joined-session` from the desktop's `sender=`; no `Auto-casting` or `Queue load requested` from it |
 | 16 | With sync on: the desktop casts to the NAD, then pick the NAD in the phone's Cast dialog (Android starts a new Cast session, ending the desktop's) | The phone casts normally from its own queue and keeps the NAD; it does not leave its new session | no `cast-join-left` from the phone's `sender=`; the desktop logs `SESSION_ENDED` |
 | 17 | With sync on: the desktop casts to the NAD, then pick the NAD in the phone's Cast dialog when Android joins the desktop's session | The phone leaves once and stays out: its Connect button shows no Cast icon and the desktop keeps casting | one `cast-join-left` from the phone's `sender=`, then no `SESSION_RESUMED` or `Recovering stale Cast transport` from it (a `Skipped Cast transport recovery … left-joined-session` is fine), and no `sync-claimed` from it (a `sync-claim-skipped` is fine); the desktop logs no `sync-replaced` |
@@ -374,6 +365,8 @@ The verifier checks that every Phase 8 marker appears in `logs/cast-receiver.log
 ---
 
 ## Recommended Build Order
+
+Done: every phase above is built. The order it was built in:
 
 1. Cast Button & Sender Controller Compliance — Foundation layer
 2. Mobile Cast Volume & Expanded Controller — Core UX controls
