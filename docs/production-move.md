@@ -84,6 +84,16 @@ Prod only gives an export. Everything else happens on `<test-host>`, which needs
    ssh <prod-user>@<prod-host> 'tar -C <checkout>/art-cache -cf - .' | ssh -i <test-host key> <user>@<test-host> 'cat > import/art-cache.tar'
    ```
 
+   Without an SSH key for either host, a pipe between two hosts that both ask for a password fails (both prompts read the same keyboard). Copy in two hops through the workstation instead, one password at a time, into a private folder there that you delete afterwards:
+
+   ```bash
+   mkdir -m 700 ~/aurora-copy && cd ~/aurora-copy
+   scp '<prod-user>@<prod-host>:<checkout>/backups/aurora-<time>-<commit>-rehearsal.*' .
+   ssh <prod-user>@<prod-host> 'tar -C <checkout>/art-cache -cf - .' > art-cache.tar
+   scp aurora-*-rehearsal.* art-cache.tar <user>@<test-host>:import/
+   cd && rm -rf ~/aurora-copy
+   ```
+
 3. **Music at the same paths**, read only, on `<test-host>`: mount the same share at the same absolute path (or the same folder layout from a copy). The import refuses to run while a library folder is missing, so a scan can't take the tracks for deleted. When the music lives on a Proxmox host (for example a virtiofs share into the production VM), an LXC test host on the same node can see the same folder through a read-only bind mount: `pct set <ctid> -mp0 <host folder>,mp=/path/to/music,ro=1` on the Proxmox host (then restart the container). In an unprivileged container the files show as owned by `nobody`, which is fine as long as the library is readable by everyone.
 
 4. **The bundle** in `/opt/aurora` ([production_guide.md](production_guide.md), "Docker Compose"), with `.env`:
@@ -179,13 +189,15 @@ docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backu
 docker compose up -d
 ```
 
+If the export fails with `ECONNREFUSED` on the database port although `podman ps` lists `music-postgres` as running with its port: the port's forwarding can stop along with the process that started the container (the checkout starts it itself under rootless Podman). `podman restart music-postgres`, then export again; Aurora is stopped, so nothing writes in between.
+
 `--keep-secrets` this time: the same JWT secret, app keys, Subsonic keys and Turnstile keys, so every signed-in device, the apps and Subsonic clients keep working without signing in again. The proxy keeps forwarding to the same port, now served by the container. If that port ever differs, fix `AURORA_PUBLISH`, not the proxy.
 
-**Moving to another machine at the same time** (a new VM or container with the music at the same paths): run the `pm2 stop` and the export on the old machine, copy the `.dump` and `.json`, the cover cache, the logs and the models across as in section 3 step 2 (into `~/import` on the new machine, then into the volumes with the commands above), import, `up -d`, and only then point the proxy's upstream at the new machine. The old machine stays as it was, which makes the rollback in 5.5 a matter of pointing the proxy back.
+**Moving to another machine at the same time** (a new VM or container with the music at the same paths): run the `pm2 stop` and the export on the old machine, copy the `.dump` and `.json`, the cover cache, the logs and the models across as in section 3 step 2 (into `~/import` on the new machine, then into the volumes with the commands above), import, `up -d`, and only then point the proxy's upstream at the new machine. The old machine stays as it was, which makes the rollback in 5.5 a matter of pointing the proxy back. If the new machine takes over the old one's address instead, the proxy stays as it is; the old machine must give up that address first (shut down or renumbered), and the rollback means handing the address back.
 
 ### 5.3 Checks (downtime ends when these pass)
 
-- [ ] `curl -s http://127.0.0.1:3001/api/ready` → 200 (or the published address); `https://music.example.com` loads through the proxy.
+- [ ] `curl -s http://127.0.0.1:3001/api/ready` → 200 (or the published address); `https://music.example.com` loads through the proxy. A 502 there while `127.0.0.1` answers usually means the proxy can't reach the port: with the proxy on another machine, `AURORA_PUBLISH` must not be `127.0.0.1:3001` (`docker port aurora-aurora-1` should show `0.0.0.0:3001`); then check the machine's firewall for that port.
 - [ ] Sign in (Turnstile shows and passes, if on); a device that was already signed in still is.
 - [ ] Playlists, likes and recently played; covers appear at once.
 - [ ] Play on the web, on a phone, and in a Subsonic client (its key kept).
