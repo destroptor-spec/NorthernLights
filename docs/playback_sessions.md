@@ -1,15 +1,16 @@
 # Playback Sessions: The Server as Source of Truth
 
-**Status:** Proposed, 2026-10-11; revised 2026-10-12 after review (phase
-dependencies, windowing, entry-anchored ops, report ordering, receiver auth,
-playback confirmation), then for patch idempotency keys, evidence-only
-termination of an unreachable output, and server-side output grants.
+**Status:** Built: Phases 0–6 are merged to main. Proposed 2026-10-11;
+revised 2026-10-12 after review (phase dependencies, windowing,
+entry-anchored ops, report ordering, receiver auth, playback confirmation),
+then for patch idempotency keys, evidence-only termination of an unreachable
+output, and server-side output grants.
 **Built:** Phases 0–5, 2026-10-12 to 2026-10-17. The [Migration plan](#migration-plan)
 gives each phase's state and what is still unverified. Phase 6 (Listen
 together) is built, 2026-10-27 to 10-30: [listen-together.md](listen-together.md).
 [What exists today](#what-exists-today) describes the starting point in October.
 **Related:** #56 (receiver-driven state, closed 2026-10-18 after Phase 5), #72
-(mid-song 310, closed), #39 (closed), #40 (launch `invalid_parameter`, open),
+(mid-song 310, closed), #39 (closed), #40 (launch `invalid_parameter`, closed 2026-11-19),
 [API.md § Durable playback sessions](API.md).
 
 Today every Aurora client owns its own queue, and the phone or desktop that
@@ -167,7 +168,7 @@ supports several. It holds:
 changes owner. It can change *device*: the phone dies, the PWA on the computer
 resumes it, and which device holds the queue is seamless and invisible to the
 listener, with no takeover prompt. Other people only take part as guests the
-owner lets in ([Listen together](#listen-together-later)); they may add tracks
+owner lets in ([Listen together](#listen-together)); they may add tracks
 but not take playback or delete the session.
 
 The single device-level "owner" therefore splits into two roles:
@@ -553,10 +554,10 @@ The session carries that mark so every device, and every guest, agrees on it:
 
 During a gig the sidebar shows who queued each track (their avatar on the row).
 
-### Listen together (later)
+### Listen together
 
 Specified in [listen-together.md](listen-together.md) (Phase 6, Andreas's
-direction 2026-10-27). In short: one owner, who alone chooses where it plays
+direction 2026-10-27; built 2026-10-27 to 10-30). In short: one owner, who alone chooses where it plays
 and manages guests; guests on the same server control what plays (with
 scopes); sessions are private, invite only or discoverable nearby. Edits are
 already serialised by revision, so no new concurrency model is needed.
@@ -565,7 +566,9 @@ already serialised by revision, so no new concurrency model is needed.
 on a Cast session is the same user or their household. With Listen together,
 another account's phone can join the Cast session the session plays on. Two
 things are fine within one user and are not fine then (found in the security
-review of the receiver `following` status, 2026-10-26; both pre-existing):
+review of the receiver `following` status, 2026-10-26; both pre-existing).
+Both were fixed in Phase 6a before guests could join (#189–#191 and signed
+artwork links; see [listen-together.md § Security](listen-together.md#security)):
 
 1. **Every sender on a Cast session sees the media token.** The sender's LOAD
    puts the user's `media` token in each item's `contentId` (`?token=`) and
@@ -622,13 +625,13 @@ Every phase ships on its own and leaves the app working.
 
 | Phase | Scope | Touches receiver? | Done when |
 | --- | --- | --- | --- |
-| **0. Fixes now** | (a) [Windowed Cast loads](#phase-0-windowed-cast-loads) with replenishment, capped by count and bytes; the `invalid_parameter` fallback loads the window, not one track. (b) Bind sender position and duration to the current `queueEntryId`. (c) Interim Infinity: keep K = 3 tracks ahead instead of 1. (d) [Playback confirmation](#playback-confirmation) with a bounded retry. One PR each. | No | Prod log: no `invalid_parameter` queue loads; a 68+ item queue plays past the first window; no `source=remote-player` position from a different title; no queue run-dry while the phone is backgrounded for the length of K tracks; every start ends in `playback-confirmed` or a visible `playback-unconfirmed` error |
-| **1. Server readiness** | Prerequisite: [database export and import](database_export_import.md), so a pre-deploy export exists while the dev channel shares prod's database; schema changes stay additive. Then close the gaps above: UUID entry ids, **entry-anchored `insert`/`move`, client-proposed entry IDs and a per-patch `requestId`** (the contract change in [Sync protocol](#sync-protocol)), controller/output roles, **server-side output grants** with output credentials carrying `sid`/`oid`/`gen`, position reports with `seq` and heartbeats, the unreachable output state (cleared only by positive evidence), **grant-bound `receiver` tokens**, bulk entry writes, durable session history, stored shuffle order, gap-free positions. | No | Contract tests for each op, conflict, anchor-gone and duplicate-ID case and rebase; retry tests (same `requestId` returns the original success, a reused key with a different body gets 422, a rejected patch leaves no key); report tests (replaced grant, body/credential mismatch, guessed generation without the credential, out-of-order `seq`, seek within a track); token tests (wrong `sid` denied on every route, refresh cannot revive a replaced grant); unreachable-state tests (no silence or rejoin failure ends an output); load test with 2,000-entry queues |
-| **2. Mirror** | The web client writes its queue through to the server session and subscribes to `/events`. The local queue is still authoritative. Payoff: "continue on this device". | No | Two devices show the same queue within seconds; no behaviour change when offline |
+| **0. Fixes now** (built: #89–#92, merged 2026-10-12) | (a) [Windowed Cast loads](#phase-0-windowed-cast-loads) with replenishment, capped by count and bytes; the `invalid_parameter` fallback loads the window, not one track. (b) Bind sender position and duration to the current `queueEntryId`. (c) Interim Infinity: keep K = 3 tracks ahead instead of 1. (d) [Playback confirmation](#playback-confirmation) with a bounded retry. One PR each. | No | Prod log: no `invalid_parameter` queue loads; a 68+ item queue plays past the first window; no `source=remote-player` position from a different title; no queue run-dry while the phone is backgrounded for the length of K tracks; every start ends in `playback-confirmed` or a visible `playback-unconfirmed` error |
+| **1. Server readiness** (built: #95–#100, merged 2026-10-13/14) | Prerequisite: [database export and import](database_export_import.md), so a pre-deploy export exists (at the time a dev channel shared prod's database); schema changes stay additive. Then close the gaps above: UUID entry ids, **entry-anchored `insert`/`move`, client-proposed entry IDs and a per-patch `requestId`** (the contract change in [Sync protocol](#sync-protocol)), controller/output roles, **server-side output grants** with output credentials carrying `sid`/`oid`/`gen`, position reports with `seq` and heartbeats, the unreachable output state (cleared only by positive evidence), **grant-bound `receiver` tokens**, bulk entry writes, durable session history, stored shuffle order, gap-free positions. | No | Contract tests for each op, conflict, anchor-gone and duplicate-ID case and rebase; retry tests (same `requestId` returns the original success, a reused key with a different body gets 422, a rejected patch leaves no key); report tests (replaced grant, body/credential mismatch, guessed generation without the credential, out-of-order `seq`, seek within a track); token tests (wrong `sid` denied on every route, refresh cannot revive a replaced grant); unreachable-state tests (no silence or rejoin failure ends an output); load test with 2,000-entry queues |
+| **2. Mirror** (built 2026-10-14: #101, #104, #105, #107, #113) | The web client writes its queue through to the server session and subscribes to `/events`. The local queue is still authoritative. Payoff: "continue on this device". | No | Two devices show the same queue within seconds; no behaviour change when offline |
 | **3. Authoritative** (built 2026-10-17: #142 the playing track can't be removed, #143 the playing device takes in other devices' edits and rebases its own, #144 an idle device's edits reach whichever device plays. Prod checks passed 2026-10-17; the Oct 10 17:31 scenario has not been re-run as such) | Client edits go to the session (optimistic plus rebase); joining clients read before writing; auto-cast only without an active output. | No | Oct 10 17:31 scenario no longer reproducible; conflict test across two devices |
 | **4. Server Infinity** (built 2026-10-17: #140 for receiver outputs, #145 for every output. Verified on the NAD with Chrome closed, and in browser playback across a reload and a device switch) | Server keeps K upcoming entries and is the only component choosing Infinity tracks; clients stop calling `/recommendations/next`. **Cast senders keep forwarding** upcoming entries to receivers without the session-follow capability (see [Infinity](#infinity-owned-by-the-server)). | No | No duplicate appends across two devices; Infinity continues in browser playback across a reload or device switch; Cast behaviour unchanged |
 | **5. Receiver follows the session** (built 2026-10-16: #138, which merged PRs B–E and #137 as one stack, then #141. Verified on the NAD, a speaker group and the Beoplay A9, which followed the session for 2.5 h with the phone locked and no device running Aurora (2026-10-19), its plays scrobbled by the server (#158). Not yet confirmed: token expiry with no phone. See [cast-receiver-output.md](cast-receiver-output.md)) | #56 PRs D/E/F reframed: windowed load, session-bound receiver token, window reconciliation (insert, remove, reorder, current-entry deletion, refill, repeat-all wrap), receiver reports, playback confirmation from the receiver. Additive and capability-gated, so older receivers keep today's behaviour. Sender forwarding retires per session once the receiver advertises the capability and has reported. | **Yes** | Device matrix (NAD, Stue TV, Beoplay A9, a speaker group): playback, *including Infinity*, continues ≥ 1 hour with the phone asleep; a queue edit from a second device reaches the receiver; a takeover leaves the queue preserved; token expiry with no phone ends in the idle state, not mid-track |
-| **6. Listen together** ([listen-together.md](listen-together.md)) | Members, roles, invites, UI. | No (built on 5) | Two accounts edit one queue playing on the NAD |
+| **6. Listen together** ([listen-together.md](listen-together.md); built 2026-10-27 to 10-30) | Members, roles, invites, UI. | No (built on 5) | Two accounts edit one queue playing on the NAD |
 
 **Phase 4 depends on Phase 5 for Cast.** Server Infinity cannot keep a Cast
 device going with the phone closed until the receiver receives queue changes
@@ -806,12 +809,15 @@ everything it needs (`aurora.queue.insert`, CAF queue).
 
 ## Found along the way (not part of this design)
 
-- **Shutdown handler (`server/index.ts`)**: `SIGINT`/`SIGTERM` delete every HLS
-  session but never exit or close the server, so the old process can keep
+- **Shutdown handler (`server/index.ts`)**: `SIGINT`/`SIGTERM` deleted every HLS
+  session but never exited or closed the server, so the old process could keep
   answering segment requests with an empty session map until the process manager
-  kills it. Error 310 with `Missing exact session … active variants=[]` seconds
-  after a successful segment is consistent with this during a deploy. That is a
-  hypothesis for #72; the pm2 logs will confirm or rule it out.
+  killed it. Error 310 with `Missing exact session … active variants=[]` seconds
+  after a successful segment was consistent with this during a deploy (a
+  hypothesis for #72). *Resolved:* `server/shutdown.ts` now runs the shutdown
+  steps in order (stop intake, end SSE streams, stop jobs, kill worker and
+  child processes including the HLS sessions' ffmpeg, drain requests, close the
+  database) and exits within 7.5 s (`SHUTDOWN_DEADLINE_MS`).
 - **`isInfinityMode` is not persisted** and defaults to `true`, so turning
   Infinity off does not survive a reload.
 - **Preload ignores shuffle and repeat-all wrap**: it always prepares
@@ -831,8 +837,10 @@ everything it needs (`aurora.queue.insert`, CAF queue).
 
 ## Implementation status — 2026-10-12
 
-Phase 0 is implemented as four stacked draft PRs, in the order listed in the
-roadmap. It is not yet validated on physical Cast devices:
+Phase 0 was implemented as four stacked PRs, in the order listed in the
+roadmap, all merged to main on 2026-10-12. When this was written it was not
+yet validated on physical Cast devices (later NAD results are in
+[Phase 0](#phase-0-windowed-cast-loads) above):
 
 - **0(a), #89:** complete-request UTF-8/count budgets, decreasing LOAD retries,
   identity-based navigation, acknowledged refill, bounded receiver queues and
@@ -1002,7 +1010,7 @@ columns):
 
 ### Phase 2 — implementation status
 
-**PR 1 (UUID entry IDs):** done, draft PR #101.
+**PR 1 (UUID entry IDs):** done, PR #101 (merged 2026-10-14).
 
 **PR 2 (the playing side):**
 - Setting: `syncPlaybackAcrossDevices` in the player store, at first persisted

@@ -9,8 +9,12 @@
 - the progress bar moved, and seek, pause, play, skip and queue changes all
   worked;
 - no restart, no toasts.
-T4 (same account) passed 2026-11-03 09:59. Still to run: T2, T3, T5–T8.
-Merge order into main: #218, #219, #211, #220, #221.
+T4 (same account) passed 2026-11-03 09:59. T3 on prod 2026-11-05 (the row
+now says what a Stop does, #228). T2, T5 and T7 on prod 2026-11-05 each
+found a fault, fixed by #227, #223 and #229; the refresh row after a
+takeover is #222. All of it is merged to main (#218–#221 and #211 on
+2026-11-03, #222–#229 on 2026-11-05). Not recorded as run: T6, T8, and
+T2, T5 and T7 again after their fixes.
 The refresh after a takeover on desktop Chrome: see Known limit.
 
 **Deaf takeovers, as built:** the desktop is often deaf on a session it
@@ -130,7 +134,7 @@ I cast to my speaker. Another person casts to it and takes it over.
     its `following: true` to B.
   - **#211's stop and Cast again goes.** Silence on a deaf connection is
     expected now, not a failure. It stays only when no relay arrives at all
-    within 10 s of the load (an old receiver page).
+    within 12 s of the load (an old receiver page; `TAKEOVER_RELAY_WAIT_MS`).
 - **Listening with sync off:** B opens the event stream for `cast.status`
   even with sync off. Today the app opens it only with sync on.
 
