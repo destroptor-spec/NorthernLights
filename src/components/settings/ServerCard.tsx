@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
+import { sourceCodeUrl } from '../../utils/sourceCode';
 
 /**
  * Settings → System → Service: what this server runs (M3-5). Read-only, from
@@ -145,6 +147,12 @@ export const ServerCard: React.FC = () => {
                                 </Row>
                             );
                         })()}
+                        <Row label="Source">
+                            <a href={sourceCodeUrl(data.commit, data.container)} target="_blank" rel="noreferrer" className="text-[var(--color-primary)] underline inline-flex items-center gap-1">
+                                Source code <ExternalLink size={12} aria-hidden="true" />
+                            </a>
+                            <span className="text-[var(--color-text-muted)]"> · AGPL-3.0</span>
+                        </Row>
                     </dl>
                     <p className="mt-4 text-xs leading-relaxed text-[var(--color-text-muted)]">
                         {data.container ? (
