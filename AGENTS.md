@@ -17,7 +17,7 @@ See [DESIGN.md](./DESIGN.md) for the canonical design system — Aurora brand id
 
 ## Versioning
 
-Standard semver with pre-1.0 `-beta.N` / `-alpha.N` / `-rc.N` suffixes. Current version lives in `package.json` (`1.0.0-rc.8`); milestone history lives in [MEMORY.md](./MEMORY.md) and [CHANGELOG.md](./CHANGELOG.md).
+Standard semver with pre-1.0 `-beta.N` / `-alpha.N` / `-rc.N` suffixes. Current version lives in `package.json` (`1.0.0-rc.9`); milestone history lives in [MEMORY.md](./MEMORY.md) and [CHANGELOG.md](./CHANGELOG.md).
 
 When releasing: bump `package.json`, add a dated entry to `MEMORY.md`, and update `TASKS.md` if the release closes a milestone.
 

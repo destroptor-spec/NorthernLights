@@ -47,7 +47,7 @@ docker build -t aurora:ci . && deploy/smoke-test.sh aurora:ci
 
 ## When the vulnerability gate fails
 
-The gate fails only when a CRITICAL vulnerability has a fixed version available. Usually the fix is a newer base image: update the digests pinned at the top of the `Dockerfile` (`NODE_IMAGE`, `DEBIAN_IMAGE`, `UV_IMAGE`), or the npm or Python dependency named in the report, and tag again with the next version. Unfixed ones show in the report only; review them, don't ignore them.
+The gate fails only when a CRITICAL vulnerability has a fixed version available. The runtime stage runs `apt-get upgrade`, so a Debian package that Debian has already fixed is fixed by building again, with no change: tag the next version. For the rest the fix is usually a newer base image: update the digests pinned at the top of the `Dockerfile` (`NODE_IMAGE`, `DEBIAN_IMAGE`, `UV_IMAGE`), or the npm or Python dependency named in the report, and tag again with the next version. Unfixed ones show in the report only; review them, don't ignore them.
 
 ## Verifying an image
 
