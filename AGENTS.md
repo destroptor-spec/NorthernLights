@@ -5,7 +5,7 @@
 A client-server music player built with React (Frontend) and Express + PostgreSQL (Backend). Features gapless local file playback, metadata extraction, AI-driven infinite playlist generation (hop costs), audio effects, offline support, dark/light themes, keyboard shortcuts, and PWA compatibility. Support for all major audio formats.
 
 ## Development Progress Tracker / implementation plan
-Use [TASKS.md](./TASKS.md) for a detailed status of each milestone.
+Use `TASKS.md` for a detailed status of each milestone. It is the maintainer's local file (gitignored), not part of the repo.
 Update this file when changes are made, started and ended.
 Be specific and thorough so progress can be picked up easily.
 
@@ -17,9 +17,9 @@ See [DESIGN.md](./DESIGN.md) for the canonical design system — Aurora brand id
 
 ## Versioning
 
-Standard semver with pre-1.0 `-beta.N` / `-alpha.N` / `-rc.N` suffixes. Current version lives in `package.json` (`1.0.0-rc.9`); milestone history lives in [MEMORY.md](./MEMORY.md) and [CHANGELOG.md](./CHANGELOG.md).
+Standard semver with pre-1.0 `-beta.N` / `-alpha.N` / `-rc.N` suffixes. Current version lives in `package.json` (`1.0.0-rc.9`); release history lives in [CHANGELOG.md](./CHANGELOG.md) (the maintainer also keeps a local, gitignored `MEMORY.md`).
 
-When releasing: bump `package.json`, add a dated entry to `MEMORY.md`, and update `TASKS.md` if the release closes a milestone.
+When releasing: follow [docs/releasing.md](./docs/releasing.md) (bump `package.json`, add a dated `CHANGELOG.md` entry); locally, also add an entry to `MEMORY.md` and update `TASKS.md` if the release closes a milestone.
 
 ## Project Structure
 

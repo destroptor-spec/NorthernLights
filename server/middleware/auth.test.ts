@@ -50,7 +50,6 @@ describe('requireAuth scope enforcement', () => {
       ['/api/cast/log', media],
       ['/api/cast/status', media],
       ['/api/library/scan/status', sse],
-      ['/api/admin/mbdb/status', sse],
       ['/api/settings/models/progress', sse],
     ])('%s accepts its own scope', async (path, payload) => {
       const { allowed } = await run(path, payload);
@@ -72,6 +71,10 @@ describe('requireAuth scope enforcement', () => {
     it('refuses a media token on an sse endpoint and vice versa', async () => {
       expect((await run('/api/library/scan/status', media)).allowed).toBe(false);
       expect((await run('/api/art', sse)).allowed).toBe(false);
+    });
+
+    it('refuses an sse token on the removed MusicBrainz import status route', async () => {
+      expect((await run('/api/admin/mbdb/status', sse)).allowed).toBe(false);
     });
 
     it('refuses an unknown scope even on a mapped path', async () => {

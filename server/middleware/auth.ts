@@ -114,7 +114,6 @@ function getScopedTokenScopeForPath(path: string): ScopedTokenScope | null {
 
   if (
     path === '/api/library/scan/status' ||
-    path === '/api/admin/mbdb/status' ||
     path === '/api/settings/models/progress'
   ) {
     return 'sse';
