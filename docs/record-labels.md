@@ -237,6 +237,26 @@ All listener routes under `/api/v1`:
 
    On the dev library: every read takes under 100 ms. Sony Music (2,592 tracks) reads its summary in 48 ms and its style profile in 83 ms. Liquicity's first Popular request (one ListenBrainz call, 297 recordings) took 0.4 s, then 7 ms from the stored counts.
 3. **Identity and enrichment**: MusicBrainz label ids (background plus lazy), the Label logo and Label info provider items, monochrome logo detection, the About card with ownership and renames.
+
+   Built 14 Dec 2026 (branch `feat/label-identity`, on top of step 2; migration 0003 adds the identity columns and `label_relations`):
+   - **Ids** (`labelEnrichment.service.ts`): as in section 1. The background job runs after each label sync, one label at a time with a second's pause. A label MusicBrainz doesn't answer for (it sheds load with 503s) is skipped and asked again on the next run; three failures in a row pause the job for 15 minutes. A merge writes a `musicbrainz` name decision into the label with more releases (or the one review gave an id), so it survives rescans, and `GET /labels/:id/about` answers `movedTo` for the label merged away; the page follows it.
+   - **About** (`GET /labels/:id/about`): MusicBrainz first, once per label, then Wikidata for the Wikipedia title and Commons logo, Wikipedia's summary, Last.fm with the three checks, fanart.tv. Kept 90 days; a provider that fails is asked again next time without losing what is kept. Shown only for providers on the admin's lists.
+   - **Logo colour**: "monochrome" means at least 5 % transparent and at least 97 % of the solid pixels colourless and one tone (90 % dark or 90 % light). fanart.tv's own `white` tag can't be trusted (Anjunabeats' "white" logo is black). Logos are fetched only from assets.fanart.tv and Wikimedia's hosts, over https, up to 5 MB.
+   - **The page**: the logo sits top right in the hero, out of the layout, so the hero doesn't move when it arrives. The About card follows Artists on these releases, with the logo (or the newest cover) as its picture, At a glance (kind, area, dates, label code), the description with its source, Part of (owners today), Formerly / Now called, Founded by, Its labels in your library, and Links.
+   - Different from the plan:
+     - MusicBrainz is asked for the id whenever it is switched on. Label info's MusicBrainz entry decides only whether its facts are shown.
+     - Publisher detection by MusicBrainz type (section 1, rule 5) waits for review (step 6): a type alone never changes credits.
+     - Founders include artists whose personal label it is.
+     - Artists' recording contracts are stored in `label_relations` for step 4, not shown.
+   - On a copy of the dev library, with MusicBrainz shedding about a third of requests:
+     - The background job checked 92 labels in 8 minutes (about 5 s each with retries; all 349 would take about half an hour) and found 88 ids, 86 from a release and 2 by search.
+     - The four it left unresolved (Geffen Records, Elektra, Warner Records, Atlantic Records UK) have several MusicBrainz labels of that name or a different spelling; review handles them.
+     - No merges: the library's spellings already merge by key.
+     - The first About took 0.8–9.4 s, every later one 0–1 ms.
+     - Anjunabeats: Wikipedia text, a monochrome fanart.tv logo, owned by Involved Group, Anjunadeep as its imprint, Above & Beyond linked as founder.
+     - Anjunadeep: Last.fm's text passed the checks.
+     - Warner Bros. Records: shows its 2019 rename to Warner Records, with the colour logo.
+     - Kygo: Last.fm's bio of the DJ was turned down.
 4. **Bios**: `artist_labels` from catalogue, MusicBrainz and Wikidata, the Labels block, relation-scoped links in bio text, links back from the label page.
 5. **Discovery and radio**: Genre Browse Labels with the filtered URL, the Rays label card, Search, Label Radio with its coherence gate.
 6. **Review**: a Labels kind in Settings → Library entities (`useReviewQueue`), each entry with a preview, reversible for 30 days and kept across rescans:
