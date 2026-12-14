@@ -1,21 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { usePlayerStore } from '../../store/index';
 import { fetchAlbumStyles, fetchArtistStyles, genrePath, stylePath } from '../../api/browse';
+import { fetchLabelStyles } from '../../api/labels';
 import type { StyleProfileEntry } from '../../../shared/api/v1';
 import { AuroraCard } from './AuroraCard';
 import { useBrowsePlayer } from './browseParts';
 
 /**
- * "Genres and styles" at the foot of an artist's or album's page: its genres
- * and styles in the library (summarised from its tracks; an artist's with each
- * album counted once), strongest first, as the Browse cards "Sounds close to"
+ * "Genres and styles" at the foot of an artist's, album's or record label's
+ * page: its genres and styles in the library (summarised from its tracks; an
+ * artist's or label's with each album counted once), strongest first, as the Browse cards "Sounds close to"
  * uses on a track's rays: open the genre or style, or shuffle it. Shown while
  * genre & style browse is on, as its pages are; nothing without a profile.
  */
 export const StyleProfileSection: React.FC<{
-    kind: 'album' | 'artist';
+    kind: 'album' | 'artist' | 'label';
     id: string | undefined;
-    /** The artist's or album's name, for the Back link on the pages it opens. */
+    /** The artist's, album's or label's name, for the Back link on the pages it opens. */
     name: string;
     className?: string;
 }> = ({ kind, id, name, className = 'mb-12' }) => {
@@ -28,7 +29,7 @@ export const StyleProfileSection: React.FC<{
         if (!enabled || !id) return;
         let live = true;
         const auth = usePlayerStore.getState().getAuthHeader();
-        (kind === 'album' ? fetchAlbumStyles(auth, id) : fetchArtistStyles(auth, id))
+        (kind === 'album' ? fetchAlbumStyles(auth, id) : kind === 'label' ? fetchLabelStyles(auth, id) : fetchArtistStyles(auth, id))
             .then(profile => { if (live) setEntries(profile.entries); })
             .catch(() => {});
         return () => { live = false; };

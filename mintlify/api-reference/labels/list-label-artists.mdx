@@ -1,0 +1,97 @@
+---
+title: "List a label's artists"
+openapi: "GET /labels/{id}/artists"
+description: "The performers on a label's tracks, most releases first."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+Various Artists is left out; each artist counts the label's releases they perform on.
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/labels/5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4/artists?limit=24" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4";
+const res = await fetch(`${AURORA_URL}/api/v1/labels/${encodeURIComponent(id)}/artists?${new URLSearchParams({"limit": "24"})}`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": [
+    {
+      "artist": {
+        "id": "3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1",
+        "name": "Borealis",
+        "imageUrl": "https://assets.fanart.tv/fanart/music/borealis-thumb.jpg",
+        "artworkUrl": "/api/v1/artwork/4f9a1c0e7b2d58e36a0c9f1b7e4d2a85?sig=Sx8k2Lq0",
+        "genres": [
+          "Electronic",
+          "Ambient"
+        ],
+        "artistType": "Group",
+        "area": "Oslo",
+        "lifeSpanBegin": "2011",
+        "inLibrary": true,
+        "creditRoles": [
+          "producer"
+        ]
+      },
+      "releaseCount": 5,
+      "trackCount": 30
+    }
+  ],
+  "page": {
+    "nextCursor": null
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 404
+{
+  "error": {
+    "code": "LABEL_NOT_FOUND",
+    "message": "Label not found.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `INVALID_CURSOR` | A `cursor` Aurora didn't issue, or a `limit` outside 1–200. |
+| `404` | `LABEL_NOT_FOUND` | No label with this id. Labels come from the files: one whose last track is gone after a rescan is removed. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Open an artist](/api-reference/library/get-artist)

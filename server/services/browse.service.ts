@@ -8,6 +8,7 @@ import type { Pool } from 'pg';
 import type {
   AlbumStyleProfile,
   ArtistStyleProfile,
+  LabelStyleProfile,
   BrowseCountry,
   BrowseDecade,
   BrowseDescriptorCount,
@@ -21,6 +22,7 @@ import type {
 } from '../../shared/api/v1';
 import { tagKey } from './genreTaxonomy/data';
 import { stylesNearStyle } from './genreTaxonomy/centroids';
+import { LABEL_MEMBERSHIP_SQL } from '../database/labels';
 
 /** Albums and artists on a genre or style page before "more". */
 export const BROWSE_PAGE_ENTITIES = 24;
@@ -434,4 +436,31 @@ export async function getArtistStyleProfile(db: Pool, artistId: string): Promise
     entries: entries.map((r: any) => ({ ...profileEntry(r), albumCount: r.albums })),
     listenerTags: tags.rows.map((r: any) => String(r.tag)),
   };
+}
+
+/**
+ * A record label's genres and styles, as an artist's: the label's tracks,
+ * each of its releases counted once (the mean of the per-release shares).
+ * Worked out when asked; a label is a few thousand tracks at most.
+ */
+export async function getLabelStyleProfile(db: Pool, labelId: string): Promise<LabelStyleProfile> {
+  const rows = (await db.query(`
+    WITH own AS (
+      SELECT m.id, m.album_id FROM (${LABEL_MEMBERSHIP_SQL}) m
+    ), buckets AS (
+      SELECT album_id, COUNT(*) AS n FROM own GROUP BY album_id
+    ), per_album AS (
+      SELECT o.album_id, s.genre, s.style_id, COUNT(*) AS m
+      FROM own o JOIN track_styles s ON s.track_id = o.id
+      GROUP BY o.album_id, s.genre, s.style_id
+    )
+    SELECT p.genre, p.style_id, st.name AS style,
+           (SUM(p.m::real / bk.n) / (SELECT COUNT(*) FROM buckets))::real AS share,
+           COUNT(*)::int AS albums, SUM(p.m)::int AS tracks
+    FROM per_album p
+    JOIN buckets bk ON bk.album_id IS NOT DISTINCT FROM p.album_id
+    LEFT JOIN style st ON st.id = p.style_id
+    GROUP BY p.genre, p.style_id, st.name`, [labelId])).rows
+    .map((r: any) => ({ ...r, share: Number(r.share), rank_value: Number(r.share) }));
+  return { entries: profileEntries(rows).map((r: any) => ({ ...profileEntry(r), albumCount: r.albums })) };
 }

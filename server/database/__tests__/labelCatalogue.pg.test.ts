@@ -53,6 +53,14 @@ describeDb('record labels from the files', () => {
     await addTrack('rubens-1', 'Rubens', { labels: ['Self-released'] });
     await addTrack('knife-1', 'Knife', { labels: ['Songs In The Key Of Knife/Sentric Music/Copyright Control'] });
     await addTrack('none-1', 'Knife', { labels: [] });
+    // Performers: The Boy on both Columbia releases, Various Artists on one.
+    const artist = async (name: string, va = false) =>
+      (await pool.query('INSERT INTO artists (name, is_va_pseudo) VALUES ($1, $2) RETURNING id', [name, va])).rows[0].id as string;
+    const boy = await artist('The Boy');
+    const va = await artist('Various Artists', true);
+    await pool.query(`UPDATE tracks SET artist_id = $1 WHERE id IN ('boy-1', 'boy-2', 'hits-1')`, [boy]);
+    await pool.query(`UPDATE tracks SET artist_id = $1, mb_recording_id = '0f6a1c3e-6a4b-4f2f-9c1d-2b8e5a7d9f10' WHERE id = 'dark-1'`, [va]);
+    await pool.query(`UPDATE tracks SET art_hash = 'hits-art' WHERE id = 'hits-1'`);
   });
   afterAll(async () => {
     try { if (pool) await pool.end(); } catch { /* already closed */ }
@@ -89,12 +97,46 @@ describeDb('record labels from the files', () => {
 
   it('reads a label\'s catalogue and a track\'s labels', async () => {
     const columbia = (await labelId('Columbia Records'))!;
-    expect(await db.getLabelSummary(columbia)).toEqual({ id: columbia, name: 'Columbia Records', tracks: 3, releases: 2 });
+    expect(await db.getLabelSummary(columbia)).toEqual({
+      id: columbia, name: 'Columbia Records', tracks: 3, releases: 2, artists: 1, artworkId: 'hits-art',
+    });
     expect(await db.getLabelTrackIds(columbia)).toEqual(['hits-1', 'boy-1', 'boy-2']);
     expect((await db.getTrackLabels(['dark-1', 'boy-1'])).map((l) => [l.trackId, l.name, l.catalogNumber])).toEqual([
       ['boy-1', 'Columbia Records', 'C 123'], ['dark-1', 'Iboga Records', null], ['dark-1', 'Psy-Nation', null],
     ]);
     expect(await db.getLabelSummary('not-a-uuid')).toBeNull();
+  });
+
+  it('reads what the label page shows', async () => {
+    const columbia = (await labelId('Columbia Records'))!;
+    // Releases newest first, with how many of their tracks are on the label.
+    expect(await db.listLabelReleaseRows(columbia, 0, 1)).toEqual({ rows: [{ albumId: albums.Hits, tracks: 1 }], hasMore: true });
+    expect(await db.listLabelReleaseRows(columbia, 1, 1)).toEqual({ rows: [{ albumId: albums.Boy, tracks: 2 }], hasMore: false });
+    // Performers by releases; Various Artists never.
+    const artists = await db.listLabelArtistRows(columbia, 0, 24);
+    expect(artists.rows).toEqual([{ artistId: expect.any(String), releases: 2, tracks: 3 }]);
+    expect((await db.listLabelArtistRows((await labelId('Iboga Records'))!, 0, 24)).rows).toEqual([]);
+    // An album's labels, a co-release naming both.
+    expect((await db.getAlbumLabels(albums['Dark Matter'])).map((l) => l.name)).toEqual(['Iboga Records', 'Psy-Nation']);
+    expect(await db.getAlbumLabels(albums.Rubens)).toEqual([]);
+    // Play queues the catalogue in order; Shuffle the same tracks in some order.
+    expect(await db.getLabelQueueTrackIds(columbia, false, 2)).toEqual(['hits-1', 'boy-1']);
+    expect((await db.getLabelQueueTrackIds(columbia, true, 500)).sort()).toEqual(['boy-1', 'boy-2', 'hits-1']);
+    // Popular candidates carry the recording ids ListenBrainz is asked about.
+    expect(await db.getLabelPopularCandidates((await labelId('Psy-Nation'))!, 10)).toEqual([
+      { trackId: 'dark-1', title: 'dark-1', artistId: expect.any(String), recordingMbid: '0f6a1c3e-6a4b-4f2f-9c1d-2b8e5a7d9f10' },
+    ]);
+    // A label's genres and styles: none without fused styles.
+    const { getLabelStyleProfile } = await import('../../services/browse.service');
+    expect(await getLabelStyleProfile(pool, columbia)).toEqual({ entries: [] });
+    await pool.query(`INSERT INTO taxonomy_genre (name, taxonomy_version) VALUES ('Rock', 1) ON CONFLICT DO NOTHING`);
+    await pool.query(`INSERT INTO track_styles (track_id, genre, style_id, strength, confidence, source, fusion_version)
+      VALUES ('boy-1', 'Rock', NULL, 1, 1, 'tag', 1), ('hits-1', 'Rock', NULL, 1, 1, 'tag', 1)`);
+    // Boy: 1 of 2 tracks, Hits: 1 of 1, each release counted once: (0.5 + 1) / 2.
+    expect(await getLabelStyleProfile(pool, columbia)).toEqual({
+      entries: [{ genre: 'Rock', styleId: null, style: null, share: 0.75, trackCount: 2, albumCount: 2 }],
+    });
+    await pool.query(`DELETE FROM track_styles`);
   });
 
   it('does nothing when nothing changed', async () => {

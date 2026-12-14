@@ -14,6 +14,7 @@ const BrowseGenrePage = React.lazy(() => import('./browse/BrowseGenrePage').then
 const BrowseStylePage = React.lazy(() => import('./browse/BrowseStylePage').then(module => ({ default: module.BrowseStylePage })));
 const BrowseUnsorted = React.lazy(() => import('./browse/BrowseUnsorted').then(module => ({ default: module.BrowseUnsorted })));
 const TrackRays = React.lazy(() => import('./browse/TrackRays').then(module => ({ default: module.TrackRays })));
+const LabelDetail = React.lazy(() => import('./library/LabelDetail').then(module => ({ default: module.LabelDetail })));
 
 /** Library → Genres: Aurora's genres and styles when the preview is on, else the old genre list. */
 const GenresRoute: React.FC = () => {
@@ -123,6 +124,7 @@ export const MainContent: React.FC = () => {
               <Route path="/library" element={<Hub />} />
               <Route path="/library/artists" element={<LibraryHome section="artists" />} />
               <Route path="/library/artist/:artistId" element={<ArtistDetail />} />
+              <Route path="/library/label/:labelId" element={<LabelDetail />} />
               <Route path="/library/albums" element={<LibraryHome section="albums" />} />
               <Route path="/library/album/:albumId" element={<AlbumDetail />} />
               <Route path="/library/genres" element={<GenresRoute />} />

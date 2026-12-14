@@ -54,7 +54,7 @@ const rays = (): Rays => ({
   },
   soundMap: null,
   release: {
-    label: 'Pretty Lights Music', releaseDate: '2014-03-04', originalDate: '2006', media: 'Digital Media',
+    label: 'Pretty Lights Music', labels: [{ id: 'lab1', name: 'Pretty Lights Music' }], releaseDate: '2014-03-04', originalDate: '2006', media: 'Digital Media',
     catalogNumber: 'PLM006', barcode: '0700261412345', releaseStatus: 'official', copyright: '℗ 2006 Pretty Lights Music',
     discSubtitle: null, isrc: 'USA2P0600001',
     links: [
@@ -232,7 +232,7 @@ test('shows the release the file is tagged with, its links about the recording, 
   expect(facts.getByText('4 March 2014')).toBeTruthy();
   expect(facts.getByText('First released 2006')).toBeTruthy();
   // The label with its catalog number; the medium by name; the file from the library row.
-  expect(facts.getByText('Pretty Lights Music')).toBeTruthy();
+  expect(facts.getByRole('link', { name: 'Pretty Lights Music' }).getAttribute('href')).toBe('/library/label/lab1');
   expect(facts.getByText('PLM006')).toBeTruthy();
   expect(facts.getByText('Digital')).toBeTruthy();
   expect(facts.getByText('FLAC')).toBeTruthy();
@@ -240,9 +240,9 @@ test('shows the release the file is tagged with, its links about the recording, 
   expect(facts.getByText('USA2P0600001')).toBeTruthy();
   // Official is the usual: no status fact.
   expect(facts.queryByText('Status')).toBeNull();
-  // MusicBrainz's recording and the Discogs release; the artist's homepage stays off.
+  // The label's page, then MusicBrainz's recording and the Discogs release; the artist's homepage stays off.
   const links = facts.getAllByRole('link').map(a => a.getAttribute('href'));
-  expect(links).toEqual(['https://musicbrainz.org/recording/rec-1', 'https://www.discogs.com/release/123-Pretty-Lights-Taking-Up']);
+  expect(links).toEqual(['/library/label/lab1', 'https://musicbrainz.org/recording/rec-1', 'https://www.discogs.com/release/123-Pretty-Lights-Taking-Up']);
   expect(facts.getByText('℗ 2006 Pretty Lights Music')).toBeTruthy();
   expect(screen.getByLabelText('Explicit')).toBeTruthy();
 });

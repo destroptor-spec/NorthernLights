@@ -4,6 +4,7 @@ import { getMetadataProviderPriority } from './metadata/providerPriority';
 import { lastFmProFeaturesAvailable } from './lastfmPlan.service';
 import { lbRecordingPopularity, LB_POPULARITY_BATCH } from './metadata/providers/listenbrainz';
 import { normalizePopularTitle, normalizePopularTitleLoose } from '../../shared/popularTitle';
+import { getLabelPopularCandidates } from '../database/labels';
 
 /**
  * "Popular in your library" on an artist page: the artist's songs in the
@@ -57,8 +58,11 @@ export async function artistLibraryTracks(name: string, artistId?: string | null
     }));
 }
 
-/** Counts for these recordings: stored ones younger than 30 days, the rest from ListenBrainz. */
-async function recordingCounts(mbids: string[]): Promise<Map<string, { listens: number | null; listeners: number | null }>> {
+/**
+ * Counts for these recordings: stored ones younger than 30 days, the rest
+ * from ListenBrainz, at most `maxFetch` of them (one request per 1,000).
+ */
+async function recordingCounts(mbids: string[], maxFetch = LB_POPULARITY_BATCH): Promise<Map<string, { listens: number | null; listeners: number | null }>> {
   const db = await initDB();
   const counts = new Map<string, { listens: number | null; listeners: number | null }>();
   if (mbids.length === 0) return counts;
@@ -74,23 +78,26 @@ async function recordingCounts(mbids: string[]): Promise<Map<string, { listens: 
     counts.set(row.recording_mbid, { listens: row.listens === null ? null : Number(row.listens), listeners: row.listeners });
     if (!row.fresh) stale.push(row.recording_mbid);
   }
-  const missing = [...mbids.filter((mbid) => !known.has(mbid)), ...stale].slice(0, LB_POPULARITY_BATCH);
-  if (missing.length === 0) return counts;
-  try {
-    const fetched = await lbRecordingPopularity(missing);
-    const byMbid = new Map(fetched.map((row) => [row.recordingMbid, row]));
-    const values = missing.map((mbid) => byMbid.get(mbid) ?? { recordingMbid: mbid, listens: null, listeners: null });
-    for (const row of values) counts.set(row.recordingMbid, { listens: row.listens, listeners: row.listeners });
-    await db.query(`
-      INSERT INTO recording_popularity (recording_mbid, listens, listeners, fetched_at)
-      SELECT v.recording_mbid, v.listens, v.listeners, NOW()
-        FROM unnest($1::text[], $2::bigint[], $3::int[]) AS v(recording_mbid, listens, listeners)
-      ON CONFLICT (recording_mbid) DO UPDATE
-        SET listens = EXCLUDED.listens, listeners = EXCLUDED.listeners, fetched_at = EXCLUDED.fetched_at`,
-    [values.map((v) => v.recordingMbid), values.map((v) => v.listens), values.map((v) => v.listeners)]);
-  } catch (err) {
-    // Stale counts are better than none; without any, the caller tries the next provider.
-    if (counts.size === 0) throw err;
+  const missing = [...mbids.filter((mbid) => !known.has(mbid)), ...stale].slice(0, maxFetch);
+  for (let offset = 0; offset < missing.length; offset += LB_POPULARITY_BATCH) {
+    const batch = missing.slice(offset, offset + LB_POPULARITY_BATCH);
+    try {
+      const fetched = await lbRecordingPopularity(batch);
+      const byMbid = new Map(fetched.map((row) => [row.recordingMbid, row]));
+      const values = batch.map((mbid) => byMbid.get(mbid) ?? { recordingMbid: mbid, listens: null, listeners: null });
+      for (const row of values) counts.set(row.recordingMbid, { listens: row.listens, listeners: row.listeners });
+      await db.query(`
+        INSERT INTO recording_popularity (recording_mbid, listens, listeners, fetched_at)
+        SELECT v.recording_mbid, v.listens, v.listeners, NOW()
+          FROM unnest($1::text[], $2::bigint[], $3::int[]) AS v(recording_mbid, listens, listeners)
+        ON CONFLICT (recording_mbid) DO UPDATE
+          SET listens = EXCLUDED.listens, listeners = EXCLUDED.listeners, fetched_at = EXCLUDED.fetched_at`,
+      [values.map((v) => v.recordingMbid), values.map((v) => v.listens), values.map((v) => v.listeners)]);
+    } catch (err) {
+      // Stale counts are better than none; without any, the caller tries the next provider.
+      if (counts.size === 0) throw err;
+      break;
+    }
   }
   return counts;
 }
@@ -159,6 +166,49 @@ export async function getPopularTracks(name: string, options: { artistId?: strin
   // Every provider failed: report it (the route answers quietly for rate limits).
   if (failure) throw failure;
   return { source: null, tracks: [] };
+}
+
+/** Recordings looked at per label: three ListenBrainz requests at most, the first time. */
+const LABEL_MAX_RECORDINGS = 3 * LB_POPULARITY_BATCH;
+
+export interface LabelPopularTrack { trackId: string; listens: number; listeners: number | null }
+export interface LabelPopularTracks { source: PopularTracksSource | null; tracks: LabelPopularTrack[] }
+
+/**
+ * "Popular in your library" on a label page: the label's songs ranked by
+ * ListenBrainz listens, when ListenBrainz is on the admin's "Popular tracks"
+ * list. One entry per song (performer and title), shown in the version the
+ * label released first. Last.fm has no label charts (its same-name "artist"
+ * is a channel or a namesake), so it is never asked for labels; with only
+ * Last.fm on the list the section stays empty, as on an artist page without data.
+ */
+export async function getLabelPopularTracks(labelId: string, options: { limit?: number } = {}): Promise<LabelPopularTracks> {
+  const limit = Math.max(1, Math.min(50, Math.floor(options.limit ?? 10)));
+  const order = (await getMetadataProviderPriority()).popularTracks;
+  if (!order.includes('listenbrainz')) return { source: null, tracks: [] };
+
+  const candidates = await getLabelPopularCandidates(labelId, LABEL_MAX_RECORDINGS * 2);
+  const mbids = [...new Set(candidates.map((t) => t.recordingMbid).filter((m): m is string => !!m))].slice(0, LABEL_MAX_RECORDINGS);
+  if (mbids.length === 0) return { source: null, tracks: [] };
+  const counts = await recordingCounts(mbids, LABEL_MAX_RECORDINGS);
+
+  const bySong = new Map<string, LabelPopularTrack & { title: string }>();
+  for (const track of candidates) {
+    if (!track.recordingMbid) continue;
+    const count = counts.get(track.recordingMbid);
+    if (!count?.listens) continue;
+    const key = `${track.artistId ?? ''}|${normalizePopularTitle(track.title)}`;
+    const best = bySong.get(key);
+    // Candidates come preferred version first: only more listens replace it.
+    if (!best || count.listens > best.listens) {
+      bySong.set(key, { trackId: track.trackId, title: track.title, listens: count.listens, listeners: count.listeners });
+    }
+  }
+  const tracks = [...bySong.values()]
+    .sort((a, b) => b.listens - a.listens || (b.listeners ?? 0) - (a.listeners ?? 0) || a.title.localeCompare(b.title))
+    .slice(0, limit)
+    .map(({ trackId, listens, listeners }) => ({ trackId, listens, listeners }));
+  return { source: tracks.length ? 'listenbrainz' : null, tracks };
 }
 
 export { popularTracksAvailable } from '../../shared/metadataProviders';

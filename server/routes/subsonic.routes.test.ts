@@ -17,6 +17,7 @@ jest.mock('../database', () => ({
   setUserSetting: jest.fn(),
   getSystemSetting: jest.fn(),
   getArtworkInfoForPath: jest.fn(),
+  getAlbumLabels: jest.fn(async () => []),
 }));
 jest.mock('../state', () => ({
   isPathAllowed: jest.fn(),
