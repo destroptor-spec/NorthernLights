@@ -42,7 +42,7 @@ const rays = (): Rays => ({
     { genre: 'Electronic', styleId: 56, style: 'Downtempo', share: 0.6, trackCount: 9 },
   ] },
   artist: { id: 'ar1', name: 'Pretty Lights', imageUrl: null, artworkUrl: null, musicBrainzId: null, entries: [], listenerTags: ['electronic', 'downtempo'] },
-  labels: [{ id: 'lab1', name: 'Pretty Lights Music', otherReleaseCount: 4, artworkId: 'plm', entries: [] }],
+  labels: [{ id: 'lab1', name: 'Pretty Lights Music', otherReleaseCount: 4, logo: null, entries: [] }],
   otherArtists: [
     { role: 'featured', id: 'ar5', name: 'Guest Star', imageUrl: null, artworkUrl: null, musicBrainzId: null, entries: [], listenerTags: [] },
     { role: 'remixer', id: 'ar7', name: 'Remix Person', imageUrl: null, artworkUrl: null, musicBrainzId: null,
@@ -133,6 +133,9 @@ test('says where each genre and style came from, groups credits by person, and s
   const labelCard = contextCards[2] as HTMLElement;
   expect(within(labelCard).getByText('Pretty Lights Music', { selector: 'a' }).getAttribute('href')).toBe('/library/label/lab1');
   expect(within(labelCard).getByText('4 other releases in your library')).toBeTruthy();
+  // No logo: the label's initials, never a release cover.
+  expect(labelCard.querySelector('.rays-context-card__art img')).toBeNull();
+  expect(labelCard.querySelector('.rays-label-cover__initials')!.textContent).toBe('PL');
   const remixCard = contextCards[4] as HTMLElement;
   expect(within(remixCard).getByText('Remix Person', { selector: 'a' }).getAttribute('href')).toBe('/library/artist/ar7');
   expect(within(remixCard).getByText('Downtempo')).toBeTruthy();
@@ -156,6 +159,18 @@ test('says where each genre and style came from, groups credits by person, and s
   // Listeners can't change genres: no Remove, and the bars open the style.
   expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
   expect(glitchBar.tagName).toBe('A');
+});
+
+test('the label card shows the label\'s logo when it has one', async () => {
+  fetchMock.mockImplementation(async (url: RequestInfo | URL) => String(url) === '/api/v1/tracks/t1/rays'
+    ? ok({ ...rays(), labels: [{ id: 'lab1', name: 'Pretty Lights Music', otherReleaseCount: 4, entries: [],
+        logo: { url: 'https://assets.fanart.tv/plm.png', monochrome: false, width: 800, height: 310, provider: 'fanarttv' } }] })
+    : ok({}));
+  renderRays();
+  await screen.findByRole('heading', { level: 1 });
+  const art = screen.getByText('The label').closest('article')!.querySelector('.rays-context-card__art')!;
+  expect(art.querySelector('img.label-logo')!.getAttribute('src')).toBe('https://assets.fanart.tv/plm.png');
+  expect(art.querySelector('.rays-label-cover__initials')).toBeNull();
 });
 
 test('when this is the track playing, the page says so and Play becomes Pause, then Resume', async () => {

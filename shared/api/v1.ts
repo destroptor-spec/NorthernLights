@@ -878,16 +878,18 @@ const relatedLabelSchema = z.object({
   labelId: z.string().nullable().describe('The label\'s page in this library, when the library has it.'),
 });
 
+const labelLogoSchema = z.object({
+  url: z.string().describe('On assets.fanart.tv or Wikimedia; both allow cross-origin use.'),
+  monochrome: z.boolean().describe('One colour over transparency (often white-only): draw it as a mask in the text colour so it reads on any background.'),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  provider: z.enum(['fanarttv', 'wikimedia']),
+});
+
 export const labelAboutSchema = z.object({
   movedTo: z.string().nullable().describe('Set when this label turned out to be one with another label (the same MusicBrainz id) and was merged into it: open that label instead.'),
   musicBrainzId: z.string().nullable(),
-  logo: z.object({
-    url: z.string().describe('On assets.fanart.tv or Wikimedia; both allow cross-origin use.'),
-    monochrome: z.boolean().describe('One colour over transparency (often white-only): draw it as a mask in the text colour so it reads on any background.'),
-    width: z.number().int().positive(),
-    height: z.number().int().positive(),
-    provider: z.enum(['fanarttv', 'wikimedia']),
-  }).nullable(),
+  logo: labelLogoSchema.nullable(),
   type: z.string().nullable().describe('MusicBrainz\'s label type: Original Production, Imprint, Holding, Distributor, …'),
   area: z.string().nullable(),
   founded: z.string().nullable().describe('YYYY, YYYY-MM or YYYY-MM-DD.'),
@@ -997,7 +999,7 @@ export const trackRaysSchema = z.object({
     id: z.string(),
     name: z.string(),
     otherReleaseCount: z.number().int().positive().describe('The label\'s releases in the library besides this track\'s.'),
-    artworkId: z.string().nullable().describe('The cover of one of them, its newest with a cover.'),
+    logo: labelLogoSchema.nullable().describe('The label\'s logo, as GET /labels/{id}/about has it: read when the label\'s page first opens, and only while its provider is on the admin\'s Label logo list. Never a release cover; without a logo, show the name\'s initials.'),
     entries: z.array(styleProfileEntrySchema).describe('The label\'s genres and styles, as GET /labels/{id}/styles.'),
   })).describe('"The label" cards: the track\'s labels with another release in the library, in the file\'s order.'),
   otherArtists: z.array(raysArtistSchema.extend({

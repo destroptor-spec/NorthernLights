@@ -54,3 +54,16 @@ export function labelLinks(links: LabelAbout['links']): Array<{ url: string; lab
     }
     return result;
 }
+
+/** Words a label's initials skip: "The Echo Label" is EL, "Sony Music Entertainment" SM. */
+const INITIALS_SKIP = new Set(['the', 'a', 'an', 'and', '&', 'of']);
+
+/**
+ * What a label without a logo shows in place of a picture: the first letters
+ * of its first two words ("Good Looking Records" → GL, "Anjunabeats" → A).
+ */
+export function labelInitials(name: string): string {
+  const words = name.split(/[\s\-–—_/.]+/).filter(w => w && !INITIALS_SKIP.has(w.toLowerCase()));
+  const letters = words.map(w => Array.from(w).find(ch => /[\p{L}\p{N}]/u.test(ch))).filter((ch): ch is string => !!ch);
+  return (letters.slice(0, 2).join('') || name.trim().charAt(0) || '?').toUpperCase();
+}

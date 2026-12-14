@@ -181,7 +181,7 @@ The scanner indicator in `App.tsx` must use reactive Zustand subscriptions for `
   - Discovery and radio (step 5):
     - Filter: `?genre=` / `?style=` (style wins) on the label routes and the page address; `resolveLabelFilter` checks it (400 `INVALID_LABEL_FILTER`). `/styles` and `/about` ignore it. The page keys itself on the filter; All releases replaces the address.
     - Genre Browse: `listBrowseLabelRows` (labels ranked by releases there, on `trackSelection`), first 12 on the genre/style detail (`labels`, `labelCount`), `GET /browse/labels` for the rest; `BrowseLabelGrid` links to the label narrowed.
-    - Rays: `labels` (each track label with another release: count, newest other cover, style entries), the "The label" card in In context.
+    - Rays: `labels` (each track label with another release: count, logo as `/about` has it, style entries), the "The label" card in In context: the logo, else initials (`labelInitials`), never a release cover.
     - Search: kind `label` in `librarySearch.ts` (name or `match_key`, plus review-merged keys), opt-in through `types` (`parseSearchTypes` in `shared/librarySearch.ts`; the app sends `SEARCH_RESULT_TYPES`).
     - Label Radio (`labelRadio.service.ts`, `POST /labels/:id/radio`): gate = ≥ 5 analysed tracks with mean cosine distance to their EffNet centroid ≤ 0.25 (`labelRadioGate`, cached 5 min; `radioAvailable` on `/labels/:id`); own tracks interleaved with `scoredMix` around the sampled centroid and `labelRadioPaths`. Not persisted; the client queues it as source `radio`.
   - Review (step 6, `services/labelReview.service.ts`, migration 0005; Settings → Library entities → Labels, `LabelEntitiesTab` on `useReviewQueue`, admin routes `/api/library/label-reviews*`):

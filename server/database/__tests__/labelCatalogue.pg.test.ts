@@ -208,10 +208,22 @@ describeDb('record labels from the files', () => {
     const columbia = (await labelId('Columbia Records'))!;
     // The Boy is on Columbia; Hits is its other release.
     expect((await getTrackRays(pool, 'boy-1'))!.labels).toEqual([
-      { id: columbia, name: 'Columbia Records', otherReleaseCount: 1, artworkId: 'hits-art', entries: [] },
+      { id: columbia, name: 'Columbia Records', otherReleaseCount: 1, logo: null, entries: [] },
     ]);
     // Dark Matter is Iboga's and Psy-Nation's only release.
     expect((await getTrackRays(pool, 'dark-1'))!.labels).toEqual([]);
+    // A stored logo shows while its provider is on the admin's Label logo list.
+    const logo = { url: 'https://assets.fanart.tv/columbia.png', monochrome: true, width: 400, height: 155, provider: 'fanarttv', sourceId: '1' };
+    await pool.query(`UPDATE labels SET logo = $2::jsonb WHERE id = $1`, [columbia, JSON.stringify(logo)]);
+    try {
+      expect((await getTrackRays(pool, 'boy-1'))!.labels[0].logo)
+        .toEqual({ url: logo.url, monochrome: true, width: 400, height: 155, provider: 'fanarttv' });
+      await db.setSystemSetting('metadataProviderPriority', { labelLogo: ['wikimedia'] });
+      expect((await getTrackRays(pool, 'boy-1'))!.labels[0].logo).toBeNull();
+    } finally {
+      await pool.query(`UPDATE labels SET logo = NULL WHERE id = $1`, [columbia]);
+      await db.setSystemSetting('metadataProviderPriority', null);
+    }
   });
 
   it('finds labels in search by name and spelling, only when asked', async () => {
