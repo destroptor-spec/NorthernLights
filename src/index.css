@@ -2051,6 +2051,9 @@ a:focus-visible > .genre-card .genre-card__label {
   object-fit: cover;
 }
 
+/* A record label in Browse: its newest release's cover, so square like an album. */
+.browse-artist__image--cover { border-radius: 1rem; }
+
 .browse-artist:hover .browse-artist__image,
 .browse-artist:focus-visible .browse-artist__image {
   border-color: var(--color-primary);
@@ -8558,6 +8561,12 @@ a.rays-chip:focus-visible {
 
 .search-page-result-art--artist {
   border-radius: var(--radius-pill);
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 13%, var(--color-surface-variant));
+}
+
+/* A record label: square like a release, tinted like an artist. */
+.search-page-result-art--label {
   color: var(--color-primary);
   background: color-mix(in srgb, var(--color-primary) 13%, var(--color-surface-variant));
 }

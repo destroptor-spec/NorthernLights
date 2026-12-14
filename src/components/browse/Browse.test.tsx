@@ -32,6 +32,11 @@ const electronic: BrowseGenreDetail = {
   noStyleTrackCount: 748,
   albums: [],
   artists: [],
+  labels: [
+    { label: { id: 'l1', name: 'DAYS like NIGHTS' }, releaseCount: 63, trackCount: 377, artworkId: 'dln' },
+    { label: { id: 'l2', name: 'Good Looking Records' }, releaseCount: 1, trackCount: 40, artworkId: null },
+  ],
+  labelCount: 3,
   decades: [{ decade: 1990, trackCount: 372 }, { decade: 2000, trackCount: 3330 }],
   countries: [{ country: 'US', trackCount: 4100 }, { country: 'DK', trackCount: 640 }],
   vocals: [{ value: 'female', trackCount: 2300 }, { value: 'male', trackCount: 900 }],
@@ -39,7 +44,7 @@ const electronic: BrowseGenreDetail = {
 };
 
 const grunge = (soundsCloseTo: BrowseStyleDetail['soundsCloseTo']): BrowseStyleDetail => ({
-  style: style(51, 'Grunge', 151, 'Rock'), albums: [], artists: [], decades: [], countries: [], vocals: [], moods: [], soundsCloseTo,
+  style: style(51, 'Grunge', 151, 'Rock'), albums: [], artists: [], labels: [], labelCount: 0, decades: [], countries: [], vocals: [], moods: [], soundsCloseTo,
 });
 let grungeDetail = grunge([]);
 const nuMetal = { genre: 'Rock', styleId: 61, style: 'Nu Metal', score: 0.002, fromTags: ['Nu Metal'] };
@@ -55,6 +60,9 @@ const fetchMock = jest.fn(async (url: RequestInfo | URL, _init?: RequestInit) =>
   const path = String(url);
   if (path.startsWith('/api/v1/browse/genres?') || path === '/api/v1/browse/genres') return ok(genres);
   if (path === '/api/v1/browse/genres/Electronic') return ok(electronic);
+  if (path.startsWith('/api/v1/browse/labels?genre=Electronic')) {
+    return ok([...electronic.labels, { label: { id: 'l3', name: 'Lofi Records' }, releaseCount: 1, trackCount: 2, artworkId: null }], { nextCursor: null });
+  }
   if (path === '/api/v1/browse/styles/51') return ok(grungeDetail);
   if (path === '/api/v1/browse/unsorted') return ok({ tags: [], untaggedTrackCount: 0 });
   if (path.startsWith('/api/library/track-styles/disputed')) return { ok: true, json: async () => disputed } as Response;
@@ -131,6 +139,20 @@ test('a genre page shows its biggest styles as tiles, every other style in an in
   fireEvent.click(screen.getByRole('button', { name: 'Shuffle Electronic · Chill · Denmark · Female vocals' }));
   await waitFor(() => expect(setPlaylist).toHaveBeenCalledTimes(3));
   expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/v1/browse/mix?genre=Electronic&country=DK&vocals=female&mood=chill')).toBe(true);
+});
+
+test('a genre page lists its labels after the artists, each opening the label narrowed to the genre', async () => {
+  renderAt('/library/browse/genre/Electronic');
+  const labels = within(await screen.findByRole('region', { name: 'Labels' }));
+  const dln = labels.getByRole('link', { name: /DAYS like NIGHTS/ });
+  expect(dln.getAttribute('href')).toBe('/library/label/l1?genre=Electronic');
+  expect(within(dln).getByText('63 releases')).toBeTruthy();
+  expect(labels.getByText('1 release')).toBeTruthy();
+  fireEvent.click(labels.getByRole('button', { name: 'Show all 3 labels' }));
+  expect(await labels.findByText('Lofi Records')).toBeTruthy();
+  expect(labels.queryByRole('button', { name: /Show all/ })).toBeNull();
+  const sections = [...document.querySelectorAll('.browse-section__title')].map(h => h.textContent);
+  expect(sections.indexOf('Labels')).toBeGreaterThan(sections.indexOf('Artists'));
 });
 
 test('a card takes one of the Hub cover gradients, the same one for a name every time', () => {

@@ -742,6 +742,13 @@ export const browseArtistSchema = z.object({
   albumCount: z.number().int().nonnegative(),
 }).meta({ id: 'BrowseArtist' });
 
+export const browseLabelSchema = z.object({
+  label: labelRefSchema,
+  releaseCount: z.number().int().nonnegative().describe('Its releases with tracks in this genre or style; a compilation counts once.'),
+  trackCount: z.number().int().nonnegative().describe('Its tracks in this genre or style.'),
+  artworkId: z.string().nullable().describe('The cover of its newest release here (GET /artwork/{hash}).'),
+}).meta({ id: 'BrowseLabel' });
+
 export const browseDecadeSchema = z.object({
   decade: z.number().int().describe('1990 for the 1990s: by the original release year, else the year, else the artist\'s era tag.'),
   trackCount: z.number().int().nonnegative(),
@@ -763,6 +770,9 @@ export const browseGenreDetailSchema = z.object({
   noStyleTrackCount: z.number().int().nonnegative().describe('Tracks in the genre without a specific style.'),
   albums: z.array(browseAlbumSchema),
   artists: z.array(browseArtistSchema),
+  labels: z.array(browseLabelSchema)
+    .describe('The record labels with the most releases here (at most 12), most first. Open one filtered to this genre or style with GET /labels/{id}?genre= or ?style=; GET /browse/labels lists them all.'),
+  labelCount: z.number().int().nonnegative().describe('How many record labels have releases here.'),
   decades: z.array(browseDecadeSchema),
   countries: z.array(browseCountrySchema).describe('The countries with at least 3 tracks here, most tracks first, at most 12.'),
   vocals: z.array(browseDescriptorCountSchema).describe('Female and male vocals by the artists\' tags, with at least 3 tracks.'),
@@ -773,6 +783,9 @@ export const browseStyleDetailSchema = z.object({
   style: browseStyleRefSchema,
   albums: z.array(browseAlbumSchema),
   artists: z.array(browseArtistSchema),
+  labels: z.array(browseLabelSchema)
+    .describe('The record labels with the most releases here (at most 12), most first. Open one filtered to this genre or style with GET /labels/{id}?genre= or ?style=; GET /browse/labels lists them all.'),
+  labelCount: z.number().int().nonnegative().describe('How many record labels have releases here.'),
   decades: z.array(browseDecadeSchema),
   countries: z.array(browseCountrySchema).describe('The countries with at least 3 tracks here, most tracks first, at most 12.'),
   vocals: z.array(browseDescriptorCountSchema).describe('Female and male vocals by the artists\' tags, with at least 3 tracks.'),
@@ -819,13 +832,26 @@ export const labelStyleProfileSchema = z.object({
     .describe('As for artists: the label\'s tracks, each of its releases counted once.'),
 }).meta({ id: 'LabelStyleProfile' });
 
+export const labelFilterSchema = z.object({
+  genre: z.string().describe('The genre: the filter\'s own, or its style\'s.'),
+  styleId: z.number().int().nullable().describe('null: the whole genre.'),
+  style: z.string().nullable(),
+}).meta({ id: 'LabelFilter' });
+
 export const labelDetailSchema = z.object({
   label: labelRefSchema,
-  trackCount: z.number().int().nonnegative().describe('Tracks in the library whose files name the label.'),
+  trackCount: z.number().int().nonnegative().describe('Tracks in the library whose files name the label (with a filter: those in its genre or style).'),
   releaseCount: z.number().int().nonnegative().describe('Albums with at least one of those tracks; a compilation counts once.'),
   artistCount: z.number().int().nonnegative().describe('Performers on those tracks, Various Artists aside.'),
   artworkId: z.string().nullable().describe('The cover of its newest release that has one (GET /artwork/{hash}).'),
+  filter: labelFilterSchema.nullable().describe('The genre or style the request was narrowed to (?genre= or ?style=), as Genre Browse links to it; null for the whole catalogue. The releases, artists, tracks, play, popular and radio requests take the same parameters.'),
+  radioAvailable: z.boolean().describe('Whether POST /labels/{id}/radio can play: enough analysed tracks, and a sound close enough together (a label of one sound, not a major\'s catalogue). Worked out over the filter\'s tracks when there is one.'),
 }).meta({ id: 'LabelDetail' });
+
+export const labelRadioSchema = z.object({
+  title: z.string().describe('"Liquicity Radio", or "Columbia · Drum n Bass Radio" with a filter.'),
+  tracks: z.array(trackSchema).describe('Some of the label\'s own tracks, spread through, and music that sounds and styles like them from anywhere in the library. Different on every request.'),
+}).meta({ id: 'LabelRadio' });
 
 export const labelReleaseSchema = z.object({
   album: albumSummarySchema,
@@ -967,6 +993,13 @@ export const trackRaysSchema = z.object({
     entries: z.array(styleProfileEntrySchema),
   }).nullable(),
   artist: raysArtistSchema.nullable().describe('The track\'s own artist.'),
+  labels: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    otherReleaseCount: z.number().int().positive().describe('The label\'s releases in the library besides this track\'s.'),
+    artworkId: z.string().nullable().describe('The cover of one of them, its newest with a cover.'),
+    entries: z.array(styleProfileEntrySchema).describe('The label\'s genres and styles, as GET /labels/{id}/styles.'),
+  })).describe('"The label" cards: the track\'s labels with another release in the library, in the file\'s order.'),
   otherArtists: z.array(raysArtistSchema.extend({
     role: z.enum(['artist', 'featured', 'remixer']).describe('artist: billed alongside the track\'s own artist.'),
   })).describe('The other billed artists, the featured artists and the remixers, in that order, each once; only artists in the library, at most 10.'),
@@ -1019,6 +1052,7 @@ export type BrowseGenre = z.infer<typeof browseGenreSchema>;
 export type BrowseGenres = z.infer<typeof browseGenresSchema>;
 export type BrowseAlbum = z.infer<typeof browseAlbumSchema>;
 export type BrowseArtist = z.infer<typeof browseArtistSchema>;
+export type BrowseLabel = z.infer<typeof browseLabelSchema>;
 export type BrowseDecade = z.infer<typeof browseDecadeSchema>;
 export type BrowseCountry = z.infer<typeof browseCountrySchema>;
 export type BrowseDescriptorCount = z.infer<typeof browseDescriptorCountSchema>;
@@ -1033,6 +1067,8 @@ export type ArtistStyleProfile = z.infer<typeof artistStyleProfileSchema>;
 export type LabelStyleProfile = z.infer<typeof labelStyleProfileSchema>;
 export type LabelRef = z.infer<typeof labelRefSchema>;
 export type LabelDetail = z.infer<typeof labelDetailSchema>;
+export type LabelFilter = z.infer<typeof labelFilterSchema>;
+export type LabelRadio = z.infer<typeof labelRadioSchema>;
 export type LabelRelease = z.infer<typeof labelReleaseSchema>;
 export type LabelArtist = z.infer<typeof labelArtistSchema>;
 export type LabelPopularTracks = z.infer<typeof labelPopularTracksSchema>;

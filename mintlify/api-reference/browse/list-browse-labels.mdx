@@ -1,0 +1,88 @@
+---
+title: "List browse labels"
+openapi: "GET /browse/labels"
+description: "Record labels with releases in a genre or style, most releases first."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/browse/labels?style=58" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${AURORA_URL}/api/v1/browse/labels?${new URLSearchParams({"style": "58"})}`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": [
+    {
+      "label": {
+        "id": "5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4",
+        "name": "Borealis Recordings"
+      },
+      "releaseCount": 40,
+      "trackCount": 85,
+      "artworkId": "4f9a1c0e7b2d58e36a0c9f1b7e4d2a85"
+    }
+  ],
+  "page": {
+    "nextCursor": null
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 400
+{
+  "error": {
+    "code": "INVALID_BROWSE_FILTER",
+    "message": "Name a genre or a style.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Name a `genre` or a `style` id; narrow with `decade`, `country`, `vocals` or `mood` as for albums. Labels rank by their releases with tracks there (a release is an album; a track without one counts as its own), then by tracks. `artworkId` is the cover of the label's newest release there. The genre and style detail already carry the first 12 as `labels` and the total as `labelCount`; use this for the rest. Default page size is 24; pages use `cursor` from `page.nextCursor` until it is `null`.
+
+Open a label narrowed to the same genre or style with [Get a label](/api-reference/labels/get-label) and `?genre=` or `?style=`.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `400` | `INVALID_BROWSE_FILTER` | No `genre` or `style`, an invalid filter value, or a bad `cursor`. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Get a label](/api-reference/labels/get-label)
+- [Get a genre](/api-reference/browse/get-browse-genre)

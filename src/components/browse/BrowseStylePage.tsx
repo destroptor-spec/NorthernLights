@@ -6,6 +6,7 @@ import { BackButton } from '../library/BackButton';
 import {
   BrowseAlbumGrid,
   BrowseArtistGrid,
+  BrowseLabelGrid,
   BrowseError,
   BrowseGridSkeleton,
   NearStyleCards,
@@ -78,6 +79,7 @@ export const BrowseStylePage: React.FC = () => {
 
           <BrowseAlbumGrid filter={filter} initial={detail.albums} title="Albums" backLabel={backLabel} onPlay={playAlbum} />
           <BrowseArtistGrid filter={filter} initial={detail.artists} title="Artists" backLabel={backLabel} name={style.name} />
+          <BrowseLabelGrid filter={filter} initial={detail.labels} total={detail.labelCount} backLabel={backLabel} />
           {detail.albums.length === 0 && detail.artists.length === 0 && (
             <p className="browse-empty">No albums in this style yet.</p>
           )}

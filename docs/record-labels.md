@@ -123,7 +123,7 @@ Labels on two or more releases resolve in the slow background (311 in the dev li
 
 **The sync** (`services/labelCatalogue.service.ts`): `syncLabelCredits` rebuilds the credits of stale tracks in batches of 1,000, each batch in one transaction with its tracks locked, so a scan writing the same track waits. It then names each label by its most common spelling and deletes labels no track credits any more. `scheduleLabelSync` (debounced, at most a minute behind) runs it at start, after a scan's metadata phase, after each batch of the background re-read, and after `purgeOrphanedEntities`.
 
-**One membership query** (`LABEL_MEMBERSHIP_SQL` in `server/database/labels.ts`) feeds every section, count, playback and radio seed: a track belongs to a label when one of its credits is that label. Step 1 ships `getLabelSummary`, `getLabelTrackIds` (catalogue order: newest release first, then release, disc, track) and `getTrackLabels`. The genre and style narrowing comes with its first use in step 5. Catalogue cache invalidation covers credits and decisions.
+**One membership query** (`LABEL_MEMBERSHIP_SQL` in `server/database/labels.ts`) feeds every section, count, playback and radio seed: a track belongs to a label when one of its credits is that label. Step 1 ships `getLabelSummary`, `getLabelTrackIds` (catalogue order: newest release first, then release, disc, track) and `getTrackLabels`. Step 5 adds the genre and style narrowing (`labelMembership(labelId, params, filter)`, the same rule Genre Browse counts by). Catalogue cache invalidation covers credits and decisions.
 
 **Step 1 on the dev library** (35,397 tracks, 14 Dec 2026):
 - First sync: 4.6 s, 872 labels, 354 of them on two or more releases, 33,048 tracks with a label. A sync with nothing to do: 17 ms.
@@ -278,6 +278,19 @@ All listener routes under `/api/v1`:
      - Anjunabeats' About card now links Above & Beyond as founder and signed artist.
      - A first request took 1.5–5 s while MusicBrainz was shedding load.
 5. **Discovery and radio**: Genre Browse Labels with the filtered URL, the Rays label card, Search, Label Radio with its coherence gate.
+
+   Built 14 Dec 2026 (branch `feat/label-discovery`; no migration):
+   - **Filter**: `?genre=` or `?style=` (a style wins) on every label route and on the page's address. It narrows the counts, Releases, Artists, Popular, Play, Shuffle and Radio. The hero shows the style and its genre as a pill, with All releases, which replaces the address so Back doesn't return to the filter. An unknown genre or style answers 400 `INVALID_LABEL_FILTER`; the page then opens the whole label. About and Genres and styles stay the label's own.
+   - **Genre Browse**: a Labels section after Artists on genre and style pages, each label with the cover of its newest release there and how many releases. `labels` (first 12) and `labelCount` on the genre and style detail; `GET /browse/labels` for Show all. Rock ranks its 309 labels in 105 ms on the dev library, Drum n Bass its 135 in 28 ms.
+   - **Rays**: a "The label" card in In context after the artist, for each of the track's labels with another release: "N other releases in your library", the newest one's cover, and the label's genres and styles.
+   - **Search**: `?types=artist,album,track,label` on `/search` and `/search/ranked` (default without labels, so older clients see nothing new), `labelLimit` on `/search`. A label is found by its name or its match key, which covers the spellings in the files ("Columbia Records" finds Columbia) and names review merged in. The preview lists them as Record labels, the results page as "Record label". A same-name artist is a result of its own.
+   - **Label Radio** (`POST /labels/:id/radio`, `labelRadio.service.ts`): about 13 % of the label's own tracks (at least 3, one version of each song) spread through, then `scoredMix` around the label's sound and its strongest styles, from any label. Not saved as a playlist; queued as radio, so the queue reads "Liquicity radio". `radioAvailable` on `GET /labels/:id` says whether it is offered.
+   - Different from the plan:
+     - The gate measures sound, not styles: the mean cosine distance of the label's analysed tracks (EffNet embeddings) to their centroid, at most 0.25 with at least 5 analysed tracks. On the dev library the five independent labels measure 0.12–0.16, focused larger labels (Anjunabeats, Ultra, mau5trap, Kontor, Erased Tapes) 0.20–0.21, and majors 0.27 (Sony BMG) to 0.37 (Sony Music; Columbia 0.35). Style shares were tried first and failed: majors tag Pop and Rock widely enough to look coherent. One query, 58 ms for Sony Music, kept 5 minutes.
+     - The sound target is the average of a random 24 of the label's analysed tracks' embeddings and 8D vectors, not `imputeEffNetCentroid`: the label has real sound to average.
+     - With a filter, the gate measures the filtered tracks: Columbia's five Drum n Bass tracks have a radio (0.14), Columbia as a whole doesn't.
+   - On a copy of the dev library: Liquicity Radio (30 tracks) took 195 ms, with Liquicity, Good Looking, Hospital, Med School and Smooth N Groove tracks. Search for "liquic" ranks Liquicity the label first; "columbia records" finds Columbia and its sub-labels.
+   - Found on the way, for review (step 6): some files run two labels together without a separator the parser knows ("Columbia,Legacy", "RCARCA Victor", "AtlanticGrand Hustle", "IslandZTT"). They are labels of their own today.
 6. **Review**: a Labels kind in Settings → Library entities (`useReviewQueue`), each entry with a preview, reversible for 30 days and kept across rescans:
    - split proposals;
    - merge proposals MusicBrainz can't confirm;

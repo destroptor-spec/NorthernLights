@@ -42,6 +42,7 @@ const rays = (): Rays => ({
     { genre: 'Electronic', styleId: 56, style: 'Downtempo', share: 0.6, trackCount: 9 },
   ] },
   artist: { id: 'ar1', name: 'Pretty Lights', imageUrl: null, artworkUrl: null, musicBrainzId: null, entries: [], listenerTags: ['electronic', 'downtempo'] },
+  labels: [{ id: 'lab1', name: 'Pretty Lights Music', otherReleaseCount: 4, artworkId: 'plm', entries: [] }],
   otherArtists: [
     { role: 'featured', id: 'ar5', name: 'Guest Star', imageUrl: null, artworkUrl: null, musicBrainzId: null, entries: [], listenerTags: [] },
     { role: 'remixer', id: 'ar7', name: 'Remix Person', imageUrl: null, artworkUrl: null, musicBrainzId: null,
@@ -128,11 +129,14 @@ test('says where each genre and style came from, groups credits by person, and s
   // After the album and the artist: a card per featured artist and remixer, saying which.
   const contextCards = [...document.querySelectorAll('.rays-context-card')];
   expect(contextCards.map(c => c.querySelector('.rays-context-card__info')!.textContent))
-    .toEqual(['The album', 'The artist', 'Featured artist', 'Remixer']);
-  const remixCard = contextCards[3] as HTMLElement;
+    .toEqual(['The album', 'The artist', 'The label', 'Featured artist', 'Remixer']);
+  const labelCard = contextCards[2] as HTMLElement;
+  expect(within(labelCard).getByText('Pretty Lights Music', { selector: 'a' }).getAttribute('href')).toBe('/library/label/lab1');
+  expect(within(labelCard).getByText('4 other releases in your library')).toBeTruthy();
+  const remixCard = contextCards[4] as HTMLElement;
   expect(within(remixCard).getByText('Remix Person', { selector: 'a' }).getAttribute('href')).toBe('/library/artist/ar7');
   expect(within(remixCard).getByText('Downtempo')).toBeTruthy();
-  expect(within(contextCards[2] as HTMLElement).getByText('No genres or styles of their own in your library yet.')).toBeTruthy();
+  expect(within(contextCards[3] as HTMLElement).getByText('No genres or styles of their own in your library yet.')).toBeTruthy();
   // Sound and style: a Sound card and a Styles card; the track's genres and
   // styles wait behind Advanced at the foot of the Styles card.
   const styles = screen.getByRole('group', { name: 'Styles' });

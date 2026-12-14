@@ -1750,7 +1750,7 @@ export async function getAllTracks(userId: string | null = null) {
 
 export type { RankedSearchResult, RankedSearchResultType } from './librarySearch';
 export { searchLibrary, searchLibraryRanked, InvalidSearchCursorError, decodeRankedSearchCursor } from './librarySearch';
-export { getLabelSummary, getLabelTrackIds, getTrackLabels, getAlbumLabels, listLabelReleaseRows, listLabelArtistRows,
+export { resolveLabelFilter, getLabelSummary, getLabelTrackIds, getTrackLabels, getAlbumLabels, listLabelReleaseRows, listLabelArtistRows,
   getLabelQueueTrackIds, getLabelPopularCandidates, getLabelIdentity, getLabelReleaseMbids, getLabelSpellings,
   getAlbumLabelIdentities, getReleaseLabelIdentities, findLabelByMbid, countLabelReleases, listLabelsAwaitingMbid,
   setLabelMbid, saveLabelInfo, saveLabelLogo, getLabelRelationTargets, findLibraryArtistsNamed,

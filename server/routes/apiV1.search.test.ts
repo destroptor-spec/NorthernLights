@@ -37,19 +37,33 @@ beforeEach(() => {
 describe('GET /search', () => {
   it('honours per-type limits for the dropdown', async () => {
     await get('/search', { q: 'tove', artistLimit: '5', albumLimit: '5', trackLimit: '10' });
-    expect(searchLibrary).toHaveBeenCalledWith('tove', 'listener', { artistLimit: 5, albumLimit: 5, trackLimit: 10 });
+    expect(searchLibrary).toHaveBeenCalledWith('tove', 'listener', { artistLimit: 5, albumLimit: 5, trackLimit: 10, labelLimit: 0 });
   });
 
   it('falls back to `limit` for any type not given, and to 50 without either', async () => {
     await get('/search', { q: 'tove', limit: '20', trackLimit: '7' });
-    expect(searchLibrary).toHaveBeenLastCalledWith('tove', 'listener', { artistLimit: 20, albumLimit: 20, trackLimit: 7 });
+    expect(searchLibrary).toHaveBeenLastCalledWith('tove', 'listener', { artistLimit: 20, albumLimit: 20, trackLimit: 7, labelLimit: 0 });
     await get('/search', { q: 'tove' });
-    expect(searchLibrary).toHaveBeenLastCalledWith('tove', 'listener', { artistLimit: 50, albumLimit: 50, trackLimit: 50 });
+    expect(searchLibrary).toHaveBeenLastCalledWith('tove', 'listener', { artistLimit: 50, albumLimit: 50, trackLimit: 50, labelLimit: 0 });
+  });
+
+  it('leaves record labels out unless ?types= names them, and then answers labels', async () => {
+    const res = await get('/search', { q: 'liquicity' });
+    expect(data(res)).not.toHaveProperty('labels');
+    jest.mocked(searchLibrary).mockResolvedValue({ artists: [], albums: [], tracks: [], labels: [{ id: 'l1', name: 'Liquicity' }] } as never);
+    const withLabels = await get('/search', { q: 'liquicity', types: 'artist,label', labelLimit: '3' });
+    expect(searchLibrary).toHaveBeenLastCalledWith('liquicity', 'listener', { artistLimit: 50, albumLimit: 0, trackLimit: 0, labelLimit: 3 });
+    expect(data(withLabels).labels).toEqual([{ id: 'l1', name: 'Liquicity' }]);
+  });
+
+  it('treats a type list of only unknown names as the default', async () => {
+    await get('/search', { q: 'tove', types: 'podcast' });
+    expect(searchLibrary).toHaveBeenLastCalledWith('tove', 'listener', { artistLimit: 50, albumLimit: 50, trackLimit: 50, labelLimit: 0 });
   });
 
   it('clamps every limit to 1–100 and ignores garbage', async () => {
     await get('/search', { q: 'tove', artistLimit: '0', albumLimit: '5000', trackLimit: 'lots' });
-    expect(searchLibrary).toHaveBeenCalledWith('tove', 'listener', { artistLimit: 1, albumLimit: 100, trackLimit: 50 });
+    expect(searchLibrary).toHaveBeenCalledWith('tove', 'listener', { artistLimit: 1, albumLimit: 100, trackLimit: 50, labelLimit: 0 });
   });
 });
 
@@ -64,7 +78,7 @@ describe('GET /search/ranked', () => {
       { type: 'album', relevance: 70, item: { id: 'b1', title: 'Queen of the Clouds', artist_name: 'Tove Lo', image_url: 'https://img/b1' } },
     ], 'next-page');
     const res = await get('/search/ranked', { q: 'tove', cursor: 'page-2', limit: '30' });
-    expect(searchLibraryRanked).toHaveBeenCalledWith('tove', 'listener', { limit: 30, cursor: 'page-2' });
+    expect(searchLibraryRanked).toHaveBeenCalledWith('tove', 'listener', { limit: 30, cursor: 'page-2', types: ['artist', 'album', 'track'] });
     const body = data(res);
     expect(body.nextCursor).toBe('next-page');
     expect(body.results.map((r: { type: string; item: { id: string } }) => `${r.type}:${r.item.id}`)).toEqual(['track:t1', 'artist:a1', 'album:b1']);
@@ -90,9 +104,16 @@ describe('GET /search/ranked', () => {
   it('defaults to 30 per page and clamps the limit', async () => {
     ranked([]);
     await get('/search/ranked', { q: 'x' });
-    expect(searchLibraryRanked).toHaveBeenLastCalledWith('x', 'listener', { limit: 30, cursor: undefined });
+    expect(searchLibraryRanked).toHaveBeenLastCalledWith('x', 'listener', { limit: 30, cursor: undefined, types: ['artist', 'album', 'track'] });
     await get('/search/ranked', { q: 'x', limit: '999' });
-    expect(searchLibraryRanked).toHaveBeenLastCalledWith('x', 'listener', { limit: 100, cursor: undefined });
+    expect(searchLibraryRanked).toHaveBeenLastCalledWith('x', 'listener', { limit: 100, cursor: undefined, types: ['artist', 'album', 'track'] });
+  });
+
+  it('passes ?types= through and returns record labels as {id, name}', async () => {
+    ranked([{ type: 'label', relevance: 100, item: { id: 'l1', name: 'Liquicity', match_key: 'liquicity' } }]);
+    const res = await get('/search/ranked', { q: 'liquicity', types: 'label,artist' });
+    expect(searchLibraryRanked).toHaveBeenLastCalledWith('liquicity', 'listener', { limit: 30, cursor: undefined, types: ['artist', 'label'] });
+    expect(data(res).results).toEqual([{ type: 'label', relevance: 100, item: { id: 'l1', name: 'Liquicity' } }]);
   });
 
   it('answers a stale cursor with 400 INVALID_CURSOR', async () => {

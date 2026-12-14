@@ -103,6 +103,23 @@ describe('SearchResultsPage', () => {
     expect(screen.getByTestId('location').textContent).toBe('/library/album/album-1?track=track-1');
   });
 
+  it('asks for record labels too and shows one as a Record label, apart from a same-name artist', async () => {
+    (globalThis.fetch as jest.Mock).mockResolvedValue(v1Ok({
+      results: [
+        { type: 'label', relevance: 100, item: { id: 'label-1', name: 'NTO' } },
+        { type: 'artist', relevance: 100, item: { id: 'artist-1', name: 'NTO', imageUrl: null } },
+      ],
+      nextCursor: null,
+    }));
+    renderSearch();
+    expect(String((globalThis.fetch as jest.Mock).mock.calls[0][0])).toContain('types=artist%2Calbum%2Ctrack%2Clabel');
+    expect(await screen.findByText('Record label in your library')).toBeTruthy();
+    expect(screen.getByText('Artist in your library')).toBeTruthy();
+    expect(screen.getByText('Record label')).toBeTruthy();
+    fireEvent.click(screen.getByText('Record label in your library'));
+    expect(screen.getByTestId('location').textContent).toBe('/library/label/label-1');
+  });
+
   it('loads the next mixed batch when the sentinel enters view', async () => {
     (globalThis.fetch as jest.Mock)
       .mockResolvedValueOnce(v1Ok({

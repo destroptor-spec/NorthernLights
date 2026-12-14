@@ -2038,6 +2038,18 @@
               "$ref": "#/components/schemas/BrowseArtist"
             }
           },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrowseLabel"
+            },
+            "description": "The record labels with the most releases here (at most 12), most first. Open one filtered to this genre or style with GET /labels/{id}?genre= or ?style=; GET /browse/labels lists them all."
+          },
+          "labelCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many record labels have releases here."
+          },
           "decades": {
             "type": "array",
             "items": {
@@ -2072,6 +2084,8 @@
           "noStyleTrackCount",
           "albums",
           "artists",
+          "labels",
+          "labelCount",
           "decades",
           "countries",
           "vocals",
@@ -2123,6 +2137,37 @@
           "artist",
           "share",
           "albumCount"
+        ]
+      },
+      "BrowseLabel": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "$ref": "#/components/schemas/LabelRef"
+          },
+          "releaseCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Its releases with tracks in this genre or style; a compilation counts once."
+          },
+          "trackCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Its tracks in this genre or style."
+          },
+          "artworkId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cover of its newest release here (GET /artwork/{hash})."
+          }
+        },
+        "required": [
+          "label",
+          "releaseCount",
+          "trackCount",
+          "artworkId"
         ]
       },
       "BrowseDecade": {
@@ -2196,6 +2241,18 @@
               "$ref": "#/components/schemas/BrowseArtist"
             }
           },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrowseLabel"
+            },
+            "description": "The record labels with the most releases here (at most 12), most first. Open one filtered to this genre or style with GET /labels/{id}?genre= or ?style=; GET /browse/labels lists them all."
+          },
+          "labelCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many record labels have releases here."
+          },
           "decades": {
             "type": "array",
             "items": {
@@ -2235,6 +2292,8 @@
           "style",
           "albums",
           "artists",
+          "labels",
+          "labelCount",
           "decades",
           "countries",
           "vocals",
@@ -2847,6 +2906,47 @@
             ],
             "description": "The track's own artist."
           },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "otherReleaseCount": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "The label's releases in the library besides this track's."
+                },
+                "artworkId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The cover of one of them, its newest with a cover."
+                },
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StyleProfileEntry"
+                  },
+                  "description": "The label's genres and styles, as GET /labels/{id}/styles."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "otherReleaseCount",
+                "artworkId",
+                "entries"
+              ]
+            },
+            "description": "\"The label\" cards: the track's labels with another release in the library, in the file's order."
+          },
           "otherArtists": {
             "type": "array",
             "items": {
@@ -3366,12 +3466,40 @@
           "sound",
           "album",
           "artist",
+          "labels",
           "otherArtists",
           "soundsCloseTo",
           "fingerprint",
           "soundMap",
           "release",
           "otherAlbums"
+        ]
+      },
+      "LabelFilter": {
+        "type": "object",
+        "properties": {
+          "genre": {
+            "type": "string",
+            "description": "The genre: the filter's own, or its style's."
+          },
+          "styleId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "null: the whole genre."
+          },
+          "style": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "genre",
+          "styleId",
+          "style"
         ]
       },
       "LabelDetail": {
@@ -3383,7 +3511,7 @@
           "trackCount": {
             "type": "integer",
             "minimum": 0,
-            "description": "Tracks in the library whose files name the label."
+            "description": "Tracks in the library whose files name the label (with a filter: those in its genre or style)."
           },
           "releaseCount": {
             "type": "integer",
@@ -3401,6 +3529,41 @@
               "null"
             ],
             "description": "The cover of its newest release that has one (GET /artwork/{hash})."
+          },
+          "filter": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "genre": {
+                "type": "string",
+                "description": "The genre: the filter's own, or its style's."
+              },
+              "styleId": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "null: the whole genre."
+              },
+              "style": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "genre",
+              "styleId",
+              "style"
+            ],
+            "description": "The genre or style the request was narrowed to (?genre= or ?style=), as Genre Browse links to it; null for the whole catalogue. The releases, artists, tracks, play, popular and radio requests take the same parameters."
+          },
+          "radioAvailable": {
+            "type": "boolean",
+            "description": "Whether POST /labels/{id}/radio can play: enough analysed tracks, and a sound close enough together (a label of one sound, not a major's catalogue). Worked out over the filter's tracks when there is one."
           }
         },
         "required": [
@@ -3408,7 +3571,29 @@
           "trackCount",
           "releaseCount",
           "artistCount",
-          "artworkId"
+          "artworkId",
+          "filter",
+          "radioAvailable"
+        ]
+      },
+      "LabelRadio": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "\"Liquicity Radio\", or \"Columbia · Drum n Bass Radio\" with a filter."
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            },
+            "description": "Some of the label's own tracks, spread through, and music that sounds and styles like them from anywhere in the library. Different on every request."
+          }
+        },
+        "required": [
+          "title",
+          "tracks"
         ]
       },
       "LabelRelease": {
@@ -8642,6 +8827,26 @@
             "required": false,
             "name": "trackLimit",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "labelLimit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "What to search, comma-separated: artist, album, track, label. Default artist,album,track: record labels only when named (the response then has labels: [{id, name}], and ranked results type label)."
+            },
+            "required": false,
+            "description": "What to search, comma-separated: artist, album, track, label. Default artist,album,track: record labels only when named (the response then has labels: [{id, name}], and ranked results type label).",
+            "name": "types",
+            "in": "query"
           }
         ],
         "responses": {
@@ -8777,6 +8982,16 @@
             },
             "required": false,
             "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "What to search, comma-separated: artist, album, track, label. Default artist,album,track: record labels only when named (the response then has labels: [{id, name}], and ranked results type label)."
+            },
+            "required": false,
+            "description": "What to search, comma-separated: artist, album, track, label. Default artist,album,track: record labels only when named (the response then has labels: [{id, name}], and ranked results type label).",
+            "name": "types",
             "in": "query"
           }
         ],
@@ -10089,6 +10304,226 @@
         }
       }
     },
+    "/browse/labels": {
+      "get": {
+        "summary": "Record labels with releases in a genre or style",
+        "description": "Most releases here first, then most tracks. The genre and style pages carry the first 12 (labels) and the count (labelCount); this lists them all. Open one narrowed to the genre or style with GET /labels/{id}?genre= or ?style=.",
+        "tags": [
+          "Browse"
+        ],
+        "security": [
+          {
+            "listenerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "A genre name, e.g. \"Electronic\"."
+            },
+            "required": false,
+            "description": "A genre name, e.g. \"Electronic\".",
+            "name": "genre",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "A style id."
+            },
+            "required": false,
+            "description": "A style id.",
+            "name": "style",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "With genre: only tracks in it without a style (tracks only)."
+            },
+            "required": false,
+            "description": "With genre: only tracks in it without a style (tracks only).",
+            "name": "noStyle",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "1990 for the 1990s."
+            },
+            "required": false,
+            "description": "1990 for the 1990s.",
+            "name": "decade",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Tracks without a genre (tracks only)."
+            },
+            "required": false,
+            "description": "Tracks without a genre (tracks only).",
+            "name": "unsorted",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "With unsorted: only tracks carrying this genre tag."
+            },
+            "required": false,
+            "description": "With unsorted: only tracks carrying this genre tag.",
+            "name": "tag",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cursor page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BrowseLabel"
+                      }
+                    },
+                    "page": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "nextCursor"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "description": "Request ID echoed in the X-Request-Id response header."
+                        },
+                        "libraryRevision": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "page",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision or state conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/browse/search": {
       "get": {
         "summary": "Find genres and styles by name or by a tag that maps to them",
@@ -10796,6 +11231,27 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only the label's tracks in this genre (as Genre Browse counts them)."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this genre (as Genre Browse counts them).",
+            "name": "genre",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Only the label's tracks in this style; wins over genre."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this style; wins over genre.",
+            "name": "style",
+            "in": "query"
           }
         ],
         "responses": {
@@ -10831,7 +11287,7 @@
             }
           },
           "400": {
-            "description": "Invalid request",
+            "description": "INVALID_LABEL_FILTER: no such genre or style",
             "content": {
               "application/json": {
                 "schema": {
@@ -10893,6 +11349,145 @@
         }
       }
     },
+    "/labels/{id}/radio": {
+      "post": {
+        "summary": "Label Radio: a radio from a label's sound and styles",
+        "description": "Only when GET /labels/{id} says radioAvailable (for the same filter). Some of the label's own tracks, spread through, then music from anywhere in the library that sounds and styles like the label's. Different on every request; nothing is saved.",
+        "tags": [
+          "Labels"
+        ],
+        "security": [
+          {
+            "listenerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only the label's tracks in this genre (as Genre Browse counts them)."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this genre (as Genre Browse counts them).",
+            "name": "genre",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Only the label's tracks in this style; wins over genre."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this style; wins over genre.",
+            "name": "style",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LabelRadio"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "description": "Request ID echoed in the X-Request-Id response header."
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_LABEL_FILTER: no such genre or style",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LABEL_NOT_FOUND: no such label",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LABEL_RADIO_UNAVAILABLE: too few analysed tracks, or too many different sounds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/labels/{id}/releases": {
       "get": {
         "summary": "A label's releases, newest first",
@@ -10930,6 +11525,27 @@
             },
             "required": false,
             "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only the label's tracks in this genre (as Genre Browse counts them)."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this genre (as Genre Browse counts them).",
+            "name": "genre",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Only the label's tracks in this style; wins over genre."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this style; wins over genre.",
+            "name": "style",
             "in": "query"
           }
         ],
@@ -11086,6 +11702,27 @@
             },
             "required": false,
             "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only the label's tracks in this genre (as Genre Browse counts them)."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this genre (as Genre Browse counts them).",
+            "name": "genre",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Only the label's tracks in this style; wins over genre."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this style; wins over genre.",
+            "name": "style",
             "in": "query"
           }
         ],
@@ -11244,6 +11881,27 @@
             "required": false,
             "name": "limit",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only the label's tracks in this genre (as Genre Browse counts them)."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this genre (as Genre Browse counts them).",
+            "name": "genre",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Only the label's tracks in this style; wins over genre."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this style; wins over genre.",
+            "name": "style",
+            "in": "query"
           }
         ],
         "responses": {
@@ -11387,6 +12045,27 @@
           {
             "schema": {
               "type": "string",
+              "description": "Only the label's tracks in this genre (as Genre Browse counts them)."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this genre (as Genre Browse counts them).",
+            "name": "genre",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Only the label's tracks in this style; wins over genre."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this style; wins over genre.",
+            "name": "style",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "true",
                 "false"
@@ -11516,6 +12195,27 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only the label's tracks in this genre (as Genre Browse counts them)."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this genre (as Genre Browse counts them).",
+            "name": "genre",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Only the label's tracks in this style; wins over genre."
+            },
+            "required": false,
+            "description": "Only the label's tracks in this style; wins over genre.",
+            "name": "style",
+            "in": "query"
           },
           {
             "schema": {

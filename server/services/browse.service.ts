@@ -10,6 +10,7 @@ import type {
   ArtistStyleProfile,
   LabelStyleProfile,
   BrowseCountry,
+  BrowseLabel,
   BrowseDecade,
   BrowseDescriptorCount,
   BrowseGenreDetail,
@@ -22,7 +23,7 @@ import type {
 } from '../../shared/api/v1';
 import { tagKey } from './genreTaxonomy/data';
 import { stylesNearStyle } from './genreTaxonomy/centroids';
-import { LABEL_MEMBERSHIP_SQL } from '../database/labels';
+import { labelMembership, type LabelFilter } from '../database/labels';
 
 /** Albums and artists on a genre or style page before "more". */
 export const BROWSE_PAGE_ENTITIES = 24;
@@ -105,7 +106,7 @@ export async function getBrowseGenre(
            (SELECT COUNT(*) FROM track_styles ts WHERE ts.genre = g.name AND ts.style_id IS NULL)::int AS tracks
     FROM taxonomy_genre g WHERE g.name = $1`, [genre])).rows[0];
   if (!head) return null;
-  const [styles, noStyle, albums, artists, decades, countries, vocals, moods] = await Promise.all([
+  const [styles, noStyle, albums, artists, labels, decades, countries, vocals, moods] = await Promise.all([
     db.query(`
       SELECT ts.genre, ts.style_id, s.name, COUNT(*)::int AS tracks
       FROM track_styles ts JOIN style s ON s.id = ts.style_id
@@ -116,6 +117,7 @@ export async function getBrowseGenre(
         AND NOT EXISTS (SELECT 1 FROM track_styles s WHERE s.track_id = g.track_id AND s.genre = g.genre AND s.style_id IS NOT NULL)`, [genre]),
     load.albums({ genre }),
     load.artists({ genre }),
+    browseLabels(db, { genre }),
     browseDecades(db, { genre }),
     browseCountries(db, { genre }),
     browseDescriptors(db, { genre }, 'vocals'),
@@ -127,6 +129,8 @@ export async function getBrowseGenre(
     noStyleTrackCount: noStyle.rows[0].n,
     albums,
     artists,
+    labels: labels.items,
+    labelCount: labels.total,
     decades,
     countries,
     vocals,
@@ -143,11 +147,14 @@ export async function getBrowseStyle(
            (SELECT COUNT(*) FROM track_styles ts WHERE ts.style_id = s.id)::int AS tracks
     FROM style s WHERE s.id = $1`, [styleId])).rows[0];
   if (!style) return null;
-  const [albums, artists, decades, countries, vocals, moods, soundsCloseTo] = await Promise.all([
-    load.albums({ styleId }), load.artists({ styleId }), browseDecades(db, { styleId }), browseCountries(db, { styleId }),
+  const [albums, artists, labels, decades, countries, vocals, moods, soundsCloseTo] = await Promise.all([
+    load.albums({ styleId }), load.artists({ styleId }), browseLabels(db, { styleId }), browseDecades(db, { styleId }), browseCountries(db, { styleId }),
     browseDescriptors(db, { styleId }, 'vocals'), browseDescriptors(db, { styleId }, 'moods'), stylesNearStyle(db, styleId),
   ]);
-  return { style: styleRef(style), albums, artists, decades, countries, vocals, moods, soundsCloseTo };
+  return {
+    style: styleRef(style), albums, artists, labels: labels.items, labelCount: labels.total,
+    decades, countries, vocals, moods, soundsCloseTo,
+  };
 }
 
 // ── Lists ────────────────────────────────────────────────────────────────
@@ -328,6 +335,69 @@ export async function listBrowseArtistRows(db: Pool, filter: BrowseFilter, offse
   return { rows: rows.slice(0, limit).map((r: any) => ({ artistId: String(r.artist_id), share: Number(r.share), albums: r.albums })), hasMore: rows.length > limit };
 }
 
+/** Labels shown on a genre or style page before "Show all". */
+export const BROWSE_LABELS_SHOWN = 12;
+
+export interface BrowseLabelRow { labelId: string; name: string; releases: number; tracks: number; artworkId: string | null }
+
+/** A label row as the API sends it. */
+export const browseLabelItem = (row: BrowseLabelRow): BrowseLabel => ({
+  label: { id: row.labelId, name: row.name }, releaseCount: row.releases, trackCount: row.tracks, artworkId: row.artworkId,
+});
+
+/** The first labels of a genre or style page, and how many there are. */
+async function browseLabels(db: Pool, filter: BrowseFilter): Promise<{ items: BrowseLabel[]; total: number }> {
+  const { rows, total } = await listBrowseLabelRows(db, filter, 0, BROWSE_LABELS_SHOWN);
+  return { items: rows.map(browseLabelItem), total };
+}
+
+/**
+ * Record labels with releases in a genre or style (any Browse filter): by
+ * how many distinct releases have tracks in it, then tracks, then name. No
+ * minimum size. `total` counts them all, for "Show all N labels". The cover
+ * is the newest matching release's.
+ */
+export async function listBrowseLabelRows(db: Pool, filter: BrowseFilter, offset: number, limit: number) {
+  const params: unknown[] = [];
+  const sql = trackSelection(filter, params);
+  params.push(limit + 1, offset);
+  // One row per label and release first: counting distinct text per label was
+  // three times slower (Rock on dev: 110 ms against 32 ms).
+  const rows = (await db.query(`
+    WITH member AS (
+      SELECT DISTINCT c.label_id, t.id, t.album_id, t.art_hash,
+             COALESCE(t.release_date, t.original_date, t.year::text) AS released
+      FROM (${sql}) sel
+      JOIN tracks t ON t.id = sel.track_id
+      JOIN track_label_credits c ON c.track_id = t.id AND c.label_id IS NOT NULL
+    ), release AS (
+      SELECT label_id, album_id, count(*) AS n, max(released) AS released,
+             min(art_hash) FILTER (WHERE COALESCE(art_hash, '') <> '') AS art_hash
+      FROM member GROUP BY label_id, album_id
+    ), ranked AS (
+      SELECT label_id, sum(n)::int AS tracks,
+             (count(*) FILTER (WHERE album_id IS NOT NULL) + COALESCE(sum(n) FILTER (WHERE album_id IS NULL), 0))::int AS releases
+      FROM release GROUP BY label_id
+    ), page AS (
+      SELECT r.*, l.name, count(*) OVER ()::int AS total
+      FROM ranked r JOIN labels l ON l.id = r.label_id
+      ORDER BY r.releases DESC, r.tracks DESC, l.name, r.label_id
+      LIMIT $${params.length - 1} OFFSET $${params.length}
+    )
+    SELECT p.*, (
+      SELECT x.art_hash FROM release x WHERE x.label_id = p.label_id AND x.art_hash IS NOT NULL
+      ORDER BY x.released DESC NULLS LAST, x.album_id LIMIT 1) AS art_hash
+    FROM page p
+    ORDER BY p.releases DESC, p.tracks DESC, p.name, p.label_id`, params)).rows;
+  return {
+    rows: rows.slice(0, limit).map((r: any) => ({
+      labelId: String(r.label_id), name: String(r.name), releases: r.releases, tracks: r.tracks, artworkId: r.art_hash ?? null,
+    })) as BrowseLabelRow[],
+    total: rows.length ? Number(rows[0].total) : offset > 0 ? offset : 0,
+    hasMore: rows.length > limit,
+  };
+}
+
 // ── Search and Unsorted ──────────────────────────────────────────────────
 
 /**
@@ -441,12 +511,15 @@ export async function getArtistStyleProfile(db: Pool, artistId: string): Promise
 /**
  * A record label's genres and styles, as an artist's: the label's tracks,
  * each of its releases counted once (the mean of the per-release shares).
- * Worked out when asked; a label is a few thousand tracks at most.
+ * Worked out when asked; a label is a few thousand tracks at most. With a
+ * filter, only its tracks in that genre or style (Label Radio's targets).
  */
-export async function getLabelStyleProfile(db: Pool, labelId: string): Promise<LabelStyleProfile> {
+export async function getLabelStyleProfile(db: Pool, labelId: string, filter?: LabelFilter | null): Promise<LabelStyleProfile> {
+  const params: unknown[] = [];
+  const members = labelMembership(labelId, params, filter);
   const rows = (await db.query(`
     WITH own AS (
-      SELECT m.id, m.album_id FROM (${LABEL_MEMBERSHIP_SQL}) m
+      SELECT m.id, m.album_id FROM (${members}) m
     ), buckets AS (
       SELECT album_id, COUNT(*) AS n FROM own GROUP BY album_id
     ), per_album AS (
@@ -460,7 +533,7 @@ export async function getLabelStyleProfile(db: Pool, labelId: string): Promise<L
     FROM per_album p
     JOIN buckets bk ON bk.album_id IS NOT DISTINCT FROM p.album_id
     LEFT JOIN style st ON st.id = p.style_id
-    GROUP BY p.genre, p.style_id, st.name`, [labelId])).rows
+    GROUP BY p.genre, p.style_id, st.name`, params)).rows
     .map((r: any) => ({ ...r, share: Number(r.share), rank_value: Number(r.share) }));
   return { entries: profileEntries(rows).map((r: any) => ({ ...profileEntry(r), albumCount: r.albums })) };
 }

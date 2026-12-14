@@ -45,7 +45,9 @@ const { data } = await res.json();
     "trackCount": 297,
     "releaseCount": 22,
     "artistCount": 40,
-    "artworkId": "4f9a1c0e7b2d58e36a0c9f1b7e4d2a85"
+    "artworkId": "4f9a1c0e7b2d58e36a0c9f1b7e4d2a85",
+    "filter": null,
+    "radioAvailable": true
   },
   "meta": {
     "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
@@ -65,12 +67,17 @@ const { data } = await res.json();
 
 </ResponseExample>
 
+## How to use it
+
+Narrow the label to a genre or style with `genre` (a genre name) or `style` (a style id; it wins over `genre`), as Genre Browse links to it. The counts then cover only its tracks there, and `filter` names what it is narrowed to (`genre`, `styleId`, `style`). Pass the same parameter to its releases, artists, tracks, Play, Popular and Radio so they follow. `radioAvailable` says whether to offer [Label Radio](/api-reference/labels/create-label-radio).
+
 ## Errors
 
 Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
 
 | Status | Code | When, and what to do |
 | --- | --- | --- |
+| `400` | `INVALID_LABEL_FILTER` | `genre` or `style` names nothing in the library. Open the label without it. |
 | `404` | `LABEL_NOT_FOUND` | No label with this id. Labels come from the files: one whose last track is gone after a rescan is removed. |
 | `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
 | `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
@@ -79,3 +86,4 @@ Every error except `429` uses the envelope `{"error": {"code", "message", "detai
 
 - [List its releases](/api-reference/labels/list-label-releases)
 - [Play it](/api-reference/labels/get-label-play)
+- [Play its radio](/api-reference/labels/create-label-radio)

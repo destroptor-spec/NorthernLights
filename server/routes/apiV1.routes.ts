@@ -1,5 +1,5 @@
 import { trackStream } from '../shutdown';
-import { SEARCH_MAX_LIMIT, SEARCH_PAGE_SIZE } from '../../shared/librarySearch';
+import { SEARCH_MAX_LIMIT, SEARCH_PAGE_SIZE, parseSearchTypes, type SearchResultType } from '../../shared/librarySearch';
 import { Router, type Request, type Response } from 'express';
 import { playlistPermissions, type PlaylistPermissions } from '../../shared/playlistPermissions';
 import { setTrackLovedAndSync } from '../services/lovedTrack.service';
@@ -36,6 +36,7 @@ import {
   getAlbumReleaseFacts,
   getAlbumLabels,
   getLabelSummary,
+  resolveLabelFilter,
   getLabelTrackIds,
   getLabelQueueTrackIds,
   listLabelArtistRows,
@@ -189,9 +190,13 @@ import {
   listBrowseTrackIds,
   pickBrowseMix,
   searchBrowseStyles,
+  listBrowseLabelRows,
+  browseLabelItem,
   type BrowseFilter,
 } from '../services/browse.service';
 import { getLabelPopularTracks } from '../services/popularTracks.service';
+import { labelRadioGate, labelRadioTitle, labelRadioTrackIds } from '../services/labelRadio.service';
+import type { LabelFilter, ResolvedLabelFilter } from '../database/labels';
 import { getLabelAbout } from '../services/labelEnrichment.service';
 import { getArtistLabels } from '../services/artistLabels.service';
 import { isRateLimitError } from '../services/metadata/errors';
@@ -886,6 +891,17 @@ router.get('/browse/artists', async (req, res) => {
   res.json({ data: items, page: { nextCursor: hasMore ? offsetCursor(request.offset + request.limit) : null }, meta: { requestId: req.requestId } });
 });
 
+router.get('/browse/labels', async (req, res) => {
+  const request = browseFilter(req, res, { tracks: false });
+  if (!request) return;
+  const { rows, hasMore } = await listBrowseLabelRows(await initDB(), request.filter, request.offset, request.limit);
+  res.json({
+    data: rows.map(browseLabelItem),
+    page: { nextCursor: hasMore ? offsetCursor(request.offset + request.limit) : null },
+    meta: { requestId: req.requestId },
+  });
+});
+
 router.get('/browse/search', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   if (!q || q.length > 100) return sendApiV1Error(req, res, 400, 'INVALID_SEARCH', 'Search needs 1 to 100 characters.');
@@ -930,11 +946,36 @@ const labelPageQuery = z.object({
   limit: z.coerce.number().int().min(1).max(LIST_MAX).optional(),
 });
 
-/** The label named in the path, or a 404 sent. */
-async function labelOr404(req: Request, res: Response) {
-  const label = await getLabelSummary(routeParam(req, 'id'));
+/** The label named in the path, or a 404 sent. With a filter, its counts are the filtered part's. */
+async function labelOr404(req: Request, res: Response, filter?: LabelFilter | null) {
+  const label = await getLabelSummary(routeParam(req, 'id'), filter);
   if (!label) sendApiV1Error(req, res, 404, 'LABEL_NOT_FOUND', 'Label not found.');
   return label;
+}
+
+const labelFilterQuery = z.object({
+  genre: z.string().trim().min(1).max(200).optional(),
+  style: z.coerce.number().int().positive().optional(),
+});
+
+/**
+ * The genre or style a label request is narrowed to (?genre= or ?style=, as
+ * Genre Browse links): { filter: null } without one, undefined after a 400
+ * for one that doesn't exist. A style wins over a genre.
+ */
+async function labelFilter(req: Request, res: Response): Promise<{ filter: LabelFilter | null; resolved: ResolvedLabelFilter | null } | undefined> {
+  const parsed = labelFilterQuery.safeParse(req.query);
+  const asked: LabelFilter | null = !parsed.success ? null
+    : parsed.data.style !== undefined ? { styleId: parsed.data.style }
+    : parsed.data.genre !== undefined ? { genre: parsed.data.genre } : null;
+  const given = req.query.genre !== undefined || req.query.style !== undefined;
+  if (!given) return { filter: null, resolved: null };
+  const resolved = asked ? await resolveLabelFilter(asked) : null;
+  if (!asked || !resolved) {
+    sendApiV1Error(req, res, 400, 'INVALID_LABEL_FILTER', 'The genre or style filter is invalid.');
+    return undefined;
+  }
+  return { filter: asked, resolved };
 }
 
 /** Offset paging, as Browse: null after a 400 has been sent. */
@@ -949,23 +990,46 @@ function labelPage(req: Request, res: Response, defaultLimit: number) {
 }
 
 router.get('/labels/:id', async (req, res) => {
-  const label = await labelOr404(req, res);
+  const narrowed = await labelFilter(req, res);
+  if (!narrowed) return;
+  const label = await labelOr404(req, res, narrowed.filter);
   if (!label) return;
+  const radio = await labelRadioGate(label.id, narrowed.filter);
   dataResponse(req, res, {
     label: { id: label.id, name: label.name },
     trackCount: label.tracks,
     releaseCount: label.releases,
     artistCount: label.artists,
     artworkId: label.artworkId,
+    filter: narrowed.resolved,
+    radioAvailable: radio.available,
+  });
+});
+
+// Label Radio: the label's sound and styles, offered when radioAvailable.
+router.post('/labels/:id/radio', async (req, res) => {
+  const narrowed = await labelFilter(req, res);
+  if (!narrowed) return;
+  const label = await labelOr404(req, res);
+  if (!label) return;
+  if (!(await labelRadioGate(label.id, narrowed.filter)).available) {
+    return sendApiV1Error(req, res, 409, 'LABEL_RADIO_UNAVAILABLE', 'This label has no radio: too few analysed tracks, or too many different sounds.');
+  }
+  const ids = await labelRadioTrackIds(req.apiV1!.userId, label.id, label.name, narrowed.filter);
+  dataResponse(req, res, {
+    title: labelRadioTitle(label.name, narrowed.resolved),
+    tracks: await getApiV1TracksByIds(req.apiV1!.userId, ids),
   });
 });
 
 router.get('/labels/:id/releases', async (req, res) => {
   const paging = labelPage(req, res, BROWSE_PAGE_ENTITIES);
   if (!paging) return;
+  const narrowed = await labelFilter(req, res);
+  if (!narrowed) return;
   const label = await labelOr404(req, res);
   if (!label) return;
-  const { rows, hasMore } = await listLabelReleaseRows(label.id, paging.offset, paging.limit);
+  const { rows, hasMore } = await listLabelReleaseRows(label.id, paging.offset, paging.limit, narrowed.filter);
   const cards = new Map((await getAlbumCardsByIds(rows.map(r => r.albumId))).map((card: any) => [String(card.id), card]));
   const data = rows.filter(r => cards.has(r.albumId)).map(r => ({ album: mapAlbumSummaryV1(cards.get(r.albumId)), trackCount: r.tracks }));
   res.json({ data, page: { nextCursor: hasMore ? offsetCursor(paging.offset + paging.limit) : null }, meta: { requestId: req.requestId } });
@@ -974,9 +1038,11 @@ router.get('/labels/:id/releases', async (req, res) => {
 router.get('/labels/:id/artists', async (req, res) => {
   const paging = labelPage(req, res, BROWSE_PAGE_ENTITIES);
   if (!paging) return;
+  const narrowed = await labelFilter(req, res);
+  if (!narrowed) return;
   const label = await labelOr404(req, res);
   if (!label) return;
-  const { rows, hasMore } = await listLabelArtistRows(label.id, paging.offset, paging.limit);
+  const { rows, hasMore } = await listLabelArtistRows(label.id, paging.offset, paging.limit, narrowed.filter);
   const cards = new Map((await getArtistCardsByIds(rows.map(r => r.artistId))).map((card: any) => [String(card.id), card]));
   const data = rows.filter(r => cards.has(r.artistId))
     .map(r => ({ artist: mapArtistSummaryV1(cards.get(r.artistId)), releaseCount: r.releases, trackCount: r.tracks }));
@@ -986,9 +1052,11 @@ router.get('/labels/:id/artists', async (req, res) => {
 router.get('/labels/:id/tracks', async (req, res) => {
   const paging = labelPage(req, res, LIST_DEFAULT);
   if (!paging) return;
+  const narrowed = await labelFilter(req, res);
+  if (!narrowed) return;
   const label = await labelOr404(req, res);
   if (!label) return;
-  const ids = await getLabelTrackIds(label.id);
+  const ids = await getLabelTrackIds(label.id, narrowed.filter);
   const tracks = await getApiV1TracksByIds(req.apiV1!.userId, ids.slice(paging.offset, paging.offset + paging.limit));
   const hasMore = ids.length > paging.offset + paging.limit;
   res.json({ data: tracks, page: { nextCursor: hasMore ? offsetCursor(paging.offset + paging.limit) : null }, meta: { requestId: req.requestId } });
@@ -996,18 +1064,22 @@ router.get('/labels/:id/tracks', async (req, res) => {
 
 // What Play and Shuffle queue: the catalogue in order, or a random sample of it.
 router.get('/labels/:id/play', async (req, res) => {
+  const narrowed = await labelFilter(req, res);
+  if (!narrowed) return;
   const label = await labelOr404(req, res);
   if (!label) return;
-  const ids = await getLabelQueueTrackIds(label.id, req.query.shuffle === 'true', LABEL_QUEUE_MAX);
+  const ids = await getLabelQueueTrackIds(label.id, req.query.shuffle === 'true', LABEL_QUEUE_MAX, narrowed.filter);
   dataResponse(req, res, await getApiV1TracksByIds(req.apiV1!.userId, ids));
 });
 
 router.get('/labels/:id/popular', async (req, res) => {
+  const narrowed = await labelFilter(req, res);
+  if (!narrowed) return;
   const label = await labelOr404(req, res);
   if (!label) return;
   const requested = typeof req.query.limit === 'string' ? Number(req.query.limit) : 10;
   try {
-    const popular = await getLabelPopularTracks(label.id, { limit: Number.isFinite(requested) ? requested : 10 });
+    const popular = await getLabelPopularTracks(label.id, { limit: Number.isFinite(requested) ? requested : 10, filter: narrowed.filter });
     const byId = new Map((await getApiV1TracksByIds(req.apiV1!.userId, popular.tracks.map(t => t.trackId))).map(t => [t.id, t]));
     dataResponse(req, res, {
       source: popular.source,
@@ -1155,19 +1227,24 @@ function searchLimit(raw: unknown, fallback: number): number {
 
 router.get('/search', async (req, res) => {
   const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-  if (!query) return dataResponse(req, res, { artists: [], albums: [], tracks: [] });
-  // `limit` applies to every type; artistLimit/albumLimit/trackLimit override
-  // it per type, so a quick-search dropdown can ask for 5 / 5 / 10.
+  const types = parseSearchTypes(req.query.types);
+  const withLabels = types.includes('label');
+  if (!query) return dataResponse(req, res, { artists: [], albums: [], tracks: [], ...(withLabels ? { labels: [] } : {}) });
+  // `limit` applies to every type; artistLimit/albumLimit/trackLimit/labelLimit
+  // override it per type, so a quick-search dropdown can ask for 5 / 5 / 10.
   const limit = searchLimit(req.query.limit, 50);
+  const limitFor = (type: SearchResultType, raw: unknown) => (types.includes(type) ? searchLimit(raw, limit) : 0);
   const result = await searchLibrary(query, req.apiV1!.userId, {
-    artistLimit: searchLimit(req.query.artistLimit, limit),
-    albumLimit: searchLimit(req.query.albumLimit, limit),
-    trackLimit: searchLimit(req.query.trackLimit, limit),
+    artistLimit: limitFor('artist', req.query.artistLimit),
+    albumLimit: limitFor('album', req.query.albumLimit),
+    trackLimit: limitFor('track', req.query.trackLimit),
+    labelLimit: limitFor('label', req.query.labelLimit),
   });
   dataResponse(req, res, {
     artists: result.artists.map(mapArtistSummaryV1),
     albums: result.albums.map(mapAlbumSummaryV1),
     tracks: await getApiV1TracksByIds(req.apiV1!.userId, result.tracks.map(track => track.id)),
+    ...(withLabels ? { labels: result.labels.map(l => ({ id: String(l.id), name: String(l.name) })) } : {}),
   });
 });
 
@@ -1183,7 +1260,9 @@ router.get('/search/ranked', async (req, res) => {
   const cursor = typeof req.query.cursor === 'string' && req.query.cursor !== '' ? req.query.cursor : undefined;
   let ranked;
   try {
-    ranked = await searchLibraryRanked(query, req.apiV1!.userId, { limit: searchLimit(req.query.limit, SEARCH_PAGE_SIZE), cursor });
+    ranked = await searchLibraryRanked(query, req.apiV1!.userId, {
+      limit: searchLimit(req.query.limit, SEARCH_PAGE_SIZE), cursor, types: parseSearchTypes(req.query.types),
+    });
   } catch (error) {
     if (error instanceof InvalidSearchCursorError) {
       return sendApiV1Error(req, res, 400, 'INVALID_CURSOR', 'This search page is no longer valid.');
@@ -1195,11 +1274,13 @@ router.get('/search/ranked', async (req, res) => {
   type RankedHit =
     | { type: 'artist'; relevance: number; item: ReturnType<typeof mapArtistSummaryV1> }
     | { type: 'album'; relevance: number; item: ReturnType<typeof mapAlbumSummaryV1> }
-    | { type: 'track'; relevance: number; item: Awaited<ReturnType<typeof getApiV1TracksByIds>>[number] };
+    | { type: 'track'; relevance: number; item: Awaited<ReturnType<typeof getApiV1TracksByIds>>[number] }
+    | { type: 'label'; relevance: number; item: { id: string; name: string } };
   const results = ranked.results.flatMap((hit): RankedHit[] => {
     const item = hit.item;
     if (hit.type === 'artist') return [{ type: 'artist', relevance: hit.relevance, item: mapArtistSummaryV1(item) }];
     if (hit.type === 'album') return [{ type: 'album', relevance: hit.relevance, item: mapAlbumSummaryV1(item) }];
+    if (hit.type === 'label') return [{ type: 'label', relevance: hit.relevance, item: { id: String(item.id), name: String(item.name) } }];
     const track = tracks.get(item.id);
     return track ? [{ type: 'track', relevance: hit.relevance, item: track }] : [];
   });

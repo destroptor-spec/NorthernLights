@@ -1,26 +1,30 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Disc3, MoreHorizontal, Music2, Play, RefreshCw, Search, UserRound } from 'lucide-react';
+import { Building2, Disc3, MoreHorizontal, Music2, Play, RefreshCw, Search, UserRound } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePlayerStore } from '../store';
 import { TrackInfo } from '../utils/fileSystem';
 import { AuroraApiError, auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
 import { searchRecordingDetails } from '../utils/searchRecordingDetails';
-import { SEARCH_PAGE_SIZE } from '../../shared/librarySearch';
+import { SEARCH_PAGE_SIZE, SEARCH_RESULT_TYPES } from '../../shared/librarySearch';
 import { toPlayableTracks } from '../utils/playableTracks';
 import { prefetchAlbumDetail, prefetchArtistDetail } from '../utils/routePrefetch';
 import { AlbumArt } from './AlbumArt';
 import { ArtistInitial } from './library/ArtistInitial';
 import { useKnownArtistKeys } from '../hooks/useKnownArtistKeys';
+import { labelPath } from '../api/labels';
 import { useContextMenuTrigger } from '../hooks/useContextMenuTrigger';
 import { buildArtistLinkMap, getTrackArtistDisplayNames, resolveArtistLink, resolveTrackArtistLink } from '../utils/artistLinks';
 
-type RankedResultType = 'artist' | 'album' | 'track';
+type RankedResultType = 'artist' | 'album' | 'track' | 'label';
+
+interface LabelResultItem { id: string; name: string }
 
 /** GET /api/v1/search/ranked: items are v1 DTOs. */
 type RankedApiResult =
     | { type: 'artist'; relevance: number; item: ArtistSummary }
     | { type: 'album'; relevance: number; item: AlbumSummary }
-    | { type: 'track'; relevance: number; item: Track };
+    | { type: 'track'; relevance: number; item: Track }
+    | { type: 'label'; relevance: number; item: LabelResultItem };
 
 interface RankedApiResponse {
     results: RankedApiResult[];
@@ -43,7 +47,8 @@ interface AlbumResultItem {
 type RankedResult =
     | { type: 'artist'; relevance: number; item: ArtistResultItem }
     | { type: 'album'; relevance: number; item: AlbumResultItem }
-    | { type: 'track'; relevance: number; item: TrackInfo };
+    | { type: 'track'; relevance: number; item: TrackInfo }
+    | { type: 'label'; relevance: number; item: LabelResultItem };
 
 function getResultKey(result: RankedResult): string {
     return `${result.type}:${result.item.id}`;
@@ -71,6 +76,10 @@ export function hydrateRankedResults(
             results.push({ type: 'artist', relevance: row.relevance, item: { id: row.item.id, name: row.item.name, image_url: row.item.imageUrl } });
             continue;
         }
+        if (row.type === 'label' && typeof row.item.name === 'string') {
+            results.push({ type: 'label', relevance: row.relevance, item: { id: row.item.id, name: row.item.name } });
+            continue;
+        }
         if (row.type === 'album') {
             results.push({
                 type: 'album',
@@ -84,11 +93,11 @@ export function hydrateRankedResults(
 }
 
 const ResultKind = memo(({ type }: { type: RankedResultType }) => {
-    const Icon = type === 'artist' ? UserRound : type === 'album' ? Disc3 : Music2;
+    const Icon = type === 'artist' ? UserRound : type === 'album' ? Disc3 : type === 'label' ? Building2 : Music2;
     return (
         <span className="search-page-result-kind">
             <Icon size={12} aria-hidden="true" />
-            {type}
+            {type === 'label' ? 'Record label' : type}
         </span>
     );
 });
@@ -135,6 +144,26 @@ const SearchResultRow = memo(({
                     <span className="search-page-result-meta">Artist in your library</span>
                 </span>
                 <ResultKind type="artist" />
+            </button>
+        );
+    }
+
+    if (result.type === 'label') {
+        const label = result.item;
+        return (
+            <button
+                type="button"
+                onClick={() => navigate(labelPath(label.id), { state: { backLabel: 'Back to Search' } })}
+                className="search-page-result-row"
+            >
+                <span className="search-page-result-art search-page-result-art--label" aria-hidden="true">
+                    <Building2 size={22} />
+                </span>
+                <span className="search-page-result-copy">
+                    <span className="search-page-result-title">{label.name}</span>
+                    <span className="search-page-result-meta">Record label in your library</span>
+                </span>
+                <ResultKind type="label" />
             </button>
         );
     }
@@ -319,6 +348,7 @@ export const SearchResultsPage: React.FC = () => {
         const params = new URLSearchParams({
             q: query,
             limit: String(SEARCH_PAGE_SIZE),
+            types: SEARCH_RESULT_TYPES,
         });
         if (cursor) params.set('cursor', cursor);
 

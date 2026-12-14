@@ -142,6 +142,23 @@ describe('GlobalSearch navigation', () => {
     expect(screen.getByTestId('location').textContent).toBe('/search?q=NTO');
   });
 
+  it('lists record labels as their own group and opens the label page', async () => {
+    (globalThis.fetch as jest.Mock).mockResolvedValue(v1Ok({
+      artists: [{ id: 'artist-1', name: 'Liquicity', imageUrl: null }], albums: [], tracks: [],
+      labels: [{ id: 'label-1', name: 'Liquicity' }],
+    }));
+    renderGlobalSearch();
+    fireEvent.click(screen.getByText('Search'));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Liquicity' } });
+    expect(await screen.findByText('Record labels')).toBeTruthy();
+    const label = screen.getByRole('link', { name: /Liquicity\s*Record label/ });
+    expect(label.getAttribute('href')).toBe('/library/label/label-1');
+    // The same-name artist stays a result of its own.
+    expect(screen.getByRole('button', { name: /Liquicity/ })).toBeTruthy();
+    fireEvent.click(label);
+    expect(screen.getByTestId('location').textContent).toBe('/library/label/label-1');
+  });
+
   it('plays from artwork without navigating away', async () => {
     (globalThis.fetch as jest.Mock).mockResolvedValue(groupedTrackResponse());
     renderGlobalSearch();
@@ -149,7 +166,7 @@ describe('GlobalSearch navigation', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'NTO' } });
 
     fireEvent.click(await screen.findByRole('button', { name: 'Play Exact Track' }));
-    expect(String((globalThis.fetch as jest.Mock).mock.calls[0][0])).toBe('/api/v1/search?q=NTO&artistLimit=5&albumLimit=5&trackLimit=10');
+    expect(String((globalThis.fetch as jest.Mock).mock.calls[0][0])).toBe('/api/v1/search?q=NTO&artistLimit=5&albumLimit=5&trackLimit=10&labelLimit=3&types=artist,album,track,label');
     expect(mockStoreState.setPlaylist).toHaveBeenCalledWith([
       expect.objectContaining({ id: 'track-1' }),
     ], 0);
