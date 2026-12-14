@@ -3498,6 +3498,267 @@
           "tracks"
         ]
       },
+      "LabelAbout": {
+        "type": "object",
+        "properties": {
+          "movedTo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set when this label turned out to be one with another label (the same MusicBrainz id) and was merged into it: open that label instead."
+          },
+          "musicBrainzId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "logo": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "On assets.fanart.tv or Wikimedia; both allow cross-origin use."
+              },
+              "monochrome": {
+                "type": "boolean",
+                "description": "One colour over transparency (often white-only): draw it as a mask in the text colour so it reads on any background."
+              },
+              "width": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "height": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "fanarttv",
+                  "wikimedia"
+                ]
+              }
+            },
+            "required": [
+              "url",
+              "monochrome",
+              "width",
+              "height",
+              "provider"
+            ]
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "MusicBrainz's label type: Original Production, Imprint, Holding, Distributor, …"
+          },
+          "area": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "founded": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "YYYY, YYYY-MM or YYYY-MM-DD."
+          },
+          "dissolved": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "labelCode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "The LC number, without its \"LC\" prefix."
+          },
+          "description": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "wikipedia",
+                  "lastfm"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "description": "The text's page, for credit."
+              }
+            },
+            "required": [
+              "text",
+              "source",
+              "url"
+            ]
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "MusicBrainz's link type (\"official site\", \"bandcamp\", \"social network\", …), or \"musicbrainz\"."
+                }
+              },
+              "required": [
+                "url",
+                "type"
+              ]
+            }
+          },
+          "partOf": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "labelId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The label's page in this library, when the library has it."
+                }
+              },
+              "required": [
+                "name",
+                "labelId"
+              ]
+            },
+            "description": "The labels or companies that own it today."
+          },
+          "formerly": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "labelId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The label's page in this library, when the library has it."
+                }
+              },
+              "required": [
+                "name",
+                "labelId"
+              ]
+            }
+          },
+          "renamedTo": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "labelId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The label's page in this library, when the library has it."
+                }
+              },
+              "required": [
+                "name",
+                "labelId"
+              ]
+            }
+          },
+          "imprints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "labelId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "labelId"
+              ]
+            },
+            "description": "Labels it owns or owned that are in this library."
+          },
+          "founders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "artistId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "artistId"
+              ]
+            },
+            "description": "Its founders, and the artist whose personal label it is; artistId when the library has them."
+          }
+        },
+        "required": [
+          "movedTo",
+          "musicBrainzId",
+          "logo",
+          "type",
+          "area",
+          "founded",
+          "dissolved",
+          "labelCode",
+          "description",
+          "links",
+          "partOf",
+          "formerly",
+          "renamedTo",
+          "imprints",
+          "founders"
+        ]
+      },
       "LabelStyleProfile": {
         "type": "object",
         "properties": {
@@ -11130,6 +11391,124 @@
           },
           "503": {
             "description": "POPULAR_TRACKS_UNAVAILABLE: ListenBrainz is not answering; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/labels/{id}/about": {
+      "get": {
+        "summary": "What the providers say about a label",
+        "description": "Its MusicBrainz facts, owners, renames, founders, imprints in the library, links, description and logo, from the providers on the admin's Label info and Label logo lists. The first request looks the label up (MusicBrainz, then Wikipedia, Last.fm, fanart.tv or Wikimedia Commons) and may take several seconds; the answer is kept 90 days. With no provider, every field is empty.",
+        "tags": [
+          "Labels"
+        ],
+        "security": [
+          {
+            "listenerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LabelAbout"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "description": "Request ID echoed in the X-Request-Id response header."
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LABEL_NOT_FOUND: no such label",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision or state conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {

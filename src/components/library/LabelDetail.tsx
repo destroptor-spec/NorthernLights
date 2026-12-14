@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Disc3, Loader2, Play, Shuffle } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
-import type { LabelArtist, LabelDetail as LabelInfo, LabelPopularTracks, LabelRelease } from '../../../shared/api/v1';
+import type { LabelAbout, LabelArtist, LabelDetail as LabelInfo, LabelPopularTracks, LabelRelease } from '../../../shared/api/v1';
 import {
-    fetchLabel, fetchLabelArtists, fetchLabelPopular, fetchLabelQueue, fetchLabelReleases,
+    fetchLabel, fetchLabelAbout, fetchLabelArtists, fetchLabelPopular, fetchLabelQueue, fetchLabelReleases, labelPath,
 } from '../../api/labels';
 import type { PageEnvelope } from '../../api/auroraApi';
 import { toPlayableTracks } from '../../utils/playableTracks';
@@ -14,6 +14,7 @@ import { BackButton } from './BackButton';
 import { FadedHeroImage } from './FadedHeroImage';
 import { PopularTracksLoading, PopularTracksSection, type PopularTrackEntry } from './PopularTracksSection';
 import { StyleProfileSection } from '../browse/StyleProfileSection';
+import { LabelAboutSection, LabelLogo } from './LabelAboutSection';
 import { coverUrlFor, useBrowsePlayer } from '../browse/browseParts';
 
 const PAGE = 24;
@@ -84,6 +85,28 @@ function useLabelPopular(labelId: string) {
     return { popular: current?.popular ?? null, loading: available !== false && !current };
 }
 
+/**
+ * What the providers say (facts, description, logo): asked once the page is
+ * up, so the catalogue never waits for it. A label merged into another (the
+ * same MusicBrainz id) opens that one instead.
+ */
+function useLabelAbout(labelId: string) {
+    const navigate = useNavigate();
+    const [about, setAbout] = useState<{ id: string; about: LabelAbout | null } | null>(null);
+    useEffect(() => {
+        let live = true;
+        fetchLabelAbout(usePlayerStore.getState().getAuthHeader(), labelId)
+            .then(result => {
+                if (!live) return;
+                if (result.movedTo) navigate(labelPath(result.movedTo), { replace: true });
+                else setAbout({ id: labelId, about: result });
+            })
+            .catch(() => { if (live) setAbout({ id: labelId, about: null }); });
+        return () => { live = false; };
+    }, [labelId, navigate]);
+    return about?.id === labelId ? about.about : null;
+}
+
 export const LabelDetail: React.FC = () => {
     const { labelId } = useParams<{ labelId: string }>();
     return labelId ? <LabelPage key={labelId} labelId={labelId} /> : null;
@@ -114,6 +137,7 @@ const LabelPage: React.FC<{ labelId: string }> = ({ labelId }) => {
     const releases = usePagedList<LabelRelease>(loadReleases);
     const artists = usePagedList<LabelArtist>(loadArtists);
     const { popular, loading: popularLoading } = useLabelPopular(labelId);
+    const about = useLabelAbout(labelId);
 
     const name = label?.label.name ?? '';
     const source = useMemo(() => ({ kind: 'label' as const, id: labelId, name: name || undefined }), [labelId, name]);
@@ -172,6 +196,7 @@ const LabelPage: React.FC<{ labelId: string }> = ({ labelId }) => {
         <div className="label-detail page-container relative">
             {heroArt && <FadedHeroImage src={heroArt} variant="wide" />}
             <div className="relative z-10">
+                {about?.logo && <LabelLogo logo={about.logo} className="label-hero-logo" />}
                 <BackButton onClick={() => navigate(-1)} />
 
                 <header className="mb-8 md:mb-12">
@@ -267,6 +292,8 @@ const LabelPage: React.FC<{ labelId: string }> = ({ labelId }) => {
                         {artists.hasMore && <MoreButton loading={artists.loadingMore} onClick={artists.loadMore} label="Show more artists" />}
                     </section>
                 )}
+
+                {label && <LabelAboutSection name={name} about={about} coverUrl={heroArt} />}
 
                 <StyleProfileSection kind="label" id={labelId} name={name} />
             </div>

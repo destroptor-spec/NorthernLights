@@ -166,6 +166,12 @@ The scanner indicator in `App.tsx` must use reactive Zustand subscriptions for `
   - Popular comes from `getLabelPopularTracks`: ListenBrainz only (Last.fm has no label charts), up to 3 batches of 1,000 recordings, counts shared through `recording_popularity`.
   - `PopularTracksSection` is shared with the artist page.
   - Albums carry `details.release.labels` and rays `release.labels` (`{id, name}`); At a glance (`albumSummaryParts`) and the Rays Release card link each label. Subsonic `getAlbum` sends OpenSubsonic `recordLabels`.
+  - Identity and enrichment (`services/labelEnrichment.service.ts`, migration 0003):
+    - A label's MusicBrainz id (`labels.mbid`, `mbid_source`) comes from one owned release's label-info (`mbReleaseLabels`), else one exact search hit (`mbSearchLabels`).
+    - Labels on two or more releases are looked up by `scheduleLabelIdentityBackfill` after each label sync (one at a time; a label MusicBrainz doesn't answer for waits for the next run, three failures in a row pause it 15 min). The rest are looked up when `GET /labels/:id/about` is first asked. The album page's recording-places lookup asks MusicBrainz for `+labels` too and fills its labels (`noteReleaseLabels`).
+    - Two labels with one id merge: `mergeLabelInto` writes a `musicbrainz` name decision, marks the tracks stale and runs the sync. `/about` answers `movedTo` for a label merged away.
+    - `/about` reads MusicBrainz (`mbGetLabel`: facts, links, `label_relations`), Wikidata and Wikipedia (`providers/wikimedia.ts`), Last.fm (`lastFmArtistInfo` with `exactName`, only when `lastFmBioDescribesLabel` and no unrelated library artist has the name), fanart.tv (`fanartLabel`) and Commons for the logo (`labelLogo.ts`: fetched from the two image hosts only, `monochrome` = black-only or white-only over transparency, drawn as a CSS mask). It keeps them 90 days, in the admin's Label info and Label logo orders (`shared/metadataProviders.ts`).
+    - Client: `LabelAboutSection` (About card, `LabelLogo`) and the hero logo (`.label-hero-logo`, outside the layout flow). Wording in `utils/labelAbout.ts`.
 - `metadata/` — Modularized external metadata service:
   - `errors.ts` — `RateLimitError`, `ProviderError` classes for typed error handling
   - `cache.ts` — Database caching with conditional `updateLastUpdated` flag

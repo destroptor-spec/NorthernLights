@@ -1,7 +1,7 @@
 import { isOutageStatus, noteProviderTrouble } from '../providerHealth';
 
 export class RateLimitError extends Error {
-  constructor(public provider: 'lastfm' | 'genius' | 'musicbrainz' | 'theaudiodb' | 'fanarttv' | 'listenbrainz', retryAfter?: number) {
+  constructor(public provider: 'lastfm' | 'genius' | 'musicbrainz' | 'theaudiodb' | 'fanarttv' | 'listenbrainz' | 'wikipedia' | 'wikimedia', retryAfter?: number) {
     super(`${provider} rate limited${retryAfter ? `, retry after ${retryAfter}s` : ''}`);
     this.name = 'RateLimitError';
     noteProviderTrouble(provider, 'rate-limited');

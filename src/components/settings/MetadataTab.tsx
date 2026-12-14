@@ -429,7 +429,7 @@ export const MetadataTab: React.FC = () => {
                         <div className="mb-6">
                             <ProviderOrderEditor
                                 priority={metadataProviderPriority}
-                                connected={{ lastfm: !!lastFmApiKey, genius: !!geniusApiKey, musicbrainz: musicBrainzEnabled, theaudiodb: !!theAudioDbApiKey, fanarttv: !!fanartTvApiKey, listenbrainz: true }}
+                                connected={{ lastfm: !!lastFmApiKey, genius: !!geniusApiKey, musicbrainz: musicBrainzEnabled, theaudiodb: !!theAudioDbApiKey, fanarttv: !!fanartTvApiKey, listenbrainz: true, wikipedia: musicBrainzEnabled, wikimedia: musicBrainzEnabled }}
                                 onChange={(next) => setSettings({ metadataProviderPriority: next })}
                             />
                         </div>

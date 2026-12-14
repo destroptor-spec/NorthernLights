@@ -6,9 +6,9 @@
 
 import { lastFmProFeaturesOn, type LastFmPlan } from './lastfmPlan';
 
-export type MetadataProvider = 'lastfm' | 'genius' | 'musicbrainz' | 'theaudiodb' | 'fanarttv' | 'listenbrainz';
+export type MetadataProvider = 'lastfm' | 'genius' | 'musicbrainz' | 'theaudiodb' | 'fanarttv' | 'listenbrainz' | 'wikipedia' | 'wikimedia';
 
-export type MetadataItem = 'artistImage' | 'artistBanner' | 'artistBio' | 'albumArt' | 'popularTracks';
+export type MetadataItem = 'artistImage' | 'artistBanner' | 'artistBio' | 'albumArt' | 'popularTracks' | 'labelLogo' | 'labelInfo';
 
 export type MetadataProviderPriority = Record<MetadataItem, MetadataProvider[]>;
 
@@ -26,6 +26,10 @@ export const METADATA_ITEMS: readonly MetadataItemInfo[] = [
   { id: 'artistBio', label: 'Artist bios', description: 'The text about the artist on their page.', providers: ['lastfm', 'genius', 'theaudiodb'] },
   { id: 'albumArt', label: 'Album art', description: 'Covers for albums without art in their files. MusicBrainz looks them up in the Cover Art Archive.', providers: ['musicbrainz', 'lastfm', 'genius', 'theaudiodb', 'fanarttv'] },
   { id: 'popularTracks', label: 'Popular tracks', description: 'Ranks an artist’s songs in your library on their page. Last.fm needs Pro on the API key owner’s account; ListenBrainz needs no key and goes by the MusicBrainz recording ids in your files.', providers: ['lastfm', 'listenbrainz'] },
+  // Labels are known to the providers by their MusicBrainz id, which needs
+  // MusicBrainz switched on (Wikipedia and Wikimedia Commons need no key).
+  { id: 'labelLogo', label: 'Label logos', description: 'The logo on a record label’s page. Found by the label’s MusicBrainz id, so MusicBrainz must be on.', providers: ['fanarttv', 'wikimedia'] },
+  { id: 'labelInfo', label: 'Label info', description: 'The About card on a record label’s page. MusicBrainz gives the facts, owners, founders and links; Wikipedia, or Last.fm when its text is about the label, the description.', providers: ['musicbrainz', 'wikipedia', 'lastfm'] },
 ];
 
 export const METADATA_PROVIDER_NAMES: Record<MetadataProvider, string> = {
@@ -35,6 +39,8 @@ export const METADATA_PROVIDER_NAMES: Record<MetadataProvider, string> = {
   theaudiodb: 'TheAudioDB',
   fanarttv: 'fanart.tv',
   listenbrainz: 'ListenBrainz',
+  wikipedia: 'Wikipedia',
+  wikimedia: 'Wikimedia Commons',
 };
 
 export const DEFAULT_METADATA_PROVIDER_PRIORITY: MetadataProviderPriority = {
@@ -43,6 +49,8 @@ export const DEFAULT_METADATA_PROVIDER_PRIORITY: MetadataProviderPriority = {
   artistBio: ['lastfm', 'genius'],
   albumArt: ['musicbrainz', 'lastfm', 'genius'],
   popularTracks: ['lastfm', 'listenbrainz'],
+  labelLogo: ['fanarttv', 'wikimedia'],
+  labelInfo: ['musicbrainz', 'wikipedia', 'lastfm'],
 };
 
 /** The single-choice settings this replaced: providerArtistImage, providerArtistArtwork, providerArtistBio, providerAlbumArt. */
@@ -96,6 +104,8 @@ export function normaliseMetadataProviderPriority(
     artistBio: legacy.providerArtistBio,
     albumArt: legacy.providerAlbumArt,
     popularTracks: undefined,
+    labelLogo: undefined,
+    labelInfo: undefined,
   };
   const result = {} as MetadataProviderPriority;
   for (const { id } of METADATA_ITEMS) {

@@ -69,6 +69,9 @@ export const listenBrainzThrottle = new ProviderThrottle(400); // ListenBrainz a
 export const theAudioDbThrottle = new ProviderThrottle(2100);
 // fanart.tv: no published limit; a gentle 2 req/s.
 export const fanartTvThrottle = new ProviderThrottle(500);
+// Wikidata, Wikipedia and Commons: no hard limit for reads, but one client
+// should send its requests one after another; 4 a second at most.
+export const wikimediaThrottle = new ProviderThrottle(250);
 
 // ─── fetchWithRetry ───────────────────────────────────────────────────────────
 

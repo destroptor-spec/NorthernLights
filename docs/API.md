@@ -178,7 +178,7 @@ A filter that names nothing, or a cursor that is not one Aurora issued, is `400 
 
 ### Record labels
 
-Labels come from the files alone (docs/record-labels.md): every label a track's files name, publisher credits ("… (BMI)", "Kobalt Music Services") and "no label" placeholders left out, and spellings that differ only in case, accents, punctuation or a trailing "Records" counted as one label. Albums carry their labels as `details.release.labels` and rays as `release.labels`, each `{id, name}`; a co-release names several. Nothing here needs a metadata provider except Popular.
+Labels come from the files alone (docs/record-labels.md): every label a track's files name, publisher credits ("… (BMI)", "Kobalt Music Services") and "no label" placeholders left out, and spellings that differ only in case, accents, punctuation or a trailing "Records" counted as one label. Albums carry their labels as `details.release.labels` and rays as `release.labels`, each `{id, name}`; a co-release names several. Nothing here needs a metadata provider except Popular and About.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
@@ -189,6 +189,9 @@ Labels come from the files alone (docs/record-labels.md): every label a track's 
 | `GET` | `/api/v1/labels/:id/play` | What Play queues: up to 500 tracks in catalogue order; `?shuffle=true` a random sample of the whole catalogue in random order. |
 | `GET` | `/api/v1/labels/:id/popular` | Its most listened songs in the library, one version each: ListenBrainz counts for the recordings its files name (up to 3,000, kept 30 days and shared with artist pages), when ListenBrainz is on the admin's Popular tracks list. Last.fm has no label charts and is never asked. `source: null` and no tracks when there is nothing to show; `503 POPULAR_TRACKS_UNAVAILABLE` while ListenBrainz isn't answering. |
 | `GET` | `/api/v1/labels/:id/styles` | Its genres and styles, as for an artist: each of its releases counted once. |
+| `GET` | `/api/v1/labels/:id/about` | What the providers say, from the admin's Label info and Label logo lists: MusicBrainz's type, area, founding and closing dates, label code, links, owners today (`partOf`), renames (`formerly`, `renamedTo`), founders and the labels it owns that are in the library (`imprints`), linked to library labels and artists by MusicBrainz id; a description from Wikipedia, or from Last.fm when its text is about the label (its name is one of the label's spellings, its first sentence calls it a label, and no library artist has that name unless MusicBrainz links them as founder); and a logo from fanart.tv or Wikimedia Commons, with `monochrome` for a black-only or white-only logo (draw it as a mask in the text colour). The first request looks the label up and may take several seconds; it is kept 90 days. `movedTo` names the label to open instead when this one turned out to be the same MusicBrainz label as another and was merged into it. Everything is empty without providers. |
+
+A label's MusicBrainz id comes from one of its own releases that names it (the files' release id), else from a search with exactly one exact hit; labels on two or more releases are looked up in the background, the rest when their About is first asked for, and the album page's MusicBrainz lookup fills them for its labels too. Two spellings with one id become one label. Files still decide which releases belong to a label.
 
 An unknown label is `404 LABEL_NOT_FOUND`; a label whose last track goes is removed, so a link to it can go stale after a rescan.
 

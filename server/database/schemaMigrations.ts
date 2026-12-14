@@ -59,6 +59,48 @@ export const NUMBERED_MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS track_label_credits_label_idx ON track_label_credits (label_id, track_id) WHERE label_id IS NOT NULL;
     `,
   },
+  {
+    id: 3,
+    name: 'label identity',
+    sql: `
+      -- A label's MusicBrainz id and what the providers say about it
+      -- (docs/record-labels.md, section 2). mbid_source: 'release' (an owned
+      -- release names it), 'search' (one exact hit) or 'review'.
+      -- mbid_checked_at: the last lookup, found or not. The rest is read
+      -- when the label's page opens and kept 90 days (info_read_at,
+      -- logo_read_at); NULL until then.
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS mbid UUID;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS mbid_source TEXT CHECK (mbid_source IN ('release', 'search', 'review'));
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS mbid_checked_at TIMESTAMPTZ;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS mb_type TEXT;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS area TEXT;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS begin_date TEXT;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS end_date TEXT;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS label_code INTEGER;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS wikidata_id TEXT;
+      -- [{url, type}] from MusicBrainz; {text, source, url} for the description.
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS links JSONB;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS description JSONB;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS info_read_at TIMESTAMPTZ;
+      -- {url, provider, sourceId, monochrome, width, height}, or NULL for none.
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS logo JSONB;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS logo_read_at TIMESTAMPTZ;
+      CREATE INDEX IF NOT EXISTS labels_mbid_idx ON labels (mbid) WHERE mbid IS NOT NULL;
+      -- MusicBrainz's relations of a label: owners and owned labels
+      -- (ownership, imprints), renames, founders, personal labels and
+      -- recording contracts. Targets by MBID, matched to library labels and
+      -- artists when read. Staff positions are left out.
+      CREATE TABLE IF NOT EXISTS label_relations (
+        label_id    UUID NOT NULL REFERENCES labels(id) ON DELETE CASCADE,
+        kind        TEXT NOT NULL CHECK (kind IN ('owns', 'owned-by', 'renamed-to', 'renamed-from', 'founder', 'personal-label-of', 'contract')),
+        target_mbid UUID NOT NULL,
+        target_name TEXT NOT NULL,
+        begin_date  TEXT,
+        end_date    TEXT,
+        PRIMARY KEY (label_id, kind, target_mbid)
+      );
+    `,
+  },
 ];
 
 /** The baseline's number (database/index.ts runs it as migration 1). */

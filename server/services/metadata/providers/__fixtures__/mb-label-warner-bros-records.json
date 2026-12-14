@@ -1,0 +1,295 @@
+{
+  "id": "c595c289-47ce-4fba-b999-b87503e8cb71",
+  "name": "Warner Bros. Records",
+  "type": "Imprint",
+  "area": {
+    "name": "United States"
+  },
+  "life-span": {
+    "ended": true,
+    "end": "2019-05-28",
+    "begin": "1958-03-19"
+  },
+  "label-code": 392,
+  "relations": [
+    {
+      "target-type": "artist",
+      "type": "executive position at",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "artist": {
+        "id": "fbde0b1b-d611-4abe-b39f-64f2ae1af36a",
+        "name": "Bill Bentley"
+      }
+    },
+    {
+      "target-type": "artist",
+      "type": "position at",
+      "direction": "backward",
+      "begin": "1990-01",
+      "end": "1993-01",
+      "artist": {
+        "id": "fef1b6eb-ca9c-458e-bc37-118e160bf9f4",
+        "name": "Jon Ingoldsby"
+      }
+    },
+    {
+      "target-type": "artist",
+      "type": "recording contract",
+      "direction": "backward",
+      "begin": "1962-01-29",
+      "end": null,
+      "artist": {
+        "id": "3d621c94-2356-4532-ad52-79e0ef73e20c",
+        "name": "Peter, Paul and Mary"
+      }
+    },
+    {
+      "target-type": "artist",
+      "type": "recording contract",
+      "direction": "backward",
+      "begin": "1987",
+      "end": null,
+      "artist": {
+        "id": "6e4e21de-3c93-482e-8149-ca19d42e4fe1",
+        "name": "Cachet de Vois"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "imprint",
+      "direction": "backward",
+      "begin": "1958-03-19",
+      "end": "2019-05-28",
+      "label": {
+        "id": "48abf79d-e3a2-4aa0-b631-c21a52c59c50",
+        "name": "Warner Bros. Records Inc."
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "imprint",
+      "direction": "backward",
+      "begin": "1972",
+      "end": "1991",
+      "label": {
+        "id": "cf8fb3cf-5a40-4fe7-80b4-93cc2162071d",
+        "name": "Warner–Pioneer Corporation"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label distribution",
+      "direction": "forward",
+      "begin": "1974",
+      "end": "1975",
+      "label": {
+        "id": "7a827473-b77a-4b93-8015-16c0ea907aa7",
+        "name": "Little David Records"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label distribution",
+      "direction": "forward",
+      "begin": "2007-04-04",
+      "end": null,
+      "label": {
+        "id": "29395570-155b-4e26-8fb3-6663aa2fb32f",
+        "name": "Playmaker Music, LLC"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label distribution",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "e5600a80-fd70-4fb6-8212-1a403bcb59da",
+        "name": "Machine Shop Recordings"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label distribution",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "c891a97e-0f83-4178-a723-f1fa4fe817b4",
+        "name": "NPG Records"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label distribution",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "df9ba4e5-6933-4729-a210-19510b393cdf",
+        "name": "Paisley Park"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label distribution",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "55d68d46-3386-453e-b0a0-7170cf6a978b",
+        "name": "DiscReet"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label distribution",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "3d73f579-6b1e-4a0c-bb29-e24f6cf791bb",
+        "name": "Warner Music Canada Co."
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label distribution",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "b9fd701a-ea3a-4269-8508-5731b078faf4",
+        "name": "WEA Records Ltd."
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label ownership",
+      "direction": "forward",
+      "begin": "2018-12",
+      "end": null,
+      "label": {
+        "id": "ac2256fc-5290-47ce-ac1e-5e270bc9618c",
+        "name": "Facet Records"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label ownership",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "67467bf0-26ce-4036-a4fa-a80c45eaf05e",
+        "name": "Tetragrammaton Records"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label ownership",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "e6be408d-7439-4552-a04d-742f2c288ce0",
+        "name": "Warner Resound"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label ownership",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "c08c06b5-60a8-4c46-aabf-bff336a4cdcc",
+        "name": "Warner Alliance"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label ownership",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "df9ba4e5-6933-4729-a210-19510b393cdf",
+        "name": "Paisley Park"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label reissue",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "2a7eba80-45bb-4f82-a64a-19a7346529ef",
+        "name": "Warner Bros. Records"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label rename",
+      "direction": "forward",
+      "begin": "2019-05-28",
+      "end": "2019-05-28",
+      "label": {
+        "id": "d4cd174f-784d-48d7-91c6-7427bd5d57fe",
+        "name": "Warner Records"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "discogs",
+      "direction": "forward",
+      "url": {
+        "resource": "https://www.discogs.com/label/1000"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "logo",
+      "direction": "forward",
+      "url": {
+        "resource": "https://commons.wikimedia.org/wiki/File:Warner_Bros._Records_Logo_2002.svg"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "official site",
+      "direction": "forward",
+      "url": {
+        "resource": "http://www.warnerbrosrecords.com/"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "social network",
+      "direction": "forward",
+      "url": {
+        "resource": "https://www.facebook.com/WarnerBrosRecords"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "wikidata",
+      "direction": "forward",
+      "url": {
+        "resource": "https://www.wikidata.org/wiki/Q67030918"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "youtube",
+      "direction": "forward",
+      "url": {
+        "resource": "https://www.youtube.com/warnerbrosrecords"
+      }
+    }
+  ]
+}

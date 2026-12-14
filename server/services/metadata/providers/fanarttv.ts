@@ -53,6 +53,33 @@ export async function fanartAlbum(releaseGroupId: string, apiKey: string): Promi
   return fanartGet<FanartArtist>(`albums/${encodeURIComponent(releaseGroupId)}`, apiKey);
 }
 
+export interface FanartLabelLogo extends FanartImage {
+  /** "colour" or "white" (a white logo over transparency). */
+  colour?: string;
+}
+
+export interface FanartLabel {
+  name?: string;
+  id?: string;
+  musiclabel?: FanartLabelLogo[];
+}
+
+/** A record label's logos by its MusicBrainz id. */
+export async function fanartLabel(mbid: string, apiKey: string): Promise<FanartLabel | null> {
+  return fanartGet<FanartLabel>(`labels/${encodeURIComponent(mbid)}`, apiKey);
+}
+
+/** A label's logos, best first: colour ones before white-only ones, then most liked. */
+export function rankedFanartLabelLogos(logos: FanartLabelLogo[] | undefined): Array<{ id: string | null; url: string }> {
+  if (!Array.isArray(logos)) return [];
+  return logos
+    .map((logo) => ({ logo, url: typeof logo?.url === 'string' ? logo.url.replace(/^http:\/\//i, 'https://') : '' }))
+    .filter(({ url }) => /^https:\/\/\S+$/.test(url))
+    .sort((a, b) => Number(b.logo.colour === 'colour') - Number(a.logo.colour === 'colour')
+      || Number(b.logo.likes || 0) - Number(a.logo.likes || 0))
+    .map(({ logo, url }) => ({ id: typeof logo.id === 'string' ? logo.id : null, url }));
+}
+
 /** A list's https images, English or language-free first, then most liked. */
 export function rankedFanartImages(images: FanartImage[] | undefined): string[] {
   if (!Array.isArray(images)) return [];
