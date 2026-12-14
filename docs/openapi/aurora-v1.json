@@ -2922,12 +2922,44 @@
                   "exclusiveMinimum": 0,
                   "description": "The label's releases in the library besides this track's."
                 },
-                "artworkId": {
+                "logo": {
                   "type": [
-                    "string",
+                    "object",
                     "null"
                   ],
-                  "description": "The cover of one of them, its newest with a cover."
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "On assets.fanart.tv or Wikimedia; both allow cross-origin use."
+                    },
+                    "monochrome": {
+                      "type": "boolean",
+                      "description": "One colour over transparency (often white-only): draw it as a mask in the text colour so it reads on any background."
+                    },
+                    "width": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "provider": {
+                      "type": "string",
+                      "enum": [
+                        "fanarttv",
+                        "wikimedia"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "monochrome",
+                    "width",
+                    "height",
+                    "provider"
+                  ],
+                  "description": "The label's logo, as GET /labels/{id}/about has it: read when the label's page first opens, and only while its provider is on the admin's Label logo list. Never a release cover; without a logo, show the name's initials."
                 },
                 "entries": {
                   "type": "array",
@@ -2941,7 +2973,7 @@
                 "id",
                 "name",
                 "otherReleaseCount",
-                "artworkId",
+                "logo",
                 "entries"
               ]
             },

@@ -1,4 +1,16 @@
-import { labelCodeText, labelGlance, labelKind } from './labelAbout';
+import { labelCodeText, labelGlance, labelInitials, labelKind } from './labelAbout';
+
+describe('labelInitials', () => {
+  it('takes the first letters of the first two words, skipping articles', () => {
+    expect(labelInitials('Good Looking Records')).toBe('GL');
+    expect(labelInitials('Anjunabeats')).toBe('A');
+    expect(labelInitials('The Echo Label')).toBe('EL');
+    expect(labelInitials('Bite This!')).toBe('BT');
+    expect(labelInitials('+31 Records')).toBe('3R');
+    expect(labelInitials('ÅMV-Records')).toBe('ÅR');
+    expect(labelInitials('ninja tune')).toBe('NT');
+  });
+});
 
 describe('labelKind', () => {
   it('says what kind of label it is and where', () => {

@@ -7,6 +7,8 @@ import { HorizontalScrollRail } from '../HorizontalScrollRail';
 import { usePlayerStore } from '../../store/index';
 import { fetchTaxonomy, fetchTrackRays, genrePath, setTrackStyle, stylePath } from '../../api/browse';
 import { labelPath } from '../../api/labels';
+import { LabelLogo } from '../library/LabelAboutSection';
+import { labelInitials } from '../../utils/labelAbout';
 import { toPlayableTracks } from '../../utils/playableTracks';
 import { scoreWord } from '../../utils/styleScore';
 import { useArtistData } from '../../hooks/useArtistData';
@@ -150,6 +152,18 @@ const PersonCover: React.FC<{ name: string; imageUrl?: string | null }> = ({ nam
       </>
     );
 };
+
+/**
+ * A label's picture on its In context card: its logo when one is stored,
+ * else its initials. Never a release cover: that would read as the album.
+ */
+const LabelCover: React.FC<{ name: string; logo: Rays['labels'][number]['logo'] }> = ({ name, logo }) => (
+  <span className="rays-label-cover">
+    {logo
+      ? <LabelLogo logo={logo} />
+      : <span className="rays-label-cover__initials" aria-hidden="true">{labelInitials(name)}</span>}
+  </span>
+);
 
 /** What an In context card says an artist other than the track's own is. */
 /**
@@ -625,7 +639,7 @@ const TrackRaysContent = ({ trackId }: { trackId: string }) => {
                   <ContextCard
                     key={label.id}
                     to={labelPath(label.id)}
-                    art={<AlbumArt artUrl={coverUrlFor(label.artworkId)} album={label.name} size={256} className="w-full h-full object-cover" />}
+                    art={<LabelCover name={label.name} logo={label.logo} />}
                     title={label.name}
                     info="The label"
                     line={`${label.otherReleaseCount} other ${label.otherReleaseCount === 1 ? 'release' : 'releases'} in your library`}

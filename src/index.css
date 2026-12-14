@@ -2835,6 +2835,29 @@ button.rays-bar:focus-visible {
   aspect-ratio: 1 / 1;
   overflow: hidden;
 }
+/* "The label" card's picture: its logo fitted whole with room around it, or
+   its initials, on the card's own quiet surface (never a release cover). */
+.rays-label-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18%;
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface-variant));
+  container-type: size;
+}
+.rays-label-cover .label-logo { width: 100%; height: auto; }
+.rays-label-cover__initials {
+  /* A third of the picture: about 60px on a desktop card, 48px on a phone's. */
+  font-size: 3rem;
+  font-size: 32cqmin;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: var(--color-primary);
+  opacity: 0.7;
+}
 
 .rays-context-card__body {
   display: flex;
