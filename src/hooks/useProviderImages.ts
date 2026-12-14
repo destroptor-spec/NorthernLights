@@ -12,6 +12,11 @@ type Image = NonNullable<ProviderImages['images']>[number];
  * the providers); null until it answers, and when it fails.
  */
 export function useProviderImages(path: string | null): Image[] | null {
+    return useProviderImagesAnswer(path).images;
+}
+
+/** The same, saying also whether the answer for `path` has come (`answered`), so a caller can wait for it. */
+export function useProviderImagesAnswer(path: string | null): { images: Image[] | null; answered: boolean } {
     const [result, setResult] = useState<{ path: string; images: Image[] | null } | null>(null);
     useEffect(() => {
         if (!path) return;
@@ -21,5 +26,5 @@ export function useProviderImages(path: string | null): Image[] | null {
             .catch(() => { if (live) setResult({ path, images: null }); });
         return () => { live = false; };
     }, [path]);
-    return result?.path === path ? result.images : null;
+    return result?.path === path ? { images: result.images, answered: true } : { images: null, answered: false };
 }

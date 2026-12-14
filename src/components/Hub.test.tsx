@@ -191,10 +191,9 @@ describe('the header while something plays', () => {
       renderHub();
       await screen.findByText('Ghost Assassin');
       const header = document.querySelector('.hub-header')!;
-      // The stored banner first, then the picked picture fades in over it.
+      // Straight to the picked picture: the stored banner never shows first.
       const layers = () => [...header.querySelectorAll('.hub-header-backdrop img')].map((img) => img.getAttribute('src'));
       await waitFor(() => expect(layers()).toEqual([
-        'https://assets.fanart.tv/banner.jpg',
         `/api/providers/external/proxy-image?url=${encodeURIComponent('https://assets.fanart.tv/two.jpg')}`,
       ]));
       expect([...header.querySelectorAll('img')].map((img) => img.getAttribute('src'))).not.toContain(
@@ -211,7 +210,7 @@ describe('the header while something plays', () => {
     routes['GET /api/v1/artists/ar-maduk/hero-images'] = { images: [] };
     const { unmount } = renderHub();
     await screen.findByText('Ghost Assassin');
-    expect(document.querySelector('.hub-header-backdrop img')!.getAttribute('src')).toBe('https://assets.fanart.tv/banner.jpg');
+    await waitFor(() => expect(document.querySelector('.hub-header-backdrop img')?.getAttribute('src')).toBe('https://assets.fanart.tv/banner.jpg'));
     unmount();
 
     playing(undefined);
@@ -219,6 +218,43 @@ describe('the header while something plays', () => {
     await screen.findByText('Ghost Assassin');
     expect(document.querySelector('.hub-header-backdrop')).toBeNull();
   });
+});
+
+it('keeps the last artist\'s picture until the next artist\'s pictures arrive, then changes once', async () => {
+  const song = (artistId: string) => usePlayerStore.setState({
+    playlist: [{ id: `p-${artistId}`, title: `Song by ${artistId}`, artist: artistId, album: 'A', artistId }],
+    currentIndex: 0, resumeStalenessDays: 0,
+  } as never);
+  usePlayerStore.setState({ artists: [
+    { id: 'ar1', name: 'One', artwork_url: 'https://x/one-banner.jpg' },
+    { id: 'ar2', name: 'Two', artwork_url: 'https://x/two-banner.jpg' },
+  ] } as never);
+  routes['GET /api/v1/artists/ar1/hero-images'] = { images: [{ url: 'https://x/one-bg.jpg', provider: 'fanarttv', label: null }] };
+  let answer: (value: unknown) => void = () => {};
+  const late = new Promise((resolve) => { answer = resolve; });
+  const plain = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url.includes('/artists/ar2/hero-images')) {
+      await late;
+      return { ok: true, status: 200, json: async () => ({ data: { images: [{ url: 'https://x/two-bg.jpg', provider: 'fanarttv', label: null }] } }), headers: { get: () => null } };
+    }
+    return plain(url, init);
+  });
+  try {
+    song('ar1');
+    renderHub();
+    const proxied = (url: string) => `/api/providers/external/proxy-image?url=${encodeURIComponent(url)}`;
+    const layers = () => [...document.querySelectorAll('.hub-header-backdrop img')].map((img) => img.getAttribute('src'));
+    await waitFor(() => expect(layers()).toEqual([proxied('https://x/one-bg.jpg')]));
+    act(() => { song('ar2'); });
+    await screen.findByText('Song by ar2');
+    // Two's banner is known at once, but it doesn't flash in before their pick.
+    expect(layers()).toEqual([proxied('https://x/one-bg.jpg')]);
+    await act(async () => { answer(null); });
+    await waitFor(() => expect(layers()).toEqual([proxied('https://x/one-bg.jpg'), proxied('https://x/two-bg.jpg')]));
+  } finally {
+    fetchMock.mockImplementation(plain);
+  }
 });
 
 describe('the header with nothing queued', () => {

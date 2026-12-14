@@ -53,7 +53,13 @@ export const CrossfadeBackdrop: React.FC<{ src: string | null; className?: strin
                     src={layer.src}
                     alt=""
                     decoding="async"
-                    onLoad={() => reveal(layer.key)}
+                    onLoad={(event) => {
+                        // A cached picture can load before it was ever drawn
+                        // invisible, and then the fade is skipped: settle its
+                        // starting style first, so it fades in from nothing.
+                        void getComputedStyle(event.currentTarget).opacity;
+                        reveal(layer.key);
+                    }}
                     onError={() => drop(layer.key)}
                     onTransitionEnd={() => settle(layer.key)}
                     className={`crossfade-backdrop__image ${layer.shown ? 'is-shown' : ''}`}
