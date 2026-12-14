@@ -12,6 +12,7 @@ import { AuroraCover, wrappedCoverLabel, systemGenreCoverLabel, systemDecadeCove
 import { LiveConcertsHubSection } from './LiveConcertsHubSection';
 import { HorizontalScrollRail } from './HorizontalScrollRail';
 import { NowPlayingBadge } from './now-playing/NowPlayingBadge';
+import { NowPlayingBars } from './now-playing/NowPlayingBars';
 import { useResumeContext, useNowPlayingState } from '../hooks/useNowPlaying';
 import { prefetchAlbumDetail, prefetchArtistDetail, prefetchPlaylistDetail } from '../utils/routePrefetch';
 import type { AlbumHeroState, ArtistHeroState, PlaylistHeroState } from '../utils/heroState';
@@ -948,10 +949,16 @@ const HubResumeRow: React.FC<HubResumeRowProps> = ({
             <Disc3 className="w-7 h-7 text-[var(--color-text-muted)] opacity-40" />
           </div>
         )}
+        {/* Phones: just the bars, on the cover's bottom-left corner. */}
+        {isPlaying && (
+          <span className="hub-resume-art-bars">
+            <NowPlayingBars state={playbackState === 'playing' ? 'playing' : 'paused'} />
+          </span>
+        )}
       </div>
 
       <div className="hub-resume-copy">
-        <div className="hub-resume-status">
+        <div className={`hub-resume-status ${isPlaying ? 'hub-resume-status--playing' : ''}`}>
           {isPlaying ? (
             <NowPlayingBadge
               state={playbackState === 'playing' ? 'playing' : 'paused'}

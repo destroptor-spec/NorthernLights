@@ -10983,6 +10983,39 @@ a.rays-chip:focus-visible {
   border-radius: 9999px;
 }
 
+/* The now-playing bars on the cover, phones only (beside the words on wider
+   screens): bottom left, on the dark blurred backing the album page's
+   on-cover chip uses, in the dark theme's green so they read on any art. */
+.hub-resume-art-bars {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .hub-resume-art-bars {
+    position: absolute;
+    left: 0.3125rem;
+    bottom: 0.3125rem;
+    z-index: 1;
+    display: inline-flex;
+    padding: 0.3125rem;
+    border-radius: var(--radius-pill);
+    background: rgba(5, 4, 14, 0.62);
+    color: #22c983;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .hub-resume-art-bars .np-bars {
+    width: 10px;
+    height: 10px;
+    color: inherit;
+  }
+
+  .hub-resume-status.hub-resume-status--playing {
+    display: none;
+  }
+}
+
 .hub-resume-copy {
   min-width: 0;
 }

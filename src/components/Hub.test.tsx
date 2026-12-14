@@ -267,3 +267,17 @@ describe('the header with nothing queued', () => {
     expect(screen.queryByText('Fresh Album')).toBeNull();
   });
 });
+
+it('marks the playing song with the bars on its cover (phones) and the chip beside the words (wider screens)', async () => {
+  usePlayerStore.setState({
+    playlist: [{ id: 'p1', title: 'Ghost Assassin', artist: 'Maduk', album: 'Never Give Up', artUrl: '/art/cover.jpg' }],
+    currentIndex: 0, resumeStalenessDays: 0, playbackState: 'playing',
+  } as never);
+  renderHub();
+  await screen.findByText('Ghost Assassin');
+  // Both are in the page; CSS shows the bars on phones and the chip from 768 px up.
+  const onCover = document.querySelector('.hub-resume-art .hub-resume-art-bars .np-bars')!;
+  expect(onCover.getAttribute('data-state')).toBe('playing');
+  expect(onCover.closest('.hub-resume-art-bars')!.textContent).toBe('');
+  expect(document.querySelector('.hub-resume-status--playing .np-badge')!.textContent).toBe('now playing');
+});
