@@ -20,6 +20,33 @@ import { useArtistImageLookup } from '../utils/artistImageLookups';
 import { useArtistBackdrop } from '../hooks/useArtistBackdrop';
 import { CrossfadeBackdrop, useInterval } from './hub/CrossfadeBackdrop';
 import { addedLabel, buildHubNewSlides, type HubSlide } from '../utils/hubNewSlides';
+import { useContextMenuTrigger } from '../hooks/useContextMenuTrigger';
+import { AlbumContextMenu, type AlbumMenuTarget } from './library/AlbumContextMenu';
+import { TracksContextMenu, type TracksMenuProps } from './library/TracksContextMenu';
+
+type OpenMenu = (x: number, y: number) => void;
+
+/**
+ * Right-click, the menu key and a long press open a Hub card's menu. Keeps
+ * the card's own pointer-down (route prefetch) alongside the long-press one.
+ */
+function useHubMenuTrigger(onMenu: OpenMenu | undefined, onPointerDown?: () => void) {
+  const trigger = useContextMenuTrigger((x, y) => onMenu?.(x, y));
+  if (!onMenu) return { onPointerDown };
+  return {
+    ...trigger,
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+      onPointerDown?.();
+      trigger.onPointerDown(event);
+    },
+  };
+}
+
+/** The one menu the Hub has open: an album's, or any other set of tracks'. */
+type HubMenuTarget =
+  | { kind: 'album'; album: AlbumMenuTarget }
+  | { kind: 'tracks'; menu: Omit<TracksMenuProps, 'position' | 'onClose'> };
+type HubMenu = HubMenuTarget & { x: number; y: number };
 
 function getTimeAwareWordmark(now: Date = new Date()): string {
   const hour = now.getHours();
@@ -305,10 +332,12 @@ interface HubCardProps {
   onOpen: () => void;
   onPlay: () => void;
   onPinToggle?: () => void;
+  onMenu?: OpenMenu;
   animate?: boolean;
 }
 
-const HubCard: React.FC<HubCardProps> = ({ collection, onOpen, onPlay, onPinToggle, animate = false }) => {
+const HubCard: React.FC<HubCardProps> = ({ collection, onOpen, onPlay, onPinToggle, onMenu, animate = false }) => {
+  const menuProps = useHubMenuTrigger(onMenu, prefetchPlaylistDetail);
   const { artUrls, bgColor, palette } = useDominantColor(collection.tracks);
   const hasCovers = artUrls.length > 0;
   const gradientSeed = `${collection.id || collection.title || 'hub'}:${collection.tracks.map((track) => track.id).join(',')}`;
@@ -322,7 +351,7 @@ const HubCard: React.FC<HubCardProps> = ({ collection, onOpen, onPlay, onPinTogg
       className={`relative overflow-hidden p-4 sm:p-5 cursor-pointer group rounded-[var(--radius)] bg-[var(--color-surface)] transition-ui duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${animate ? 'hub-card-animate' : ''}`}
       onClick={onOpen}
       onPointerEnter={prefetchPlaylistDetail}
-      onPointerDown={prefetchPlaylistDetail}
+      {...menuProps}
       onFocus={prefetchPlaylistDetail}
       role="button"
       tabIndex={0}
@@ -418,6 +447,7 @@ interface JumpTileCardProps {
   onPlay: (tile: JumpTile) => void;
   motionClassName?: string;
   textMotionClassName?: string;
+  onMenu?: OpenMenu;
 }
 
 // Distinct fallback identity per tile type when no artwork is available.
@@ -443,10 +473,12 @@ const JumpTileCard: React.FC<JumpTileCardProps> = ({
   onPlay,
   motionClassName = '',
   textMotionClassName = '',
+  onMenu,
 }) => {
   const fallback = getJumpTileFallback(tile.type);
   const FallbackIcon = fallback.Icon;
   const handlePrefetch = useCallback(() => prefetchForTileType(tile.type), [tile.type]);
+  const menuProps = useHubMenuTrigger(onMenu, handlePrefetch);
   // An artist without a picture asks for one in the background (as ArtistInitial does).
   const lookedUpImage = useArtistImageLookup(tile.type === 'artist' && !tile.imageUrl ? tile.title : null);
   const imageUrl = tile.imageUrl || lookedUpImage;
@@ -454,7 +486,7 @@ const JumpTileCard: React.FC<JumpTileCardProps> = ({
     <div
       onClick={() => onActivate(tile)}
       onPointerEnter={handlePrefetch}
-      onPointerDown={handlePrefetch}
+      {...menuProps}
       onFocus={handlePrefetch}
       role="button"
       tabIndex={0}
@@ -549,6 +581,7 @@ interface UniqueCardProps {
   imageUrl?: string | null;
   onClick: () => void;
   onPlay?: () => void;
+  onMenu?: OpenMenu;
   loading?: boolean;
   coverMotionClassName?: string;
   textMotionClassName?: string;
@@ -562,10 +595,12 @@ const UniqueCard: React.FC<UniqueCardProps> = ({
   imageUrl,
   onClick,
   onPlay,
+  onMenu,
   loading = false,
   coverMotionClassName = '',
   textMotionClassName = '',
 }) => {
+  const menuProps = useHubMenuTrigger(onMenu, prefetchPlaylistDetail);
   let coverContent: React.ReactNode;
   let badgeLabel: string;
 
@@ -627,7 +662,7 @@ const UniqueCard: React.FC<UniqueCardProps> = ({
     <div
       onClick={onClick}
       onPointerEnter={prefetchPlaylistDetail}
-      onPointerDown={prefetchPlaylistDetail}
+      {...menuProps}
       onFocus={prefetchPlaylistDetail}
       role="button"
       tabIndex={0}
@@ -692,6 +727,8 @@ interface HubHeaderProps {
   /** Shown one at a time when nothing is queued: the newest albums and artists. */
   newSlides: HubSlide[];
   onOpenSlide: (slide: HubSlide) => void;
+  onSlideMenu: (slide: HubSlide, x: number, y: number) => void;
+  onLastAlbumMenu?: OpenMenu;
   onRefresh?: () => void;
   isRefreshing: boolean;
 }
@@ -709,6 +746,8 @@ const HubHeader: React.FC<HubHeaderProps> = ({
   onOpenLastAlbum,
   newSlides,
   onOpenSlide,
+  onSlideMenu,
+  onLastAlbumMenu,
   onRefresh,
   isRefreshing,
 }) => {
@@ -794,19 +833,20 @@ const HubHeader: React.FC<HubHeaderProps> = ({
             onFocus={() => setSlidesPaused(true)}
             onBlur={() => setSlidesPaused(false)}
           >
-            <HubSlideRow key={`${slide.kind}:${slide.id}`} slide={slide} onOpen={() => onOpenSlide(slide)} />
+            <HubSlideRow key={`${slide.kind}:${slide.id}`} slide={slide} onOpen={() => onOpenSlide(slide)} onMenu={(x, y) => onSlideMenu(slide, x, y)} />
           </div>
         )}
         {showFallback && lastOpenedAlbum && onOpenLastAlbum && (
-          <HubLastAlbumRow album={lastOpenedAlbum} onOpen={onOpenLastAlbum} />
+          <HubLastAlbumRow album={lastOpenedAlbum} onOpen={onOpenLastAlbum} onMenu={onLastAlbumMenu} />
         )}
       </div>
     </header>
   );
 };
 
-const HubSlideRow: React.FC<{ slide: HubSlide; onOpen: () => void }> = ({ slide, onOpen }) => {
+const HubSlideRow: React.FC<{ slide: HubSlide; onOpen: () => void; onMenu: OpenMenu }> = ({ slide, onOpen, onMenu }) => {
   const [artFailed, setArtFailed] = useState(false);
+  const menuProps = useHubMenuTrigger(onMenu);
   const added = addedLabel(slide.addedAt);
   return (
     <div
@@ -820,6 +860,7 @@ const HubSlideRow: React.FC<{ slide: HubSlide; onOpen: () => void }> = ({ slide,
         }
       }}
       aria-label={slide.kind === 'album' ? `open ${slide.title}${slide.artist ? ` by ${slide.artist}` : ''}` : `open ${slide.title}`}
+      {...menuProps}
       className="hub-resume-row hub-slide group"
     >
       <div className={`hub-resume-art ${slide.kind === 'artist' ? 'hub-resume-art--round' : ''}`}>
@@ -850,9 +891,11 @@ const HubSlideRow: React.FC<{ slide: HubSlide; onOpen: () => void }> = ({ slide,
 interface HubLastAlbumRowProps {
   album: LastOpenedAlbum;
   onOpen: () => void;
+  onMenu?: OpenMenu;
 }
 
-const HubLastAlbumRow: React.FC<HubLastAlbumRowProps> = ({ album, onOpen }) => {
+const HubLastAlbumRow: React.FC<HubLastAlbumRowProps> = ({ album, onOpen, onMenu }) => {
+  const menuProps = useHubMenuTrigger(onMenu);
   const handleRowKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -866,6 +909,7 @@ const HubLastAlbumRow: React.FC<HubLastAlbumRowProps> = ({ album, onOpen }) => {
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={handleRowKey}
+      {...menuProps}
       className="hub-resume-row group"
     >
       <div className="hub-resume-art">
@@ -1158,28 +1202,99 @@ export const Hub: React.FC = () => {
     }
   };
 
-  const handlePlayJumpTile = async (tile: JumpTile) => {
-    let tracks: TrackInfo[] = [];
-    if (tile.type === 'playlist') {
-      const pl = playlists.find((p) => p.id === tile.id);
-      tracks = pl?.tracks || [];
-    } else if (tile.type === 'album' || tile.type === 'artist') {
-      // Prefer the in-memory library; otherwise fetch the entity's tracks so
-      // tiles play even before the background track list loads.
-      tracks = library.filter((t: any) => (tile.type === 'album' ? t.albumId : t.artistId) === tile.id);
-      if (tracks.length === 0) {
-        try {
-          const entity = await auroraApiRequest<{ tracks: Track[] }>(
-            `/${tile.type === 'album' ? 'albums' : 'artists'}/${encodeURIComponent(tile.id)}`, getAuthHeader());
-          tracks = toPlayableTracks(entity.tracks || []);
-        } catch { /* leave empty */ }
-      }
-      if (tile.type === 'album') {
-        tracks = [...tracks].sort((a: any, b: any) => (a.discNumber || 0) - (b.discNumber || 0) || (a.trackNumber || 0) - (b.trackNumber || 0));
+  /** A tile's tracks: a playlist's from the store, an album's or artist's from the library or API v1. */
+  const loadEntityTracks = async (type: JumpTile['type'], id: string, options: { throwOnError?: boolean } = {}): Promise<TrackInfo[]> => {
+    if (type === 'playlist') return playlists.find((p) => p.id === id)?.tracks || [];
+    // Prefer the in-memory library; otherwise fetch the entity's tracks so
+    // tiles play even before the background track list loads.
+    let tracks: TrackInfo[] = library.filter((t: any) => (type === 'album' ? t.albumId : t.artistId) === id);
+    if (tracks.length === 0) {
+      try {
+        const entity = await auroraApiRequest<{ tracks: Track[] }>(
+          `/${type === 'album' ? 'albums' : 'artists'}/${encodeURIComponent(id)}`, getAuthHeader());
+        tracks = toPlayableTracks(entity.tracks || []);
+      } catch (e) {
+        if (options.throwOnError) throw e;
       }
     }
+    if (type === 'album') {
+      tracks = [...tracks].sort((a: any, b: any) => (a.discNumber || 0) - (b.discNumber || 0) || (a.trackNumber || 0) - (b.trackNumber || 0));
+    }
+    return tracks;
+  };
+
+  const handlePlayJumpTile = async (tile: JumpTile) => {
+    const tracks = await loadEntityTracks(tile.type, tile.id);
     if (tracks.length > 0) setPlaylist(tracks, 0);
   };
+
+  // ── Menus (right-click, the menu key, a long press) ──
+  const [hubMenu, setHubMenu] = useState<HubMenu | null>(null);
+  const openMenu = (target: HubMenuTarget) => (x: number, y: number) => setHubMenu({ ...target, x, y });
+
+  /** A playlist or mix the Hub already holds the tracks of. */
+  const collectionMenu = (collection: HubCollection, options: { pin?: boolean } = {}): HubMenuTarget => ({
+    kind: 'tracks',
+    menu: {
+      title: collection.title || 'untitled playlist',
+      subtitle: `${collection.tracks.length} ${collection.tracks.length === 1 ? 'track' : 'tracks'}`,
+      loadTracks: () => collection.tracks,
+      source: collection.id ? { kind: 'playlist', id: collection.id, name: collection.title || undefined } : null,
+      noun: 'playlist',
+      extra: options.pin && collection.id ? [{
+        icon: collection.pinned ? <PinOff size={15} /> : <Pin size={15} />,
+        label: collection.pinned ? 'Unpin' : 'Pin',
+        onClick: () => handleTogglePin(collection.id!, !collection.pinned),
+      }] : [],
+    },
+  });
+
+  const artistMenu = (id: string, name: string): HubMenuTarget => ({
+    kind: 'tracks',
+    menu: {
+      title: name,
+      subtitle: 'artist',
+      loadTracks: () => loadEntityTracks('artist', id, { throwOnError: true }),
+      source: { kind: 'artist', id, name },
+      noun: 'artist',
+    },
+  });
+
+  const tileMenu = (tile: JumpTile): HubMenuTarget => {
+    if (tile.type === 'album') return { kind: 'album', album: { id: tile.id, title: tile.title, artist: tile.subtitle || '' } };
+    if (tile.type === 'artist') return artistMenu(tile.id, tile.title);
+    return {
+      kind: 'tracks',
+      menu: {
+        title: tile.title,
+        subtitle: tile.subtitle || undefined,
+        loadTracks: () => loadEntityTracks('playlist', tile.id),
+        source: { kind: 'playlist', id: tile.id, name: tile.title },
+        noun: 'playlist',
+      },
+    };
+  };
+
+  /** An artist radio is made when it's asked for; the menu's actions make it then. */
+  const radioMenu = (candidate: ArtistRadioCandidate): HubMenuTarget => ({
+    kind: 'tracks',
+    menu: {
+      title: `${candidate.artistName} radio`,
+      subtitle: candidate.withArtists.length > 0 ? `with ${candidate.withArtists.join(', ')}` : undefined,
+      playLabel: 'Play Radio',
+      noun: 'radio',
+      loadTracks: async () => {
+        const playlist = await auroraApiRequest<{ id: string }>('/hub/artist-radio', getAuthHeader(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ artistId: candidate.artistId }),
+        });
+        await fetchPlaylistsFromServer();
+        return usePlayerStore.getState().playlists.find((p) => p.id === playlist?.id)?.tracks || [];
+      },
+      source: { kind: 'radio', id: candidate.artistId, name: `${candidate.artistName} radio` },
+    },
+  });
 
   // Hub data and entity pages arrive independently. Resolve missing images
   // from reactive entity lists, then any loaded track/playlist artwork.
@@ -1410,6 +1525,10 @@ export const Hub: React.FC = () => {
           }
         }}
         newSlides={newSlides}
+        onSlideMenu={(slide, x, y) => openMenu(slide.kind === 'album'
+          ? { kind: 'album', album: { id: slide.id, title: slide.title, artist: slide.artist || '' } }
+          : artistMenu(slide.id, slide.title))(x, y)}
+        onLastAlbumMenu={lastOpenedAlbum ? openMenu({ kind: 'album', album: { id: lastOpenedAlbum.id, title: lastOpenedAlbum.title, artist: lastOpenedAlbum.artist || '' } }) : undefined}
         onOpenSlide={(slide) => {
           if (slide.kind === 'album') {
             const hero: AlbumHeroState = { kind: 'album', title: slide.title, artist: slide.artist || undefined, artUrl: slide.art || undefined, backLabel: 'Back to Hub' };
@@ -1467,6 +1586,7 @@ export const Hub: React.FC = () => {
                     tile={{ ...displayTile, imageUrl: resolveTileImage(displayTile) }}
                     onActivate={handleJumpTile}
                     onPlay={handlePlayJumpTile}
+                    onMenu={openMenu(tileMenu(displayTile))}
                     motionClassName={getTileMotionClassName(phase)}
                     textMotionClassName={getTileTextMotionClassName(phase)}
                   />
@@ -1529,6 +1649,7 @@ export const Hub: React.FC = () => {
                 onPinToggle={() =>
                   collection.id && handleTogglePin(collection.id, !collection.pinned)
                 }
+                onMenu={openMenu(collectionMenu(collection, { pin: true }))}
                 animate={shouldAnimateCards}
               />
             ))}
@@ -1560,6 +1681,7 @@ export const Hub: React.FC = () => {
                     seed={displayWrapped.id || displayWrapped.title || undefined}
                     onClick={() => handleOpenSmartPlaylist(displayWrapped)}
                     onPlay={() => handlePlayCollection(displayWrapped.tracks)}
+                    onMenu={openMenu(collectionMenu(displayWrapped))}
                     loading={openingSmartPlaylistId === displayWrapped.id}
                     coverMotionClassName={getTileMotionClassName(phase)}
                     textMotionClassName={getTileTextMotionClassName(phase)}
@@ -1580,6 +1702,7 @@ export const Hub: React.FC = () => {
                     seed={displayWrapped.id || displayWrapped.title || undefined}
                     onClick={() => handleOpenSmartPlaylist(displayWrapped)}
                     onPlay={() => handlePlayCollection(displayWrapped.tracks)}
+                    onMenu={openMenu(collectionMenu(displayWrapped))}
                     loading={openingSmartPlaylistId === displayWrapped.id}
                     coverMotionClassName={getTileMotionClassName(phase)}
                     textMotionClassName={getTileTextMotionClassName(phase)}
@@ -1599,6 +1722,7 @@ export const Hub: React.FC = () => {
                     subtitle={displayDaylist.description || undefined}
                     onClick={() => handleOpenSmartPlaylist(displayDaylist)}
                     onPlay={() => handlePlayCollection(displayDaylist.tracks)}
+                    onMenu={openMenu(collectionMenu(displayDaylist))}
                     loading={openingSmartPlaylistId === displayDaylist.id}
                     coverMotionClassName={getTileMotionClassName(phase)}
                     textMotionClassName={getTileTextMotionClassName(phase)}
@@ -1618,6 +1742,7 @@ export const Hub: React.FC = () => {
                     subtitle="songs you love right now"
                     onClick={() => handleOpenSmartPlaylist(displayOnRepeat)}
                     onPlay={() => handlePlayCollection(displayOnRepeat.tracks)}
+                    onMenu={openMenu(collectionMenu(displayOnRepeat))}
                     loading={openingSmartPlaylistId === displayOnRepeat.id}
                     coverMotionClassName={getTileMotionClassName(phase)}
                     textMotionClassName={getTileTextMotionClassName(phase)}
@@ -1637,6 +1762,7 @@ export const Hub: React.FC = () => {
                     subtitle="your past favourites"
                     onClick={() => handleOpenSmartPlaylist(displayRepeatRewind)}
                     onPlay={() => handlePlayCollection(displayRepeatRewind.tracks)}
+                    onMenu={openMenu(collectionMenu(displayRepeatRewind))}
                     loading={openingSmartPlaylistId === displayRepeatRewind.id}
                     coverMotionClassName={getTileMotionClassName(phase)}
                     textMotionClassName={getTileTextMotionClassName(phase)}
@@ -1661,6 +1787,7 @@ export const Hub: React.FC = () => {
                     }
                     imageUrl={displayCandidate.imageUrl}
                     onClick={() => handleOpenArtistRadio(displayCandidate)}
+                    onMenu={openMenu(radioMenu(displayCandidate))}
                     loading={radioLoadingId === displayCandidate.artistId}
                     coverMotionClassName={getTileMotionClassName(phase)}
                     textMotionClassName={getTileTextMotionClassName(phase)}
@@ -1698,6 +1825,7 @@ export const Hub: React.FC = () => {
                     subtitle={displayCollection.description || undefined}
                     onClick={() => displayCollection.id && navigate(`/playlists/${displayCollection.id}`, { state: buildPlaylistHero(displayCollection) })}
                     onPlay={() => handlePlayCollection(displayCollection.tracks)}
+                    onMenu={openMenu(collectionMenu(displayCollection))}
                     coverMotionClassName={getTileMotionClassName(phase)}
                     textMotionClassName={getTileTextMotionClassName(phase)}
                   />
@@ -1708,6 +1836,12 @@ export const Hub: React.FC = () => {
         </section>
       ) : null}
 
+      {hubMenu?.kind === 'album' && (
+        <AlbumContextMenu album={hubMenu.album} position={hubMenu} onClose={() => setHubMenu(null)} />
+      )}
+      {hubMenu?.kind === 'tracks' && (
+        <TracksContextMenu {...hubMenu.menu} position={hubMenu} onClose={() => setHubMenu(null)} />
+      )}
     </div>
   );
 };

@@ -281,3 +281,63 @@ it('marks the playing song with the bars on its cover (phones) and the chip besi
   expect(onCover.closest('.hub-resume-art-bars')!.textContent).toBe('');
   expect(document.querySelector('.hub-resume-status--playing .np-badge')!.textContent).toBe('now playing');
 });
+
+describe('the Hub cards\' menus (right-click, the menu key, a long press)', () => {
+  const addTracksToQueue = jest.fn();
+  beforeEach(() => {
+    addTracksToQueue.mockClear();
+    usePlayerStore.setState({ addTracksToQueue, addToast: jest.fn(), getAuthHeader: () => ({}) } as never);
+  });
+
+  it('gives a "for you" playlist Play, Add to Queue and Pin', async () => {
+    renderHub();
+    const card = await screen.findByLabelText('play Late Night Jazz');
+    fireEvent.contextMenu(card, { clientX: 40, clientY: 50 });
+    expect(await screen.findByText('Add to Queue')).toBeTruthy();
+    expect(screen.getByText('Pin')).toBeTruthy();
+    fireEvent.click(screen.getByText('Add to Queue'));
+    await waitFor(() => expect(addTracksToQueue).toHaveBeenCalled());
+    const [queued, options] = addTracksToQueue.mock.calls[0];
+    expect(queued.map((t: { id: string }) => t.id)).toEqual(['t1']);
+    expect(options).toMatchObject({ undo: true, message: 'Added "Late Night Jazz" to queue.' });
+    // Left click still opens it, with no menu in the way.
+    expect(screen.queryByText('Add to Queue')).toBeNull();
+  });
+
+  it('plays an artist tile from its menu, with the artist as the source', async () => {
+    routes['GET /api/v1/hub/smart'] = { ...emptySmart, jumpBackIn: [{ type: 'artist', id: 'ar1', title: 'Maduk', subtitle: 'artist', imageUrl: null, lastPlayedAt: null }] };
+    routes['GET /api/v1/artists/ar1'] = { tracks: [apiTrack('a1'), apiTrack('a2')] };
+    renderHub();
+    fireEvent.contextMenu(await screen.findByLabelText('open Maduk'), { clientX: 10, clientY: 10 });
+    fireEvent.click(await screen.findByText('Play'));
+    await waitFor(() => expect(setPlaylist).toHaveBeenCalled());
+    const [tracks, index, source] = setPlaylist.mock.calls[0] as unknown as [Array<{ id: string }>, number, unknown];
+    expect(tracks.map((t) => t.id)).toEqual(['a1', 'a2']);
+    expect(index).toBe(0);
+    expect(source).toEqual({ kind: 'artist', id: 'ar1', name: 'Maduk' });
+  });
+
+  it('gives an album tile the album menu', async () => {
+    routes['GET /api/v1/hub/smart'] = { ...emptySmart, jumpBackIn: [{ type: 'album', id: 'al9', title: 'Kid A', subtitle: 'Radiohead', imageUrl: null, lastPlayedAt: null }] };
+    renderHub();
+    fireEvent.contextMenu(await screen.findByLabelText('open Kid A'), { clientX: 10, clientY: 10 });
+    expect(await screen.findByText('Play Album')).toBeTruthy();
+    expect(screen.getAllByText('Radiohead')).toHaveLength(2); // the tile, and the menu's header
+  });
+
+  it('makes an artist radio only when its menu asks to play it', async () => {
+    routes['GET /api/v1/hub/smart'] = { ...emptySmart, artistRadios: [{ artistId: 'ar2', artistName: 'ATB', imageUrl: null, withArtists: [] }] };
+    routes['POST /api/v1/hub/artist-radio'] = { id: 'radio-1' };
+    usePlayerStore.setState({
+      fetchPlaylistsFromServer: jest.fn(async () => {
+        usePlayerStore.setState({ playlists: [{ id: 'radio-1', title: 'ATB radio', tracks: [{ id: 'r1', path: '/r1' }] }] } as never);
+      }),
+    } as never);
+    renderHub();
+    fireEvent.contextMenu(await screen.findByLabelText('open ATB radio'), { clientX: 10, clientY: 10 });
+    expect(callTo('POST /api/v1/hub/artist-radio')).toBeUndefined();
+    fireEvent.click(await screen.findByText('Play Radio'));
+    await waitFor(() => expect(setPlaylist).toHaveBeenCalled());
+    expect(callTo('POST /api/v1/hub/artist-radio')).toBeTruthy();
+  });
+});
