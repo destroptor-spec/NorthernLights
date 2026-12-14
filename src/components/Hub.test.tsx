@@ -172,3 +172,208 @@ it('accepts a portrait-only Hub refresh without another play', async () => {
     jest.useRealTimers();
   }
 });
+
+describe('the header while something plays', () => {
+  const playing = (artistId?: string) => usePlayerStore.setState({
+    playlist: [{ id: 'p1', title: 'Ghost Assassin', artist: 'Maduk', album: 'Never Give Up', artistId, artUrl: '/art/cover.jpg' }],
+    currentIndex: 0, resumeStalenessDays: 0,
+  } as never);
+
+  it('fills with a picture of the playing artist, one of theirs at random, never the cover', async () => {
+    playing('ar-maduk');
+    usePlayerStore.setState({ artists: [{ id: 'ar-maduk', name: 'Maduk', artwork_url: 'https://assets.fanart.tv/banner.jpg' }] } as never);
+    routes['GET /api/v1/artists/ar-maduk/hero-images'] = { images: [
+      { url: 'https://assets.fanart.tv/one.jpg', provider: 'fanarttv', label: null },
+      { url: 'https://assets.fanart.tv/two.jpg', provider: 'fanarttv', label: null },
+    ] };
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0.75);
+    try {
+      renderHub();
+      await screen.findByText('Ghost Assassin');
+      const header = document.querySelector('.hub-header')!;
+      // Straight to the picked picture: the stored banner never shows first.
+      const layers = () => [...header.querySelectorAll('.hub-header-backdrop img')].map((img) => img.getAttribute('src'));
+      await waitFor(() => expect(layers()).toEqual([
+        `/api/providers/external/proxy-image?url=${encodeURIComponent('https://assets.fanart.tv/two.jpg')}`,
+      ]));
+      expect([...header.querySelectorAll('img')].map((img) => img.getAttribute('src'))).not.toContain(
+        expect.stringContaining('cover.jpg'),
+      );
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  it('uses the artist\'s stored banner when the providers have no pictures, and nothing without one', async () => {
+    playing('ar-maduk');
+    usePlayerStore.setState({ artists: [{ id: 'ar-maduk', name: 'Maduk', artwork_url: 'https://assets.fanart.tv/banner.jpg' }] } as never);
+    routes['GET /api/v1/artists/ar-maduk/hero-images'] = { images: [] };
+    const { unmount } = renderHub();
+    await screen.findByText('Ghost Assassin');
+    await waitFor(() => expect(document.querySelector('.hub-header-backdrop img')?.getAttribute('src')).toBe('https://assets.fanart.tv/banner.jpg'));
+    unmount();
+
+    playing(undefined);
+    renderHub();
+    await screen.findByText('Ghost Assassin');
+    expect(document.querySelector('.hub-header-backdrop')).toBeNull();
+  });
+});
+
+it('keeps the last artist\'s picture until the next artist\'s pictures arrive, then changes once', async () => {
+  const song = (artistId: string) => usePlayerStore.setState({
+    playlist: [{ id: `p-${artistId}`, title: `Song by ${artistId}`, artist: artistId, album: 'A', artistId }],
+    currentIndex: 0, resumeStalenessDays: 0,
+  } as never);
+  usePlayerStore.setState({ artists: [
+    { id: 'ar1', name: 'One', artwork_url: 'https://x/one-banner.jpg' },
+    { id: 'ar2', name: 'Two', artwork_url: 'https://x/two-banner.jpg' },
+  ] } as never);
+  routes['GET /api/v1/artists/ar1/hero-images'] = { images: [{ url: 'https://x/one-bg.jpg', provider: 'fanarttv', label: null }] };
+  let answer: (value: unknown) => void = () => {};
+  const late = new Promise((resolve) => { answer = resolve; });
+  const plain = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url.includes('/artists/ar2/hero-images')) {
+      await late;
+      return { ok: true, status: 200, json: async () => ({ data: { images: [{ url: 'https://x/two-bg.jpg', provider: 'fanarttv', label: null }] } }), headers: { get: () => null } };
+    }
+    return plain(url, init);
+  });
+  try {
+    song('ar1');
+    renderHub();
+    const proxied = (url: string) => `/api/providers/external/proxy-image?url=${encodeURIComponent(url)}`;
+    const layers = () => [...document.querySelectorAll('.hub-header-backdrop img')].map((img) => img.getAttribute('src'));
+    await waitFor(() => expect(layers()).toEqual([proxied('https://x/one-bg.jpg')]));
+    act(() => { song('ar2'); });
+    await screen.findByText('Song by ar2');
+    // Two's banner is known at once, but it doesn't flash in before their pick.
+    expect(layers()).toEqual([proxied('https://x/one-bg.jpg')]);
+    await act(async () => { answer(null); });
+    await waitFor(() => expect(layers()).toEqual([proxied('https://x/one-bg.jpg'), proxied('https://x/two-bg.jpg')]));
+  } finally {
+    fetchMock.mockImplementation(plain);
+  }
+});
+
+describe('the header with nothing queued', () => {
+  const newAlbums = () => usePlayerStore.setState({
+    playlist: [], currentIndex: null, lastOpenedAlbum: null,
+    albums: [
+      { id: 'al-new', title: 'Fresh Album', artist_name: 'Newcomer', art_hash: 'hnew', created_at: new Date().toISOString() },
+      { id: 'al-old', title: 'Older Album', artist_name: 'Veteran', art_hash: 'hold', created_at: '2026-01-02T00:00:00Z' },
+    ],
+    artists: [],
+  } as never);
+
+  it('shows the newest albums one after another, with no arrows or dots, and opens one', async () => {
+    jest.useFakeTimers();
+    try {
+      newAlbums();
+      renderHub();
+      expect(await screen.findByText('Fresh Album')).toBeTruthy();
+      expect(screen.getByText('new album')).toBeTruthy();
+      expect(screen.getByText('added today')).toBeTruthy();
+      expect(document.querySelector('.hub-header-backdrop img')!.getAttribute('src')).toBe('/api/art?hash=hnew&token=media');
+      expect(screen.queryByRole('button', { name: /next|previous|slide/i })).toBeNull();
+      // 14 s later the next slide; its picture fades in over the last one.
+      act(() => { jest.advanceTimersByTime(14_000); });
+      expect(screen.getByText('Older Album')).toBeTruthy();
+      expect([...document.querySelectorAll('.hub-header-backdrop img')].map((img) => img.getAttribute('src')))
+        .toEqual(['/api/art?hash=hnew&token=media', '/api/art?hash=hold&token=media']);
+      // The pointer on it holds it.
+      fireEvent.mouseEnter(document.querySelector('.hub-slides')!);
+      act(() => { jest.advanceTimersByTime(30_000); });
+      expect(screen.getByText('Older Album')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'open Older Album by Veteran' }));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('is the song again once something is queued', async () => {
+    newAlbums();
+    usePlayerStore.setState({
+      playlist: [{ id: 'p1', title: 'Ghost Assassin', artist: 'Maduk', album: 'Never Give Up', artUrl: '/art/cover.jpg' }],
+      currentIndex: 0, resumeStalenessDays: 0,
+    } as never);
+    renderHub();
+    expect(await screen.findByText('Ghost Assassin')).toBeTruthy();
+    expect(screen.queryByText('Fresh Album')).toBeNull();
+  });
+});
+
+it('marks the playing song with the bars on its cover (phones) and the chip beside the words (wider screens)', async () => {
+  usePlayerStore.setState({
+    playlist: [{ id: 'p1', title: 'Ghost Assassin', artist: 'Maduk', album: 'Never Give Up', artUrl: '/art/cover.jpg' }],
+    currentIndex: 0, resumeStalenessDays: 0, playbackState: 'playing',
+  } as never);
+  renderHub();
+  await screen.findByText('Ghost Assassin');
+  // Both are in the page; CSS shows the bars on phones and the chip from 768 px up.
+  const onCover = document.querySelector('.hub-resume-art .hub-resume-art-bars .np-bars')!;
+  expect(onCover.getAttribute('data-state')).toBe('playing');
+  expect(onCover.closest('.hub-resume-art-bars')!.textContent).toBe('');
+  expect(document.querySelector('.hub-resume-status--playing .np-badge')!.textContent).toBe('now playing');
+});
+
+describe('the Hub cards\' menus (right-click, the menu key, a long press)', () => {
+  const addTracksToQueue = jest.fn();
+  beforeEach(() => {
+    addTracksToQueue.mockClear();
+    usePlayerStore.setState({ addTracksToQueue, addToast: jest.fn(), getAuthHeader: () => ({}) } as never);
+  });
+
+  it('gives a "for you" playlist Play, Add to Queue and Pin', async () => {
+    renderHub();
+    const card = await screen.findByLabelText('play Late Night Jazz');
+    fireEvent.contextMenu(card, { clientX: 40, clientY: 50 });
+    expect(await screen.findByText('Add to Queue')).toBeTruthy();
+    expect(screen.getByText('Pin')).toBeTruthy();
+    fireEvent.click(screen.getByText('Add to Queue'));
+    await waitFor(() => expect(addTracksToQueue).toHaveBeenCalled());
+    const [queued, options] = addTracksToQueue.mock.calls[0];
+    expect(queued.map((t: { id: string }) => t.id)).toEqual(['t1']);
+    expect(options).toMatchObject({ undo: true, message: 'Added "Late Night Jazz" to queue.' });
+    // Left click still opens it, with no menu in the way.
+    expect(screen.queryByText('Add to Queue')).toBeNull();
+  });
+
+  it('plays an artist tile from its menu, with the artist as the source', async () => {
+    routes['GET /api/v1/hub/smart'] = { ...emptySmart, jumpBackIn: [{ type: 'artist', id: 'ar1', title: 'Maduk', subtitle: 'artist', imageUrl: null, lastPlayedAt: null }] };
+    routes['GET /api/v1/artists/ar1'] = { tracks: [apiTrack('a1'), apiTrack('a2')] };
+    renderHub();
+    fireEvent.contextMenu(await screen.findByLabelText('open Maduk'), { clientX: 10, clientY: 10 });
+    fireEvent.click(await screen.findByText('Play'));
+    await waitFor(() => expect(setPlaylist).toHaveBeenCalled());
+    const [tracks, index, source] = setPlaylist.mock.calls[0] as unknown as [Array<{ id: string }>, number, unknown];
+    expect(tracks.map((t) => t.id)).toEqual(['a1', 'a2']);
+    expect(index).toBe(0);
+    expect(source).toEqual({ kind: 'artist', id: 'ar1', name: 'Maduk' });
+  });
+
+  it('gives an album tile the album menu', async () => {
+    routes['GET /api/v1/hub/smart'] = { ...emptySmart, jumpBackIn: [{ type: 'album', id: 'al9', title: 'Kid A', subtitle: 'Radiohead', imageUrl: null, lastPlayedAt: null }] };
+    renderHub();
+    fireEvent.contextMenu(await screen.findByLabelText('open Kid A'), { clientX: 10, clientY: 10 });
+    expect(await screen.findByText('Play Album')).toBeTruthy();
+    expect(screen.getAllByText('Radiohead')).toHaveLength(2); // the tile, and the menu's header
+  });
+
+  it('makes an artist radio only when its menu asks to play it', async () => {
+    routes['GET /api/v1/hub/smart'] = { ...emptySmart, artistRadios: [{ artistId: 'ar2', artistName: 'ATB', imageUrl: null, withArtists: [] }] };
+    routes['POST /api/v1/hub/artist-radio'] = { id: 'radio-1' };
+    usePlayerStore.setState({
+      fetchPlaylistsFromServer: jest.fn(async () => {
+        usePlayerStore.setState({ playlists: [{ id: 'radio-1', title: 'ATB radio', tracks: [{ id: 'r1', path: '/r1' }] }] } as never);
+      }),
+    } as never);
+    renderHub();
+    fireEvent.contextMenu(await screen.findByLabelText('open ATB radio'), { clientX: 10, clientY: 10 });
+    expect(callTo('POST /api/v1/hub/artist-radio')).toBeUndefined();
+    fireEvent.click(await screen.findByText('Play Radio'));
+    await waitFor(() => expect(setPlaylist).toHaveBeenCalled());
+    expect(callTo('POST /api/v1/hub/artist-radio')).toBeTruthy();
+  });
+});
