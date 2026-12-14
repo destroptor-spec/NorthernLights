@@ -87,7 +87,7 @@ export function stopArtistTagBackfill() {
 
 /** Runs until done, stopped or rate-limited. Concurrent calls return the running status. */
 export async function runArtistTagBackfill(
-  { paceMs = PACE_MS, onProgress }: { paceMs?: number; onProgress?: () => void } = {},
+  { paceMs = PACE_MS, onProgress }: { paceMs?: number; onProgress?: (changedKeys: string[]) => void } = {},
 ): Promise<ArtistTagBackfillStatus> {
   if (status.running) return getArtistTagBackfillStatus();
   const providers = await enabledProviders();
@@ -98,6 +98,14 @@ export async function runArtistTagBackfill(
   });
   stopRequested = false;
   let sinceMap = 0;
+  // Tags that changed since the last report (an artist with the same tags as before changes nothing).
+  let changed = false;
+  let changedKeys: string[] = [];
+  const report = () => {
+    if (changed) onProgress?.(changedKeys);
+    changed = false;
+    changedKeys = [];
+  };
   try {
     if (!providers.length) status.stoppedReason = 'no provider configured';
     outer: for (const { provider, key } of status.stoppedReason ? [] : providers) {
@@ -110,20 +118,24 @@ export async function runArtistTagBackfill(
           if (stopRequested) { status.stoppedReason = 'stopped'; break outer; }
           try {
             const tags = await fetchTags(provider, artist, key);
-            await saveArtistTags(db, artist.id, provider, tags ? normaliseProviderTags(tags) : [], tags ? null : 'lookup failed');
+            const weighted = tags ? normaliseProviderTags(tags) : [];
+            if (await saveArtistTags(db, artist.id, provider, weighted, tags ? null : 'lookup failed')) {
+              changed = true;
+              changedKeys.push(...weighted.map(t => t.key));
+            }
           } catch (error: any) {
             if (isRateLimitError(error)) { status.stoppedReason = `rate limited by ${provider}`; break outer; }
             await saveArtistTags(db, artist.id, provider, [], String(error?.message || error).slice(0, 300));
           }
           status.fetched[provider]++;
           if (status.remaining) status.remaining[provider] = Math.max(0, status.remaining[provider] - 1);
-          if (++sinceMap >= MAP_EVERY) { sinceMap = 0; onProgress?.(); }
+          if (++sinceMap >= MAP_EVERY) { sinceMap = 0; report(); }
           if (paceMs > 0) await new Promise(resolve => setTimeout(resolve, paceMs));
         }
       }
     }
   } finally {
-    if (sinceMap > 0) onProgress?.();
+    if (sinceMap > 0) report();
     status.running = false;
     status.finishedAt = new Date().toISOString();
     if (!status.stoppedReason) status.stoppedReason = 'done';

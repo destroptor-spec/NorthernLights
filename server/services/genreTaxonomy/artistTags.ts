@@ -62,12 +62,30 @@ export function mergeForDisplay(byProvider: Partial<Record<TagProvider, Weighted
   return list.length > 0 ? list : undefined;
 }
 
-/** Replaces one provider's tags for an artist and records the fetch (also when empty). */
-export async function saveArtistTags(db: Pool, artistId: string, provider: TagProvider, tags: WeightedTag[], error: string | null = null) {
+/** The same tags with the same counts and weights (weights are stored as 32-bit floats). */
+function sameTags(stored: Array<{ tag: string; tag_key: string; raw_count: number; weight: number }>, tags: WeightedTag[]): boolean {
+  if (stored.length !== tags.length) return false;
+  const byName = new Map(stored.map(row => [row.tag, row]));
+  return tags.every(tag => {
+    const row = byName.get(tag.name);
+    return !!row && row.tag_key === tag.key && Number(row.raw_count) === tag.rawCount && Math.abs(Number(row.weight) - tag.weight) < 1e-4;
+  });
+}
+
+/**
+ * Replaces one provider's tags for an artist and records the fetch (also
+ * when empty). True when the tags changed: an artist refreshed with the
+ * same tags changes nothing downstream (mapping, fusion).
+ */
+export async function saveArtistTags(db: Pool, artistId: string, provider: TagProvider, tags: WeightedTag[], error: string | null = null): Promise<boolean> {
+  let changed = false;
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    if (!error) {
+    const stored = error ? [] : (await client.query(
+      'SELECT tag, tag_key, raw_count, weight FROM artist_tags WHERE artist_id = $1 AND provider = $2', [artistId, provider])).rows;
+    if (!error && !sameTags(stored, tags)) {
+      changed = true;
       await client.query('DELETE FROM artist_tags WHERE artist_id = $1 AND provider = $2', [artistId, provider]);
       if (tags.length) {
         await client.query(
@@ -91,13 +109,24 @@ export async function saveArtistTags(db: Pool, artistId: string, provider: TagPr
   } finally {
     client.release();
   }
+  return changed;
 }
 
 /** Called after a regular artist lookup; resolves the artist row by its unique name. */
-export async function saveArtistTagsByName(db: Pool, artistName: string, byProvider: Partial<Record<TagProvider, WeightedTag[]>>) {
+export async function saveArtistTagsByName(
+  db: Pool, artistName: string, byProvider: Partial<Record<TagProvider, WeightedTag[]>>,
+): Promise<{ changed: boolean; keys: string[] }> {
   const providers = Object.keys(byProvider) as TagProvider[];
-  if (!providers.length) return;
+  const result = { changed: false, keys: [] as string[] };
+  if (!providers.length) return result;
   const row = (await db.query('SELECT id FROM artists WHERE name = $1', [artistName])).rows[0];
-  if (!row) return;
-  for (const provider of providers) await saveArtistTags(db, row.id, provider, byProvider[provider] || []);
+  if (!row) return result;
+  for (const provider of providers) {
+    const tags = byProvider[provider] || [];
+    if (await saveArtistTags(db, row.id, provider, tags)) {
+      result.changed = true;
+      result.keys.push(...tags.map(t => t.key));
+    }
+  }
+  return result;
 }

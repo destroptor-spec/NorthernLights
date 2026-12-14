@@ -168,8 +168,11 @@ export interface MappingRunResult { version: number; keys: number; mapped: numbe
  * Maps every tag key seen in track_tags or artist_tags. Incremental by
  * default (keys without any decision yet); `full` re-resolves every key that
  * has no manual decision, e.g. after the alias file or algorithm changed.
+ * `keys` limits an incremental run to those keys (one artist's new tags):
+ * a key that maps to nothing has no decision either, so without the limit
+ * every such key would be tried again on every run.
  */
-export async function runTagMapping(db: Pool, { full = false } = {}): Promise<MappingRunResult> {
+export async function runTagMapping(db: Pool, { full = false, keys: only }: { full?: boolean; keys?: string[] } = {}): Promise<MappingRunResult> {
   const { raw, styles } = loadDiscogsLabels();
   const aliasData = loadTagAliases(raw.classes);
   const version = mappingVersion(aliasData.aliasVersion);
@@ -179,12 +182,17 @@ export async function runTagMapping(db: Pool, { full = false } = {}): Promise<Ma
   const decided = full
     ? `SELECT tag FROM tag_map WHERE method = 'manual' UNION SELECT tag FROM tag_ignored WHERE source = 'manual'`
     : `SELECT tag FROM tag_map UNION SELECT tag FROM tag_ignored`;
+  const limited = !full && only !== undefined;
+  if (limited && only.length === 0) return { version, keys: 0, mapped: 0, unmapped: 0, rowsWritten: 0, rowsRemoved: 0 };
   const keyRows = (await db.query(
     `SELECT k, MIN(example) AS example FROM (
        SELECT tag_key AS k, tag AS example FROM track_tags
        UNION ALL SELECT tag_key, tag FROM artist_tags) all_keys
-     WHERE k NOT IN (${decided}) GROUP BY k`)).rows as { k: string; example: string }[];
+     WHERE k NOT IN (${decided}) ${limited ? 'AND k = ANY($1::text[])' : ''} GROUP BY k`,
+    limited ? [[...new Set(only)]] : [])).rows as { k: string; example: string }[];
   const keys = keyRows.map(r => r.k);
+  // Nothing new: skip loading the mapping context. (A full run still records its version below.)
+  if (keys.length === 0 && !full) return { version, keys: 0, mapped: 0, unmapped: 0, rowsWritten: 0, rowsRemoved: 0 };
   const example = new Map(keyRows.map(r => [r.k, r.example]));
   const ctx = await loadContext(db, raw.classes, aliasData.aliases);
 

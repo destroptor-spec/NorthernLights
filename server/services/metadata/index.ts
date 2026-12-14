@@ -4,7 +4,7 @@ import {
   initDB, storeAlbumArtworkImages, storeArtistHeroImages, storeRecordingPlaces, type StoredProviderImage,
 } from '../../database';
 import { mergeForDisplay, normaliseProviderTags, saveArtistTagsByName, type ProviderTag, type TagProvider, type WeightedTag } from '../genreTaxonomy/artistTags';
-import { scheduleTagMapping } from '../genreTaxonomy';
+import { noteArtistTagsChanged } from '../genreTaxonomy';
 import { RateLimitError, ProviderError, isRateLimitError, isProviderError } from './errors';
 import {
   getCachedArtist,
@@ -507,8 +507,9 @@ export async function getArtistData(
     if (Object.keys(weightedTags).length > 0) {
       try {
         const db = await initDB();
-        await saveArtistTagsByName(db, name, weightedTags);
-        scheduleTagMapping();
+        // Refreshed with the same tags (the usual case): nothing to map or fuse.
+        const { changed, keys } = await saveArtistTagsByName(db, name, weightedTags);
+        if (changed) noteArtistTagsChanged(keys);
       } catch (e: any) {
         console.warn('[Metadata] Saving artist tags failed (non-fatal):', e?.message || e);
       }

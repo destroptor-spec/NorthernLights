@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixes
+- **Genres and styles no longer rebuild every minute or two:** each time Aurora refreshed an artist in the background (pictures, tags), it saved the artist's tags, tried again every tag that matches no genre (5,000+ on a large library) and then rebuilt the genres and styles of every track, about 20 seconds of database work each time. Now an artist refreshed with the same tags changes nothing, a changed artist's tags are matched on their own, and the rebuild waits up to 10 minutes so changes are gathered into one. A scan still matches every new tag right away.
+
 ## [v1.0.0-rc.9] - 2026-12-13
 
 ### Security
