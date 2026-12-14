@@ -162,6 +162,71 @@ router.post('/artist-reviews/decisions/:id/undo', requireAdmin, async (req, res)
   }
 });
 
+// The label review queue (Settings → Library entities → Labels). See
+// server/services/labelReview.service.ts.
+const labelReviewError = (res: Response, error: any, fallback: string) => {
+  const known = error?.name === 'LabelReviewError';
+  if (!known) console.error('[LabelReviews]', fallback, error);
+  res.status(known ? 409 : 500).json({ error: known ? error.message : fallback, code: error?.code });
+};
+
+router.get('/label-reviews', requireAdmin, async (_req, res) => {
+  try {
+    const [{ getLabelReviewEntries }, { initDB }] = await Promise.all([import('../services/labelReview.service'), import('../database')]);
+    res.json({ entries: await getLabelReviewEntries(await initDB()) });
+  } catch (error: any) {
+    labelReviewError(res, error, 'Failed to load the label review queue');
+  }
+});
+
+router.get('/label-reviews/preview', requireAdmin, async (req, res) => {
+  try {
+    const key = typeof req.query.key === 'string' ? req.query.key : '';
+    if (!key) return res.status(400).json({ error: 'key is required' });
+    const [{ getLabelReviewPreview }, { initDB }] = await Promise.all([import('../services/labelReview.service'), import('../database')]);
+    const preview = await getLabelReviewPreview(await initDB(), key);
+    if (!preview) return res.status(404).json({ error: 'This entry is no longer in the queue' });
+    res.json(preview);
+  } catch (error: any) {
+    labelReviewError(res, error, 'Failed to preview the entry');
+  }
+});
+
+router.post('/label-reviews/decide', requireAdmin, async (req, res) => {
+  const { key, signature, outcomeId } = req.body || {};
+  if (typeof key !== 'string' || typeof signature !== 'string' || typeof outcomeId !== 'string' || !key || !signature || !outcomeId) {
+    return res.status(400).json({ error: 'key, signature and outcomeId are required' });
+  }
+  try {
+    const [{ decideLabelReview }, { initDB }] = await Promise.all([import('../services/labelReview.service'), import('../database')]);
+    const { decisionId } = await decideLabelReview(await initDB(), { key, signature, outcomeId, userId: req.user?.userId || null });
+    await publishApiV1LibraryRevision({ source: 'labelReview' });
+    res.json({ status: 'decided', decisionId });
+  } catch (error: any) {
+    labelReviewError(res, error, 'Failed to apply the decision');
+  }
+});
+
+router.get('/label-reviews/decisions', requireAdmin, async (_req, res) => {
+  try {
+    const [{ getRecentLabelReviewDecisions }, { initDB }] = await Promise.all([import('../services/labelReview.service'), import('../database')]);
+    res.json({ decisions: await getRecentLabelReviewDecisions(await initDB()) });
+  } catch (error: any) {
+    labelReviewError(res, error, 'Failed to load recent decisions');
+  }
+});
+
+router.post('/label-reviews/decisions/:id/undo', requireAdmin, async (req, res) => {
+  try {
+    const [{ undoLabelReviewDecision }, { initDB }] = await Promise.all([import('../services/labelReview.service'), import('../database')]);
+    await undoLabelReviewDecision(await initDB(), String(req.params.id));
+    await publishApiV1LibraryRevision({ source: 'labelReview' });
+    res.json({ status: 'undone' });
+  } catch (error: any) {
+    labelReviewError(res, error, 'Failed to undo the decision');
+  }
+});
+
 // The genre review queue (Settings → Library entities → Genres). See
 // server/services/genreTaxonomy/review.ts. Spellings still group the old genre
 // list, so the old engine follows the answers until phase 4.

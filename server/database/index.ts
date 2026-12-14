@@ -1753,7 +1753,7 @@ export { searchLibrary, searchLibraryRanked, InvalidSearchCursorError, decodeRan
 export { resolveLabelFilter, getLabelSummary, getLabelTrackIds, getTrackLabels, getAlbumLabels, listLabelReleaseRows, listLabelArtistRows,
   getLabelQueueTrackIds, getLabelPopularCandidates, getLabelIdentity, getLabelReleaseMbids, getLabelSpellings,
   getAlbumLabelIdentities, getReleaseLabelIdentities, findLabelByMbid, countLabelReleases, listLabelsAwaitingMbid,
-  setLabelMbid, saveLabelInfo, saveLabelLogo, getLabelRelationTargets, findLibraryArtistsNamed,
+  setLabelMbid, setLabelMbSuggestion, saveLabelInfo, saveLabelLogo, getLabelRelationTargets, findLibraryArtistsNamed,
   getArtistLabelState, saveArtistLabelRelations, getArtistCatalogueLabels, getArtistLibraryLabelRelations,
   getLabelSpellingsFor, getLabelArtistRelations } from './labels';
 export type { LabelIdentity, LabelDescription, StoredLabelLogo, LabelRelationTarget, ArtistLabelKind, ArtistLabelSource,

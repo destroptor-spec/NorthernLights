@@ -1,8 +1,15 @@
 import React, { useState } from 'react';
 import { ArtistEntitiesTab } from './ArtistEntitiesTab';
 import { GenreEntitiesTab } from './GenreEntitiesTab';
+import { LabelEntitiesTab } from './LabelEntitiesTab';
 
-type EntitySection = 'artists' | 'genres';
+type EntitySection = 'artists' | 'genres' | 'labels';
+
+const SECTIONS: Array<{ id: EntitySection; label: string }> = [
+  { id: 'artists', label: 'Artists' },
+  { id: 'genres', label: 'Genres' },
+  { id: 'labels', label: 'Labels' },
+];
 
 export const LibraryEntitiesTab: React.FC = () => {
   const [section, setSection] = useState<EntitySection>('artists');
@@ -14,28 +21,20 @@ export const LibraryEntitiesTab: React.FC = () => {
       </div>
 
       <div className="flex flex-wrap gap-2 mb-6" role="tablist" aria-label="Library entity type">
-        <button
-          type="button"
-          role="tab"
-          id="library-entities-artists-tab"
-          aria-controls="library-entities-artists-panel"
-          aria-selected={section === 'artists'}
-          className={`btn-tab ${section === 'artists' ? 'active' : ''}`}
-          onClick={() => setSection('artists')}
-        >
-          Artists
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="library-entities-genres-tab"
-          aria-controls="library-entities-genres-panel"
-          aria-selected={section === 'genres'}
-          className={`btn-tab ${section === 'genres' ? 'active' : ''}`}
-          onClick={() => setSection('genres')}
-        >
-          Genres
-        </button>
+        {SECTIONS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`library-entities-${id}-tab`}
+            aria-controls={`library-entities-${id}-panel`}
+            aria-selected={section === id}
+            className={`btn-tab ${section === id ? 'active' : ''}`}
+            onClick={() => setSection(id)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       <div
@@ -43,7 +42,7 @@ export const LibraryEntitiesTab: React.FC = () => {
         id={`library-entities-${section}-panel`}
         aria-labelledby={`library-entities-${section}-tab`}
       >
-        {section === 'artists' ? <ArtistEntitiesTab /> : <GenreEntitiesTab />}
+        {section === 'artists' ? <ArtistEntitiesTab /> : section === 'genres' ? <GenreEntitiesTab /> : <LabelEntitiesTab />}
       </div>
     </div>
   );

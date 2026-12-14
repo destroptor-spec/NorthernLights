@@ -22,12 +22,18 @@ const BATCH = 1000;
 const MAX_WAIT_MS = 60_000;
 
 /** The values a track's credits come from: every label value once the file was read again (version 6), else the first label. */
-const SOURCE_SQL = `COALESCE(t.labels, CASE WHEN t.label IS NULL THEN '{}'::text[] ELSE ARRAY[t.label] END)`;
+export const SOURCE_SQL = `COALESCE(t.labels, CASE WHEN t.label IS NULL THEN '{}'::text[] ELSE ARRAY[t.label] END)`;
 const STALE_SQL = `(t.label_credits_version IS DISTINCT FROM $1::smallint OR t.label_credits_from IS DISTINCT FROM ${SOURCE_SQL})`;
 
 const log = (message: string) => console.log(`[Labels] ${message}`);
 
-interface NameDecision { outcome: LabelCreditOutcome; labelId: string | null; source?: 'review' | 'musicbrainz' }
+export interface NameDecision {
+  outcome: LabelCreditOutcome;
+  labelId: string | null;
+  source?: 'review' | 'musicbrainz';
+  /** A name review split into these labels. */
+  parts?: string[] | null;
+}
 
 interface PlannedCredit {
   raw: string;
@@ -47,7 +53,12 @@ export function planTrackCredits(
 ): PlannedCredit[] {
   const planned: PlannedCredit[] = [];
   const seen = new Set<string>();
-  for (const credit of parseLabelCredits(values, { knownKeys })) {
+  // A name review split stands for its parts, each with its own calls.
+  const credits = parseLabelCredits(values, { knownKeys }).flatMap((credit) => {
+    const parts = credit.outcome === 'label' ? decisions.get(labelMatchKey(credit.part))?.parts : null;
+    return parts?.length ? parts.map((part) => ({ ...credit, part, split: true })) : [{ ...credit, split: false }];
+  });
+  for (const credit of credits) {
     const key = labelMatchKey(credit.part);
     const decision = decisions.get(key);
     const outcome = decision?.outcome ?? credit.outcome;
@@ -55,9 +66,10 @@ export function planTrackCredits(
       raw: credit.raw,
       part: credit.part,
       outcome,
-      rule: decision && (decision.outcome !== credit.outcome || decision.labelId)
-        ? (decision.source === 'musicbrainz' ? 'musicbrainz' : 'review')
-        : credit.rule,
+      rule: credit.split ? 'review'
+        : decision && (decision.outcome !== credit.outcome || decision.labelId)
+          ? (decision.source === 'musicbrainz' ? 'musicbrainz' : 'review')
+          : credit.rule,
       key,
       labelId: outcome === 'label' ? decision?.labelId ?? null : null,
     };
@@ -69,6 +81,22 @@ export function planTrackCredits(
   return planned;
 }
 
+export interface LabelPlanContext {
+  /** The library's own labels, for telling names run together apart. */
+  knownKeys: Set<string>;
+  decisions: Map<string, NameDecision>;
+}
+
+/** What planTrackCredits needs from the library: its label names and the calls on them. */
+export async function loadLabelPlanContext(db: Pool): Promise<LabelPlanContext> {
+  const values = (await db.query<{ v: string }>(`SELECT DISTINCT v FROM tracks t, unnest(${SOURCE_SQL}) AS v`)).rows.map((row) => row.v);
+  const decisions = new Map<string, NameDecision>(
+    (await db.query<{ match_key: string; outcome: LabelCreditOutcome; label_id: string | null; source: 'review' | 'musicbrainz'; parts: string[] | null }>(
+      'SELECT match_key, outcome, label_id, source, parts FROM label_name_decisions')).rows
+      .map((row) => [row.match_key, { outcome: row.outcome, labelId: row.label_id, source: row.source, parts: row.parts }]));
+  return { knownKeys: labelDictionary(values), decisions };
+}
+
 export interface LabelSyncResult { tracks: number; labels: number; removed: number }
 
 /** Rebuilds the label credits of every track whose values or rules changed, then names and tidies the labels. */
@@ -78,13 +106,7 @@ export async function syncLabelCredits(db: Pool): Promise<LabelSyncResult> {
   const touched = new Set<string>();
   const stale = await db.query(`SELECT 1 FROM tracks t WHERE ${STALE_SQL} LIMIT 1`, [LABEL_PARSER_VERSION]);
   if (stale.rowCount) {
-    // The library's own labels, for telling names run together apart.
-    const values = (await db.query<{ v: string }>(`SELECT DISTINCT v FROM tracks t, unnest(${SOURCE_SQL}) AS v`)).rows.map((row) => row.v);
-    const knownKeys = labelDictionary(values);
-    const decisions = new Map<string, NameDecision>(
-      (await db.query<{ match_key: string; outcome: LabelCreditOutcome; label_id: string | null; source: 'review' | 'musicbrainz' }>(
-        'SELECT match_key, outcome, label_id, source FROM label_name_decisions')).rows
-        .map((row) => [row.match_key, { outcome: row.outcome, labelId: row.label_id, source: row.source }]));
+    const { knownKeys, decisions } = await loadLabelPlanContext(db);
 
     let after = '';
     for (;;) {
@@ -163,22 +185,37 @@ export async function syncLabelCredits(db: Pool): Promise<LabelSyncResult> {
     }
   }
 
-  // Each label is called by the spelling on most of its releases.
-  if (touched.size) {
-    await db.query(`
-      UPDATE labels l SET name = best.part
-      FROM (
-        SELECT DISTINCT ON (c.label_id) c.label_id, c.part
-        FROM track_label_credits c JOIN tracks t ON t.id = c.track_id
-        WHERE c.label_id = ANY($1::uuid[])
-        GROUP BY c.label_id, c.part
-        ORDER BY c.label_id, count(DISTINCT t.album_id) DESC, count(*) DESC, c.part
-      ) best
-      WHERE l.id = best.label_id AND l.name IS DISTINCT FROM best.part`, [[...touched]]);
-  }
+  if (touched.size) await nameLabels(db, [...touched]);
   const removed = await purgeOrphanedLabels(db);
   if (tracks) log(`Label credits for ${tracks} tracks (${touched.size} labels) in ${Math.round((Date.now() - started) / 100) / 10} s`);
   return { tracks, labels: touched.size, removed };
+}
+
+/**
+ * Calls each label by the spelling on most of its releases, its own spellings
+ * first (its match key): names merged into it, by review or MusicBrainz,
+ * don't rename it.
+ */
+export async function nameLabels(db: Pool, labelIds: string[]): Promise<void> {
+  const { rows } = await db.query<{ label_id: string; match_key: string; name: string; part: string; releases: number; tracks: number }>(`
+    SELECT c.label_id, l.match_key, l.name, c.part, count(DISTINCT t.album_id)::int AS releases, count(*)::int AS tracks
+    FROM track_label_credits c JOIN tracks t ON t.id = c.track_id JOIN labels l ON l.id = c.label_id
+    WHERE c.label_id = ANY($1::uuid[])
+    GROUP BY c.label_id, l.match_key, l.name, c.part`, [labelIds]);
+  type Candidate = typeof rows[number] & { own: boolean };
+  // Own spelling, then most releases, then most tracks, then the first alphabetically.
+  const rank = (a: Candidate, b: Candidate) =>
+    Number(b.own) - Number(a.own) || b.releases - a.releases || b.tracks - a.tracks || (a.part < b.part ? -1 : a.part > b.part ? 1 : 0);
+  const best = new Map<string, Candidate>();
+  for (const row of rows) {
+    const candidate = { ...row, own: labelMatchKey(row.part) === row.match_key };
+    const current = best.get(row.label_id);
+    if (!current || rank(candidate, current) < 0) best.set(row.label_id, candidate);
+  }
+  const renamed = [...best.values()].filter((row) => row.part !== row.name);
+  if (!renamed.length) return;
+  await db.query(`UPDATE labels l SET name = r.name FROM unnest($1::uuid[], $2::text[]) AS r(id, name) WHERE l.id = r.id`,
+    [renamed.map((row) => row.label_id), renamed.map((row) => row.part)]);
 }
 
 /** Labels no track credits any more (and no review decision points at). */

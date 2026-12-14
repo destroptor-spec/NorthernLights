@@ -394,11 +394,20 @@ export async function setLabelMbid(labelId: string, mbid: string | null, source:
   const db = await initDB();
   if (mbid && UUID_RE.test(mbid) && source) {
     await db.query(`
-      UPDATE labels SET mbid = $2::uuid, mbid_source = $3, mbid_checked_at = NOW()
+      UPDATE labels SET mbid = $2::uuid, mbid_source = $3, mbid_checked_at = NOW(), mb_suggestion = NULL
       WHERE id = $1::uuid AND mbid_source IS DISTINCT FROM 'review'`, [labelId, mbid, source]);
   } else {
     await db.query('UPDATE labels SET mbid_checked_at = NOW() WHERE id = $1::uuid', [labelId]);
   }
+}
+
+/** MusicBrainz's label for one of this label's releases under another name, kept for review (labels.mb_suggestion). */
+export interface LabelMbSuggestion { mbid: string; name: string; releaseMbid: string }
+
+export async function setLabelMbSuggestion(labelId: string, suggestion: LabelMbSuggestion): Promise<void> {
+  if (!UUID_RE.test(labelId) || !UUID_RE.test(suggestion.mbid)) return;
+  const db = await initDB();
+  await db.query('UPDATE labels SET mb_suggestion = $2::jsonb WHERE id = $1::uuid AND mbid IS NULL', [labelId, JSON.stringify(suggestion)]);
 }
 
 export interface LabelRelationRow {
