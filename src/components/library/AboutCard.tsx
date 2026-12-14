@@ -73,7 +73,11 @@ export const AboutBlock: React.FC<{ heading: string; children: React.ReactNode }
  * phone and two wider up, fading out over the last; Read more only when there
  * is more. Unmeasured (not laid out yet, or no layout at all), it is offered.
  */
-export const CollapsibleText: React.FC<{ text: string }> = ({ text }) => {
+export const CollapsibleText: React.FC<{
+    text: string;
+    /** The text as shown, when it carries links (the bio's labels); `text` still decides when it changed. */
+    children?: React.ReactNode;
+}> = ({ text, children }) => {
     const [expanded, setExpanded] = useState(false);
     useEffect(() => setExpanded(false), [text]);
     const ref = useRef<HTMLParagraphElement>(null);
@@ -99,7 +103,7 @@ export const CollapsibleText: React.FC<{ text: string }> = ({ text }) => {
                 data-collapsed={expanded ? undefined : 'true'}
                 data-faded={!expanded && overflows ? 'true' : undefined}
             >
-                {text}
+                {children ?? text}
             </p>
             {(overflows || expanded) && (
                 <button

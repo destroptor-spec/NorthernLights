@@ -258,6 +258,25 @@ All listener routes under `/api/v1`:
      - Warner Bros. Records: shows its 2019 rename to Warner Records, with the colour logo.
      - Kygo: Last.fm's bio of the DJ was turned down.
 4. **Bios**: `artist_labels` from catalogue, MusicBrainz and Wikidata, the Labels block, relation-scoped links in bio text, links back from the label page.
+
+   Built 14 Dec 2026 (branch `feat/label-bios`, on top of step 3; migration 0004 adds `artist_labels` and two read times on `artists`):
+   - `GET /api/v1/artists/:id/labels` (`artistLabels.service.ts`) merges the labels of the artist's own releases with the library labels the providers relate it to, matched by MusicBrainz id:
+     - MusicBrainz: founder, personal label and recording contract. One lookup (`inc=label-rels+url-rels`) when the page asks and nothing is kept. The artist page's metadata lookup, the tag backfill and the video links lookup now ask `label-rels` too and keep the relations, so the lookup is mostly free.
+     - Wikidata: the item MusicBrainz links, P264 with its start and end years, each value resolved to MusicBrainz label ids through P966. Two requests, the second only when there are labels.
+     - Each is kept 90 days. A failure keeps what is stored and is asked again next time.
+   - Artist page: a Labels block in "About {artist}" with pills ("Founder · Liquicity", "Own label · Kygo", "Signed 1982–1994 · Sire Records"), and label links in the bio. A name is linked only when it belongs to exactly one label in that set, at its first mention, and not inside a longer proper name ("Ultra Music Festival", "Anjunabeats Volume One"). The artist's own name is never a link.
+   - The label's About card links back: founders from either side, and "Signed artists in your library" (contracts on the label's or the artist's entry, Wikidata's record label; the first 12 by name, then how many more).
+   - Different from the plan:
+     - The owned catalogue isn't stored in `artist_labels`. It is read from the credits on each request, so it never goes stale.
+     - Only labels in the library are shown. MusicBrainz lists many publishing companies as labels an artist founded (Bob Dylan's Dwarf Music, Big Sky Music), and Wikidata lists companies (Live Nation): kept in `artist_labels`, shown only once a release in the library carries them.
+     - Wikidata's record labels are shown under Label info's Wikipedia entry, MusicBrainz's under its MusicBrainz entry.
+     - "Records" is added to a plain name for matching bio text ("Columbia" → "Columbia Records"), never to a company name ("Sony Music", "Ultra Records, LLC").
+   - On a copy of the dev library, five artists:
+     - Maduk's bio links Hospital Records and Liquicity Records; Above & Beyond's links Anjunabeats ("their own record label, Anjunabeats").
+     - Madonna: Wikidata's Sire matched the library's "Sire Records" by MusicBrainz id, signed 1982–1994.
+     - Bob Dylan: his library releases are on Sony labels; Wikidata's Columbia and MusicBrainz's publishing companies stay out.
+     - Anjunabeats' About card now links Above & Beyond as founder and signed artist.
+     - A first request took 1.5–5 s while MusicBrainz was shedding load.
 5. **Discovery and radio**: Genre Browse Labels with the filtered URL, the Rays label card, Search, Label Radio with its coherence gate.
 6. **Review**: a Labels kind in Settings → Library entities (`useReviewQueue`), each entry with a preview, reversible for 30 days and kept across rescans:
    - split proposals;

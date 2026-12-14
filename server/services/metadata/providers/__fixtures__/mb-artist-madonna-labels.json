@@ -1,0 +1,114 @@
+{
+ "id": "79239441-bfd5-4981-a70c-55c3f15c1287",
+ "name": "Madonna",
+ "relations": [
+  {
+   "label": {
+    "id": "79afd9ce-c6b2-4e9a-9b23-a13e25d70688",
+    "name": "Maverick"
+   },
+   "attributes": [],
+   "attribute-ids": {},
+   "end": "1992",
+   "type": "label founder",
+   "source-credit": "",
+   "attribute-values": {},
+   "target-credit": "",
+   "ended": true,
+   "direction": "forward",
+   "target-type": "label",
+   "type-id": "577996f3-7ff9-45cf-877e-740fb1267a63",
+   "begin": "1992"
+  },
+  {
+   "target-credit": "",
+   "attribute-values": {},
+   "source-credit": "",
+   "type": "label founder",
+   "ended": true,
+   "target-type": "label",
+   "direction": "forward",
+   "begin": "1992",
+   "type-id": "577996f3-7ff9-45cf-877e-740fb1267a63",
+   "label": {
+    "id": "fae857b1-f321-4394-845d-402537840ecc",
+    "name": "Maverick Recording Company"
+   },
+   "attribute-ids": {},
+   "attributes": [],
+   "end": "1992"
+  },
+  {
+   "target-credit": "",
+   "attribute-values": {},
+   "type": "personal label",
+   "source-credit": "",
+   "ended": false,
+   "target-type": "label",
+   "direction": "forward",
+   "begin": null,
+   "type-id": "fe16f2bd-d324-435a-8076-bcf43b805bd9",
+   "label": {
+    "id": "ed4403cd-ca50-4f59-a742-d14394fe3a2c",
+    "name": "Boy Toy Inc."
+   },
+   "attribute-ids": {},
+   "attributes": [],
+   "end": null
+  },
+  {
+   "label": {
+    "id": "79afd9ce-c6b2-4e9a-9b23-a13e25d70688",
+    "name": "Maverick"
+   },
+   "attributes": [],
+   "attribute-ids": {},
+   "end": "2004",
+   "attribute-values": {},
+   "target-credit": "",
+   "source-credit": "",
+   "type": "recording contract",
+   "ended": true,
+   "direction": "forward",
+   "target-type": "label",
+   "begin": "1992",
+   "type-id": "b336d682-592f-4486-9f45-3d5d59895bdc"
+  },
+  {
+   "url": {
+    "id": "b663423b-9b54-4067-9674-fffaecf68851",
+    "resource": "https://www.madonna.com/"
+   },
+   "attribute-ids": {},
+   "attributes": [],
+   "end": null,
+   "target-credit": "",
+   "attribute-values": {},
+   "source-credit": "",
+   "type": "official homepage",
+   "ended": false,
+   "target-type": "url",
+   "direction": "forward",
+   "begin": null,
+   "type-id": "fe33d22f-c3b0-4d68-bd53-a856badf2b15"
+  },
+  {
+   "end": null,
+   "attribute-ids": {},
+   "attributes": [],
+   "url": {
+    "resource": "https://www.wikidata.org/wiki/Q1744",
+    "id": "92d3c5ea-489e-4a58-95ea-d6c514a923ab"
+   },
+   "begin": null,
+   "type-id": "689870a4-a1e4-4912-b17f-7b2664215698",
+   "target-type": "url",
+   "direction": "forward",
+   "ended": false,
+   "target-credit": "",
+   "attribute-values": {},
+   "type": "wikidata",
+   "source-credit": ""
+  }
+ ]
+}

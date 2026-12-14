@@ -440,3 +440,145 @@ export async function findLibraryArtistsNamed(name: string): Promise<Array<{ id:
     WHERE lower(a.name) = lower($1) AND a.merged_into IS NULL AND COALESCE(a.is_va_pseudo, FALSE) = FALSE`, [trimmed]);
   return rows.map(row => ({ id: String(row.id), mbid: row.mbid ? row.mbid.toLowerCase() : null }));
 }
+
+// ─── An artist's labels (docs/record-labels.md, section 4) ──────────────────
+
+export type ArtistLabelSource = 'musicbrainz' | 'wikidata';
+/** founder, personal (the artist's own label), contract (MusicBrainz), signed (Wikidata's "record label"). */
+export type ArtistLabelKind = 'founder' | 'personal' | 'contract' | 'signed';
+
+export interface ArtistLabelToSave {
+  kind: ArtistLabelKind;
+  labelMbid: string;
+  labelName: string;
+  begin: string | null;
+  end: string | null;
+}
+
+export interface ArtistLabelState {
+  id: string;
+  name: string;
+  mbid: string | null;
+  /** The Wikidata item its stored MusicBrainz links name, if any. */
+  wikidataId: string | null;
+  mbReadAt: Date | null;
+  wikidataReadAt: Date | null;
+}
+
+/** What is known about reading an artist's labels; null when there is no such artist. */
+export async function getArtistLabelState(artistId: string): Promise<ArtistLabelState | null> {
+  if (!UUID_RE.test(artistId)) return null;
+  const db = await initDB();
+  const { rows } = await db.query(`
+    SELECT id, name, mbid, links, labels_mb_read_at, labels_wikidata_read_at
+    FROM artists WHERE id = $1::uuid`, [artistId]);
+  const row = rows[0];
+  if (!row) return null;
+  let wikidataId: string | null = null;
+  try {
+    const links = typeof row.links === 'string' ? JSON.parse(row.links) : row.links;
+    for (const link of Array.isArray(links) ? links : []) {
+      const id = link?.type === 'wikidata' ? /\/wiki\/(Q\d+)$/.exec(String(link.url ?? ''))?.[1] : undefined;
+      if (id) { wikidataId = id; break; }
+    }
+  } catch { /* unreadable links: no Wikidata item */ }
+  return {
+    id: String(row.id),
+    name: row.name,
+    mbid: typeof row.mbid === 'string' && UUID_RE.test(row.mbid) ? row.mbid.toLowerCase() : null,
+    wikidataId,
+    mbReadAt: row.labels_mb_read_at ?? null,
+    wikidataReadAt: row.labels_wikidata_read_at ?? null,
+  };
+}
+
+/** Replaces what one source says about an artist's labels, and notes when it was read. */
+export async function saveArtistLabelRelations(artistId: string, source: ArtistLabelSource, relations: ArtistLabelToSave[]): Promise<void> {
+  if (!UUID_RE.test(artistId)) return;
+  const valid = relations.filter((r, i) => UUID_RE.test(r.labelMbid)
+    && relations.findIndex(o => o.kind === r.kind && o.labelMbid.toLowerCase() === r.labelMbid.toLowerCase()) === i);
+  const db = await initDB();
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    // The artist may be gone (merged and deleted) by the time a lookup answers.
+    const { rowCount } = await client.query(
+      `UPDATE artists SET ${source === 'musicbrainz' ? 'labels_mb_read_at' : 'labels_wikidata_read_at'} = NOW() WHERE id = $1::uuid`, [artistId]);
+    if (rowCount) {
+      await client.query('DELETE FROM artist_labels WHERE artist_id = $1::uuid AND source = $2', [artistId, source]);
+      for (const r of valid) {
+        await client.query(`
+          INSERT INTO artist_labels (artist_id, source, kind, label_mbid, label_name, begin_date, end_date)
+          VALUES ($1::uuid, $2, $3, $4::uuid, $5, $6, $7)`,
+          [artistId, source, r.kind, r.labelMbid.toLowerCase(), r.labelName, r.begin, r.end]);
+      }
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** The labels on an artist's own tracks, from the files: most releases first. */
+export async function getArtistCatalogueLabels(artistId: string): Promise<Array<{ labelId: string; name: string; releases: number }>> {
+  if (!UUID_RE.test(artistId)) return [];
+  const db = await initDB();
+  const { rows } = await db.query<{ id: string; name: string; releases: number }>(`
+    SELECT l.id, l.name, count(DISTINCT COALESCE(t.album_id::text, t.id))::int AS releases
+    FROM tracks t
+    JOIN track_label_credits c ON c.track_id = t.id AND c.label_id IS NOT NULL
+    JOIN labels l ON l.id = c.label_id
+    WHERE t.artist_id = $1::uuid
+    GROUP BY l.id, l.name
+    ORDER BY releases DESC, l.name`, [artistId]);
+  return rows.map(row => ({ labelId: row.id, name: row.name, releases: row.releases }));
+}
+
+/** What the providers say about an artist's labels, for the labels in the library (matched by MusicBrainz id). */
+export async function getArtistLibraryLabelRelations(artistId: string): Promise<Array<{
+  labelId: string; name: string; providerName: string; source: ArtistLabelSource; kind: ArtistLabelKind; begin: string | null; end: string | null;
+}>> {
+  if (!UUID_RE.test(artistId)) return [];
+  const db = await initDB();
+  const { rows } = await db.query(`
+    SELECT l.id, l.name, r.label_name, r.source, r.kind, r.begin_date, r.end_date
+    FROM artist_labels r JOIN labels l ON l.mbid = r.label_mbid
+    WHERE r.artist_id = $1::uuid
+    ORDER BY l.name, r.kind, r.source`, [artistId]);
+  return rows.map(row => ({
+    labelId: row.id, name: row.name, providerName: row.label_name, source: row.source, kind: row.kind,
+    begin: row.begin_date ?? null, end: row.end_date ?? null,
+  }));
+}
+
+/** Every spelling the files use for each of these labels. */
+export async function getLabelSpellingsFor(labelIds: string[]): Promise<Map<string, string[]>> {
+  const ids = [...new Set(labelIds.filter(id => UUID_RE.test(id)))];
+  const out = new Map<string, string[]>();
+  if (!ids.length) return out;
+  const db = await initDB();
+  const { rows } = await db.query<{ label_id: string; part: string }>(`
+    SELECT DISTINCT c.label_id, c.part FROM track_label_credits c
+    WHERE c.label_id = ANY($1::uuid[]) ORDER BY c.label_id, c.part`, [ids]);
+  for (const row of rows) out.set(row.label_id, [...(out.get(row.label_id) ?? []), row.part]);
+  return out;
+}
+
+/** Library artists the providers relate to a label (by its MusicBrainz id), from the artists' side. */
+export async function getLabelArtistRelations(labelMbid: string): Promise<Array<{
+  artistId: string; name: string; source: ArtistLabelSource; kind: ArtistLabelKind; begin: string | null; end: string | null;
+}>> {
+  if (!UUID_RE.test(labelMbid)) return [];
+  const db = await initDB();
+  const { rows } = await db.query(`
+    SELECT a.id, a.name, r.source, r.kind, r.begin_date, r.end_date
+    FROM artist_labels r JOIN artists a ON a.id = r.artist_id
+    WHERE r.label_mbid = $1::uuid AND a.merged_into IS NULL AND COALESCE(a.is_va_pseudo, FALSE) = FALSE
+    ORDER BY a.name, r.kind, r.source`, [labelMbid]);
+  return rows.map(row => ({
+    artistId: String(row.id), name: row.name, source: row.source, kind: row.kind, begin: row.begin_date ?? null, end: row.end_date ?? null,
+  }));
+}

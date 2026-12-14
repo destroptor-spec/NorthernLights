@@ -23,7 +23,7 @@ let popular: Response | null;
 let about: Response;
 const noAbout = {
   movedTo: null, musicBrainzId: null, logo: null, type: null, area: null, founded: null, dissolved: null, labelCode: null,
-  description: null, links: [], partOf: [], formerly: [], renamedTo: [], imprints: [], founders: [],
+  description: null, links: [], partOf: [], formerly: [], renamedTo: [], imprints: [], founders: [], signedArtists: [],
 };
 const setPlaylist = jest.fn(async () => {});
 

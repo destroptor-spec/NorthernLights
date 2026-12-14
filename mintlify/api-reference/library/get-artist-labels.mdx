@@ -1,0 +1,113 @@
+---
+title: "Get artist labels"
+openapi: "GET /artists/{id}/labels"
+description: "An artist's record labels: those of its own releases in the library, and those MusicBrainz and Wikidata relate it to."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+The labels of the artist's own releases come from the files, so they are there without any provider. When MusicBrainz is on, Aurora adds what MusicBrainz (founder, personal label, recording contracts) and Wikidata (record labels) relate the artist to, for labels in the library only, matched by MusicBrainz id. The first request may take a few seconds; what the providers say is kept 90 days.
+
+- **`relations`**: `founder`, `own` (the artist's personal label) and `signed`, with years for a contract when known. Show them with the label ("Founder · Liquicity", "Signed 2014–2016 · Polar").
+- **`names`**: link a label inside the artist's bio only where one of these names appears, and only a name that belongs to one label. Never link a label the list doesn't have, and leave a name alone when it is part of a longer proper name ("Polar Festival").
+- **Order**: labels of its own releases first, most releases first, then labels only the providers relate it to.
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/artists/3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1/labels" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1";
+const res = await fetch(`${AURORA_URL}/api/v1/artists/${encodeURIComponent(id)}/labels`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "labels": [
+      {
+        "labelId": "5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4",
+        "name": "Borealis Recordings",
+        "releases": 9,
+        "relations": [
+          {
+            "kind": "founder",
+            "from": null,
+            "to": null
+          }
+        ],
+        "names": [
+          "Borealis Recordings"
+        ]
+      },
+      {
+        "labelId": "7a5f2682-802c-4ce0-9dac-8292ea55664c",
+        "name": "Polar",
+        "releases": 2,
+        "relations": [
+          {
+            "kind": "signed",
+            "from": "2014",
+            "to": "2016"
+          }
+        ],
+        "names": [
+          "Polar",
+          "Polar Records"
+        ]
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 404
+{
+  "error": {
+    "code": "ARTIST_NOT_FOUND",
+    "message": "Artist not found.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+The URLs point at the providers. `images` is `[]` when there are none.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `404` | `ARTIST_NOT_FOUND` | No artist with this id. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Get the artist](/api-reference/library/get-artist)

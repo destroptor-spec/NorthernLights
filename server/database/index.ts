@@ -1753,8 +1753,11 @@ export { searchLibrary, searchLibraryRanked, InvalidSearchCursorError, decodeRan
 export { getLabelSummary, getLabelTrackIds, getTrackLabels, getAlbumLabels, listLabelReleaseRows, listLabelArtistRows,
   getLabelQueueTrackIds, getLabelPopularCandidates, getLabelIdentity, getLabelReleaseMbids, getLabelSpellings,
   getAlbumLabelIdentities, getReleaseLabelIdentities, findLabelByMbid, countLabelReleases, listLabelsAwaitingMbid,
-  setLabelMbid, saveLabelInfo, saveLabelLogo, getLabelRelationTargets, findLibraryArtistsNamed } from './labels';
-export type { LabelIdentity, LabelDescription, StoredLabelLogo, LabelRelationTarget } from './labels';
+  setLabelMbid, saveLabelInfo, saveLabelLogo, getLabelRelationTargets, findLibraryArtistsNamed,
+  getArtistLabelState, saveArtistLabelRelations, getArtistCatalogueLabels, getArtistLibraryLabelRelations,
+  getLabelSpellingsFor, getLabelArtistRelations } from './labels';
+export type { LabelIdentity, LabelDescription, StoredLabelLogo, LabelRelationTarget, ArtistLabelKind, ArtistLabelSource,
+  ArtistLabelToSave, ArtistLabelState } from './labels';
 
 // Returns which of the given track ids still exist — used to prune a restored
 // play queue without loading the whole library.

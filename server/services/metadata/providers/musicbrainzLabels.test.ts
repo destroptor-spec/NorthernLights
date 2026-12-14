@@ -4,12 +4,13 @@ import path from 'path';
 jest.mock('../../musicbrainz.service', () => ({ mbFetch: jest.fn() }));
 
 import { mbFetch } from '../../musicbrainz.service';
-import { commonsFileName, mbRead, parseMbLabel, releaseLabels } from './musicbrainzLabels';
+import { artistLabelRelations, commonsFileName, linkedWikidataId, mbArtistLabels, mbRead, parseMbLabel, releaseLabels } from './musicbrainzLabels';
 
 // Trimmed copies of MusicBrainz's answers on 14 Dec 2026.
 const fixture = (name: string) => JSON.parse(readFileSync(path.join(__dirname, '__fixtures__', name), 'utf8'));
 const anjunabeats = fixture('mb-label-anjunabeats.json');
 const warnerBros = fixture('mb-label-warner-bros-records.json');
+const madonna = fixture('mb-artist-madonna-labels.json');
 
 describe('parseMbLabel', () => {
   it('keeps the facts, the links worth showing, owners, imprints and founders, and leaves staff positions out', () => {
@@ -81,5 +82,37 @@ describe('mbRead', () => {
     jest.mocked(mbFetch).mockRejectedValue(new Error('MusicBrainz HTTP 503'));
     await expect(mbRead('https://musicbrainz.org/ws/2/label/x', [0, 0])).rejects.toThrow('503');
     expect(mbFetch).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("an artist's labels", () => {
+  it('keeps founder, personal label and recording contract, with years', () => {
+    expect(artistLabelRelations(madonna.relations)).toEqual([
+      { kind: 'founder', labelMbid: '79afd9ce-c6b2-4e9a-9b23-a13e25d70688', labelName: 'Maverick', begin: '1992', end: '1992' },
+      { kind: 'founder', labelMbid: 'fae857b1-f321-4394-845d-402537840ecc', labelName: 'Maverick Recording Company', begin: '1992', end: '1992' },
+      { kind: 'personal', labelMbid: 'ed4403cd-ca50-4f59-a742-d14394fe3a2c', labelName: 'Boy Toy Inc.', begin: null, end: null },
+      { kind: 'contract', labelMbid: '79afd9ce-c6b2-4e9a-9b23-a13e25d70688', labelName: 'Maverick', begin: '1992', end: '2004' },
+    ]);
+    expect(linkedWikidataId(madonna.relations)).toBe('Q1744');
+  });
+
+  it('joins two contracts with one label into one span, open while either runs', () => {
+    const contract = (begin: string | null, end: string | null, ended = true) => ({
+      'target-type': 'label', type: 'recording contract', begin, end, ended,
+      label: { id: '011d1192-6f65-45bd-85c4-0400dd45693e', name: 'Columbia' },
+    });
+    expect(artistLabelRelations([contract('1961', '1972'), contract('1974', '2010')]))
+      .toEqual([{ kind: 'contract', labelMbid: '011d1192-6f65-45bd-85c4-0400dd45693e', labelName: 'Columbia', begin: '1961', end: '2010' }]);
+    expect(artistLabelRelations([contract('1961', '1972'), contract('1974', null, false)])[0]).toMatchObject({ begin: '1961', end: null });
+    // Staff and other relations are left out.
+    expect(artistLabelRelations([{ ...contract('2000', null), type: 'producer position' }])).toEqual([]);
+  });
+
+  it('asks MusicBrainz once for relations and the Wikidata item', async () => {
+    jest.mocked(mbFetch).mockResolvedValueOnce(madonna);
+    const result = await mbArtistLabels('79239441-bfd5-4981-a70c-55c3f15c1287');
+    expect(result?.wikidataId).toBe('Q1744');
+    expect(result?.relations).toHaveLength(4);
+    expect(jest.mocked(mbFetch).mock.calls.at(-1)?.[0]).toContain('/artist/79239441-bfd5-4981-a70c-55c3f15c1287?inc=label-rels+url-rels');
   });
 });

@@ -160,6 +160,7 @@
               "api-reference/library/get-artist",
               "api-reference/library/lookup-artist-images",
               "api-reference/library/get-artist-hero-images",
+              "api-reference/library/get-artist-labels",
               "api-reference/library/list-albums",
               "api-reference/library/get-album",
               "api-reference/library/get-album-recording-places",

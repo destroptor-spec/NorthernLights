@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { formatDuration } from '../../utils/formatTime';
 import { ArtistInitial } from './ArtistInitial';
 import { artistSummary } from '../../utils/artistSummary';
 import { AboutBlock, AboutCard, CollapsibleText, TagPills } from './AboutCard';
 import { AboutCarousel, type CarouselImage } from './AboutCarousel';
+import type { ArtistLabel } from '../../hooks/useArtistLabels';
+import { labelPillText, linkLabelsInText } from '../../utils/labelLinks';
+import { labelPath } from '../../api/labels';
 
 // The artist page's "About {artist}" section, above Similar artists. (Its
 // "Genres and styles", below them, is browse/StyleProfileSection.) The header
@@ -48,7 +52,10 @@ export const ArtistAboutSection: React.FC<{
     tags: ArtistTag[];
     /** Wide pictures from the providers for the card's carousel (GET /artists/:id/hero-images). */
     heroImages?: CarouselImage[] | null;
-}> = ({ artistName, imageUrl, bio, loading, members, roles, type, disambiguation, area, lifeSpan, stats, listeners, tags, heroImages }) => {
+    /** Its record labels (GET /artists/:id/labels): the Labels block, and the only labels the bio links. */
+    labels?: ArtistLabel[];
+}> = ({ artistName, imageUrl, bio, loading, members, roles, type, disambiguation, area, lifeSpan, stats, listeners, tags, heroImages, labels = [] }) => {
+    const bioParts = useMemo(() => (bio ? linkLabelsInText(bio, labels) : []), [bio, labels]);
     // "At a glance": a short summary written from the facts (utils/artistSummary).
     const glance = artistSummary({
         name: artistName,
@@ -62,7 +69,7 @@ export const ArtistAboutSection: React.FC<{
         listeners: listeners ? formatListeners(listeners) : undefined,
     });
     const hasMembers = !!members && members.length > 0;
-    if (!bio && !loading && !type && !disambiguation && glance.length === 0 && !hasMembers && tags.length === 0) return null;
+    if (!bio && !loading && !type && !disambiguation && glance.length === 0 && !hasMembers && tags.length === 0 && labels.length === 0) return null;
 
     return (
         <AboutCard
@@ -92,7 +99,11 @@ export const ArtistAboutSection: React.FC<{
 
             {bio && (
                 <AboutBlock heading="Biography">
-                    <CollapsibleText text={bio} />
+                    <CollapsibleText text={bio}>
+                        {bioParts.map((part, i) => (part.labelId
+                            ? <Link key={i} to={labelPath(part.labelId)} className="about-card__link">{part.text}</Link>
+                            : <React.Fragment key={i}>{part.text}</React.Fragment>))}
+                    </CollapsibleText>
                 </AboutBlock>
             )}
             {loading && !bio && (
@@ -106,6 +117,20 @@ export const ArtistAboutSection: React.FC<{
                 <AboutBlock heading="Members">
                     <ul className="about-card__members">
                         {members!.map(member => <li key={member}>{member}</li>)}
+                    </ul>
+                </AboutBlock>
+            )}
+
+            {labels.length > 0 && (
+                <AboutBlock heading="Labels">
+                    <ul className="flex flex-wrap gap-1.5" aria-label={`${artistName}'s labels`}>
+                        {labels.map(label => (
+                            <li key={label.labelId}>
+                                <Link to={labelPath(label.labelId)} className="about-card__tag about-card__tag--link">
+                                    {labelPillText(label)}
+                                </Link>
+                            </li>
+                        ))}
                     </ul>
                 </AboutBlock>
             )}

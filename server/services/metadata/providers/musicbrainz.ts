@@ -46,7 +46,7 @@ export function extractMbMembers(relations: any[]): string[] {
 export async function mbGetArtist(mbid: string, signal?: AbortSignal): Promise<MbArtist | null> {
   try {
     const artist = await mbFetch(
-      `https://musicbrainz.org/ws/2/artist/${mbid}?inc=url-rels+artist-rels+tags+genres+ratings&fmt=json`, signal
+      `https://musicbrainz.org/ws/2/artist/${mbid}?inc=url-rels+artist-rels+label-rels+tags+genres+ratings&fmt=json`, signal
     );
     return artist || null;
   } catch (err: any) {

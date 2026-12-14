@@ -10,6 +10,7 @@ import { auroraApiRequest, type AlbumSummary, type ArtistSummary, type Playlist 
 import { useProviderImages } from '../../hooks/useProviderImages';
 import { toPlayableTracks } from '../../utils/playableTracks';
 import { useArtistData } from '../../hooks/useArtistData';
+import { useArtistLabels } from '../../hooks/useArtistLabels';
 import { useArtistTopTracks } from '../../hooks/useArtistTopTracks';
 import { AlbumArt } from '../AlbumArt';
 import { AlbumCard, AlbumCardSkeleton } from './AlbumCard';
@@ -279,6 +280,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
     // Callers only pass a real artist portrait as the hero image (never album
     // art), so it can stand in until, or instead of, the provider's.
     const imageUrl = providerImageUrl || heroState?.imageUrl;
+    const artistLabels = useArtistLabels(artistId);
     const heroImages = useProviderImages(artistId ? `/artists/${encodeURIComponent(artistId)}/hero-images` : null);
     const { onTour, events: upcomingEvents, loading: concertsLoading, stale: concertsStale, timeZone: concertsTimeZone } = useArtistConcerts(artistId);
     const { videos: musicVideos, loading: musicVideosLoading, stale: musicVideosStale } = useArtistMusicVideos(artistId);
@@ -1066,6 +1068,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                 listeners={listeners}
                 tags={mergedTags}
                 heroImages={heroImages}
+                labels={artistLabels}
             />
 
             <SimilarArtistsSection artists={similarArtists} loading={similarArtistsLoading} />
