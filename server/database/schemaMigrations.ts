@@ -7,7 +7,59 @@
  */
 import type { Migration } from './migrations';
 
-export const NUMBERED_MIGRATIONS: Migration[] = [];
+export const NUMBERED_MIGRATIONS: Migration[] = [
+  {
+    id: 2,
+    name: 'record labels',
+    sql: `
+      -- Record labels (docs/record-labels.md). Version 6: every value of the
+      -- label tag as tagged (tracks.label keeps the first); NULL until the
+      -- file is read again, '{}' for none. label_credits_from: the values the
+      -- track's credits were built from, label_credits_version: by which
+      -- rules (services/labelCatalogue.service.ts rebuilds them when either
+      -- differs).
+      ALTER TABLE tracks ADD COLUMN IF NOT EXISTS labels TEXT[];
+      ALTER TABLE tracks ADD COLUMN IF NOT EXISTS label_credits_from TEXT[];
+      ALTER TABLE tracks ADD COLUMN IF NOT EXISTS label_credits_version SMALLINT;
+      -- A label: every spelling with one match key (shared/labelCredits.ts)
+      -- is one label; name is the spelling on most releases.
+      CREATE TABLE IF NOT EXISTS labels (
+        id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name       TEXT NOT NULL,
+        match_key  TEXT NOT NULL UNIQUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      -- Calls on a label name that override the rules: a publisher after
+      -- all, a label after all, or one label merged into another. Keyed by
+      -- match key, so they hold across rescans. Written by review (and
+      -- MusicBrainz merges) in later steps.
+      CREATE TABLE IF NOT EXISTS label_name_decisions (
+        match_key  TEXT PRIMARY KEY,
+        outcome    TEXT NOT NULL CHECK (outcome IN ('label', 'publisher', 'no-label')),
+        label_id   UUID REFERENCES labels(id) ON DELETE SET NULL,
+        source     TEXT NOT NULL CHECK (source IN ('review', 'musicbrainz')),
+        decided_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CHECK (label_id IS NULL OR outcome = 'label')
+      );
+      -- What each of a track's label values holds: every piece kept, with
+      -- what it is and the rule that said so. Only outcome 'label' counts
+      -- towards a label's catalogue. Keyed by track id, so moves keep it.
+      CREATE TABLE IF NOT EXISTS track_label_credits (
+        track_id       TEXT NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+        position       SMALLINT NOT NULL,
+        raw            TEXT NOT NULL,
+        part           TEXT NOT NULL,
+        outcome        TEXT NOT NULL CHECK (outcome IN ('label', 'publisher', 'no-label')),
+        rule           TEXT NOT NULL,
+        label_id       UUID REFERENCES labels(id),
+        catalog_number TEXT,
+        PRIMARY KEY (track_id, position),
+        CHECK ((outcome = 'label') = (label_id IS NOT NULL))
+      );
+      CREATE INDEX IF NOT EXISTS track_label_credits_label_idx ON track_label_credits (label_id, track_id) WHERE label_id IS NOT NULL;
+    `,
+  },
+];
 
 /** The baseline's number (database/index.ts runs it as migration 1). */
 export const BASELINE_MIGRATION_ID = 1;

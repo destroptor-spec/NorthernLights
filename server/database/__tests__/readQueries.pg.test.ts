@@ -963,6 +963,9 @@ describeDb('database read queries', () => {
         getJoinedCreditDecisions: [pool],
         getTrackPathsByIds: [[`${TRACK_ID}0`]],
         getTracksForMoveMatching: [["eC5mbGFj"]],
+        getLabelSummary: [USER_ID],
+        getLabelTrackIds: [USER_ID],
+        getTrackLabels: [[TRACK_ID]],
         getArtistReviewPreview: ['artist-joined:none'],
         getArtistImageStates: [['Test Artist']],
       });

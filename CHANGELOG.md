@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Improvements
+- **Every record label in your files:** Aurora now keeps all the labels a file names, not just the first: co-releases, and labels a tagger ran together with no separator ("Interscope RecordsCherrytree Records"). Publisher credits ("Kobalt Music Services", "… (BMI)") and "Self-released" aren't counted as labels. This is the groundwork for label pages. Files already in your library are read again once in the background after the update.
+
 ## [v1.0.0-rc.9] - 2026-12-13
 
 ### Security
