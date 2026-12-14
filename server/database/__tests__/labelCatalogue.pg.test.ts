@@ -122,9 +122,12 @@ describeDb('record labels from the files', () => {
     // Play queues the catalogue in order; Shuffle the same tracks in some order.
     expect(await db.getLabelQueueTrackIds(columbia, false, 2)).toEqual(['hits-1', 'boy-1']);
     expect((await db.getLabelQueueTrackIds(columbia, true, 500)).sort()).toEqual(['boy-1', 'boy-2', 'hits-1']);
-    // Popular candidates carry the recording ids ListenBrainz is asked about.
+    // Popular candidates carry the recording ids ListenBrainz is asked about, and the artist Last.fm is asked about.
     expect(await db.getLabelPopularCandidates((await labelId('Psy-Nation'))!, 10)).toEqual([
-      { trackId: 'dark-1', title: 'dark-1', artistId: expect.any(String), recordingMbid: '0f6a1c3e-6a4b-4f2f-9c1d-2b8e5a7d9f10' },
+      {
+        trackId: 'dark-1', title: 'dark-1', artistId: expect.any(String), recordingMbid: '0f6a1c3e-6a4b-4f2f-9c1d-2b8e5a7d9f10',
+        artistName: 'Various Artists', artistMbid: null, artistListeners: null,
+      },
     ]);
     // A label's genres and styles: none without fused styles.
     const { getLabelStyleProfile } = await import('../../services/browse.service');

@@ -163,8 +163,9 @@ The scanner indicator in `App.tsx` must use reactive Zustand subscriptions for `
   - Membership is `LABEL_MEMBERSHIP_SQL`, or `labelMembership(labelId, params, filter)` for a read that follows the genre/style filter (`LabelFilter`, Genre Browse's own rule): build label reads on them.
   - `label_name_decisions` overrides the rules per match key.
   - The label page (`library/LabelDetail.tsx`, `/library/label/:id`) reads `GET /api/v1/labels/:id` plus `/releases`, `/artists`, `/tracks`, `/play`, `/popular` and `/styles` (`src/api/labels.ts`).
-  - Popular comes from `getLabelPopularTracks`: ListenBrainz only (Last.fm has no label charts), up to 3 batches of 1,000 recordings, counts shared through `recording_popularity`.
-  - `PopularTracksSection` is shared with the artist page.
+  - Popular comes from `getLabelPopularTracks` in the admin's Popular tracks order: Last.fm per artist (the label's 30 artists with the most tracks, kept 30 days), ListenBrainz per recording (up to 3 batches of 1,000, counts shared through `recording_popularity`); at most three songs per artist while others have songs.
+  - What "popular" means, on artist and label pages alike: `shared/popularity.ts` (`rankByPopularity`: share of the artist's listeners × artist size, with low- and high-count guards per provider). ListenBrainz artist audiences are kept 30 days in `artist_popularity` (migration 0006).
+  - `PopularTracksSection` and the header's Links button (`HeroLinksMenu`) are shared with the artist page. The label page has Radio, Play and Links, no Shuffle; its links come from `/about` (`labelLinks`), not the About card.
   - Albums carry `details.release.labels` and rays `release.labels` (`{id, name}`); At a glance (`albumSummaryParts`) and the Rays Release card link each label. Subsonic `getAlbum` sends OpenSubsonic `recordLabels`.
   - Identity and enrichment (`services/labelEnrichment.service.ts`, migration 0003):
     - A label's MusicBrainz id (`labels.mbid`, `mbid_source`) comes from one owned release's label-info (`mbReleaseLabels`), else one exact search hit (`mbSearchLabels`).
@@ -175,7 +176,7 @@ The scanner indicator in `App.tsx` must use reactive Zustand subscriptions for `
   - Artists' labels (`services/artistLabels.service.ts`, migration 0004 `artist_labels`):
     - `GET /api/v1/artists/:id/labels` = its own releases' labels (from the files, never stored) + library labels MusicBrainz (founder, personal label, recording contract; `mbArtistLabels`) and Wikidata (P264 → P966; `wikidataArtistLabels`) relate it to, by MusicBrainz id. Read when the page asks, kept 90 days (`artists.labels_mb_read_at` / `labels_wikidata_read_at`). `mbGetArtist` asks `label-rels` too, and its callers keep them (`noteArtistLabelRelations`).
     - MusicBrainz relations show under Label info's MusicBrainz entry, Wikidata's under its Wikipedia.
-    - Artist page: a Labels block in "About {artist}" (`labelPillText`), and label links in the bio only for names in that set (`utils/labelLinks.ts`: one label per name, first mention only, never inside a longer proper name; `names` never holds the artist's own name).
+    - Artist page: a Labels block in "About {artist}" (linked names like Members, `labelRelationNote` for "(founder)", "(signed 1982–1994)"; not tag pills), and label links in the bio only for names in that set (`utils/labelLinks.ts`: one label per name, first mention only, never inside a longer proper name; `names` never holds the artist's own name).
     - The label's About card links back: founders and "Signed artists in your library" (`signedArtists`, first 12) from both sides' relations.
   - Discovery and radio (step 5):
     - Filter: `?genre=` / `?style=` (style wins) on the label routes and the page address; `resolveLabelFilter` checks it (400 `INVALID_LABEL_FILTER`). `/styles` and `/about` ignore it. The page keys itself on the filter; All releases replaces the address.

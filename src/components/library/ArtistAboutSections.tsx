@@ -6,7 +6,7 @@ import { artistSummary } from '../../utils/artistSummary';
 import { AboutBlock, AboutCard, CollapsibleText, TagPills } from './AboutCard';
 import { AboutCarousel, type CarouselImage } from './AboutCarousel';
 import type { ArtistLabel } from '../../hooks/useArtistLabels';
-import { labelPillText, linkLabelsInText } from '../../utils/labelLinks';
+import { labelRelationNote, linkLabelsInText } from '../../utils/labelLinks';
 import { labelPath } from '../../api/labels';
 
 // The artist page's "About {artist}" section, above Similar artists. (Its
@@ -123,14 +123,16 @@ export const ArtistAboutSection: React.FC<{
 
             {labels.length > 0 && (
                 <AboutBlock heading="Labels">
-                    <ul className="flex flex-wrap gap-1.5" aria-label={`${artistName}'s labels`}>
-                        {labels.map(label => (
-                            <li key={label.labelId}>
-                                <Link to={labelPath(label.labelId)} className="about-card__tag about-card__tag--link">
-                                    {labelPillText(label)}
-                                </Link>
-                            </li>
-                        ))}
+                    <ul className="about-card__members" aria-label={`${artistName}'s labels`}>
+                        {labels.map(label => {
+                            const note = labelRelationNote(label);
+                            return (
+                                <li key={label.labelId}>
+                                    <Link to={labelPath(label.labelId)} className="about-card__link">{label.name}</Link>
+                                    {note && <span className="about-card__note"> ({note})</span>}
+                                </li>
+                            );
+                        })}
                     </ul>
                 </AboutBlock>
             )}

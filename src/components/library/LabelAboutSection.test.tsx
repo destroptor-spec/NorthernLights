@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LabelAboutSection } from './LabelAboutSection';
 import type { LabelAbout } from '../../../shared/api/v1';
+import { labelLinks } from '../../utils/labelAbout';
 
 jest.mock('../../hooks/useDominantColor', () => ({ useDominantColor: () => ({ colors: [] }) }));
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -44,9 +45,13 @@ test('shows facts, owners, the rename, founders, imprints and links, linking wha
   const founders = card.getByRole('heading', { name: 'Founded by' }).nextElementSibling!;
   expect(founders.textContent).toBe('Prince and Someone Else');
   expect(within(founders as HTMLElement).getAllByRole('link')).toHaveLength(1);
-  // The label's own site first, one link per site.
-  const links = within(card.getByRole('list', { name: 'Warner Bros. Records on the web' })).getAllByRole('link').map(a => a.textContent);
-  expect(links).toEqual(['Official site', 'Facebook', 'MusicBrainz']);
+  // Links live in the page header's Links menu, not the card: its own site first, one per site.
+  expect(card.queryByRole('link', { name: 'Facebook' })).toBeNull();
+  expect(labelLinks([
+    { url: 'https://www.facebook.com/WarnerBrosRecords', type: 'social network' },
+    { url: 'http://www.warnerbrosrecords.com/', type: 'official site' },
+    { url: 'https://www.facebook.com/wbr', type: 'social network' },
+  ]).map(link => link.label)).toEqual(['Official site', 'Facebook']);
   // A one-colour logo is a mask in the text colour, in the card's picture frame.
   const logo = document.querySelector('.label-logo-frame .label-logo') as HTMLElement;
   expect(logo.dataset.mono).toBe('');

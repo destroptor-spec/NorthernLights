@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Disc3, Loader2, Play, Radio, Shuffle } from 'lucide-react';
+import { Disc3, Loader2, Play, Radio } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
 import type { LabelAbout, LabelArtist, LabelDetail as LabelInfo, LabelPopularTracks, LabelRelease } from '../../../shared/api/v1';
 import {
@@ -16,6 +16,8 @@ import { FadedHeroImage } from './FadedHeroImage';
 import { PopularTracksLoading, PopularTracksSection, type PopularTrackEntry } from './PopularTracksSection';
 import { StyleProfileSection } from '../browse/StyleProfileSection';
 import { LabelAboutSection, LabelLogo } from './LabelAboutSection';
+import { HeroLinksMenu } from './HeroLinksMenu';
+import { labelLinks } from '../../utils/labelAbout';
 import { coverUrlFor, useBrowsePlayer } from '../browse/browseParts';
 
 const PAGE = 24;
@@ -70,7 +72,7 @@ const releaseSubtitle = ({ album, trackCount }: LabelRelease) => {
     return `${album.artistName}${album.year ? ` · ${album.year}` : ''}${part}`;
 };
 
-/** "Popular in your library", as on artist pages: ListenBrainz's counts for the label's songs. */
+/** "Popular in your library", ranked as on artist pages, with the counts of the admin's first provider that has any. */
 function useLabelPopular(labelId: string, filter: LabelPageFilter | null) {
     const available = usePlayerStore(s => s.hasPopularTracks);
     const [result, setResult] = useState<{ id: string; popular: LabelPopularTracks | null } | null>(null);
@@ -133,7 +135,7 @@ const LabelPage: React.FC<{ labelId: string; filter: LabelPageFilter | null }> =
     const [label, setLabel] = useState<LabelInfo | null>(null);
     const [failure, setFailure] = useState<'missing' | 'failed' | null>(null);
     const [attempt, setAttempt] = useState(0);
-    const [busy, setBusy] = useState<'play' | 'shuffle' | 'radio' | null>(null);
+    const [busy, setBusy] = useState<'play' | 'radio' | null>(null);
     const { playAlbum } = useBrowsePlayer();
 
     useEffect(() => {
@@ -158,6 +160,7 @@ const LabelPage: React.FC<{ labelId: string; filter: LabelPageFilter | null }> =
     const artists = usePagedList<LabelArtist>(loadArtists);
     const { popular, loading: popularLoading } = useLabelPopular(labelId, filter);
     const about = useLabelAbout(labelId);
+    const heroLinks = useMemo(() => labelLinks(about?.links ?? []), [about]);
 
     const name = label?.label.name ?? '';
     const narrowedTo = label?.filter ? label.filter.style ?? label.filter.genre : null;
@@ -179,11 +182,11 @@ const LabelPage: React.FC<{ labelId: string; filter: LabelPageFilter | null }> =
         void setPlaylist(popularEntries.map(e => e.track), startIndex, source);
     }, [popularEntries, setPlaylist, source]);
 
-    const play = async (shuffle: boolean) => {
+    const play = async () => {
         const { addToast, getAuthHeader } = usePlayerStore.getState();
-        setBusy(shuffle ? 'shuffle' : 'play');
+        setBusy('play');
         try {
-            const tracks = toPlayableTracks(await fetchLabelQueue(getAuthHeader(), labelId, shuffle, filter));
+            const tracks = toPlayableTracks(await fetchLabelQueue(getAuthHeader(), labelId, false, filter));
             if (tracks.length === 0) { addToast('No tracks to play here yet.', 'info'); return; }
             await setPlaylist(tracks, 0, source);
         } catch {
@@ -263,51 +266,44 @@ const LabelPage: React.FC<{ labelId: string; filter: LabelPageFilter | null }> =
                         </>
                     )}
                     <div className="mt-6 flex flex-wrap items-center gap-3">
+                        {/* As on the artist page: Radio, Play, Links. */}
                         <button
                             type="button"
-                            className="btn btn-play !px-6"
-                            onClick={() => void play(false)}
+                            className="btn btn-play h-12 w-12 !p-0 shrink-0"
+                            onClick={() => void playRadio()}
+                            disabled={!label?.radioAvailable || busy !== null}
+                            title={busy === 'radio' ? 'Building radio…'
+                                : label && !label.radioAvailable ? 'Radio needs a label whose tracks share a sound'
+                                    : `Play a mix inspired by ${source.name ?? name}`}
+                            aria-label={`Play ${source.name ?? name} radio`}
+                        >
+                            {busy === 'radio'
+                                ? <span className="w-[18px] h-[18px] rounded-full border-2 border-current border-t-transparent animate-spin motion-reduce:animate-none" />
+                                : <Radio size={18} aria-hidden="true" />}
+                        </button>
+                        <button
+                            type="button"
+                            className="btn btn-play min-w-0 flex-1 !px-6 sm:flex-none"
+                            onClick={() => void play()}
                             disabled={!label || busy !== null}
-                            aria-label={name ? `Play ${name}` : 'Play'}
                         >
                             {busy === 'play'
                                 ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
                                 : <Play className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden="true" />}
-                            Play
+                            <span className="truncate">{name ? `Play ${name}` : 'Play'}</span>
                         </button>
-                        <button
-                            type="button"
-                            className="btn btn-ghost btn-lg"
-                            onClick={() => void play(true)}
-                            disabled={!label || busy !== null}
-                            aria-label={name ? `Shuffle ${name}` : 'Shuffle'}
-                        >
-                            {busy === 'shuffle'
-                                ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                                : <Shuffle size={16} aria-hidden="true" />}
-                            Shuffle
-                        </button>
-                        {label?.radioAvailable && (
-                            <button
-                                type="button"
-                                className="btn btn-ghost btn-lg"
-                                onClick={() => void playRadio()}
-                                disabled={busy !== null}
-                                title={`Play a mix inspired by ${source.name ?? name}`}
-                                aria-label={`Play ${source.name ?? name} radio`}
-                            >
-                                {busy === 'radio'
-                                    ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                                    : <Radio size={16} aria-hidden="true" />}
-                                Radio
-                            </button>
-                        )}
+                        <HeroLinksMenu title="Label links" links={heroLinks} />
                     </div>
                 </header>
 
                 {popularLoading && <PopularTracksLoading />}
                 {popularEntries.length > 0 && (
-                    <PopularTracksSection entries={popularEntries} countLabel="ListenBrainz" playsWord="listens" onPlay={playPopular} />
+                    <PopularTracksSection
+                        entries={popularEntries}
+                        countLabel={popular?.source === 'lastfm' ? 'Last.fm plays' : 'ListenBrainz'}
+                        playsWord={popular?.source === 'lastfm' ? 'plays' : 'listens'}
+                        onPlay={playPopular}
+                    />
                 )}
 
                 {(releases.state === 'loading' || releases.items.length > 0) && (

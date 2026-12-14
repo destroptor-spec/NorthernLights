@@ -4,7 +4,6 @@ import { Disc3 } from 'lucide-react';
 import type { LabelAbout } from '../../../shared/api/v1';
 import { AboutBlock, AboutCard, CollapsibleText } from './AboutCard';
 import { labelPath } from '../../api/labels';
-import { getLinkLabel } from '../../utils/linkLabels';
 import { labelGlance, labelKind } from '../../utils/labelAbout';
 
 type Logo = NonNullable<LabelAbout['logo']>;
@@ -43,21 +42,6 @@ function joined<T>(items: T[], render: (item: T) => React.ReactNode, key: (item:
 /** A big label can have many: the first ones by name, then how many more. */
 const SIGNED_SHOWN = 12;
 
-/** Links worth following, one per site, the label's own site first. */
-function shownLinks(links: LabelAbout['links']) {
-    const seen = new Set<string>();
-    const ordered = [...links].sort((a, b) => Number(b.type === 'official site' || b.type === 'official homepage')
-        - Number(a.type === 'official site' || a.type === 'official homepage'));
-    const result: Array<{ url: string; text: string }> = [];
-    for (const link of ordered) {
-        const text = link.type === 'official site' || link.type === 'official homepage' ? 'Official site' : getLinkLabel(link.url, link.type);
-        if (seen.has(text)) continue;
-        seen.add(text);
-        result.push({ url: link.url, text });
-    }
-    return result;
-}
-
 const SOURCE_NAMES = { wikipedia: 'Wikipedia', lastfm: 'Last.fm' } as const;
 
 /**
@@ -68,10 +52,9 @@ const SOURCE_NAMES = { wikipedia: 'Wikipedia', lastfm: 'Last.fm' } as const;
 export const LabelAboutSection: React.FC<{ name: string; about: LabelAbout | null; coverUrl?: string }> = ({ name, about, coverUrl }) => {
     if (!about) return null;
     const glance = labelGlance(about);
-    const links = shownLinks(about.links);
     const backLabel = `Back to ${name}`;
     const hasRelations = about.partOf.length + about.formerly.length + about.renamedTo.length + about.founders.length + about.imprints.length + about.signedArtists.length > 0;
-    if (!about.logo && !about.description && glance.length === 0 && !hasRelations && links.length === 0 && !about.type && !about.area) return null;
+    if (!about.logo && !about.description && glance.length === 0 && !hasRelations && !about.type && !about.area) return null;
 
     return (
         <AboutCard
@@ -156,17 +139,6 @@ export const LabelAboutSection: React.FC<{ name: string; about: LabelAbout | nul
                 </AboutBlock>
             )}
 
-            {links.length > 0 && (
-                <AboutBlock heading="Links">
-                    <ul className="flex flex-wrap gap-1.5" aria-label={`${name} on the web`}>
-                        {links.map(link => (
-                            <li key={link.url}>
-                                <a href={link.url} target="_blank" rel="noopener noreferrer" className="about-card__tag about-card__tag--link">{link.text}</a>
-                            </li>
-                        ))}
-                    </ul>
-                </AboutBlock>
-            )}
         </AboutCard>
     );
 };

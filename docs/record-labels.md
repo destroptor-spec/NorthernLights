@@ -63,7 +63,7 @@ Labels checked: Anjunadeep, Anjunabeats, Liquicity, mau5trap, Warner Records, Wa
 
 ## Decisions
 
-- **Labels work with no providers connected.** Everything except the enrichment comes from the files: label pages, Popular in your library's fallback (hidden, as on artist pages), Releases, Artists on these releases, Genres and styles, links from albums, Rays, search and Genre Browse, Play, Shuffle and Label Radio. Without providers a label has no logo, description, founders or MusicBrainz-confirmed merges, and the page shows nothing in their place: no empty sections, no "connect a provider" prompts.
+- **Labels work with no providers connected.** Everything except the enrichment comes from the files: label pages, Popular in your library's fallback (hidden, as on artist pages), Releases, Artists on these releases, Genres and styles, links from albums, Rays, search and Genre Browse, Play and Label Radio. Without providers a label has no logo, description, founders or MusicBrainz-confirmed merges, and the page shows nothing in their place: no empty sections, no "connect a provider" prompts.
 - **Every label in the files is kept.** Every value from every file, split where several were joined, becomes a label with its own page, whatever its size. The only exceptions:
   - publisher credits (section 1);
   - "no label" values: the existing `[no label]` list plus `self-released` and `not on label`.
@@ -160,7 +160,7 @@ New items in Settings → Metadata → Overview (`shared/metadataProviders.ts`, 
 
 | Order | Section | Behaviour |
 |---|---|---|
-| Hero | Name, Record label, logo, actions | Designed first without a logo, the common case for independent labels: the name as the title over `FadedHeroImage` of owned release artwork. With a logo, the logo is fitted whole in the identity area (aspect and transparency kept), and the name remains as text. Play, Shuffle, Label Radio (when the gate allows). An active genre or style shows here with All releases to clear it. |
+| Hero | Name, Record label, logo, actions | Designed first without a logo, the common case for independent labels: the name as the title over `FadedHeroImage` of owned release artwork. With a logo, the logo is fitted whole in the identity area (aspect and transparency kept), and the name remains as text. Label Radio, Play and Links, as on the artist page (Radio greyed out when the gate refuses; no Shuffle since the follow-up below). An active genre or style shows here with All releases to clear it. |
 | 1 | Popular in your library | Same as the artist page (below). Hidden when no provider has data. |
 | 2 | Releases | Owned releases newest first: cover, title, album artist. A compilation counts once. Opens the album page. |
 | 3 | Artists on these releases | Track performers in the shown catalogue, ranked by distinct releases. |
@@ -175,7 +175,7 @@ New items in Settings → Metadata → Overview (`shared/metadataProviders.ts`, 
 
 **Label Radio**: `scoredMix` with the label tracks' sound centroid (`imputeEffNetCentroid`) and the label's style profile as target styles. The label's own tracks seed it and related owned music from any label follows. Shown only when the label's styles are coherent enough. Calibrate the cut-off on the test library: Liquicity, Good Looking Records, Deadbeats, DAYS like NIGHTS and Lofi Records should pass, while Columbia and Sony Music should fail. With a genre or style filter, seeds come from the filtered set.
 
-**Play and Shuffle** use the whole eligible catalogue (filter included), fetched as ids from the server, not only the loaded page.
+**Play** uses the whole eligible catalogue (filter included), fetched as ids from the server, not only the loaded page.
 
 ## 4. Labels in bios and About cards
 
@@ -187,7 +187,7 @@ Links come from relations stored in `artist_labels`:
 
 On the artist page:
 
-- The "About {artist}" card gets a **Labels** block: label pills with relation and years ("Anjunadeep", "Founder · Liquicity"), owned-catalogue labels first. It appears whether or not the bio mentions them.
+- The "About {artist}" card gets a **Labels** block: label names as links with relation and years ("Anjunadeep", "Liquicity (founder)"), owned-catalogue labels first. It appears whether or not the bio mentions them.
 - Inside the bio text, a label is linked only when it is in that artist's relation set. The text is used to place a link the relations already justify, never to find one. A name with no relation stays plain text, as does any name that matches more than one related label.
 - The label page's About card links back the other way: founders and contracted artists go to their artist pages when the artist is in the library.
 
@@ -310,6 +310,15 @@ All listener routes under `/api/v1`:
    - **Undo**: every answer, also "keep as it is", is logged in `label_review_decisions` with the name decisions before and after and the tracks it touched. Undo puts them back for 30 days and the question is asked again. A later answer about the same names has to be undone first. An answer once given isn't asked again.
    - On a copy of the dev library (906 labels): 45 questions in 240 ms: 8 joined names, 36 spellings, 1 publisher credit. A preview takes about 250 ms. Splitting "Columbia,Legacy", merging "Asylum Records UK" into "Asylum Records" and calling Kobalt a label each took 0.3 s, each undo under 0.1 s.
    - Different from the plan: no publisher questions on the dev library yet, since MusicBrainz types are read with a label's About card and none is a publisher. No questions for names joined by a plain space ("Rhino Atlantic"): most such names are one label.
+
+8. **Follow-up: the page's actions, and one meaning of "popular".** Built 14 Dec 2026 (branch `feat/label-page-actions`, migration 0006):
+   - **Labels on the artist page are names, not tags**: the About card's Labels block is a list like Members, each label a link with its tie as a quiet note ("Anjunabeats (founder) · Ultra · Maverick (signed 1992–2004)"), no longer tag pills (`labelRelationNote` replaces `labelPillText`).
+   - **Actions as on the artist page**: Radio (round, greyed out with the reason when the label has no sound of its own), Play {label}, and a **Links** button. Shuffle is gone (`/play?shuffle=true` stays for apps). The About card no longer lists links: the official site first, one per site, sit in the Links menu (`HeroLinksMenu`, shared with the artist page; `labelLinks` in `utils/labelAbout.ts`).
+   - **Popular, defined once** (`shared/popularity.ts`, for artist and label pages): a song's score is the share of its artist's listeners who played it, times the artist's size (log of its listeners up to a cap). A smaller artist's hit, played by most of their listeners, ranks among a big artist's songs that few of theirs play; on an artist page it is simply most listeners first.
+     - Guards per provider (Last.fm counts are about twenty times ListenBrainz's): a song with fewer than 500 Last.fm / 10 ListenBrainz listeners goes after every song with enough; an artist's audience counts as at least 5,000 / 100, so a handful of listeners can't be "everyone"; size stops growing at 3 million / 150,000 listeners.
+     - The artist's audience: Last.fm's listeners as stored on the artist, ListenBrainz's from `POST /1/popularity/artist` (no token, 1,000 a call, kept 30 days in `artist_popularity`, migration 0006), else the most listeners any of its songs here has.
+   - **Labels follow the admin's Popular tracks order too**: Last.fm by artist (the label's 30 artists with the most tracks, their top 50 each, matched by title, kept 30 days), ListenBrainz by recording as before. One version of each song, and at most three songs per artist while other artists have songs left (then a fourth each, and so on). The section's counts say Last.fm plays or ListenBrainz listens, as on artist pages.
+   - On a copy of the dev library: Liquicity, Columbia and Anjunabeats rank in 13–43 ms from stored counts. The first Last.fm read of a label takes about 7 s (30 artists at Last.fm's pace), then 30 days from the store. Columbia's ListenBrainz list now opens with The Outfield's "Your Love" and Men at Work's "Down Under" ahead of Adele's "Rolling in the Deep"; Anjunabeats shows OceanLab, Above & Beyond and Ben Böhmer instead of ten OceanLab songs.
 
 TASKS.md gets an entry per PR as each starts and ends.
 

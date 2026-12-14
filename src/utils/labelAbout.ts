@@ -2,6 +2,7 @@
 // under the name and At a glance, from MusicBrainz's facts.
 import type { LabelAbout } from '../../shared/api/v1';
 import { taggedDate } from './albumSummary';
+import { getLinkLabel } from './linkLabels';
 
 /** MusicBrainz's label types, as the card says them. */
 const KINDS: Record<string, string> = {
@@ -36,4 +37,20 @@ export function labelGlance(about: Pick<LabelAbout, 'founded' | 'dissolved' | 'l
     else if (dissolved) sentences.push(`Closed in ${dissolved}.`);
     if (about.labelCode) sentences.push(`Its label code is ${labelCodeText(about.labelCode)}.`);
     return sentences;
+}
+
+const isOwnSite = (type: string) => type === 'official site' || type === 'official homepage';
+
+/** The label's links for the header's Links menu: one per site, its own site first. */
+export function labelLinks(links: LabelAbout['links']): Array<{ url: string; label: string; secondary?: string }> {
+    const seen = new Set<string>();
+    const ordered = [...links].sort((a, b) => Number(isOwnSite(b.type)) - Number(isOwnSite(a.type)));
+    const result: Array<{ url: string; label: string; secondary?: string }> = [];
+    for (const link of ordered) {
+        const label = isOwnSite(link.type) ? 'Official site' : getLinkLabel(link.url, link.type);
+        if (seen.has(label)) continue;
+        seen.add(label);
+        result.push({ url: link.url, label, secondary: link.type || undefined });
+    }
+    return result;
 }

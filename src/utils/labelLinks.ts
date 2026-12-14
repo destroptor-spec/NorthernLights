@@ -79,17 +79,21 @@ export function linkLabelsInText(text: string, labels: LinkableLabel[]): TextPar
   return parts;
 }
 
-/** The pill's words: "Founder · Liquicity", "Signed 1992–2004 · Maverick", or the name alone. */
-export function labelPillText(label: { name: string; releases: number; relations: Array<{ kind: 'founder' | 'own' | 'signed'; from: string | null; to: string | null }> }): string {
+/**
+ * What ties the artist to a label, said after its name in the About card's
+ * Labels list: "founder", "own label", "signed 1992–2004", or nothing when the
+ * label is simply on its releases.
+ */
+export function labelRelationNote(label: { releases: number; relations: Array<{ kind: 'founder' | 'own' | 'signed'; from: string | null; to: string | null }> }): string | null {
   const year = (value: string | null) => value?.slice(0, 4) ?? null;
   const relation = label.relations[0];
-  if (!relation) return label.name;
-  if (relation.kind === 'founder') return `Founder · ${label.name}`;
-  if (relation.kind === 'own') return `Own label · ${label.name}`;
+  if (!relation) return null;
+  if (relation.kind === 'founder') return 'founder';
+  if (relation.kind === 'own') return 'own label';
   const from = year(relation.from);
   const to = year(relation.to);
   const span = from && to ? (from === to ? from : `${from}–${to}`) : from ? `since ${from}` : to ? `until ${to}` : null;
-  if (span) return `Signed ${span} · ${label.name}`;
-  // Signed with no years says nothing the pill doesn't, unless the library has none of its releases.
-  return label.releases > 0 ? label.name : `Signed · ${label.name}`;
+  if (span) return `signed ${span}`;
+  // Signed with no years adds nothing to a label on its releases, but explains one that isn't.
+  return label.releases > 0 ? null : 'signed';
 }

@@ -3063,6 +3063,40 @@ button.rays-bar:focus-visible {
 .label-logo-frame .label-logo { width: 100%; height: auto; }
 /* In the hero, top right on the Back button's row: out of the flow, so the
    hero keeps its geometry when the logo arrives after the catalogue. */
+/* The Links button in an artist or label page's header (HeroLinksMenu). */
+.hero-links-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--color-text-secondary);
+  box-shadow: var(--shadow-sm);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+.hero-links-btn:hover:not(:disabled) {
+  border-color: var(--glass-border-hover);
+  background: var(--glass-bg-hover);
+  color: var(--color-primary);
+}
+.hero-links-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.hero-links-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+@media (min-width: 768px) {
+  .hero-links-btn { width: 3rem; height: 3rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-links-btn { transition: none; }
+}
 .label-hero-logo {
   position: absolute;
   top: 0;
@@ -3083,14 +3117,9 @@ button.rays-bar:focus-visible {
   font-size: 0.75rem;
   color: var(--color-text-muted);
 }
-a.about-card__tag--link {
-  text-decoration: none;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast);
-}
-a.about-card__tag--link:hover,
-a.about-card__tag--link:focus-visible {
-  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
-  border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+/* A quiet aside after a name in a list: "Anjunabeats (founder)". */
+.about-card__note {
+  color: var(--color-text-secondary);
 }
 .rays-release__value--code {
   font-variant-numeric: tabular-nums;
