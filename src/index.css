@@ -10850,22 +10850,30 @@ a.rays-chip:focus-visible {
 }
 
 .hub-header-backdrop {
+  z-index: -1;
+}
+
+/* CrossfadeBackdrop: pictures stacked, each new one fading in over the last
+   (6 s, BACKDROP_CROSSFADE_MS). */
+.crossfade-backdrop {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  overflow: hidden;
   pointer-events: none;
 }
 
-.hub-header-backdrop__image {
+.crossfade-backdrop__image {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center 30%;
   opacity: 0;
-  transition: opacity 0.6s var(--ease-out);
+  transition: opacity 6s ease-in-out;
 }
 
-.hub-header-backdrop__image.is-loaded {
+.crossfade-backdrop__image.is-shown {
   opacity: 1;
 }
 
@@ -10890,7 +10898,7 @@ a.rays-chip:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hub-header-backdrop__image { transition: none; }
+  .crossfade-backdrop__image { transition: none; }
 }
 
 .hub-header-content {
@@ -10898,7 +10906,7 @@ a.rays-chip:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 1.35rem;
-  padding: 1rem;
+  padding: 1.5rem;
 }
 
 .hub-header-topline {
@@ -10936,7 +10944,11 @@ a.rays-chip:focus-visible {
   align-items: center;
   gap: 0.9rem;
   min-height: 5.5rem;
-  padding: 0.65rem;
+  /* Padded for its hover fill, and pulled out by as much, so the picture
+     lines up with the title above it. */
+  --hub-row-pad: 0.65rem;
+  padding: var(--hub-row-pad);
+  margin-inline: calc(-1 * var(--hub-row-pad));
   border-radius: calc(var(--radius) + 6px);
   color: var(--color-text-primary);
   cursor: pointer;
@@ -10967,8 +10979,26 @@ a.rays-chip:focus-visible {
   background: var(--color-surface-variant);
 }
 
+.hub-resume-art--round {
+  border-radius: 9999px;
+}
+
 .hub-resume-copy {
   min-width: 0;
+}
+
+/* A new slide's words come in as its picture starts to fade in. */
+.hub-slide {
+  animation: hub-slide-in 1.6s var(--ease-out) both;
+}
+
+@keyframes hub-slide-in {
+  from { opacity: 0; transform: translateY(0.35rem); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-slide { animation: none; }
 }
 
 .hub-resume-status {
@@ -11043,7 +11073,7 @@ a.rays-chip:focus-visible {
 @media (min-width: 640px) {
   .hub-header-content {
     gap: 1.6rem;
-    padding: 1.25rem;
+    padding: 2rem;
   }
 
   .hub-header-title {
@@ -11055,7 +11085,7 @@ a.rays-chip:focus-visible {
   .hub-resume-row {
     gap: 1.1rem;
     min-height: 6.6rem;
-    padding: 0.8rem;
+    --hub-row-pad: 0.8rem;
   }
 
   .hub-resume-art {
@@ -11073,10 +11103,6 @@ a.rays-chip:focus-visible {
 }
 
 @media (min-width: 1024px) {
-  .hub-header-content {
-    padding: 1.5rem;
-  }
-
   .hub-header-title {
     font-size: 4.5rem;
     letter-spacing: normal;

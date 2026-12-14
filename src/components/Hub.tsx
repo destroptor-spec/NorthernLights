@@ -17,6 +17,8 @@ import { prefetchAlbumDetail, prefetchArtistDetail, prefetchPlaylistDetail } fro
 import type { AlbumHeroState, ArtistHeroState, PlaylistHeroState } from '../utils/heroState';
 import { useArtistImageLookup } from '../utils/artistImageLookups';
 import { useArtistBackdrop } from '../hooks/useArtistBackdrop';
+import { CrossfadeBackdrop, useInterval } from './hub/CrossfadeBackdrop';
+import { addedLabel, buildHubNewSlides, type HubSlide } from '../utils/hubNewSlides';
 
 function getTimeAwareWordmark(now: Date = new Date()): string {
   const hour = now.getHours();
@@ -686,9 +688,15 @@ interface HubHeaderProps {
   onNavigateToSource: (track: TrackInfo) => void;
   lastOpenedAlbum?: LastOpenedAlbum | null;
   onOpenLastAlbum?: () => void;
+  /** Shown one at a time when nothing is queued: the newest albums and artists. */
+  newSlides: HubSlide[];
+  onOpenSlide: (slide: HubSlide) => void;
   onRefresh?: () => void;
   isRefreshing: boolean;
 }
+
+/** How long a slide stays before the next fades in (the fade itself takes 6 s). */
+const SLIDE_MS = 14_000;
 
 const HubHeader: React.FC<HubHeaderProps> = ({
   wordmark,
@@ -698,17 +706,27 @@ const HubHeader: React.FC<HubHeaderProps> = ({
   onNavigateToSource,
   lastOpenedAlbum,
   onOpenLastAlbum,
+  newSlides,
+  onOpenSlide,
   onRefresh,
   isRefreshing,
 }) => {
   const isCurrentlyPlaying = playbackState === 'playing' || playbackState === 'paused';
   const showResumeRow = resumeContext !== null;
-  // No fresh resumable queue → offer the last album the user was browsing.
-  const showFallback = !showResumeRow && !!lastOpenedAlbum;
-  const headerActive = showResumeRow || showFallback;
+  // Nothing queued: the newest albums and artists, one after another.
+  const showSlides = !showResumeRow && newSlides.length > 0;
+  // Nothing queued and nothing new to show → offer the last album the user was browsing.
+  const showFallback = !showResumeRow && !showSlides && !!lastOpenedAlbum;
+  const headerActive = showResumeRow || showSlides || showFallback;
   // Behind the header: a wide picture of the playing artist, never the cover.
-  const backdrop = useArtistBackdrop(showResumeRow ? resumeContext?.track.artistId : null);
-  const [loadedBackdrop, setLoadedBackdrop] = useState<string | null>(null);
+  const artistBackdrop = useArtistBackdrop(showResumeRow ? resumeContext?.track.artistId : null);
+
+  const [slideAt, setSlideAt] = useState(0);
+  const [slidesPaused, setSlidesPaused] = useState(false);
+  const slide = showSlides ? newSlides[slideAt % newSlides.length] : null;
+  const nextSlide = useCallback(() => setSlideAt((at) => at + 1), []);
+  useInterval(nextSlide, SLIDE_MS, !showSlides || newSlides.length < 2 || slidesPaused);
+  const backdrop = showResumeRow ? artistBackdrop : slide?.backdrop ?? null;
 
   const handleResumeClick = useCallback(
     (e: React.MouseEvent | React.KeyboardEvent) => {
@@ -727,17 +745,7 @@ const HubHeader: React.FC<HubHeaderProps> = ({
       className={`hub-header ${headerActive ? 'hub-header--active' : 'hub-header--idle'}`}
       data-backdrop={backdrop ? '' : undefined}
     >
-      {backdrop && (
-        <div className="hub-header-backdrop" aria-hidden="true">
-          <img
-            key={backdrop}
-            src={backdrop}
-            alt=""
-            onLoad={() => setLoadedBackdrop(backdrop)}
-            className={`hub-header-backdrop__image ${loadedBackdrop === backdrop ? 'is-loaded' : ''}`}
-          />
-        </div>
-      )}
+      <CrossfadeBackdrop src={backdrop} className="hub-header-backdrop" />
 
       <div className="hub-header-content">
         <div className="hub-header-topline">
@@ -774,11 +782,67 @@ const HubHeader: React.FC<HubHeaderProps> = ({
             onNavigate={handleRowClick}
           />
         )}
+        {slide && (
+          // No arrows or dots: the slides simply follow each other, and wait
+          // while the pointer or the keyboard is on them.
+          <div
+            className="hub-slides"
+            aria-label="new in your library"
+            onMouseEnter={() => setSlidesPaused(true)}
+            onMouseLeave={() => setSlidesPaused(false)}
+            onFocus={() => setSlidesPaused(true)}
+            onBlur={() => setSlidesPaused(false)}
+          >
+            <HubSlideRow key={`${slide.kind}:${slide.id}`} slide={slide} onOpen={() => onOpenSlide(slide)} />
+          </div>
+        )}
         {showFallback && lastOpenedAlbum && onOpenLastAlbum && (
           <HubLastAlbumRow album={lastOpenedAlbum} onOpen={onOpenLastAlbum} />
         )}
       </div>
     </header>
+  );
+};
+
+const HubSlideRow: React.FC<{ slide: HubSlide; onOpen: () => void }> = ({ slide, onOpen }) => {
+  const [artFailed, setArtFailed] = useState(false);
+  const added = addedLabel(slide.addedAt);
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      aria-label={slide.kind === 'album' ? `open ${slide.title}${slide.artist ? ` by ${slide.artist}` : ''}` : `open ${slide.title}`}
+      className="hub-resume-row hub-slide group"
+    >
+      <div className={`hub-resume-art ${slide.kind === 'artist' ? 'hub-resume-art--round' : ''}`}>
+        {slide.art && !artFailed ? (
+          <img src={slide.art} alt="" onError={() => setArtFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center">
+            {slide.kind === 'album'
+              ? <Disc3 className="w-7 h-7 text-[var(--color-text-muted)] opacity-40" />
+              : <User2 className="w-7 h-7 text-[var(--color-text-muted)] opacity-40" />}
+          </div>
+        )}
+      </div>
+      <div className="hub-resume-copy">
+        <div className="hub-resume-status">
+          <span className="hub-resume-label">{slide.kind === 'album' ? 'new album' : 'new artist'}</span>
+        </div>
+        <div className="hub-resume-title">
+          <span>{slide.title}</span>
+          {slide.artist && <span className="hub-resume-artist">{slide.artist}</span>}
+        </div>
+        {added && <div className="hub-resume-meta">{slide.kind === 'album' ? added : `new album ${added}`}</div>}
+      </div>
+    </div>
   );
 };
 
@@ -964,6 +1028,9 @@ export const Hub: React.FC = () => {
   const llmConfigured = Boolean(llmBaseUrl && llmModelName);
   const resumeContext = useResumeContext();
   const lastOpenedAlbum = usePlayerStore((s) => s.lastOpenedAlbum);
+  // The header's slides when nothing is queued: built only then, from the entity lists.
+  const newSlides = useMemo(() => (resumeContext ? [] : buildHubNewSlides(albums, artists, (hash) =>
+    `/api/art?hash=${hash}${mediaAccessToken ? `&token=${mediaAccessToken}` : ''}`)), [resumeContext, albums, artists, mediaAccessToken]);
   const playbackStateValue = useNowPlayingState();
   const wordmark = useMemo(() => getTimeAwareWordmark(), []);
   const navigate = useNavigate();
@@ -1333,6 +1400,16 @@ export const Hub: React.FC = () => {
               backLabel: 'Back to Hub',
             };
             navigate(`/library/artist/${track.artistId}`, { state: hero });
+          }
+        }}
+        newSlides={newSlides}
+        onOpenSlide={(slide) => {
+          if (slide.kind === 'album') {
+            const hero: AlbumHeroState = { kind: 'album', title: slide.title, artist: slide.artist || undefined, artUrl: slide.art || undefined, backLabel: 'Back to Hub' };
+            navigate(`/library/album/${encodeURIComponent(slide.id)}`, { state: hero });
+          } else {
+            const hero: ArtistHeroState = { kind: 'artist', name: slide.title, imageUrl: slide.art || undefined, backLabel: 'Back to Hub' };
+            navigate(`/library/artist/${slide.id}`, { state: hero });
           }
         }}
         onRefresh={aiPlaylists.length > 0 ? handleGeneratePlaylists : undefined}

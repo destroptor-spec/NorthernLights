@@ -191,8 +191,12 @@ describe('the header while something plays', () => {
       renderHub();
       await screen.findByText('Ghost Assassin');
       const header = document.querySelector('.hub-header')!;
-      await waitFor(() => expect(header.querySelector('.hub-header-backdrop img')!.getAttribute('src'))
-        .toBe(`/api/providers/external/proxy-image?url=${encodeURIComponent('https://assets.fanart.tv/two.jpg')}`));
+      // The stored banner first, then the picked picture fades in over it.
+      const layers = () => [...header.querySelectorAll('.hub-header-backdrop img')].map((img) => img.getAttribute('src'));
+      await waitFor(() => expect(layers()).toEqual([
+        'https://assets.fanart.tv/banner.jpg',
+        `/api/providers/external/proxy-image?url=${encodeURIComponent('https://assets.fanart.tv/two.jpg')}`,
+      ]));
       expect([...header.querySelectorAll('img')].map((img) => img.getAttribute('src'))).not.toContain(
         expect.stringContaining('cover.jpg'),
       );
@@ -214,5 +218,52 @@ describe('the header while something plays', () => {
     renderHub();
     await screen.findByText('Ghost Assassin');
     expect(document.querySelector('.hub-header-backdrop')).toBeNull();
+  });
+});
+
+describe('the header with nothing queued', () => {
+  const newAlbums = () => usePlayerStore.setState({
+    playlist: [], currentIndex: null, lastOpenedAlbum: null,
+    albums: [
+      { id: 'al-new', title: 'Fresh Album', artist_name: 'Newcomer', art_hash: 'hnew', created_at: new Date().toISOString() },
+      { id: 'al-old', title: 'Older Album', artist_name: 'Veteran', art_hash: 'hold', created_at: '2026-01-02T00:00:00Z' },
+    ],
+    artists: [],
+  } as never);
+
+  it('shows the newest albums one after another, with no arrows or dots, and opens one', async () => {
+    jest.useFakeTimers();
+    try {
+      newAlbums();
+      renderHub();
+      expect(await screen.findByText('Fresh Album')).toBeTruthy();
+      expect(screen.getByText('new album')).toBeTruthy();
+      expect(screen.getByText('added today')).toBeTruthy();
+      expect(document.querySelector('.hub-header-backdrop img')!.getAttribute('src')).toBe('/api/art?hash=hnew&token=media');
+      expect(screen.queryByRole('button', { name: /next|previous|slide/i })).toBeNull();
+      // 14 s later the next slide; its picture fades in over the last one.
+      act(() => { jest.advanceTimersByTime(14_000); });
+      expect(screen.getByText('Older Album')).toBeTruthy();
+      expect([...document.querySelectorAll('.hub-header-backdrop img')].map((img) => img.getAttribute('src')))
+        .toEqual(['/api/art?hash=hnew&token=media', '/api/art?hash=hold&token=media']);
+      // The pointer on it holds it.
+      fireEvent.mouseEnter(document.querySelector('.hub-slides')!);
+      act(() => { jest.advanceTimersByTime(30_000); });
+      expect(screen.getByText('Older Album')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'open Older Album by Veteran' }));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('is the song again once something is queued', async () => {
+    newAlbums();
+    usePlayerStore.setState({
+      playlist: [{ id: 'p1', title: 'Ghost Assassin', artist: 'Maduk', album: 'Never Give Up', artUrl: '/art/cover.jpg' }],
+      currentIndex: 0, resumeStalenessDays: 0,
+    } as never);
+    renderHub();
+    expect(await screen.findByText('Ghost Assassin')).toBeTruthy();
+    expect(screen.queryByText('Fresh Album')).toBeNull();
   });
 });
