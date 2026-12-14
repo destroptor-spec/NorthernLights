@@ -16,6 +16,7 @@ import { useResumeContext, useNowPlayingState } from '../hooks/useNowPlaying';
 import { prefetchAlbumDetail, prefetchArtistDetail, prefetchPlaylistDetail } from '../utils/routePrefetch';
 import type { AlbumHeroState, ArtistHeroState, PlaylistHeroState } from '../utils/heroState';
 import { useArtistImageLookup } from '../utils/artistImageLookups';
+import { useArtistBackdrop } from '../hooks/useArtistBackdrop';
 
 function getTimeAwareWordmark(now: Date = new Date()): string {
   const hour = now.getHours();
@@ -705,9 +706,9 @@ const HubHeader: React.FC<HubHeaderProps> = ({
   // No fresh resumable queue → offer the last album the user was browsing.
   const showFallback = !showResumeRow && !!lastOpenedAlbum;
   const headerActive = showResumeRow || showFallback;
-  const ambientArt = showResumeRow
-    ? resumeContext?.track.artUrl
-    : (showFallback ? lastOpenedAlbum?.artUrl : undefined);
+  // Behind the header: a wide picture of the playing artist, never the cover.
+  const backdrop = useArtistBackdrop(showResumeRow ? resumeContext?.track.artistId : null);
+  const [loadedBackdrop, setLoadedBackdrop] = useState<string | null>(null);
 
   const handleResumeClick = useCallback(
     (e: React.MouseEvent | React.KeyboardEvent) => {
@@ -722,16 +723,21 @@ const HubHeader: React.FC<HubHeaderProps> = ({
   }, [resumeContext, onNavigateToSource]);
 
   return (
-    <header className={`hub-header ${headerActive ? 'hub-header--active' : 'hub-header--idle'}`}>
-      <div className="hub-header-atmosphere" aria-hidden="true">
-        {headerActive && ambientArt && (
+    <header
+      className={`hub-header ${headerActive ? 'hub-header--active' : 'hub-header--idle'}`}
+      data-backdrop={backdrop ? '' : undefined}
+    >
+      {backdrop && (
+        <div className="hub-header-backdrop" aria-hidden="true">
           <img
-            src={ambientArt}
+            key={backdrop}
+            src={backdrop}
             alt=""
-            className="hub-header-ambient-art"
+            onLoad={() => setLoadedBackdrop(backdrop)}
+            className={`hub-header-backdrop__image ${loadedBackdrop === backdrop ? 'is-loaded' : ''}`}
           />
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="hub-header-content">
         <div className="hub-header-topline">

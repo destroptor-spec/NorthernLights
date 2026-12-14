@@ -172,3 +172,47 @@ it('accepts a portrait-only Hub refresh without another play', async () => {
     jest.useRealTimers();
   }
 });
+
+describe('the header while something plays', () => {
+  const playing = (artistId?: string) => usePlayerStore.setState({
+    playlist: [{ id: 'p1', title: 'Ghost Assassin', artist: 'Maduk', album: 'Never Give Up', artistId, artUrl: '/art/cover.jpg' }],
+    currentIndex: 0, resumeStalenessDays: 0,
+  } as never);
+
+  it('fills with a picture of the playing artist, one of theirs at random, never the cover', async () => {
+    playing('ar-maduk');
+    usePlayerStore.setState({ artists: [{ id: 'ar-maduk', name: 'Maduk', artwork_url: 'https://assets.fanart.tv/banner.jpg' }] } as never);
+    routes['GET /api/v1/artists/ar-maduk/hero-images'] = { images: [
+      { url: 'https://assets.fanart.tv/one.jpg', provider: 'fanarttv', label: null },
+      { url: 'https://assets.fanart.tv/two.jpg', provider: 'fanarttv', label: null },
+    ] };
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0.75);
+    try {
+      renderHub();
+      await screen.findByText('Ghost Assassin');
+      const header = document.querySelector('.hub-header')!;
+      await waitFor(() => expect(header.querySelector('.hub-header-backdrop img')!.getAttribute('src'))
+        .toBe(`/api/providers/external/proxy-image?url=${encodeURIComponent('https://assets.fanart.tv/two.jpg')}`));
+      expect([...header.querySelectorAll('img')].map((img) => img.getAttribute('src'))).not.toContain(
+        expect.stringContaining('cover.jpg'),
+      );
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  it('uses the artist\'s stored banner when the providers have no pictures, and nothing without one', async () => {
+    playing('ar-maduk');
+    usePlayerStore.setState({ artists: [{ id: 'ar-maduk', name: 'Maduk', artwork_url: 'https://assets.fanart.tv/banner.jpg' }] } as never);
+    routes['GET /api/v1/artists/ar-maduk/hero-images'] = { images: [] };
+    const { unmount } = renderHub();
+    await screen.findByText('Ghost Assassin');
+    expect(document.querySelector('.hub-header-backdrop img')!.getAttribute('src')).toBe('https://assets.fanart.tv/banner.jpg');
+    unmount();
+
+    playing(undefined);
+    renderHub();
+    await screen.findByText('Ghost Assassin');
+    expect(document.querySelector('.hub-header-backdrop')).toBeNull();
+  });
+});

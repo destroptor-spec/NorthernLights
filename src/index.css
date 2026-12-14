@@ -10837,60 +10837,60 @@ a.rays-chip:focus-visible {
   }
 }
 
-/* ─── HUB DISCOVER CARD COVERS ─── */
+/* ─── HUB HEADER ───
+   A card like the Hub's tiles: a lifted surface set apart by tone, no
+   hairline, no glow (DESIGN.md). While something plays, a wide picture of
+   its artist fills it, faded into the surface behind the text. */
 .hub-header {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 16%, var(--glass-border));
-  background:
-    radial-gradient(circle at 16% 18%, color-mix(in srgb, var(--aurora-green) 20%, transparent), transparent 18rem),
-    radial-gradient(circle at 88% 12%, color-mix(in srgb, var(--aurora-blue) 16%, transparent), transparent 18rem),
-    linear-gradient(135deg, color-mix(in srgb, var(--color-surface) 74%, transparent), color-mix(in srgb, var(--color-surface-variant) 28%, transparent));
-  box-shadow:
-    0 1.25rem 3.5rem color-mix(in srgb, var(--color-text-primary) 10%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--color-surface-variant) 50%, transparent);
+  background: var(--color-surface);
 }
 
-.dark .hub-header {
-  border-color: color-mix(in srgb, var(--color-primary) 18%, var(--glass-border));
-  background:
-    radial-gradient(circle at 14% 18%, color-mix(in srgb, var(--aurora-green) 22%, transparent), transparent 20rem),
-    radial-gradient(circle at 86% 10%, color-mix(in srgb, var(--aurora-blue) 16%, transparent), transparent 22rem),
-    radial-gradient(circle at 58% 116%, color-mix(in srgb, var(--aurora-pink) 10%, transparent), transparent 18rem),
-    linear-gradient(135deg, color-mix(in srgb, var(--color-surface) 84%, transparent), color-mix(in srgb, var(--color-surface-variant) 42%, transparent));
-  box-shadow:
-    0 1.5rem 4.5rem color-mix(in srgb, var(--color-text-primary) 22%, transparent),
-    0 0 4rem color-mix(in srgb, var(--color-primary) 8%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--color-surface-variant) 22%, transparent);
-}
-
-.hub-header::after {
-  content: "";
+.hub-header-backdrop {
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    linear-gradient(115deg, transparent 0%, color-mix(in srgb, var(--color-primary) 8%, transparent) 42%, transparent 64%),
-    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--color-bg-primary) 28%, transparent) 100%);
 }
 
-.hub-header-atmosphere {
-  position: absolute;
-  inset: -22%;
-  z-index: -2;
-  pointer-events: none;
-}
-
-.hub-header-ambient-art {
+.hub-header-backdrop__image {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.18;
-  filter: blur(54px) saturate(1.18);
-  transform: scale(1.05);
+  object-position: center 30%;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-out);
+}
+
+.hub-header-backdrop__image.is-loaded {
+  opacity: 1;
+}
+
+/* The surface comes back over the picture where the words are: solid on the
+   left and at the foot, clear towards the top right. */
+.hub-header-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--color-surface) 0%, color-mix(in srgb, var(--color-surface) 82%, transparent) 38%, color-mix(in srgb, var(--color-surface) 30%, transparent) 72%, transparent 100%),
+    linear-gradient(0deg, color-mix(in srgb, var(--color-surface) 70%, transparent) 0%, transparent 55%);
+}
+
+@media (max-width: 639px) {
+  /* Narrow: the words run the full width, so the surface covers more. */
+  .hub-header-backdrop::after {
+    background:
+      linear-gradient(90deg, color-mix(in srgb, var(--color-surface) 88%, transparent) 0%, color-mix(in srgb, var(--color-surface) 55%, transparent) 100%),
+      linear-gradient(0deg, color-mix(in srgb, var(--color-surface) 80%, transparent) 0%, transparent 60%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-header-backdrop__image { transition: none; }
 }
 
 .hub-header-content {
@@ -10922,7 +10922,6 @@ a.rays-chip:focus-visible {
   line-height: 1.02;
   text-transform: lowercase;
   text-wrap: balance;
-  text-shadow: 0 0 2.5rem color-mix(in srgb, var(--color-primary) 12%, transparent);
 }
 
 .hub-header-refresh {
@@ -10941,13 +10940,17 @@ a.rays-chip:focus-visible {
   border-radius: calc(var(--radius) + 6px);
   color: var(--color-text-primary);
   cursor: pointer;
-  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+  transition: background-color 150ms var(--ease-out), transform 150ms var(--ease-out);
 }
 
 .hub-resume-row:hover,
 .hub-resume-row:focus-visible {
-  background: color-mix(in srgb, var(--color-text-primary) 5%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 15%, transparent);
+  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+}
+
+.hub-resume-row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .hub-resume-row:active {
@@ -10961,11 +10964,7 @@ a.rays-chip:focus-visible {
   flex: 0 0 auto;
   overflow: hidden;
   border-radius: calc(var(--radius) - 2px);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 18%, var(--glass-border));
   background: var(--color-surface-variant);
-  box-shadow:
-    0 1rem 2.5rem color-mix(in srgb, var(--color-text-primary) 16%, transparent),
-    0 0 1.75rem color-mix(in srgb, var(--color-primary) 10%, transparent);
 }
 
 .hub-resume-copy {
