@@ -2,14 +2,17 @@ import { initDB } from '../database';
 import { getArtistTopTracks, type ArtistTopTrack } from './metadata';
 import { getMetadataProviderPriority } from './metadata/providerPriority';
 import { lastFmProFeaturesAvailable } from './lastfmPlan.service';
-import { lbRecordingPopularity, LB_POPULARITY_BATCH } from './metadata/providers/listenbrainz';
+import { lbArtistPopularity, lbRecordingPopularity, LB_POPULARITY_BATCH } from './metadata/providers/listenbrainz';
 import { normalizePopularTitle, normalizePopularTitleLoose } from '../../shared/popularTitle';
-import { getLabelPopularCandidates, type LabelFilter } from '../database/labels';
+import { rankByPopularity } from '../../shared/popularity';
+import { getLabelPopularCandidates, type LabelFilter, type LabelPopularCandidate } from '../database/labels';
 
 /**
- * "Popular in your library" on an artist page: the artist's songs in the
- * library, most listened first, from the providers on the admin's "Popular
- * tracks" list in order (Settings → Metadata → Overview).
+ * "Popular in your library" on artist and label pages: the library's songs,
+ * ranked as shared/popularity.ts defines (the share of the artist's listeners
+ * who played the song, weighted by the artist's size), with the counts of the
+ * first provider on the admin's "Popular tracks" list that has any
+ * (Settings → Metadata → Overview).
  *
  * - Last.fm: the artist's top tracks by name; needs Last.fm Pro on the API
  *   key owner's account (lastfmPlan.service). Skipped when none of its songs
@@ -121,8 +124,9 @@ export async function listenBrainzPopularTracks(library: LibraryTrack[], limit: 
       bySong.set(key, { title: track.title, listens: count.listens, listeners: count.listeners, mbid: track.recordingMbid });
     }
   }
-  return [...bySong.values()]
-    .sort((a, b) => b.listens - a.listens || (b.listeners ?? 0) - (a.listeners ?? 0) || a.title.localeCompare(b.title))
+  // One artist: most listeners first.
+  const songs = [...bySong.values()].map((song) => ({ ...song, plays: song.listens, artistKey: 'artist' }));
+  return rankByPopularity(songs, 'listenbrainz')
     .slice(0, limit)
     .map((song) => ({
       name: song.title,
@@ -130,6 +134,17 @@ export async function listenBrainzPopularTracks(library: LibraryTrack[], limit: 
       listeners: song.listeners === null ? undefined : String(song.listeners),
       mbid: song.mbid,
     }));
+}
+
+const countOf = (value?: string): number | null => {
+  const n = value ? Number(value) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+
+/** Last.fm's top tracks for one artist, ranked as everywhere else: most listeners first. */
+function rankLastFmTopTracks(tracks: ArtistTopTrack[]): ArtistTopTrack[] {
+  const items = tracks.map((track) => ({ track, title: track.name, artistKey: 'artist', listeners: countOf(track.listeners), plays: countOf(track.playcount) }));
+  return rankByPopularity(items, 'lastfm').map((item) => item.track);
 }
 
 /** Whether any of Last.fm's songs is in the library (the artist page shows only those). */
@@ -153,7 +168,7 @@ export async function getPopularTracks(name: string, options: { artistId?: strin
     try {
       if (provider === 'lastfm') {
         if (!(await lastFmProFeaturesAvailable())) continue;
-        const tracks = await getArtistTopTracks(name, limit);
+        const tracks = rankLastFmTopTracks(await getArtistTopTracks(name, limit));
         if (tracks.length && overlapsLibrary(tracks, await libraryTracks())) return { source: 'lastfm', tracks };
       } else if (provider === 'listenbrainz') {
         const tracks = await listenBrainzPopularTracks(await libraryTracks(), limit);
@@ -168,47 +183,171 @@ export async function getPopularTracks(name: string, options: { artistId?: strin
   return { source: null, tracks: [] };
 }
 
-/** Recordings looked at per label: three ListenBrainz requests at most, the first time. */
+/** Candidates looked at per label: three ListenBrainz requests at most, the first time. */
 const LABEL_MAX_RECORDINGS = 3 * LB_POPULARITY_BATCH;
+/** Last.fm is asked per artist: the label's artists with the most tracks, this many. */
+const LABEL_LASTFM_ARTISTS = 30;
+const LABEL_LASTFM_TOP_TRACKS = 50;
+const ARTIST_COUNTS_FRESH_MS = 30 * 24 * 3_600_000;
 
 export interface LabelPopularTrack { trackId: string; listens: number; listeners: number | null }
 export interface LabelPopularTracks { source: PopularTracksSource | null; tracks: LabelPopularTrack[] }
 
+interface Counted extends LabelPopularCandidate { artistKey: string; listeners: number | null; plays: number | null }
+
+const artistKeyOf = (track: LabelPopularCandidate) => track.artistId ?? `name:${(track.artistName ?? '').toLowerCase()}`;
+
+/** One version of each song: the one with the most listeners (candidates come preferred version first). */
+function oneVersionEach(items: Counted[]): Counted[] {
+  const bySong = new Map<string, Counted>();
+  for (const item of items) {
+    const key = `${item.artistKey}|${normalizePopularTitle(item.title)}`;
+    const best = bySong.get(key);
+    if (!best || (item.listeners ?? 0) > (best.listeners ?? 0)) bySong.set(key, item);
+  }
+  return [...bySong.values()];
+}
+
+/** A label's songs per artist before the next artist's turn: one big act shouldn't fill the list. */
+const LABEL_SONGS_PER_ARTIST = 3;
+
 /**
- * "Popular in your library" on a label page: the label's songs ranked by
- * ListenBrainz listens, when ListenBrainz is on the admin's "Popular tracks"
- * list. One entry per song (performer and title), shown in the version the
- * label released first. Last.fm has no label charts (its same-name "artist"
- * is a channel or a namesake), so it is never asked for labels; with only
- * Last.fm on the list the section stays empty, as on an artist page without data.
+ * The first `limit` ranked songs, at most three per artist while other
+ * artists have songs left; with too few artists, each gets a fourth, then a
+ * fifth, and so on. Shown in rank order.
+ */
+function fewPerArtist(ranked: Counted[], limit: number): Counted[] {
+  const seen = new Map<string, number>();
+  const tiered = ranked.map((item, rank) => {
+    const nth = seen.get(item.artistKey) ?? 0;
+    seen.set(item.artistKey, nth + 1);
+    return { item, rank, tier: Math.max(0, nth - (LABEL_SONGS_PER_ARTIST - 1)) };
+  });
+  return tiered
+    .sort((a, b) => a.tier - b.tier || a.rank - b.rank)
+    .slice(0, limit)
+    .sort((a, b) => a.rank - b.rank)
+    .map((entry) => entry.item);
+}
+
+/** ListenBrainz's listener counts for whole artists: stored ones younger than 30 days, the rest asked (one request per 1,000). */
+async function artistListenerCounts(mbids: string[]): Promise<Map<string, number | null>> {
+  const db = await initDB();
+  const counts = new Map<string, number | null>();
+  if (!mbids.length) return counts;
+  const { rows } = await db.query<{ artist_mbid: string; listeners: number | null; fresh: boolean }>(
+    `SELECT artist_mbid, listeners, fetched_at > NOW() - make_interval(secs => $2) AS fresh
+       FROM artist_popularity WHERE artist_mbid = ANY($1::text[])`, [mbids, ARTIST_COUNTS_FRESH_MS / 1000]);
+  const stale: string[] = [];
+  for (const row of rows) counts.set(row.artist_mbid, row.listeners);
+  for (const mbid of mbids) if (!rows.some((row) => row.artist_mbid === mbid && row.fresh)) stale.push(mbid);
+  for (let i = 0; i < stale.length; i += LB_POPULARITY_BATCH) {
+    const batch = stale.slice(i, i + LB_POPULARITY_BATCH);
+    try {
+      const found = new Map((await lbArtistPopularity(batch)).map((row) => [row.artistMbid, row]));
+      const values = batch.map((mbid) => found.get(mbid) ?? { artistMbid: mbid, listens: null, listeners: null });
+      for (const row of values) counts.set(row.artistMbid, row.listeners);
+      await db.query(`
+        INSERT INTO artist_popularity (artist_mbid, listens, listeners, fetched_at)
+        SELECT v.artist_mbid, v.listens, v.listeners, NOW()
+          FROM unnest($1::text[], $2::bigint[], $3::int[]) AS v(artist_mbid, listens, listeners)
+        ON CONFLICT (artist_mbid) DO UPDATE
+          SET listens = EXCLUDED.listens, listeners = EXCLUDED.listeners, fetched_at = EXCLUDED.fetched_at`,
+      [values.map((v) => v.artistMbid), values.map((v) => v.listens), values.map((v) => v.listeners)]);
+    } catch {
+      // Without an artist's count its share is of its best track here: still ranked.
+      break;
+    }
+  }
+  return counts;
+}
+
+/** The label's songs with ListenBrainz's counts, each artist's audience from ListenBrainz too. */
+async function labelListenBrainz(candidates: LabelPopularCandidate[]): Promise<Counted[]> {
+  const mbids = [...new Set(candidates.map((t) => t.recordingMbid).filter((m): m is string => !!m))].slice(0, LABEL_MAX_RECORDINGS);
+  if (!mbids.length) return [];
+  const counts = await recordingCounts(mbids, LABEL_MAX_RECORDINGS);
+  const items: Counted[] = [];
+  for (const track of candidates) {
+    const count = track.recordingMbid ? counts.get(track.recordingMbid) : undefined;
+    if (!count?.listens && !count?.listeners) continue;
+    items.push({ ...track, artistKey: artistKeyOf(track), listeners: count.listeners, plays: count.listens });
+  }
+  return items;
+}
+
+/**
+ * The label's songs with Last.fm's counts: the top tracks of its artists with
+ * the most tracks (one request per artist, kept 30 days), matched by title.
+ */
+async function labelLastFm(candidates: LabelPopularCandidate[]): Promise<Counted[]> {
+  const byArtist = new Map<string, LabelPopularCandidate[]>();
+  for (const track of candidates) {
+    if (!track.artistName) continue;
+    const key = artistKeyOf(track);
+    byArtist.set(key, [...(byArtist.get(key) ?? []), track]);
+  }
+  const artists = [...byArtist.values()].sort((a, b) => b.length - a.length).slice(0, LABEL_LASTFM_ARTISTS);
+  const answers = await Promise.allSettled(artists.map((tracks) =>
+    getArtistTopTracks(tracks[0].artistName!, LABEL_LASTFM_TOP_TRACKS, { maxAgeMs: ARTIST_COUNTS_FRESH_MS })));
+  if (answers.length && answers.every((answer) => answer.status === 'rejected')) throw (answers[0] as PromiseRejectedResult).reason;
+  const items: Counted[] = [];
+  answers.forEach((answer, i) => {
+    if (answer.status !== 'fulfilled') return;
+    const byTitle = new Map<string, ArtistTopTrack>();
+    for (const top of answer.value) {
+      for (const key of [normalizePopularTitle(top.name), normalizePopularTitleLoose(top.name)]) {
+        if (key && !byTitle.has(key)) byTitle.set(key, top);
+      }
+    }
+    for (const track of artists[i]) {
+      const top = byTitle.get(normalizePopularTitle(track.title)) ?? byTitle.get(normalizePopularTitleLoose(track.title));
+      if (!top) continue;
+      items.push({ ...track, artistKey: artistKeyOf(track), listeners: countOf(top.listeners), plays: countOf(top.playcount) });
+    }
+  });
+  return items;
+}
+
+/**
+ * "Popular in your library" on a label page: the label's songs ranked as on
+ * artist pages (shared/popularity.ts), so a smaller artist's hit stands among
+ * a big artist's songs. The providers on the admin's list are asked in order:
+ * Last.fm by artist (it has no label charts), ListenBrainz by recording.
  */
 export async function getLabelPopularTracks(labelId: string, options: { limit?: number; filter?: LabelFilter | null } = {}): Promise<LabelPopularTracks> {
   const limit = Math.max(1, Math.min(50, Math.floor(options.limit ?? 10)));
   const order = (await getMetadataProviderPriority()).popularTracks;
-  if (!order.includes('listenbrainz')) return { source: null, tracks: [] };
-
+  if (!order.length) return { source: null, tracks: [] };
   const candidates = await getLabelPopularCandidates(labelId, LABEL_MAX_RECORDINGS * 2, options.filter);
-  const mbids = [...new Set(candidates.map((t) => t.recordingMbid).filter((m): m is string => !!m))].slice(0, LABEL_MAX_RECORDINGS);
-  if (mbids.length === 0) return { source: null, tracks: [] };
-  const counts = await recordingCounts(mbids, LABEL_MAX_RECORDINGS);
+  if (!candidates.length) return { source: null, tracks: [] };
 
-  const bySong = new Map<string, LabelPopularTrack & { title: string }>();
-  for (const track of candidates) {
-    if (!track.recordingMbid) continue;
-    const count = counts.get(track.recordingMbid);
-    if (!count?.listens) continue;
-    const key = `${track.artistId ?? ''}|${normalizePopularTitle(track.title)}`;
-    const best = bySong.get(key);
-    // Candidates come preferred version first: only more listens replace it.
-    if (!best || count.listens > best.listens) {
-      bySong.set(key, { trackId: track.trackId, title: track.title, listens: count.listens, listeners: count.listeners });
+  let failure: unknown = null;
+  for (const provider of order) {
+    try {
+      let items: Counted[] = [];
+      let known = new Map<string, number | null>();
+      if (provider === 'lastfm') {
+        if (!(await lastFmProFeaturesAvailable())) continue;
+        items = await labelLastFm(candidates);
+        for (const track of candidates) if (track.artistListeners) known.set(artistKeyOf(track), track.artistListeners);
+      } else if (provider === 'listenbrainz') {
+        items = await labelListenBrainz(candidates);
+        const mbidByKey = new Map(items.filter((t) => t.artistMbid).map((t) => [t.artistKey, t.artistMbid!]));
+        const counts = await artistListenerCounts([...new Set(mbidByKey.values())]);
+        known = new Map([...mbidByKey].map(([key, mbid]) => [key, counts.get(mbid) ?? null]));
+      } else {
+        continue;
+      }
+      const tracks = fewPerArtist(rankByPopularity(oneVersionEach(items), provider, known), limit)
+        .map((item) => ({ trackId: item.trackId, listens: item.plays ?? 0, listeners: item.listeners }));
+      if (tracks.length) return { source: provider, tracks };
+    } catch (err) {
+      failure ??= err;
     }
   }
-  const tracks = [...bySong.values()]
-    .sort((a, b) => b.listens - a.listens || (b.listeners ?? 0) - (a.listeners ?? 0) || a.title.localeCompare(b.title))
-    .slice(0, limit)
-    .map(({ trackId, listens, listeners }) => ({ trackId, listens, listeners }));
-  return { source: tracks.length ? 'listenbrainz' : null, tracks };
+  if (failure) throw failure;
+  return { source: null, tracks: [] };
 }
 
 export { popularTracksAvailable } from '../../shared/metadataProviders';

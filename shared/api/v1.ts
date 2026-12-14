@@ -865,12 +865,12 @@ export const labelArtistSchema = z.object({
 }).meta({ id: 'LabelArtist' });
 
 export const labelPopularTracksSchema = z.object({
-  source: z.enum(['listenbrainz']).nullable().describe('Where the counts come from; null when no provider has any (the section is then hidden).'),
+  source: z.enum(['lastfm', 'listenbrainz']).nullable().describe('Where the counts come from: the first provider on the admin\'s Popular tracks list that has any; null when none does (the section is then hidden).'),
   tracks: z.array(z.object({
     track: trackSchema,
-    listens: z.number().int().nonnegative(),
+    listens: z.number().int().nonnegative().describe('Plays (Last.fm) or listens (ListenBrainz).'),
     listeners: z.number().int().nonnegative().nullable(),
-  })).describe('Most listened first, one version of each song.'),
+  })).describe('Most popular first, one version of each song: the share of its artist\'s listeners who played it, weighted by the artist\'s size (as on artist pages).'),
 }).meta({ id: 'LabelPopularTracks' });
 
 const relatedLabelSchema = z.object({

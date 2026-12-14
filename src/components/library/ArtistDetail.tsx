@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { usePlayerStore } from '../../store/index';
 import { TrackInfo } from '../../utils/fileSystem';
@@ -21,8 +21,8 @@ import { ArtistAboutSection } from './ArtistAboutSections';
 import { StyleProfileSection } from '../browse/StyleProfileSection';
 import { PopularTracksLoading, PopularTracksSection } from './PopularTracksSection';
 import { formatTime } from '../../utils/formatTime';
-import { ExternalLink, Users, Play, Link2, Radio } from 'lucide-react';
-import { ContextMenuFrame, ContextMenuHeader, ContextMenuLink, ContextMenuList, ContextMenuPortal } from '../ContextMenu';
+import { Users, Play, Radio } from 'lucide-react';
+import { HeroLinksMenu } from './HeroLinksMenu';
 import { useArtistConcerts, OnTourSticker, UpcomingShows } from './ArtistConcerts';
 import { useArtistMusicVideos, MusicVideos } from './ArtistMusicVideos';
 import { useIsCurrentCollection, useNowPlayingState } from '../../hooks/useNowPlaying';
@@ -296,7 +296,6 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
         limit: 30,
         artistId,
     });
-    const [linksMenuOpen, setLinksMenuOpen] = useState(false);
     const [similarArtists, setSimilarArtists] = useState<SimilarArtist[]>([]);
     const [similarArtistsLoading, setSimilarArtistsLoading] = useState(false);
     const [radioLoading, setRadioLoading] = useState(false);
@@ -316,7 +315,6 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
     const [albumsByRole, setAlbumsByRole] = useState<Record<string, any[]>>({});
     const [creditsLoading, setCreditsLoading] = useState<boolean>(true);
     const [selectedRole, setSelectedRole] = useState<string>('all');
-    const linksButtonRef = useRef<HTMLButtonElement>(null);
     const isArtistPlaying = useIsCurrentCollection({ artistId: artistId ?? undefined });
     const playbackState = useNowPlayingState();
 
@@ -543,6 +541,9 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
         (links || []).forEach(add);
         return result;
     }, [fileLinks, links]);
+    const heroLinks = useMemo(() => allLinks.map(link => ({
+        url: link.url, label: getLinkLabel(link.url, link.type), secondary: link.type || undefined,
+    })), [allLinks]);
 
     // Local library stats
     const libraryStats = useMemo(() => {
@@ -855,48 +856,11 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                                 </button>
                             )}
 
-                            <button
-                                ref={linksButtonRef}
-                                type="button"
-                                onClick={() => setLinksMenuOpen(open => !open)}
-                                disabled={allLinks.length === 0}
-                                aria-label="Artist links"
-                                aria-haspopup="menu"
-                                aria-expanded={linksMenuOpen}
-                                title={allLinks.length > 0 ? 'Artist links' : 'No artist links available'}
-                                className="absolute right-0 top-0 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-bg)] text-[var(--color-text-secondary)] shadow-[var(--shadow-sm)] transition-ui hover:border-[var(--glass-border-hover)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--color-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none md:static md:z-auto md:h-12 md:w-12"
-                            >
-                                <Link2 className="w-5 h-5" />
-                            </button>
-
-                            <ContextMenuPortal
-                                open={linksMenuOpen && allLinks.length > 0}
-                                onClose={() => setLinksMenuOpen(false)}
-                                anchorRef={linksButtonRef}
-                                desktopWidth={248}
-                                desktopHeight={320}
-                            >
-                                {({ isMobile }) => (
-                                    <ContextMenuFrame isMobile={isMobile}>
-                                        <ContextMenuHeader
-                                            title="Artist links"
-                                            subtitle={`${allLinks.length} ${allLinks.length === 1 ? 'link' : 'links'}`}
-                                        />
-                                        <ContextMenuList className="max-h-64 overflow-y-auto">
-                                            {allLinks.map((link, i) => (
-                                                <ContextMenuLink
-                                                    key={`${link.url}-${i}`}
-                                                    href={link.url}
-                                                    icon={<ExternalLink className="h-[15px] w-[15px]" />}
-                                                    label={getLinkLabel(link.url, link.type)}
-                                                    secondary={link.type || undefined}
-                                                    onClick={() => setLinksMenuOpen(false)}
-                                                />
-                                            ))}
-                                        </ContextMenuList>
-                                    </ContextMenuFrame>
-                                )}
-                            </ContextMenuPortal>
+                            <HeroLinksMenu
+                                title="Artist links"
+                                links={heroLinks}
+                                className="absolute right-0 top-0 z-20 md:static md:z-auto"
+                            />
                         </div>
 
                     </div>

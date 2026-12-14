@@ -16,6 +16,8 @@
 - **Review record labels:** Settings → Library entities has a **Labels** tab for the calls your files leave open: a name that holds two labels ("Columbia,Legacy"), two spellings that may be one label ("Yo-Yo Records" / "YoYo Records"), a label MusicBrainz lists under another name, and labels that may be publishers or publishers that may be labels. Each question shows how the label pages would change with each answer. Answers survive rescans and can be undone for 30 days.
 
 ### Improvements
+- **One meaning of "popular":** "Popular in your library" on artist and label pages now ranks a song by the share of its artist's listeners who played it, weighted by how big the artist is. A smaller artist's hit can stand beside a famous artist's songs, and the biggest names no longer fill the list on their own. Songs with very few listeners come last, and very large audiences stop counting for more. Label pages follow your Popular tracks providers like artist pages do, Last.fm included, and show at most three songs per artist while other artists have songs.
+- **Label page actions match the artist page:** Radio, Play and a Links button. Radio is greyed out, with the reason, when a label has no sound of its own. Shuffle is gone from the page, and a label's links moved from the About card into the Links button.
 - **Every record label in your files:** Aurora now keeps all the labels a file names, not just the first: co-releases, and labels a tagger ran together with no separator ("Interscope RecordsCherrytree Records"). Publisher credits ("Kobalt Music Services", "… (BMI)") and "Self-released" aren't counted as labels. Files already in your library are read again once in the background after the update.
 
 ### Fixes

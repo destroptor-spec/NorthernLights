@@ -3644,10 +3644,11 @@
               "null"
             ],
             "enum": [
+              "lastfm",
               "listenbrainz",
               null
             ],
-            "description": "Where the counts come from; null when no provider has any (the section is then hidden)."
+            "description": "Where the counts come from: the first provider on the admin's Popular tracks list that has any; null when none does (the section is then hidden)."
           },
           "tracks": {
             "type": "array",
@@ -3659,7 +3660,8 @@
                 },
                 "listens": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "description": "Plays (Last.fm) or listens (ListenBrainz)."
                 },
                 "listeners": {
                   "type": [
@@ -3675,7 +3677,7 @@
                 "listeners"
               ]
             },
-            "description": "Most listened first, one version of each song."
+            "description": "Most popular first, one version of each song: the share of its artist's listeners who played it, weighted by the artist's size (as on artist pages)."
           }
         },
         "required": [
@@ -12177,7 +12179,7 @@
     "/labels/{id}/popular": {
       "get": {
         "summary": "A label's most listened songs in the library",
-        "description": "ListenBrainz listen counts for the recordings its files name, when ListenBrainz is on the admin's Popular tracks list. Last.fm has no label charts, so it is never asked. The first request for a large label may take a few seconds; counts are kept 30 days.",
+        "description": "The label's songs ranked as on artist pages: the share of each song's artist's listeners who played it, weighted by the artist's size. Counts come from the first provider on the admin's Popular tracks list that has any: Last.fm per artist (the label's 30 artists with the most tracks; Last.fm Pro), ListenBrainz per recording. The first request for a large label may take a few seconds; counts are kept 30 days.",
         "tags": [
           "Labels"
         ],
@@ -12321,7 +12323,7 @@
             }
           },
           "503": {
-            "description": "POPULAR_TRACKS_UNAVAILABLE: ListenBrainz is not answering; try again later",
+            "description": "POPULAR_TRACKS_UNAVAILABLE: no provider is answering; try again later",
             "content": {
               "application/json": {
                 "schema": {

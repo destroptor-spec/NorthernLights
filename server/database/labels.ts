@@ -206,6 +206,12 @@ export interface LabelPopularCandidate {
   trackId: string;
   title: string;
   artistId: string | null;
+  /** The track's artist, as Last.fm is asked for it. */
+  artistName: string | null;
+  /** Its MusicBrainz id, as ListenBrainz is asked for it. */
+  artistMbid: string | null;
+  /** Last.fm's listener count for the artist, when stored. */
+  artistListeners: number | null;
   recordingMbid: string | null;
 }
 
@@ -218,9 +224,13 @@ export async function getLabelPopularCandidates(labelId: string, limit: number, 
   const db = await initDB();
   const params: unknown[] = [];
   const members = labelMembership(labelId, params, filter);
-  const { rows } = await db.query<{ id: string; title: string | null; artist_id: string | null; mb_recording_id: string | null }>(`
-    SELECT m.id, m.title, m.artist_id, m.mb_recording_id
-    FROM (${members}) m LEFT JOIN albums a ON a.id = m.album_id
+  const { rows } = await db.query<{
+    id: string; title: string | null; artist_id: string | null; mb_recording_id: string | null;
+    artist_name: string | null; artist_mbid: string | null; artist_listeners: string | null;
+  }>(`
+    SELECT m.id, m.title, m.artist_id, m.mb_recording_id,
+           COALESCE(ar.name, m.artist) AS artist_name, COALESCE(ar.mbid, m.mb_artist_id) AS artist_mbid, ar.listeners AS artist_listeners
+    FROM (${members}) m LEFT JOIN albums a ON a.id = m.album_id LEFT JOIN artists ar ON ar.id = m.artist_id
     ORDER BY COALESCE(a.is_compilation, FALSE),
              COALESCE(m.original_date, m.release_date, m.year::text) NULLS LAST, m.id
     LIMIT ${bind(params, limit)}`, params);
@@ -230,6 +240,9 @@ export async function getLabelPopularCandidates(labelId: string, limit: number, 
       trackId: row.id,
       title: row.title!.trim(),
       artistId: row.artist_id,
+      artistName: row.artist_name?.trim() || null,
+      artistMbid: row.artist_mbid && UUID_RE.test(row.artist_mbid.trim()) ? row.artist_mbid.trim().toLowerCase() : null,
+      artistListeners: row.artist_listeners && /^\d+$/.test(row.artist_listeners.trim()) ? Number(row.artist_listeners) : null,
       recordingMbid: row.mb_recording_id && UUID_RE.test(row.mb_recording_id.trim()) ? row.mb_recording_id.trim().toLowerCase() : null,
     }));
 }

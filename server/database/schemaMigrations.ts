@@ -159,6 +159,21 @@ export const NUMBERED_MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS label_review_decisions_key_idx ON label_review_decisions (entry_key);
     `,
   },
+  {
+    id: 6,
+    name: 'artist popularity',
+    sql: `
+      -- ListenBrainz's counts for whole artists (all users), kept 30 days
+      -- like recording_popularity: the audience a track's listeners are a
+      -- share of in "Popular in your library" (shared/popularity.ts).
+      CREATE TABLE IF NOT EXISTS artist_popularity (
+        artist_mbid TEXT PRIMARY KEY,
+        listens     BIGINT,
+        listeners   INTEGER,
+        fetched_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `,
+  },
 ];
 
 /** The baseline's number (database/index.ts runs it as migration 1). */

@@ -106,11 +106,13 @@ test('narrowed from Genre Browse: shows the style, its part of the catalogue, Ra
   expect(screen.queryByText('Drum n Bass · Electronic')).toBeNull();
 });
 
-test('has no Radio when the label has no sound of its own, and drops a style that no longer exists', async () => {
+test('greys Radio out when the label has no sound of its own, and drops a style that no longer exists', async () => {
   renderLabel('l1', '?style=999');
   expect(await screen.findByText('Record label · 22 releases · 1 artist · 297 tracks')).toBeTruthy();
   expect(screen.getByTestId('location').textContent).toBe('/library/label/l1');
-  expect(screen.queryByRole('button', { name: /radio/i })).toBeNull();
+  const radio = screen.getByRole('button', { name: 'Play Liquicity radio' }) as HTMLButtonElement;
+  expect(radio.disabled).toBe(true);
+  expect(radio.title).toBe('Radio needs a label whose tracks share a sound');
 });
 
 test('shows the label from the files: name, counts, popular songs, releases and artists', async () => {
@@ -136,15 +138,27 @@ test('shows the label from the files: name, counts, popular songs, releases and 
   expect(artists.getByText('5 releases')).toBeTruthy();
 });
 
-test('Play queues the catalogue and Shuffle a shuffled sample, both as the label', async () => {
+test('Play queues the catalogue as the label; there is no Shuffle', async () => {
   renderLabel();
   fireEvent.click(await screen.findByRole('button', { name: 'Play Liquicity' }));
   await waitFor(() => expect(setPlaylist).toHaveBeenCalledTimes(1));
   expect(setPlaylist).toHaveBeenLastCalledWith([track('t1'), track('t2')], 0, { kind: 'label', id: 'l1', name: 'Liquicity' });
+  expect(screen.queryByRole('button', { name: /shuffle/i })).toBeNull();
+});
 
-  fireEvent.click(screen.getByRole('button', { name: 'Shuffle Liquicity' }));
-  await waitFor(() => expect(setPlaylist).toHaveBeenCalledTimes(2));
-  expect(setPlaylist).toHaveBeenLastCalledWith([track('s1'), track('s2')], 0, { kind: 'label', id: 'l1', name: 'Liquicity' });
+test('the label\'s links are in the header\'s Links menu, as on artist pages', async () => {
+  about = ok({ ...noAbout, links: [
+    { url: 'https://www.facebook.com/liquicity', type: 'social network' },
+    { url: 'https://liquicity.com/', type: 'official homepage' },
+  ] });
+  renderLabel();
+  const button = await screen.findByRole('button', { name: 'Label links' });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button);
+  const items = await screen.findAllByRole('menuitem');
+  expect(items.map(item => item.textContent)).toEqual([
+    expect.stringContaining('Official site'), expect.stringContaining('Facebook'),
+  ]);
 });
 
 test('hides Popular in your library when no provider has counts, and never asks when the server has none', async () => {

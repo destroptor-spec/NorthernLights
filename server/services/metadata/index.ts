@@ -532,7 +532,12 @@ export async function getArtistData(
 const rankingRefreshes = new Map<string, Promise<ArtistTopTrack[]>>();
 const rankingRetryAfter = new Map<string, number>();
 
-export async function getArtistTopTracks(name: string, limit: number = 25): Promise<ArtistTopTrack[]> {
+/**
+ * Last.fm's top tracks for an artist, cached. Kept an hour for artist pages
+ * (five minutes when empty); `maxAgeMs` keeps them longer, as label pages do
+ * for the many artists they ask about.
+ */
+export async function getArtistTopTracks(name: string, limit: number = 25, options: { maxAgeMs?: number } = {}): Promise<ArtistTopTrack[]> {
   const artistKey = name.trim().toLowerCase();
   if (!artistKey) return [];
   const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)));
@@ -558,7 +563,8 @@ export async function getArtistTopTracks(name: string, limit: number = 25): Prom
   const { revision } = provider;
   const key = JSON.stringify([artistKey, safeLimit, revision]);
   const cached = provider.tracks && provider.fetched_at ? { tracks: provider.tracks, fetched_at: provider.fetched_at } : null;
-  if (cached && Date.now() - cached.fetched_at.getTime() < (cached.tracks.length ? 3600000 : 300000)) return cached.tracks;
+  const maxAge = cached?.tracks.length ? options.maxAgeMs ?? 3600000 : Math.min(options.maxAgeMs ?? 300000, 86_400_000);
+  if (cached && Date.now() - cached.fetched_at.getTime() < maxAge) return cached.tracks;
   if ((rankingRetryAfter.get(key) ?? 0) > Date.now()) {
     if (cached) return cached.tracks;
     // Our own back-off after a failed refresh: reported like a rate limit, so
