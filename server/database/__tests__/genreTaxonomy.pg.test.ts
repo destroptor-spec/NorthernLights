@@ -99,6 +99,39 @@ describeDb('genre & style taxonomy on a fresh database', () => {
     expect((await pool.query(`SELECT genre FROM tag_map WHERE tag = 'techno'`)).rows).toEqual([{ genre: 'Electronic' }]);
   });
 
+  test('an artist refreshed with the same tags changes nothing, and one artist\'s mapping run leaves other undecided keys alone', async () => {
+    const { saveArtistTags, normaliseProviderTags } = await import('../../services/genreTaxonomy/artistTags');
+    const artist = (await pool.query(`INSERT INTO artists (name) VALUES ('Same Tags') RETURNING id`)).rows[0].id;
+    const tags = normaliseProviderTags([{ name: 'Liquid Funk', count: 100 }, { name: 'seen live', count: 30 }, { name: 'dash berlin', count: 10 }]);
+    expect(await saveArtistTags(pool, artist, 'lastfm', tags)).toBe(true);
+    const stored = async () => (await pool.query(`SELECT tag, fetched_at FROM artist_tags WHERE artist_id = $1 ORDER BY tag`, [artist])).rows;
+    const before = await stored();
+    // Same tags again (another page view, the picture backfill): untouched, and reported unchanged.
+    expect(await saveArtistTags(pool, artist, 'lastfm', normaliseProviderTags([{ name: 'Liquid Funk', count: 100 }, { name: 'seen live', count: 30 }, { name: 'dash berlin', count: 10 }]))).toBe(false);
+    expect(await stored()).toEqual(before);
+    // A changed count is a change.
+    expect(await saveArtistTags(pool, artist, 'lastfm', normaliseProviderTags([{ name: 'Liquid Funk', count: 100 }, { name: 'seen live', count: 50 }]))).toBe(true);
+    // A failed lookup keeps the tags and changes nothing.
+    expect(await saveArtistTags(pool, artist, 'lastfm', [], 'lookup failed')).toBe(false);
+    expect((await stored()).map(r => r.tag)).toEqual(['Liquid Funk', 'seen live']);
+
+    // "dash berlin" maps to nothing, so it has no decision. A run for this artist's keys looks at those keys only.
+    await pool.query(`INSERT INTO artist_tags (artist_id, provider, tag, tag_key, raw_count, weight, fetched_at)
+                      VALUES ($1, 'musicbrainz', 'dash berlin', 'dash berlin', 1, 1, NOW())`, [artist]);
+    const limited = await taxonomy.runTagMapping(pool, { keys: ['liquid funk', 'seen live'] });
+    expect(limited.keys).toBe(2);
+    expect((await pool.query(`SELECT genre FROM tag_map WHERE tag = 'liquid funk' LIMIT 1`)).rows).toEqual([{ genre: 'Electronic' }]);
+    // Decided now: asking again finds nothing to do; an empty list does nothing at all.
+    expect((await taxonomy.runTagMapping(pool, { keys: ['liquid funk'] })).keys).toBe(0);
+    expect((await taxonomy.runTagMapping(pool, { keys: [] })).keys).toBe(0);
+    // The unlimited incremental run (after a scan) still tries every undecided key, "dash berlin" among them.
+    expect((await taxonomy.runTagMapping(pool)).keys).toBeGreaterThanOrEqual(1);
+    // Leave the later tests the mappings they expect.
+    await pool.query('DELETE FROM artists WHERE id = $1', [artist]);
+    await pool.query(`DELETE FROM tag_map WHERE tag IN ('liquid funk', 'seen live', 'dash berlin')`);
+    await pool.query(`DELETE FROM tag_ignored WHERE tag IN ('liquid funk', 'seen live', 'dash berlin')`);
+  });
+
   test('the artist-tag backfill fetches library artists once per provider, most-played first, and stops on a rate limit', async () => {
     const lastfm = jest.requireMock('../../services/metadata/providers/lastfm').lastFmArtistTopTags as jest.Mock;
     const mb = jest.requireMock('../../services/metadata/providers/musicbrainz').mbGetArtist as jest.Mock;
