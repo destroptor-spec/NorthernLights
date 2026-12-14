@@ -87,6 +87,11 @@ export async function initDatabaseConnection(retries = 15, initialDelay = 1000) 
       import('./services/genreTaxonomy')
         .then(m => m.initializeGenreTaxonomy())
         .catch((e: any) => console.error('[GenreTaxonomy] Initialisation failed (non-fatal):', e?.message || e));
+      // Record labels from the files: credits for tracks whose label values or
+      // rules changed since the last run. No providers.
+      import('./services/labelCatalogue.service')
+        .then(m => m.scheduleLabelSync(10_000))
+        .catch((e: any) => console.error('[Labels] Sync failed to start (non-fatal):', e?.message || e));
       // Credit imports from MusicBrainz and Genius: automatic, slow, only when
       // a provider is set up.
       import('./services/creditsEnrichment.service')

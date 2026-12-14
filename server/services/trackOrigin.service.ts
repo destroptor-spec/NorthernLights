@@ -29,6 +29,7 @@ import { descriptorOf } from '../../shared/descriptors';
 import { firstTagValue } from '../utils/tagValues';
 import { ORIGIN_READ_VERSION } from '../database';
 import { releaseTags, type ReleaseTags } from '../utils/releaseTags';
+import { scheduleLabelSync } from './labelCatalogue.service';
 import { extractUrlTags } from '../utils/fileLinks';
 
 /** A tag counts from this weight (Last.fm's are relative to the artist's top tag). */
@@ -163,7 +164,8 @@ let stopRequested = false;
  * (origin_read_version older than the scanner's): release country, lyrics
  * language and original year; since version 3 also the label, release dates,
  * medium and the file's links; since 4 the catalog number, barcode, release
- * status, ℗ line, disc subtitle and explicit flag. A batch at a time, then rebuilds track_origin. Local files
+ * status, ℗ line, disc subtitle and explicit flag; since 6 every label
+ * value. A batch at a time, then rebuilds track_origin. Local files
  * only; resumes where it stopped. A file that can't be read is stamped too,
  * so it isn't retried every start.
  */
@@ -200,19 +202,23 @@ export function startFileOriginBackfill(getDb: () => Promise<Pool>): Promise<voi
                copyright = CASE WHEN r.readable THEN r.copyright ELSE t.copyright END,
                disc_subtitle = CASE WHEN r.readable THEN r.disc_subtitle ELSE t.disc_subtitle END,
                explicit = CASE WHEN r.readable THEN r.explicit ELSE t.explicit END,
+               labels = CASE WHEN r.readable THEN ARRAY(SELECT jsonb_array_elements_text(r.labels::jsonb)) ELSE t.labels END,
                raw_urls = CASE WHEN r.readable THEN r.raw_urls ELSE t.raw_urls END,
                origin_read_at = NOW(), origin_read_version = $5
         FROM unnest($1::text[], $2::text[], $3::text[], $4::int[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[], $11::boolean[],
-                    $12::text[], $13::text[], $14::text[], $15::text[], $16::text[], $17::boolean[])
+                    $12::text[], $13::text[], $14::text[], $15::text[], $16::text[], $17::boolean[], $18::text[])
           AS r(id, country, language, original_year, label, release_date, original_date, media, raw_urls, readable,
-               catalog_number, barcode, release_status, copyright, disc_subtitle, explicit)
+               catalog_number, barcode, release_status, copyright, disc_subtitle, explicit, labels)
         WHERE t.id = r.id`,
       [results.map(r => r.id), results.map(r => r.country), results.map(r => r.language), results.map(r => r.originalYear), ORIGIN_READ_VERSION,
         results.map(r => r.label), results.map(r => r.releaseDate), results.map(r => r.originalDate), results.map(r => r.media),
         results.map(r => (r.rawUrls.length ? JSON.stringify(r.rawUrls) : null)), results.map(r => r.readable),
         results.map(r => r.catalogNumber), results.map(r => r.barcode), results.map(r => r.releaseStatus),
-        results.map(r => r.copyright), results.map(r => r.discSubtitle), results.map(r => r.explicit)]);
+        results.map(r => r.copyright), results.map(r => r.discSubtitle), results.map(r => r.explicit),
+        results.map(r => JSON.stringify(r.labels))]);
       read += rows.length;
+      // Label values may have changed: rebuild those tracks' label credits soon.
+      scheduleLabelSync();
       if (read % 5000 < FILE_BATCH) log(`Read release, origin and link tags from ${read} files`);
     }
     if (read > 0) log(`Read release, origin and link tags from ${read} files in ${Math.round((Date.now() - started) / 1000)} s`);
@@ -241,7 +247,7 @@ async function readFileOrigin(row: { id: string; path: string }): Promise<FileOr
   const file = Buffer.from(row.path, 'base64').toString('utf8');
   const none: FileOrigin = {
     id: row.id, readable: false, country: null, language: null, originalYear: null,
-    label: null, releaseDate: null, originalDate: null, media: null, catalogNumber: null, barcode: null,
+    label: null, labels: [], releaseDate: null, originalDate: null, media: null, catalogNumber: null, barcode: null,
     releaseStatus: null, copyright: null, discSubtitle: null, explicit: null, rawUrls: [],
   };
   try {

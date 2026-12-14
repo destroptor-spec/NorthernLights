@@ -12,9 +12,21 @@ it('skips MusicBrainz’s "no label" and blanks, and keeps the first real label'
   expect(releaseTags({ common: { label: ['[no label]', ' ', 'Breakbeat Kaos'] } }).label).toBe('Breakbeat Kaos');
   expect(releaseTags({ common: { label: ['[none]'] } }).label).toBeNull();
   expect(releaseTags({ common: {} })).toEqual({
-    label: null, releaseDate: null, originalDate: null, media: null, catalogNumber: null, barcode: null,
+    label: null, labels: [], releaseDate: null, originalDate: null, media: null, catalogNumber: null, barcode: null,
     releaseStatus: null, copyright: null, discSubtitle: null, explicit: null,
   });
+});
+
+it('keeps every label value as tagged, placeholders included', () => {
+  expect(releaseTags({ common: { label: ['[no label]', ' ', 'Breakbeat Kaos', 'Iboga Records;Psy-Nation'] } }).labels)
+    .toEqual(['[no label]', 'Breakbeat Kaos', 'Iboga Records;Psy-Nation']);
+  // A NUL between values is a separator, not nothing ("Interscope RecordsCherrytree Records").
+  expect(releaseTags({ common: { label: ['Interscope Records\x00Cherrytree Records'] } }).labels).toEqual(['Interscope Records;Cherrytree Records']);
+  expect(releaseTags({ common: { label: 'Warner Records' as never } }).labels).toEqual(['Warner Records']);
+});
+
+it('takes the first label that is not a placeholder for none', () => {
+  expect(releaseTags({ common: { label: ['Self-released', 'Not On Label (Rubens Self-released)', 'Monkeytown'] } }).label).toBe('Monkeytown');
 });
 
 it('keeps as much of a date as is tagged, and nothing that is not one', () => {

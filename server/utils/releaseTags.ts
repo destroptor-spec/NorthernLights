@@ -1,3 +1,5 @@
+import { isNoLabelValue } from '../../shared/labelCredits';
+
 // The release as a file tags it, for the album page: record label, release
 // date, original release date, medium, catalog number, barcode, release
 // status and ℗ line; and per track its disc's subtitle and whether it's
@@ -19,7 +21,13 @@ interface CommonTags {
 type NativeTags = Record<string, Array<{ id: string; value: unknown }>>;
 
 export interface ReleaseTags {
+  /** The first label, for the album card and Rays. */
   label: string | null;
+  /**
+   * Every label value as tagged, placeholders included, NUL separators kept as
+   * ";" (shared/labelCredits.ts reads them into labels; docs/record-labels.md).
+   */
+  labels: string[];
   releaseDate: string | null;
   originalDate: string | null;
   media: string | null;
@@ -63,6 +71,18 @@ export function tagDate(value: unknown): string | null {
 const firstReal = (values: unknown) =>
   (Array.isArray(values) ? values : [values]).map(clean)
     .find((value): value is string => !!value && !NO_LABEL.has(value.toLowerCase())) ?? null;
+
+/** Every non-empty value of the label tag, as tagged. */
+const labelValues = (values: unknown): string[] =>
+  (Array.isArray(values) ? values : [values])
+    .filter((value): value is string => typeof value === 'string')
+    .map((value) => value.replace(/\x00/g, ';').trim())
+    .filter((value) => value && !/^[;\s]+$/.test(value));
+
+/** The first value that names a label rather than a placeholder for none. */
+const firstLabel = (values: unknown) =>
+  (Array.isArray(values) ? values : [values]).map(clean)
+    .find((value): value is string => !!value && !isNoLabelValue(value)) ?? null;
 
 /** A UPC or EAN: 8 to 14 digits once spaces are gone; anything else is not one. */
 function barcode(value: unknown): string | null {
@@ -113,7 +133,8 @@ export function releaseTags(metadata: { common: CommonTags; native?: NativeTags 
   const common = metadata.common || {};
   const status = clean(common.releasestatus)?.toLowerCase() ?? null;
   return {
-    label: firstReal(common.label),
+    label: firstLabel(common.label),
+    labels: labelValues(common.label),
     releaseDate: tagDate(common.date),
     originalDate: tagDate(common.originaldate),
     media: clean(common.media),
