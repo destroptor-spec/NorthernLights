@@ -188,7 +188,18 @@ const ReleaseCard: React.FC<{ rays: Rays; format: StreamFormat | null }> = ({ ra
               <div key={f.key} className="rays-release__fact">
                 <dt>{f.label}</dt>
                 <dd>
-                  <span className={f.code ? 'rays-release__value rays-release__value--code' : 'rays-release__value'}>{f.value}</span>
+                  {f.links ? (
+                    <span className="rays-release__value">
+                      {f.links.map((link, i) => (
+                        <React.Fragment key={link.to}>
+                          {i > 0 && ', '}
+                          <Link to={link.to} state={{ backLabel: `Back to ${track.title}` }} className="rays-release__link">{link.text}</Link>
+                        </React.Fragment>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className={f.code ? 'rays-release__value rays-release__value--code' : 'rays-release__value'}>{f.value}</span>
+                  )}
                   {f.detail && <span className="rays-release__detail">{f.detail}</span>}
                 </dd>
               </div>

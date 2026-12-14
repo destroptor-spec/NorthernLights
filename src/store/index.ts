@@ -369,7 +369,7 @@ const hydratePlaylistTracks = (
 };
 
 /** Where the current play queue was started from, for "playing from" navigation. */
-export type QueueSourceKind = 'album' | 'playlist' | 'artist' | 'artist-top' | 'radio';
+export type QueueSourceKind = 'album' | 'playlist' | 'artist' | 'artist-top' | 'radio' | 'label';
 export interface QueueSource {
   kind: QueueSourceKind;
   id: string;

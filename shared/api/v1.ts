@@ -654,6 +654,11 @@ export const artistDetailSchema = z.object({
     .describe('Albums owned by the Various Artists pseudo-artist. Always empty for real artists.'),
 }).meta({ id: 'ArtistDetail' });
 
+export const labelRefSchema = z.object({
+  id: OPAQUE_ID,
+  name: z.string().describe('The label as most of its releases spell it.'),
+}).meta({ id: 'LabelRef' });
+
 export const albumDetailSchema = z.object({
   album: albumSummarySchema,
   details: z.object({
@@ -663,6 +668,7 @@ export const albumDetailSchema = z.object({
     editionLabel: z.string().nullable(),
     release: z.object({
       label: z.string().nullable().describe('The record label, as most of its files tag it.'),
+      labels: z.array(labelRefSchema).describe('Every record label its files name, the one on most tracks first: one for most releases, several for a co-release. Each opens with GET /labels/{id}. Publisher credits and "no label" are left out.'),
       releaseDate: z.string().nullable().describe('This release\'s date as tagged: "2011-04-12", "2011-04" or "2011".'),
       originalDate: z.string().nullable().describe('When the music first came out, as tagged; differs from releaseDate for a reissue.'),
       media: z.string().nullable().describe('The medium as tagged: "CD", "12\\" Vinyl", "Digital Media".'),
@@ -808,6 +814,92 @@ export const artistStyleProfileSchema = z.object({
   listenerTags: z.array(z.string()).describe('What listeners tag the artist with on Last.fm and MusicBrainz; empty without provider data.'),
 }).meta({ id: 'ArtistStyleProfile' });
 
+export const labelStyleProfileSchema = z.object({
+  entries: z.array(styleProfileEntrySchema.extend({ albumCount: z.number().int().nonnegative() }))
+    .describe('As for artists: the label\'s tracks, each of its releases counted once.'),
+}).meta({ id: 'LabelStyleProfile' });
+
+export const labelDetailSchema = z.object({
+  label: labelRefSchema,
+  trackCount: z.number().int().nonnegative().describe('Tracks in the library whose files name the label.'),
+  releaseCount: z.number().int().nonnegative().describe('Albums with at least one of those tracks; a compilation counts once.'),
+  artistCount: z.number().int().nonnegative().describe('Performers on those tracks, Various Artists aside.'),
+  artworkId: z.string().nullable().describe('The cover of its newest release that has one (GET /artwork/{hash}).'),
+}).meta({ id: 'LabelDetail' });
+
+export const labelReleaseSchema = z.object({
+  album: albumSummarySchema,
+  trackCount: z.number().int().nonnegative().describe('Its tracks on this label: fewer than album.trackCount on a compilation of several labels.'),
+}).meta({ id: 'LabelRelease' });
+
+export const labelArtistSchema = z.object({
+  artist: artistSummarySchema,
+  releaseCount: z.number().int().nonnegative().describe('The label\'s releases the artist performs on.'),
+  trackCount: z.number().int().nonnegative(),
+}).meta({ id: 'LabelArtist' });
+
+export const labelPopularTracksSchema = z.object({
+  source: z.enum(['listenbrainz']).nullable().describe('Where the counts come from; null when no provider has any (the section is then hidden).'),
+  tracks: z.array(z.object({
+    track: trackSchema,
+    listens: z.number().int().nonnegative(),
+    listeners: z.number().int().nonnegative().nullable(),
+  })).describe('Most listened first, one version of each song.'),
+}).meta({ id: 'LabelPopularTracks' });
+
+const relatedLabelSchema = z.object({
+  name: z.string(),
+  labelId: z.string().nullable().describe('The label\'s page in this library, when the library has it.'),
+});
+
+export const labelAboutSchema = z.object({
+  movedTo: z.string().nullable().describe('Set when this label turned out to be one with another label (the same MusicBrainz id) and was merged into it: open that label instead.'),
+  musicBrainzId: z.string().nullable(),
+  logo: z.object({
+    url: z.string().describe('On assets.fanart.tv or Wikimedia; both allow cross-origin use.'),
+    monochrome: z.boolean().describe('One colour over transparency (often white-only): draw it as a mask in the text colour so it reads on any background.'),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+    provider: z.enum(['fanarttv', 'wikimedia']),
+  }).nullable(),
+  type: z.string().nullable().describe('MusicBrainz\'s label type: Original Production, Imprint, Holding, Distributor, …'),
+  area: z.string().nullable(),
+  founded: z.string().nullable().describe('YYYY, YYYY-MM or YYYY-MM-DD.'),
+  dissolved: z.string().nullable(),
+  labelCode: z.number().int().positive().nullable().describe('The LC number, without its "LC" prefix.'),
+  description: z.object({
+    text: z.string(),
+    source: z.enum(['wikipedia', 'lastfm']),
+    url: z.string().describe('The text\'s page, for credit.'),
+  }).nullable(),
+  links: z.array(z.object({ url: z.string(), type: z.string().describe('MusicBrainz\'s link type ("official site", "bandcamp", "social network", …), or "musicbrainz".') })),
+  partOf: z.array(relatedLabelSchema).describe('The labels or companies that own it today.'),
+  formerly: z.array(relatedLabelSchema),
+  renamedTo: z.array(relatedLabelSchema),
+  imprints: z.array(z.object({ name: z.string(), labelId: z.string() })).describe('Labels it owns or owned that are in this library.'),
+  founders: z.array(z.object({ name: z.string(), artistId: z.string().nullable() })).describe('Its founders, and the artist whose personal label it is; artistId when the library has them.'),
+  signedArtists: z.array(z.object({
+    name: z.string(),
+    artistId: z.string(),
+    from: z.string().nullable().describe('YYYY, YYYY-MM or YYYY-MM-DD, when known.'),
+    to: z.string().nullable().describe('Null while the contract runs, or when not known.'),
+  })).describe('Library artists signed to it: MusicBrainz recording contracts and Wikidata\'s record label, from either side.'),
+}).meta({ id: 'LabelAbout' });
+
+export const artistLabelsSchema = z.object({
+  labels: z.array(z.object({
+    labelId: z.string(),
+    name: z.string(),
+    releases: z.number().int().nonnegative().describe('The artist\'s releases on it in the library, from the files; 0 when only the providers relate them.'),
+    relations: z.array(z.object({
+      kind: z.enum(['founder', 'own', 'signed']).describe('founder; own: the artist\'s personal label; signed: a recording contract (MusicBrainz) or record label (Wikidata).'),
+      from: z.string().nullable().describe('For signed: YYYY, YYYY-MM or YYYY-MM-DD, when known.'),
+      to: z.string().nullable(),
+    })),
+    names: z.array(z.string()).describe('The names it goes by (the files\' spellings, the providers\' names, also with "Records"), never the artist\'s own: link these in the artist\'s bio, and only a name that belongs to one label.'),
+  })).describe('Labels of its own releases first (most first), then labels only the providers relate it to. Only labels in the library.'),
+}).meta({ id: 'ArtistLabels' });
+
 const libraryRanksSchema = z.object({
   energy: z.number().min(0).max(1).nullable(),
   danceability: z.number().min(0).max(1).nullable(),
@@ -897,6 +989,7 @@ export const trackRaysSchema = z.object({
   }).nullable().describe('The track on the library\'s sound map (GET /browse/sound-map); null until the map includes it.'),
   release: z.object({
     label: z.string().nullable().describe('The record label, as the file tags it.'),
+    labels: z.array(labelRefSchema).describe('Every record label the file names, in its order. Publisher credits and "no label" are left out.'),
     releaseDate: z.string().nullable().describe('This release\'s date as tagged: "2011-04-12", "2011-04" or "2011".'),
     originalDate: z.string().nullable().describe('When the music first came out, as tagged; differs from releaseDate for a reissue.'),
     media: z.string().nullable().describe('The medium as tagged: "CD", "12\\" Vinyl", "Digital Media".'),
@@ -937,6 +1030,14 @@ export type SoundMap = z.infer<typeof soundMapSchema>;
 export type StyleProfileEntry = z.infer<typeof styleProfileEntrySchema>;
 export type AlbumStyleProfile = z.infer<typeof albumStyleProfileSchema>;
 export type ArtistStyleProfile = z.infer<typeof artistStyleProfileSchema>;
+export type LabelStyleProfile = z.infer<typeof labelStyleProfileSchema>;
+export type LabelRef = z.infer<typeof labelRefSchema>;
+export type LabelDetail = z.infer<typeof labelDetailSchema>;
+export type LabelRelease = z.infer<typeof labelReleaseSchema>;
+export type LabelArtist = z.infer<typeof labelArtistSchema>;
+export type LabelPopularTracks = z.infer<typeof labelPopularTracksSchema>;
+export type LabelAbout = z.infer<typeof labelAboutSchema>;
+export type ArtistLabels = z.infer<typeof artistLabelsSchema>;
 
 export type ApiError = z.infer<typeof apiErrorSchema>;
 export type AuroraUser = z.infer<typeof userSchema>;

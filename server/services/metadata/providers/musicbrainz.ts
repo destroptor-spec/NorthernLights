@@ -1,5 +1,6 @@
 import { mbFetch } from '../../musicbrainz.service';
 import { ProviderError, messageWithCause } from '../errors';
+import { releaseLabels, type MbLabelRef } from './musicbrainzLabels';
 
 export interface MbArtist {
   disambiguation?: string;
@@ -45,7 +46,7 @@ export function extractMbMembers(relations: any[]): string[] {
 export async function mbGetArtist(mbid: string, signal?: AbortSignal): Promise<MbArtist | null> {
   try {
     const artist = await mbFetch(
-      `https://musicbrainz.org/ws/2/artist/${mbid}?inc=url-rels+artist-rels+tags+genres+ratings&fmt=json`, signal
+      `https://musicbrainz.org/ws/2/artist/${mbid}?inc=url-rels+artist-rels+label-rels+tags+genres+ratings&fmt=json`, signal
     );
     return artist || null;
   } catch (err: any) {
@@ -90,10 +91,13 @@ export interface RecordingPlace {
  * Where a release was recorded: MusicBrainz's "recorded at" places, on the
  * release itself or on its recordings, most tracks first. One request
  * (recordings and their place relations inline). [] when none are entered.
+ * The same request names the release's labels, passed to `onLabels` (record
+ * labels' MusicBrainz ids at no extra cost).
  */
-export async function mbReleaseRecordingPlaces(releaseId: string): Promise<RecordingPlace[]> {
+export async function mbReleaseRecordingPlaces(releaseId: string, onLabels?: (labels: MbLabelRef[]) => void): Promise<RecordingPlace[]> {
   try {
-    const release = await mbFetch(`https://musicbrainz.org/ws/2/release/${encodeURIComponent(releaseId)}?inc=place-rels+recordings+recording-level-rels&fmt=json`);
+    const release = await mbFetch(`https://musicbrainz.org/ws/2/release/${encodeURIComponent(releaseId)}?inc=place-rels+recordings+recording-level-rels+labels&fmt=json`);
+    onLabels?.(releaseLabels(release));
     const media: any[] = Array.isArray(release?.media) ? release.media : [];
     const recordings = media.flatMap((medium: any) => (Array.isArray(medium?.tracks) ? medium.tracks : []))
       .map((track: any) => track?.recording).filter(Boolean);

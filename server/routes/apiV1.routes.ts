@@ -34,6 +34,12 @@ import {
   getTrackLoudnessByIds,
   getTracksByAlbum,
   getAlbumReleaseFacts,
+  getAlbumLabels,
+  getLabelSummary,
+  getLabelTrackIds,
+  getLabelQueueTrackIds,
+  listLabelArtistRows,
+  listLabelReleaseRows,
   getTracksByArtist,
   getUncreditedTracksOnOwnedAlbums,
   getAlbumsOwnedByArtistName,
@@ -173,6 +179,7 @@ import {
   BROWSE_PAGE_ENTITIES,
   getAlbumStyleProfile,
   getArtistStyleProfile,
+  getLabelStyleProfile,
   getBrowseGenre,
   getBrowseStyle,
   getBrowseUnsorted,
@@ -184,6 +191,10 @@ import {
   searchBrowseStyles,
   type BrowseFilter,
 } from '../services/browse.service';
+import { getLabelPopularTracks } from '../services/popularTracks.service';
+import { getLabelAbout } from '../services/labelEnrichment.service';
+import { getArtistLabels } from '../services/artistLabels.service';
+import { isRateLimitError } from '../services/metadata/errors';
 import type { BrowseAlbum, BrowseArtist } from '../../shared/api/v1';
 import { getTrackRays } from '../services/trackRays.service';
 import { getSoundMapView } from '../services/soundMap.service';
@@ -693,10 +704,12 @@ router.get('/albums', async (req, res) => {
 router.get('/albums/:id', async (req, res) => {
   const album = await getAlbumById(req.params.id);
   if (!album) return sendApiV1Error(req, res, 404, 'ALBUM_NOT_FOUND', 'Album not found.');
-  const [rawTracks, release] = await Promise.all([
+  const [rawTracks, facts, labels] = await Promise.all([
     getTracksByAlbum(req.params.id, req.apiV1!.userId),
     getAlbumReleaseFacts(req.params.id),
+    getAlbumLabels(req.params.id),
   ]);
+  const release = { ...facts, labels };
   const tracks = await getApiV1TracksByIds(req.apiV1!.userId, rawTracks.map((track: any) => String(track.id)));
   dataResponse(req, res, {
     album: mapAlbumSummaryV1(album),
@@ -895,10 +908,132 @@ router.get('/albums/:id/styles', async (req, res) => {
   dataResponse(req, res, await getAlbumStyleProfile(await initDB(), String(album.id)));
 });
 
+router.get('/artists/:id/labels', async (req, res) => {
+  const artist = await getArtistById(routeParam(req, 'id')).catch(() => null);
+  if (!artist) return sendApiV1Error(req, res, 404, 'ARTIST_NOT_FOUND', 'Artist not found.');
+  const labels = await getArtistLabels(String(artist.id));
+  if (!labels) return sendApiV1Error(req, res, 404, 'ARTIST_NOT_FOUND', 'Artist not found.');
+  dataResponse(req, res, labels);
+});
+
 router.get('/artists/:id/styles', async (req, res) => {
   const artist = await getArtistById(routeParam(req, 'id')).catch(() => null);
   if (!artist) return sendApiV1Error(req, res, 404, 'ARTIST_NOT_FOUND', 'Artist not found.');
   dataResponse(req, res, await getArtistStyleProfile(await initDB(), String(artist.id)));
+});
+
+// ── Record labels (docs/record-labels.md): from the files alone ──────────
+
+const LABEL_QUEUE_MAX = 500;
+const labelPageQuery = z.object({
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(LIST_MAX).optional(),
+});
+
+/** The label named in the path, or a 404 sent. */
+async function labelOr404(req: Request, res: Response) {
+  const label = await getLabelSummary(routeParam(req, 'id'));
+  if (!label) sendApiV1Error(req, res, 404, 'LABEL_NOT_FOUND', 'Label not found.');
+  return label;
+}
+
+/** Offset paging, as Browse: null after a 400 has been sent. */
+function labelPage(req: Request, res: Response, defaultLimit: number) {
+  const parsed = labelPageQuery.safeParse(req.query);
+  const offset = parsed.success ? readOffsetCursor(parsed.data.cursor) : null;
+  if (!parsed.success || offset === null) {
+    sendApiV1Error(req, res, 400, 'INVALID_CURSOR', 'The pagination cursor or limit is invalid.');
+    return null;
+  }
+  return { offset, limit: parsed.data.limit ?? defaultLimit };
+}
+
+router.get('/labels/:id', async (req, res) => {
+  const label = await labelOr404(req, res);
+  if (!label) return;
+  dataResponse(req, res, {
+    label: { id: label.id, name: label.name },
+    trackCount: label.tracks,
+    releaseCount: label.releases,
+    artistCount: label.artists,
+    artworkId: label.artworkId,
+  });
+});
+
+router.get('/labels/:id/releases', async (req, res) => {
+  const paging = labelPage(req, res, BROWSE_PAGE_ENTITIES);
+  if (!paging) return;
+  const label = await labelOr404(req, res);
+  if (!label) return;
+  const { rows, hasMore } = await listLabelReleaseRows(label.id, paging.offset, paging.limit);
+  const cards = new Map((await getAlbumCardsByIds(rows.map(r => r.albumId))).map((card: any) => [String(card.id), card]));
+  const data = rows.filter(r => cards.has(r.albumId)).map(r => ({ album: mapAlbumSummaryV1(cards.get(r.albumId)), trackCount: r.tracks }));
+  res.json({ data, page: { nextCursor: hasMore ? offsetCursor(paging.offset + paging.limit) : null }, meta: { requestId: req.requestId } });
+});
+
+router.get('/labels/:id/artists', async (req, res) => {
+  const paging = labelPage(req, res, BROWSE_PAGE_ENTITIES);
+  if (!paging) return;
+  const label = await labelOr404(req, res);
+  if (!label) return;
+  const { rows, hasMore } = await listLabelArtistRows(label.id, paging.offset, paging.limit);
+  const cards = new Map((await getArtistCardsByIds(rows.map(r => r.artistId))).map((card: any) => [String(card.id), card]));
+  const data = rows.filter(r => cards.has(r.artistId))
+    .map(r => ({ artist: mapArtistSummaryV1(cards.get(r.artistId)), releaseCount: r.releases, trackCount: r.tracks }));
+  res.json({ data, page: { nextCursor: hasMore ? offsetCursor(paging.offset + paging.limit) : null }, meta: { requestId: req.requestId } });
+});
+
+router.get('/labels/:id/tracks', async (req, res) => {
+  const paging = labelPage(req, res, LIST_DEFAULT);
+  if (!paging) return;
+  const label = await labelOr404(req, res);
+  if (!label) return;
+  const ids = await getLabelTrackIds(label.id);
+  const tracks = await getApiV1TracksByIds(req.apiV1!.userId, ids.slice(paging.offset, paging.offset + paging.limit));
+  const hasMore = ids.length > paging.offset + paging.limit;
+  res.json({ data: tracks, page: { nextCursor: hasMore ? offsetCursor(paging.offset + paging.limit) : null }, meta: { requestId: req.requestId } });
+});
+
+// What Play and Shuffle queue: the catalogue in order, or a random sample of it.
+router.get('/labels/:id/play', async (req, res) => {
+  const label = await labelOr404(req, res);
+  if (!label) return;
+  const ids = await getLabelQueueTrackIds(label.id, req.query.shuffle === 'true', LABEL_QUEUE_MAX);
+  dataResponse(req, res, await getApiV1TracksByIds(req.apiV1!.userId, ids));
+});
+
+router.get('/labels/:id/popular', async (req, res) => {
+  const label = await labelOr404(req, res);
+  if (!label) return;
+  const requested = typeof req.query.limit === 'string' ? Number(req.query.limit) : 10;
+  try {
+    const popular = await getLabelPopularTracks(label.id, { limit: Number.isFinite(requested) ? requested : 10 });
+    const byId = new Map((await getApiV1TracksByIds(req.apiV1!.userId, popular.tracks.map(t => t.trackId))).map(t => [t.id, t]));
+    dataResponse(req, res, {
+      source: popular.source,
+      tracks: popular.tracks.filter(t => byId.has(t.trackId))
+        .map(t => ({ track: byId.get(t.trackId)!, listens: t.listens, listeners: t.listeners })),
+    });
+  } catch (err: any) {
+    // Rate limits and outages are expected now and then: no log line per page.
+    if (!isRateLimitError(err)) console.error('[Labels] Popular tracks failed:', err?.message || err);
+    res.set('Retry-After', '60');
+    sendApiV1Error(req, res, 503, 'POPULAR_TRACKS_UNAVAILABLE', 'Popular tracks are unavailable right now.');
+  }
+});
+
+router.get('/labels/:id/about', async (req, res) => {
+  const label = await labelOr404(req, res);
+  if (!label) return;
+  const about = await getLabelAbout(label.id);
+  if (!about) return sendApiV1Error(req, res, 404, 'LABEL_NOT_FOUND', 'Label not found.');
+  dataResponse(req, res, about);
+});
+
+router.get('/labels/:id/styles', async (req, res) => {
+  const label = await labelOr404(req, res);
+  if (!label) return;
+  dataResponse(req, res, await getLabelStyleProfile(await initDB(), label.id));
 });
 
 router.get('/tracks/:id', async (req, res) => {

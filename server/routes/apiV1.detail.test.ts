@@ -8,6 +8,7 @@ jest.mock('../database', () => ({
   getAlbumById: jest.fn(),
   getTracksByAlbum: jest.fn(),
   getAlbumReleaseFacts: jest.fn(),
+  getAlbumLabels: jest.fn(),
 }));
 jest.mock('../services/apiV1Dto.service', () => ({
   ...jest.requireActual('../services/apiV1Dto.service'),
@@ -16,7 +17,7 @@ jest.mock('../services/apiV1Dto.service', () => ({
 import type { Request, Response } from 'express';
 import router from './apiV1.routes';
 import {
-  getAlbumById, getAlbumReleaseFacts, getAlbumsOwnedByArtistName, getArtistById, getTracksByAlbum, getTracksByArtist, getUncreditedTracksOnOwnedAlbums,
+  getAlbumById, getAlbumLabels, getAlbumReleaseFacts, getAlbumsOwnedByArtistName, getArtistById, getTracksByAlbum, getTracksByArtist, getUncreditedTracksOnOwnedAlbums,
 } from '../database';
 import { getApiV1TracksByIds, mapTrackV1 } from '../services/apiV1Dto.service';
 import { albumDetailSchema, artistDetailSchema, trackSchema } from '../../shared/api/v1';
@@ -96,9 +97,11 @@ describe('GET /albums/:id', () => {
       copyright: '℗ 2011 Roswell Records', discSubtitles: [{ disc: 2, subtitle: 'Bonus' }],
     };
     jest.mocked(getAlbumReleaseFacts).mockResolvedValue(release);
+    const labels = [{ id: 'l1', name: 'RCA Records' }, { id: 'l2', name: 'Roswell Records' }];
+    jest.mocked(getAlbumLabels).mockResolvedValue(labels);
     const body = data(await get('/albums/:id', 'al1'));
     expect(body.album.editionLabel).toBe('Remaster');
-    expect(body.details.release).toEqual(release);
+    expect(body.details.release).toEqual({ ...release, labels });
     expect(getAlbumReleaseFacts).toHaveBeenCalledWith('al1');
     expect(albumDetailSchema.safeParse(body).success).toBe(true);
   });

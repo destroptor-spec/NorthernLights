@@ -552,6 +552,7 @@ async function processMetadataBatch(input: Array<Buffer | ScanItem>, concurrency
               originalYear: metadata.originalYear || null,
               lyricsLanguage: metadata.lyricsLanguage || null,
               label: metadata.label || null,
+              labels: Array.isArray(metadata.labels) ? metadata.labels : [],
               releaseDate: metadata.releaseDate || null,
               originalDate: metadata.originalDate || null,
               media: metadata.media || null,
@@ -659,6 +660,8 @@ async function processMetadataBatch(input: Array<Buffer | ScanItem>, concurrency
   logScanner(`[Scanner] Phase: metadata - Duration: ${duration}s, Errors: ${errorCount}`);
   // New or changed genre tags: map them shortly after (debounced, incremental).
   if (total > 0) void import('../services/genreTaxonomy').then(m => m.scheduleTagMapping()).catch(() => {});
+  // New or changed label values: rebuild their label credits.
+  if (total > 0) void import('../services/labelCatalogue.service').then(m => m.scheduleLabelSync()).catch(() => {});
 }
 
 // ─── Phase 3: Parallel audio analysis (ffmpeg + Essentia) ────────────

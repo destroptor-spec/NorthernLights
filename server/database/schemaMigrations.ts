@@ -7,7 +7,127 @@
  */
 import type { Migration } from './migrations';
 
-export const NUMBERED_MIGRATIONS: Migration[] = [];
+export const NUMBERED_MIGRATIONS: Migration[] = [
+  {
+    id: 2,
+    name: 'record labels',
+    sql: `
+      -- Record labels (docs/record-labels.md). Version 6: every value of the
+      -- label tag as tagged (tracks.label keeps the first); NULL until the
+      -- file is read again, '{}' for none. label_credits_from: the values the
+      -- track's credits were built from, label_credits_version: by which
+      -- rules (services/labelCatalogue.service.ts rebuilds them when either
+      -- differs).
+      ALTER TABLE tracks ADD COLUMN IF NOT EXISTS labels TEXT[];
+      ALTER TABLE tracks ADD COLUMN IF NOT EXISTS label_credits_from TEXT[];
+      ALTER TABLE tracks ADD COLUMN IF NOT EXISTS label_credits_version SMALLINT;
+      -- A label: every spelling with one match key (shared/labelCredits.ts)
+      -- is one label; name is the spelling on most releases.
+      CREATE TABLE IF NOT EXISTS labels (
+        id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name       TEXT NOT NULL,
+        match_key  TEXT NOT NULL UNIQUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      -- Calls on a label name that override the rules: a publisher after
+      -- all, a label after all, or one label merged into another. Keyed by
+      -- match key, so they hold across rescans. Written by review (and
+      -- MusicBrainz merges) in later steps.
+      CREATE TABLE IF NOT EXISTS label_name_decisions (
+        match_key  TEXT PRIMARY KEY,
+        outcome    TEXT NOT NULL CHECK (outcome IN ('label', 'publisher', 'no-label')),
+        label_id   UUID REFERENCES labels(id) ON DELETE SET NULL,
+        source     TEXT NOT NULL CHECK (source IN ('review', 'musicbrainz')),
+        decided_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CHECK (label_id IS NULL OR outcome = 'label')
+      );
+      -- What each of a track's label values holds: every piece kept, with
+      -- what it is and the rule that said so. Only outcome 'label' counts
+      -- towards a label's catalogue. Keyed by track id, so moves keep it.
+      CREATE TABLE IF NOT EXISTS track_label_credits (
+        track_id       TEXT NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+        position       SMALLINT NOT NULL,
+        raw            TEXT NOT NULL,
+        part           TEXT NOT NULL,
+        outcome        TEXT NOT NULL CHECK (outcome IN ('label', 'publisher', 'no-label')),
+        rule           TEXT NOT NULL,
+        label_id       UUID REFERENCES labels(id),
+        catalog_number TEXT,
+        PRIMARY KEY (track_id, position),
+        CHECK ((outcome = 'label') = (label_id IS NOT NULL))
+      );
+      CREATE INDEX IF NOT EXISTS track_label_credits_label_idx ON track_label_credits (label_id, track_id) WHERE label_id IS NOT NULL;
+    `,
+  },
+  {
+    id: 3,
+    name: 'label identity',
+    sql: `
+      -- A label's MusicBrainz id and what the providers say about it
+      -- (docs/record-labels.md, section 2). mbid_source: 'release' (an owned
+      -- release names it), 'search' (one exact hit) or 'review'.
+      -- mbid_checked_at: the last lookup, found or not. The rest is read
+      -- when the label's page opens and kept 90 days (info_read_at,
+      -- logo_read_at); NULL until then.
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS mbid UUID;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS mbid_source TEXT CHECK (mbid_source IN ('release', 'search', 'review'));
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS mbid_checked_at TIMESTAMPTZ;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS mb_type TEXT;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS area TEXT;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS begin_date TEXT;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS end_date TEXT;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS label_code INTEGER;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS wikidata_id TEXT;
+      -- [{url, type}] from MusicBrainz; {text, source, url} for the description.
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS links JSONB;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS description JSONB;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS info_read_at TIMESTAMPTZ;
+      -- {url, provider, sourceId, monochrome, width, height}, or NULL for none.
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS logo JSONB;
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS logo_read_at TIMESTAMPTZ;
+      CREATE INDEX IF NOT EXISTS labels_mbid_idx ON labels (mbid) WHERE mbid IS NOT NULL;
+      -- MusicBrainz's relations of a label: owners and owned labels
+      -- (ownership, imprints), renames, founders, personal labels and
+      -- recording contracts. Targets by MBID, matched to library labels and
+      -- artists when read. Staff positions are left out.
+      CREATE TABLE IF NOT EXISTS label_relations (
+        label_id    UUID NOT NULL REFERENCES labels(id) ON DELETE CASCADE,
+        kind        TEXT NOT NULL CHECK (kind IN ('owns', 'owned-by', 'renamed-to', 'renamed-from', 'founder', 'personal-label-of', 'contract')),
+        target_mbid UUID NOT NULL,
+        target_name TEXT NOT NULL,
+        begin_date  TEXT,
+        end_date    TEXT,
+        PRIMARY KEY (label_id, kind, target_mbid)
+      );
+    `,
+  },
+  {
+    id: 4,
+    name: 'artist labels',
+    sql: `
+      -- An artist's labels as the providers know them (docs/record-labels.md,
+      -- section 4): MusicBrainz's artist label relations (founder, personal
+      -- label, recording contract) and Wikidata's record label (P264, kind
+      -- 'signed'). Labels by MBID, matched to library labels when read; the
+      -- labels of the artist's own releases come from the files and aren't
+      -- stored. A Wikidata label with several MBIDs has a row for each.
+      CREATE TABLE IF NOT EXISTS artist_labels (
+        artist_id  UUID NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+        source     TEXT NOT NULL CHECK (source IN ('musicbrainz', 'wikidata')),
+        kind       TEXT NOT NULL CHECK (kind IN ('founder', 'personal', 'contract', 'signed')),
+        label_mbid UUID NOT NULL,
+        label_name TEXT NOT NULL,
+        begin_date TEXT,
+        end_date   TEXT,
+        PRIMARY KEY (artist_id, source, kind, label_mbid)
+      );
+      CREATE INDEX IF NOT EXISTS artist_labels_label_idx ON artist_labels (label_mbid);
+      -- When each source was last read for the artist; NULL until then.
+      ALTER TABLE artists ADD COLUMN IF NOT EXISTS labels_mb_read_at TIMESTAMPTZ;
+      ALTER TABLE artists ADD COLUMN IF NOT EXISTS labels_wikidata_read_at TIMESTAMPTZ;
+    `,
+  },
+];
 
 /** The baseline's number (database/index.ts runs it as migration 1). */
 export const BASELINE_MIGRATION_ID = 1;

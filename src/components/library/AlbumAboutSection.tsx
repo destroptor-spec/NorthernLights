@@ -1,8 +1,10 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { AlbumArt } from '../AlbumArt';
 import { AboutBlock, AboutCard, CollapsibleText, TagPills } from './AboutCard';
 import { AboutCarousel, type CarouselImage } from './AboutCarousel';
-import { albumSummary } from '../../utils/albumSummary';
+import { albumSummaryParts } from '../../utils/albumSummary';
+import { labelPath } from '../../api/labels';
 
 /**
  * "About {album}" at the foot of the album page, below Genres and styles: a
@@ -24,7 +26,8 @@ export const AlbumAboutSection: React.FC<{
     tags?: string[];
     /** The release as its files tag it (the album endpoint's details.release). */
     release?: {
-        label: string | null; releaseDate: string | null; originalDate: string | null; media: string | null;
+        label: string | null; labels?: Array<{ id: string; name: string }>;
+        releaseDate: string | null; originalDate: string | null; media: string | null;
         catalogNumber?: string | null; barcode?: string | null; releaseStatus?: string | null;
     } | null;
     /** Where it was recorded (GET /albums/:id/recording-places). */
@@ -33,7 +36,7 @@ export const AlbumAboutSection: React.FC<{
     artworkImages?: CarouselImage[] | null;
     className?: string;
 }> = ({ title, artist, releaseType, year, artUrl, description, genres, tags = [], release, recordedAt, artworkImages, className }) => {
-    const glance = albumSummary({ title, artist, releaseType, ...release, recordedAt });
+    const glance = albumSummaryParts({ title, artist, releaseType, ...release, recordedAt });
     // The files' genres first, then Last.fm's tags (its top five), each once.
     const seen = new Set<string>();
     const pills: Array<{ name: string; title?: string }> = [];
@@ -64,7 +67,18 @@ export const AlbumAboutSection: React.FC<{
         >
             {glance.length > 0 && (
                 <AboutBlock heading="At a glance">
-                    <p className="about-card__summary">{glance.join(' ')}</p>
+                    <p className="about-card__summary">
+                        {glance.map((sentence, i) => (
+                            <React.Fragment key={i}>
+                                {i > 0 && ' '}
+                                {sentence.map((part, j) => typeof part === 'string' ? part : (
+                                    <Link key={j} to={labelPath(part.labelId)} state={{ backLabel: `Back to ${title}` }} className="about-card__link">
+                                        {part.name}
+                                    </Link>
+                                ))}
+                            </React.Fragment>
+                        ))}
+                    </p>
                 </AboutBlock>
             )}
             {description && (

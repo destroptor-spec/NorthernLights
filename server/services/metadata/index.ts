@@ -226,6 +226,12 @@ export async function getArtistData(
           ].map((t: any) => ({ name: t?.name, count: Number(t?.count) }));
           const members = extractMbMembers(mbArtist.relations || []);
           if (members.length > 0) data.members = members;
+          // Its label relations came along (inc=label-rels): keep them for the artist's Labels block.
+          if (cached?.id) {
+            void import('../artistLabels.service')
+              .then(m => m.noteArtistLabelRelations(String(cached.id), mbArtist.relations))
+              .catch((error: unknown) => console.warn('[Labels] Keeping artist label relations failed:', error instanceof Error ? error.message : error));
+          }
         }
       } catch (e) {
         console.warn('[Metadata] MusicBrainz artist lookup failed:', e);
@@ -676,7 +682,13 @@ export async function getAlbumRecordingPlaces(albumId: string): Promise<Recordin
     return [];
   }
   try {
-    const places = await mbReleaseRecordingPlaces(releaseId);
+    const places = await mbReleaseRecordingPlaces(releaseId, (labels) => {
+      // The release's labels fill their MusicBrainz ids (docs/record-labels.md).
+      if (!labels.length) return;
+      import('../labelEnrichment.service')
+        .then(({ noteReleaseLabels }) => noteReleaseLabels(releaseId, labels))
+        .catch((error) => console.warn('[Labels] Release labels not kept:', error instanceof Error ? error.message : error));
+    });
     await storeRecordingPlaces(albumId, places);
     return places;
   } catch (error) {

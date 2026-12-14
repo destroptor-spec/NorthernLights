@@ -7,6 +7,12 @@ import {
   albumSummarySchema,
   apiErrorSchema,
   artistStyleProfileSchema,
+  labelArtistSchema,
+  labelDetailSchema,
+  labelPopularTracksSchema,
+  labelAboutSchema, artistLabelsSchema,
+  labelReleaseSchema,
+  labelStyleProfileSchema,
   browseAlbumSchema,
   browseArtistSchema,
   browseGenreDetailSchema,
@@ -111,6 +117,13 @@ const schemas = {
   AlbumStyleProfile: registry.register('AlbumStyleProfile', albumStyleProfileSchema),
   ArtistStyleProfile: registry.register('ArtistStyleProfile', artistStyleProfileSchema),
   TrackRays: registry.register('TrackRays', trackRaysSchema),
+  LabelDetail: registry.register('LabelDetail', labelDetailSchema),
+  LabelRelease: registry.register('LabelRelease', labelReleaseSchema),
+  LabelArtist: registry.register('LabelArtist', labelArtistSchema),
+  LabelPopularTracks: registry.register('LabelPopularTracks', labelPopularTracksSchema),
+  LabelAbout: registry.register('LabelAbout', labelAboutSchema),
+  ArtistLabels: registry.register('ArtistLabels', artistLabelsSchema),
+  LabelStyleProfile: registry.register('LabelStyleProfile', labelStyleProfileSchema),
 };
 
 const requestId = z.string().describe('Request ID echoed in the X-Request-Id response header.');
@@ -222,7 +235,19 @@ path({ method: 'get', path: '/browse/search', summary: 'Find genres and styles b
 path({ method: 'get', path: '/browse/sound-map', summary: 'The library\'s sound map', description: 'Every analysed track\'s sound embedding flattened onto two dimensions (its principal components), for the Rays page\'s night sky: a stable sample of up to 5,000 tracks and where each main genre sits. The first request starts the map (status building); it is rebuilt in the background when the library has changed. A track\'s own position comes with its rays (TrackRays.soundMap).', tags: ['Browse'], security: authed, responses: ok(schemas.SoundMap) });
 path({ method: 'get', path: '/browse/unsorted', summary: 'Genre tags on tracks without a genre', tags: ['Browse'], security: authed, responses: ok(schemas.BrowseUnsorted) });
 path({ method: 'get', path: '/albums/{id}/styles', summary: "An album's genres and styles, from its tracks", tags: ['Browse'], security: authed, request: { params: idParams }, responses: ok(schemas.AlbumStyleProfile) });
+path({ method: 'get', path: '/artists/{id}/labels', summary: "An artist's record labels", description: "The labels of its own releases, from the files, and the library labels the providers relate it to: MusicBrainz's founder, personal label and recording contracts (on Label info's MusicBrainz) and Wikidata's record labels (on its Wikipedia). The first request may ask MusicBrainz and Wikidata and take a few seconds; what they say is kept 90 days. Use `names` to link labels in the artist's bio: never link a name these don't list.", tags: ['Library'], security: authed, request: { params: idParams }, responses: { ...ok(schemas.ArtistLabels), 404: { description: 'ARTIST_NOT_FOUND: no such artist', content: json(schemas.ApiError) } } });
 path({ method: 'get', path: '/artists/{id}/styles', summary: "An artist's genres and styles, each album counted once, and listener tags", tags: ['Browse'], security: authed, request: { params: idParams }, responses: ok(schemas.ArtistStyleProfile) });
+
+const labelNotFound = { 404: { description: 'LABEL_NOT_FOUND: no such label', content: json(schemas.ApiError) } };
+const offsetQuery = z.object({ cursor: z.string().optional(), limit: z.coerce.number().int().min(1).max(200).optional() });
+path({ method: 'get', path: '/labels/{id}', summary: 'A record label and the size of its catalogue', description: 'Labels come from the files: every label a track\'s files name, with publisher credits and "no label" left out, and spellings that differ only in case, accents, punctuation or a trailing "Records" counted as one. Ids appear on albums (details.release.labels) and rays (release.labels).', tags: ['Labels'], security: authed, request: { params: idParams }, responses: { ...ok(schemas.LabelDetail), ...labelNotFound } });
+path({ method: 'get', path: '/labels/{id}/releases', summary: "A label's releases, newest first", tags: ['Labels'], security: authed, request: { params: idParams, query: offsetQuery }, responses: { ...paged(z.array(schemas.LabelRelease)), ...labelNotFound } });
+path({ method: 'get', path: '/labels/{id}/artists', summary: 'The artists on a label\'s releases, by how many they are on', tags: ['Labels'], security: authed, request: { params: idParams, query: offsetQuery }, responses: { ...paged(z.array(schemas.LabelArtist)), ...labelNotFound } });
+path({ method: 'get', path: '/labels/{id}/tracks', summary: "A label's tracks in catalogue order", description: 'Newest release first, then by release, disc and track.', tags: ['Labels'], security: authed, request: { params: idParams, query: offsetQuery }, responses: { ...paged(z.array(schemas.Track)), ...labelNotFound } });
+path({ method: 'get', path: '/labels/{id}/play', summary: 'What Play and Shuffle queue for a label', description: 'Up to 500 tracks: the catalogue in order, or with shuffle=true a random sample of all of it in random order.', tags: ['Labels'], security: authed, request: { params: idParams, query: z.object({ shuffle: z.enum(['true', 'false']).optional() }) }, responses: { ...ok(z.array(schemas.Track)), ...labelNotFound } });
+path({ method: 'get', path: '/labels/{id}/popular', summary: "A label's most listened songs in the library", description: 'ListenBrainz listen counts for the recordings its files name, when ListenBrainz is on the admin\'s Popular tracks list. Last.fm has no label charts, so it is never asked. The first request for a large label may take a few seconds; counts are kept 30 days.', tags: ['Labels'], security: authed, request: { params: idParams, query: z.object({ limit: z.coerce.number().int().min(1).max(50).optional() }) }, responses: { ...ok(schemas.LabelPopularTracks), ...labelNotFound, 503: { description: 'POPULAR_TRACKS_UNAVAILABLE: ListenBrainz is not answering; try again later', content: json(schemas.ApiError) } } });
+path({ method: 'get', path: '/labels/{id}/about', summary: 'What the providers say about a label', description: "Its MusicBrainz facts, owners, renames, founders, imprints in the library, links, description and logo, from the providers on the admin's Label info and Label logo lists. The first request looks the label up (MusicBrainz, then Wikipedia, Last.fm, fanart.tv or Wikimedia Commons) and may take several seconds; the answer is kept 90 days. With no provider, every field is empty.", tags: ['Labels'], security: authed, request: { params: idParams }, responses: { ...ok(schemas.LabelAbout), ...labelNotFound } });
+path({ method: 'get', path: '/labels/{id}/styles', summary: "A label's genres and styles, each release counted once", tags: ['Labels'], security: authed, request: { params: idParams }, responses: { ...ok(schemas.LabelStyleProfile), ...labelNotFound } });
 
 path({ method: 'get', path: '/playlists', summary: 'List readable playlists', tags: ['Playlists'], security: authed, responses: ok(z.array(schemas.Playlist)) });
 path({ method: 'get', path: '/playlists/discover', summary: 'List public playlists from other users', tags: ['Playlists'], security: authed, responses: ok(z.array(schemas.Playlist)) });

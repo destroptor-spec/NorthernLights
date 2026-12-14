@@ -16,8 +16,10 @@ describe('normaliseMetadataProviderPriority', () => {
       artistBanner: [],
       artistBio: ['genius'],
       albumArt: ['lastfm', 'musicbrainz'],
-      // Saved before "Popular tracks" existed: the default order.
+      // Saved before "Popular tracks" and the label items existed: the default order.
       popularTracks: ['lastfm', 'listenbrainz'],
+      labelLogo: ['fanarttv', 'wikimedia'],
+      labelInfo: ['musicbrainz', 'wikipedia', 'lastfm'],
     });
   });
 
@@ -34,6 +36,8 @@ describe('normaliseMetadataProviderPriority', () => {
       // The Cover Art Archive was always asked first for a release the files name.
       albumArt: ['musicbrainz', 'genius', 'lastfm'],
       popularTracks: ['lastfm', 'listenbrainz'],
+      labelLogo: ['fanarttv', 'wikimedia'],
+      labelInfo: ['musicbrainz', 'wikipedia', 'lastfm'],
     });
   });
 
@@ -78,5 +82,13 @@ describe('popularTracksAvailable', () => {
 
   it('rejects ListenBrainz for any other item', () => {
     expect(normaliseMetadataProviderPriority({ artistImage: ['listenbrainz', 'genius'] }).artistImage).toEqual(['genius']);
+  });
+});
+
+describe('label items', () => {
+  it('keep a saved label order and drop providers that have no label data', () => {
+    const priority = normaliseMetadataProviderPriority({ labelLogo: ['wikimedia', 'lastfm', 'fanarttv'], labelInfo: ['lastfm', 'genius'] });
+    expect(priority.labelLogo).toEqual(['wikimedia', 'fanarttv']);
+    expect(priority.labelInfo).toEqual(['lastfm']);
   });
 });

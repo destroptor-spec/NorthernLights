@@ -3019,6 +3019,76 @@ button.rays-bar:focus-visible {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.rays-release__link,
+.about-card__link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--glass-border-hover);
+  text-underline-offset: 0.2em;
+  transition: color var(--transition-fast), text-decoration-color var(--transition-fast);
+}
+.rays-release__link:hover,
+.rays-release__link:focus-visible,
+.about-card__link:hover,
+.about-card__link:focus-visible {
+  color: var(--color-primary);
+  text-decoration-color: currentColor;
+}
+/* A record label's logo (LabelAboutSection's LabelLogo), fitted whole. One
+   colour over transparency is a mask in the text colour, so fanart.tv's
+   white-only logos read in the light theme too. */
+.label-logo {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.label-logo[data-mono] {
+  background-color: var(--color-text-primary);
+  -webkit-mask: var(--label-logo) center / contain no-repeat;
+  mask: var(--label-logo) center / contain no-repeat;
+}
+/* In the About card's square frame, with room around it. */
+.label-logo-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0.5rem;
+}
+.label-logo-frame .label-logo { width: 100%; height: auto; }
+/* In the hero, top right on the Back button's row: out of the flow, so the
+   hero keeps its geometry when the logo arrives after the catalogue. */
+.label-hero-logo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 2.5rem;
+  max-width: 40%;
+  animation: label-logo-in 0.4s ease-out both;
+}
+@media (min-width: 768px) {
+  .label-hero-logo { height: 5.5rem; max-width: 18rem; }
+}
+@keyframes label-logo-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .label-hero-logo { animation: none; }
+}
+.about-card__source {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+a.about-card__tag--link {
+  text-decoration: none;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+a.about-card__tag--link:hover,
+a.about-card__tag--link:focus-visible {
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+}
 .rays-release__value--code {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;

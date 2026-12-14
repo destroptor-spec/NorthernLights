@@ -632,7 +632,7 @@ describe('where an album was recorded', () => {
     jest.mocked(getStoredRecordingPlaces).mockResolvedValue({ places: null, readAt: null });
     jest.mocked(mbReleaseRecordingPlaces).mockResolvedValue([village]);
     expect(await getAlbumRecordingPlaces('al1')).toEqual([village]);
-    expect(mbReleaseRecordingPlaces).toHaveBeenCalledWith(RELEASE);
+    expect(mbReleaseRecordingPlaces).toHaveBeenCalledWith(RELEASE, expect.any(Function));
     expect(storeRecordingPlaces).toHaveBeenCalledWith('al1', [village]);
   });
 

@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Features
+- **Record label pages:** open a label from an album's At a glance or a track's Release card. The page shows its releases (newest first), the artists on them, its genres and styles, and Play and Shuffle for the whole catalogue. Like an artist page, it has "Popular in your library" when ListenBrainz is in your Popular tracks providers. A co-release links every label. Labels come from your files, so the pages work with no metadata provider set up. New for apps: `GET /api/v1/labels/{id}` and its lists, `labels` on an album's release and a track's rays, and OpenSubsonic `recordLabels` on `getAlbum`.
+- **About {label}:** when MusicBrainz is on, a label page gets an About card:
+  - from MusicBrainz: what kind of label it is and where, when it was founded, its label code, its owners, renames and founders, the labels it owns that are in your library, and links;
+  - a description from Wikipedia, or from Last.fm when its text is really about the label;
+  - the label's logo from fanart.tv or Wikimedia Commons, also at the top of the page. Black-only and white-only logos take the text colour, so they read in both themes.
+
+  Two new items in Settings → Metadata → Provider order, **Label logos** and **Label info**, choose the providers. Aurora finds each label on MusicBrainz from your files' release ids: in the background for labels on two or more releases, and when a page first opens for the rest. Two spellings that MusicBrainz says are one label become one page. New for apps: `GET /api/v1/labels/{id}/about`.
+- **Labels on artist pages:** "About {artist}" gets a **Labels** block: the labels of the artist's releases in your library, plus those MusicBrainz and Wikidata relate the artist to ("Founder · Liquicity", "Signed 1982–1994 · Sire Records"). Label names in the biography link to their pages, but only for labels in that list. The text never decides on its own what to link. A label's About card links back to its founders and the artists signed to it in your library. Without providers, the Labels block still lists the labels from your files. New for apps: `GET /api/v1/artists/{id}/labels`.
+
+### Improvements
+- **Every record label in your files:** Aurora now keeps all the labels a file names, not just the first: co-releases, and labels a tagger ran together with no separator ("Interscope RecordsCherrytree Records"). Publisher credits ("Kobalt Music Services", "… (BMI)") and "Self-released" aren't counted as labels. Files already in your library are read again once in the background after the update.
+
 ### Fixes
 - **Genres and styles no longer rebuild every minute or two:** each time Aurora refreshed an artist in the background (pictures, tags), it saved the artist's tags, tried again every tag that matches no genre (5,000+ on a large library) and then rebuilt the genres and styles of every track, about 20 seconds of database work each time. Now an artist refreshed with the same tags changes nothing, a changed artist's tags are matched on their own, and the rebuild waits up to 10 minutes so changes are gathered into one. A scan still matches every new tag right away.
 

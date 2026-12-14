@@ -11,6 +11,8 @@ const LASTFM_NOT_FOUND = 6;
 
 export interface LastFmArtistInfo {
   name: string;
+  /** Its page on Last.fm. */
+  url?: string;
   bio?: { summary?: string; content?: string };
   image?: Array<{ size: string; '#text': string }>;
   tags?: { tag: Array<{ name: string; count?: number | string }> };
@@ -97,13 +99,15 @@ function asProviderError(err: any): never {
 
 export async function lastFmArtistInfo(
   artist: string,
-  apiKey: string
+  apiKey: string,
+  /** autocorrect=0: this exact name, not what Last.fm thinks was meant (record labels). */
+  options: { exactName?: boolean } = {},
 ): Promise<LastFmArtistInfo | null> {
   return lastFmThrottle.run(async () => {
     let reply: LastFmReply;
     try {
       reply = await lastFmRead(
-        `${LASTFM_API}?method=artist.getinfo&artist=${encodeURIComponent(artist)}&api_key=${apiKey}&format=json`, apiKey);
+        `${LASTFM_API}?method=artist.getinfo&artist=${encodeURIComponent(artist)}${options.exactName ? '&autocorrect=0' : ''}&api_key=${apiKey}&format=json`, apiKey);
     } catch (err) {
       if (err instanceof ProviderError && !(err instanceof LastFmProRequiredError)) {
         console.warn(`[Last.fm] artist.getinfo failed for "${artist}": ${err.message}`);

@@ -1671,6 +1671,8 @@ const SNAKE_DUP_COLUMNS = [
   // Read by the album endpoint's release facts only.
   'label', 'release_date', 'original_date', 'media', 'catalog_number', 'barcode', 'release_status', 'copyright', 'disc_subtitle',
   'header_duration',
+  // Record labels: read through track_label_credits.
+  'labels', 'label_credits_from', 'label_credits_version',
 ];
 
 /**
@@ -1678,9 +1680,10 @@ const SNAKE_DUP_COLUMNS = [
  * 2 adds the original year; 3 the label, release dates, medium, and links
  * from tags that hold just a link (DISCOGS.COM, ALLMUSIC.COM …); 4 the
  * catalog number, barcode, release status, ℗ line, disc subtitle, explicit;
- * 5 says a doubled ℗ line ("2024 X 2024 X") once.
+ * 5 says a doubled ℗ line ("2024 X 2024 X") once; 6 keeps every value of
+ * the label tag (tracks.labels), not only the first.
  */
-export const ORIGIN_READ_VERSION = 5;
+export const ORIGIN_READ_VERSION = 6;
 
 function mapTrackRow(row: any) {
   const mapped: any = {
@@ -1747,6 +1750,14 @@ export async function getAllTracks(userId: string | null = null) {
 
 export type { RankedSearchResult, RankedSearchResultType } from './librarySearch';
 export { searchLibrary, searchLibraryRanked, InvalidSearchCursorError, decodeRankedSearchCursor } from './librarySearch';
+export { getLabelSummary, getLabelTrackIds, getTrackLabels, getAlbumLabels, listLabelReleaseRows, listLabelArtistRows,
+  getLabelQueueTrackIds, getLabelPopularCandidates, getLabelIdentity, getLabelReleaseMbids, getLabelSpellings,
+  getAlbumLabelIdentities, getReleaseLabelIdentities, findLabelByMbid, countLabelReleases, listLabelsAwaitingMbid,
+  setLabelMbid, saveLabelInfo, saveLabelLogo, getLabelRelationTargets, findLibraryArtistsNamed,
+  getArtistLabelState, saveArtistLabelRelations, getArtistCatalogueLabels, getArtistLibraryLabelRelations,
+  getLabelSpellingsFor, getLabelArtistRelations } from './labels';
+export type { LabelIdentity, LabelDescription, StoredLabelLogo, LabelRelationTarget, ArtistLabelKind, ArtistLabelSource,
+  ArtistLabelToSave, ArtistLabelState } from './labels';
 
 // Returns which of the given track ids still exist — used to prune a restored
 // play queue without loading the whole library.
@@ -1980,8 +1991,8 @@ export async function addTrack(track: any): Promise<string> {
   const sanitizeArray = (arr: any) => Array.isArray(arr) ? arr.map(sanitizeString) : arr;
 
   await db.query(`
-    INSERT INTO tracks (id, title, artist, album_artist, artists, album, genre, duration, track_number, disc_number, year, release_type, is_compilation, path, bitrate, format, artist_id, album_id, genre_id, genres, isrc, mb_recording_id, mb_track_id, mb_album_id, mb_artist_id, mb_album_artist_id, mb_release_group_id, mb_work_id, raw_urls, art_hash, artwork_version, file_mtime, file_size, decoded_path, lossless, release_country, lyrics_language, origin_read_at, original_year, origin_read_version, label, release_date, original_date, media, catalog_number, barcode, release_status, copyright, disc_subtitle, explicit)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, decode($14, 'base64'), $34, $35, $36, CASE WHEN $37::boolean THEN NOW() END, $38, CASE WHEN $37::boolean THEN $39::smallint END, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49)
+    INSERT INTO tracks (id, title, artist, album_artist, artists, album, genre, duration, track_number, disc_number, year, release_type, is_compilation, path, bitrate, format, artist_id, album_id, genre_id, genres, isrc, mb_recording_id, mb_track_id, mb_album_id, mb_artist_id, mb_album_artist_id, mb_release_group_id, mb_work_id, raw_urls, art_hash, artwork_version, file_mtime, file_size, decoded_path, lossless, release_country, lyrics_language, origin_read_at, original_year, origin_read_version, label, release_date, original_date, media, catalog_number, barcode, release_status, copyright, disc_subtitle, explicit, labels)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, decode($14, 'base64'), $34, $35, $36, CASE WHEN $37::boolean THEN NOW() END, $38, CASE WHEN $37::boolean THEN $39::smallint END, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50::text[])
     ON CONFLICT (id) DO UPDATE SET
       title = EXCLUDED.title,
       artist = EXCLUDED.artist,
@@ -2038,6 +2049,7 @@ export async function addTrack(track: any): Promise<string> {
       copyright = CASE WHEN EXCLUDED.origin_read_at IS NOT NULL THEN EXCLUDED.copyright ELSE tracks.copyright END,
       disc_subtitle = CASE WHEN EXCLUDED.origin_read_at IS NOT NULL THEN EXCLUDED.disc_subtitle ELSE tracks.disc_subtitle END,
       explicit = CASE WHEN EXCLUDED.origin_read_at IS NOT NULL THEN EXCLUDED.explicit ELSE tracks.explicit END,
+      labels = CASE WHEN EXCLUDED.origin_read_at IS NOT NULL THEN EXCLUDED.labels ELSE tracks.labels END,
       origin_read_version = COALESCE(EXCLUDED.origin_read_version, tracks.origin_read_version)
     WHERE
       tracks.title IS DISTINCT FROM EXCLUDED.title OR
@@ -2089,6 +2101,7 @@ export async function addTrack(track: any): Promise<string> {
         OR tracks.copyright IS DISTINCT FROM EXCLUDED.copyright
         OR tracks.disc_subtitle IS DISTINCT FROM EXCLUDED.disc_subtitle
         OR tracks.explicit IS DISTINCT FROM EXCLUDED.explicit
+        OR tracks.labels IS DISTINCT FROM EXCLUDED.labels
         OR tracks.origin_read_version IS DISTINCT FROM EXCLUDED.origin_read_version))
   `, [
     id,
@@ -2142,6 +2155,7 @@ export async function addTrack(track: any): Promise<string> {
     track.originRead ? sanitizeString(track.copyright) || null : null,
     track.originRead ? sanitizeString(track.discSubtitle) || null : null,
     track.originRead && typeof track.explicit === 'boolean' ? track.explicit : null,
+    track.originRead ? (Array.isArray(track.labels) ? track.labels.map(sanitizeString).filter(Boolean) : []) : null,
   ]);
 
   const associationNames = Array.isArray(track.genres) && track.genres.length > 0
@@ -2669,6 +2683,8 @@ export async function purgeOrphanedEntities(): Promise<{ albums: number; artists
 
   // Clear in-memory caches so subsequent getOrCreate* calls re-fetch from DB
   clearEntityCaches();
+  // Labels whose tracks went: the label sync tidies them (and rebuilds credits).
+  void import('../services/labelCatalogue.service').then(m => m.scheduleLabelSync()).catch(() => {});
 
   return {
     albums: albumRes.rowCount ?? 0,

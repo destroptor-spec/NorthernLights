@@ -160,6 +160,7 @@
               "api-reference/library/get-artist",
               "api-reference/library/lookup-artist-images",
               "api-reference/library/get-artist-hero-images",
+              "api-reference/library/get-artist-labels",
               "api-reference/library/list-albums",
               "api-reference/library/get-album",
               "api-reference/library/get-album-recording-places",
@@ -197,6 +198,19 @@
               "api-reference/browse/get-browse-unsorted",
               "api-reference/browse/get-album-styles",
               "api-reference/browse/get-artist-styles"
+            ]
+          },
+          {
+            "group": "Labels",
+            "pages": [
+              "api-reference/labels/get-label",
+              "api-reference/labels/list-label-releases",
+              "api-reference/labels/list-label-artists",
+              "api-reference/labels/list-label-tracks",
+              "api-reference/labels/get-label-play",
+              "api-reference/labels/get-label-popular",
+              "api-reference/labels/get-label-styles",
+              "api-reference/labels/get-label-about"
             ]
           },
           {

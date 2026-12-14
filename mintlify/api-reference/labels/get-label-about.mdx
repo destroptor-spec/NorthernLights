@@ -1,0 +1,137 @@
+---
+title: "Get label about"
+openapi: "GET /labels/{id}/about"
+description: "What MusicBrainz, Wikipedia, Last.fm, fanart.tv and Wikimedia Commons say about a label: facts, owners, founders, description and logo."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+The providers on the admin's **Label info** and **Label logo** lists, found by the label's MusicBrainz id. The first request looks the label up and can take several seconds; show the catalogue first and fill this in when it arrives. The answer is kept 90 days.
+
+- **Without providers** every field is empty: hide the section rather than show placeholders.
+- **`movedTo`**: the label turned out to be the same MusicBrainz label as another and was merged into it. Open that label instead.
+- **`logo.monochrome`**: a black-only or white-only logo over transparency. Draw it as a mask in your text colour (CSS `mask`; both image hosts allow cross-origin use) so it reads on any background. Show other logos as they are, whole.
+- **`description.source`**: credit it with a link to `description.url`. Last.fm text is used only when it is about the label, not a band or channel of the same name.
+- **`partOf`**, **`formerly`**, **`renamedTo`**, **`imprints`**, **`founders`** carry `labelId` / `artistId` when the library has that label or artist; link those.
+- **`signedArtists`**: library artists signed to it, from MusicBrainz recording contracts and Wikidata's record labels on either the label's or the artist's entry, with years when known. A big label can have many: show the first few and a count.
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/labels/5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4/about" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4";
+const res = await fetch(`${AURORA_URL}/api/v1/labels/${encodeURIComponent(id)}/about`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "movedTo": null,
+    "musicBrainzId": "9c3d2b1a-5e4f-4a6b-8c7d-0e1f2a3b4c5d",
+    "logo": {
+      "url": "https://assets.fanart.tv/fanart/labels/9c3d2b1a-5e4f-4a6b-8c7d-0e1f2a3b4c5d/musiclabel/borealis-logo.png",
+      "monochrome": true,
+      "width": 400,
+      "height": 270,
+      "provider": "fanarttv"
+    },
+    "type": "Original Production",
+    "area": "United Kingdom",
+    "founded": "2000-04-01",
+    "dissolved": null,
+    "labelCode": null,
+    "description": {
+      "text": "Borealis Recordings is a British record label started in 2000.",
+      "source": "wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Borealis_Recordings"
+    },
+    "links": [
+      {
+        "url": "https://borealis.example.com/",
+        "type": "official site"
+      },
+      {
+        "url": "https://musicbrainz.org/label/9c3d2b1a-5e4f-4a6b-8c7d-0e1f2a3b4c5d",
+        "type": "musicbrainz"
+      }
+    ],
+    "partOf": [
+      {
+        "name": "Polar Group",
+        "labelId": null
+      }
+    ],
+    "formerly": [],
+    "renamedTo": [],
+    "imprints": [
+      {
+        "name": "Borealis Deep",
+        "labelId": "7a5f2682-802c-4ce0-9dac-8292ea55664c"
+      }
+    ],
+    "founders": [
+      {
+        "name": "Borealis",
+        "artistId": "3f0c9a52-8e1b-4c7d-a2f6-9b5e1d0c7a43"
+      }
+    ],
+    "signedArtists": [
+      {
+        "name": "Northern Drift",
+        "artistId": "b84e1f27-5c3a-4d69-9e02-7f1a6c3d8e54",
+        "from": "2011",
+        "to": null
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 404
+{
+  "error": {
+    "code": "LABEL_NOT_FOUND",
+    "message": "Label not found.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `404` | `LABEL_NOT_FOUND` | No label with this id. Labels come from the files: one whose last track is gone after a rescan is removed. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Get the label](/api-reference/labels/get-label)
+- [List its releases](/api-reference/labels/list-label-releases)

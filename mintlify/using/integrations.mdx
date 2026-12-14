@@ -14,17 +14,20 @@ Every integration is optional. Aurora plays your library without any of them.
 
 ## Metadata providers
 
-Admins set these up in **Settings → Metadata**, and choose under **Provider order** which is asked first for each kind of data (bios, pictures, banners, album covers, tags).
+Admins set these up in **Settings → Metadata**, and choose under **Provider order** which is asked first for each kind of data (bios, pictures, banners, album covers, popular tracks, label logos, label info).
 
 | Provider | Gives | Needs |
 | --- | --- | --- |
-| MusicBrainz | Authoritative artist data, relationships, links, and MusicBrainz sign-in | A MusicBrainz application for sign-in |
+| MusicBrainz | Authoritative artist and record label data, relationships, links, and MusicBrainz sign-in | A MusicBrainz application for sign-in |
 | TheAudioDB | Artist bios, pictures, banners, album descriptions | An API key |
-| fanart.tv | Artist pictures and banners, CD art | A project API key |
+| fanart.tv | Artist pictures and banners, CD art, record label logos | A project API key |
 | Genius | Lyrics links and artist facts | Genius integration enabled |
 | ListenBrainz | Popular tracks and listening history | A ListenBrainz account |
 | Last.fm | Community tags, and more with its Pro plan | A Last.fm account and API key |
 | YouTube | Music videos on artist pages and as mobile now-playing backgrounds | A YouTube Data API key |
+| Wikipedia, Wikimedia Commons | Record label descriptions and logos, and artists' record labels (Wikidata), by the MusicBrainz entry's links | MusicBrainz switched on; no key |
+
+Record label pages work without any provider: everything but the logo and the About card comes from your files. A label's providers find it by its MusicBrainz id, which Aurora looks up from your files' release ids, slowly in the background for labels on two or more releases and when a page first opens for the rest.
 
 Status badges on the page say whether each provider is configured and answering. Failed providers in the last 15 minutes also show in `/api/version` for admins.
 

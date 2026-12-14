@@ -4,6 +4,7 @@
 import type { TrackRays } from '../../shared/api/v1';
 import { mediumName, taggedDate, yearOf } from './albumSummary';
 import { getLinkLabel, isArtistLevelUrl } from './linkLabels';
+import { labelPath } from '../api/labels';
 
 export interface ReleaseFact {
   key: string;
@@ -13,6 +14,8 @@ export interface ReleaseFact {
   detail?: string;
   /** Codes (ISRC, barcode) read better in tabular figures. */
   code?: boolean;
+  /** Pages the value names, in its order: each label of a co-release. */
+  links?: Array<{ to: string; text: string }>;
 }
 
 // Said only when it isn't the usual official release (as the album's At a glance).
@@ -40,7 +43,14 @@ export function trackReleaseFacts(release: Release, track: Track): ReleaseFact[]
     facts.push({ key: 'released', label: 'Released', value: taggedDate(release.originalDate)! });
   }
 
-  if (release.label) {
+  const labels = release.labels ?? [];
+  if (labels.length > 0) {
+    facts.push({
+      key: 'label', label: labels.length > 1 ? 'Labels' : 'Label', value: labels.map(l => l.name).join(', '),
+      detail: release.catalogNumber ?? undefined,
+      links: labels.map(l => ({ to: labelPath(l.id), text: l.name })),
+    });
+  } else if (release.label) {
     facts.push({ key: 'label', label: 'Label', value: release.label, detail: release.catalogNumber ?? undefined });
   } else if (release.catalogNumber) {
     facts.push({ key: 'catalog', label: 'Catalog number', value: release.catalogNumber, code: true });
