@@ -101,6 +101,32 @@ export const NUMBERED_MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: 4,
+    name: 'artist labels',
+    sql: `
+      -- An artist's labels as the providers know them (docs/record-labels.md,
+      -- section 4): MusicBrainz's artist label relations (founder, personal
+      -- label, recording contract) and Wikidata's record label (P264, kind
+      -- 'signed'). Labels by MBID, matched to library labels when read; the
+      -- labels of the artist's own releases come from the files and aren't
+      -- stored. A Wikidata label with several MBIDs has a row for each.
+      CREATE TABLE IF NOT EXISTS artist_labels (
+        artist_id  UUID NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+        source     TEXT NOT NULL CHECK (source IN ('musicbrainz', 'wikidata')),
+        kind       TEXT NOT NULL CHECK (kind IN ('founder', 'personal', 'contract', 'signed')),
+        label_mbid UUID NOT NULL,
+        label_name TEXT NOT NULL,
+        begin_date TEXT,
+        end_date   TEXT,
+        PRIMARY KEY (artist_id, source, kind, label_mbid)
+      );
+      CREATE INDEX IF NOT EXISTS artist_labels_label_idx ON artist_labels (label_mbid);
+      -- When each source was last read for the artist; NULL until then.
+      ALTER TABLE artists ADD COLUMN IF NOT EXISTS labels_mb_read_at TIMESTAMPTZ;
+      ALTER TABLE artists ADD COLUMN IF NOT EXISTS labels_wikidata_read_at TIMESTAMPTZ;
+    `,
+  },
 ];
 
 /** The baseline's number (database/index.ts runs it as migration 1). */

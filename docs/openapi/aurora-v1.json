@@ -3739,6 +3739,41 @@
               ]
             },
             "description": "Its founders, and the artist whose personal label it is; artistId when the library has them."
+          },
+          "signedArtists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "artistId": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "YYYY, YYYY-MM or YYYY-MM-DD, when known."
+                },
+                "to": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Null while the contract runs, or when not known."
+                }
+              },
+              "required": [
+                "name",
+                "artistId",
+                "from",
+                "to"
+              ]
+            },
+            "description": "Library artists signed to it: MusicBrainz recording contracts and Wikidata's record label, from either side."
           }
         },
         "required": [
@@ -3756,7 +3791,85 @@
           "formerly",
           "renamedTo",
           "imprints",
-          "founders"
+          "founders",
+          "signedArtists"
+        ]
+      },
+      "ArtistLabels": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "labelId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "releases": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The artist's releases on it in the library, from the files; 0 when only the providers relate them."
+                },
+                "relations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "founder",
+                          "own",
+                          "signed"
+                        ],
+                        "description": "founder; own: the artist's personal label; signed: a recording contract (MusicBrainz) or record label (Wikidata)."
+                      },
+                      "from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "For signed: YYYY, YYYY-MM or YYYY-MM-DD, when known."
+                      },
+                      "to": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "from",
+                      "to"
+                    ]
+                  }
+                },
+                "names": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The names it goes by (the files' spellings, the providers' names, also with \"Records\"), never the artist's own: link these in the artist's bio, and only a name that belongs to one label."
+                }
+              },
+              "required": [
+                "labelId",
+                "name",
+                "releases",
+                "relations",
+                "names"
+              ]
+            },
+            "description": "Labels of its own releases first (most first), then labels only the providers relate it to. Only labels in the library."
+          }
+        },
+        "required": [
+          "labels"
         ]
       },
       "LabelStyleProfile": {
@@ -10396,6 +10509,124 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision or state conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/artists/{id}/labels": {
+      "get": {
+        "summary": "An artist's record labels",
+        "description": "The labels of its own releases, from the files, and the library labels the providers relate it to: MusicBrainz's founder, personal label and recording contracts (on Label info's MusicBrainz) and Wikidata's record labels (on its Wikipedia). The first request may ask MusicBrainz and Wikidata and take a few seconds; what they say is kept 90 days. Use `names` to link labels in the artist's bio: never link a name these don't list.",
+        "tags": [
+          "Library"
+        ],
+        "security": [
+          {
+            "listenerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ArtistLabels"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "description": "Request ID echoed in the X-Request-Id response header."
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ARTIST_NOT_FOUND: no such artist",
             "content": {
               "application/json": {
                 "schema": {

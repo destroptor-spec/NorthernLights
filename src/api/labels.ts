@@ -1,6 +1,6 @@
 // Record labels (API v1, docs/record-labels.md): from the files alone.
 import { auroraApiPage, auroraApiRequest, type Track } from './auroraApi';
-import type { LabelAbout, LabelArtist, LabelDetail, LabelPopularTracks, LabelRelease, LabelStyleProfile } from '../../shared/api/v1';
+import type { ArtistLabels, LabelAbout, LabelArtist, LabelDetail, LabelPopularTracks, LabelRelease, LabelStyleProfile } from '../../shared/api/v1';
 
 type Auth = Record<string, string>;
 
@@ -29,6 +29,10 @@ export const fetchLabelAbout = (auth: Auth, labelId: string) =>
 /** What Play (catalogue order) or Shuffle (a random sample) queues: up to 500 tracks. */
 export const fetchLabelQueue = (auth: Auth, labelId: string, shuffle: boolean) =>
   auroraApiRequest<Track[]>(`${base(labelId)}/play${shuffle ? '?shuffle=true' : ''}`, auth);
+
+/** An artist's labels: its own releases' (from the files) and those the providers relate it to. */
+export const fetchArtistLabels = (auth: Auth, artistId: string) =>
+  auroraApiRequest<ArtistLabels>(`/artists/${encodeURIComponent(artistId)}/labels`, auth);
 
 /** Route of a label page. */
 export const labelPath = (labelId: string) => `/library/label/${encodeURIComponent(labelId)}`;

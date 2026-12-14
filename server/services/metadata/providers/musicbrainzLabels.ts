@@ -179,3 +179,71 @@ export async function mbGetLabel(mbid: string): Promise<MbLabel | null> {
   if (!isMbid(mbid)) return null;
   return parseMbLabel(await mbRead(`${MB}/label/${mbid}?inc=url-rels+label-rels+artist-rels&fmt=json`));
 }
+
+// ─── An artist's labels (docs/record-labels.md, section 4) ──────────────────
+
+export type ArtistLabelKind = 'founder' | 'personal' | 'contract';
+
+/** An artist's relation to a label, as MusicBrainz has it on the artist. */
+export interface ArtistLabelRelation {
+  kind: ArtistLabelKind;
+  labelMbid: string;
+  labelName: string;
+  begin: string | null;
+  end: string | null;
+}
+
+/** Founder, personal label and recording contract; staff positions and the rest are left out. */
+const ARTIST_LABEL_TYPES: Record<string, ArtistLabelKind> = {
+  'label founder': 'founder',
+  'personal label': 'personal',
+  'recording contract': 'contract',
+};
+
+const earlier = (a: string | null, b: string | null) => (a && b ? (a < b ? a : b) : a ?? b);
+const later = (a: string | null, b: string | null) => (a && b ? (a > b ? a : b) : a ?? b);
+
+/**
+ * The label relations of an artist lookup (inc=label-rels). Several contracts
+ * with one label (signed twice) become one, spanning them all; an open end
+ * stays open.
+ */
+export function artistLabelRelations(relations: unknown): ArtistLabelRelation[] {
+  const out: ArtistLabelRelation[] = [];
+  for (const relation of Array.isArray(relations) ? relations : []) {
+    if ((relation?.['target-type'] ?? relation?.target_type) !== 'label') continue;
+    const kind = ARTIST_LABEL_TYPES[String(relation?.type ?? '')];
+    const label = relation?.label;
+    if (!kind || !isMbid(label?.id) || !str(label?.name)) continue;
+    const begin = str(relation.begin);
+    const end = relation.ended === false ? null : str(relation.end);
+    const same = out.find(r => r.kind === kind && r.labelMbid === label.id);
+    if (same) {
+      same.begin = earlier(same.begin, begin);
+      same.end = same.end === null || end === null ? null : later(same.end, end);
+      continue;
+    }
+    out.push({ kind, labelMbid: label.id, labelName: str(label.name)!, begin, end });
+  }
+  return out;
+}
+
+/** The Wikidata item an artist or label lookup links (url-rels), or null. */
+export function linkedWikidataId(relations: unknown): string | null {
+  for (const relation of Array.isArray(relations) ? relations : []) {
+    if (relation?.type !== 'wikidata') continue;
+    const id = /\/wiki\/(Q\d+)$/.exec(String(relation?.url?.resource ?? ''))?.[1];
+    if (id) return id;
+  }
+  return null;
+}
+
+export interface MbArtistLabels { relations: ArtistLabelRelation[]; wikidataId: string | null }
+
+/** An artist's label relations and Wikidata item, one lookup; null when MusicBrainz has no such artist. */
+export async function mbArtistLabels(mbid: string): Promise<MbArtistLabels | null> {
+  if (!isMbid(mbid)) return null;
+  const json = await mbRead(`${MB}/artist/${mbid}?inc=label-rels+url-rels&fmt=json`);
+  if (!json) return null;
+  return { relations: artistLabelRelations(json.relations), wikidataId: linkedWikidataId(json.relations) };
+}

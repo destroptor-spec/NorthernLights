@@ -8,7 +8,7 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 
 const empty: LabelAbout = {
   movedTo: null, musicBrainzId: null, logo: null, type: null, area: null, founded: null, dissolved: null, labelCode: null,
-  description: null, links: [], partOf: [], formerly: [], renamedTo: [], imprints: [], founders: [],
+  description: null, links: [], partOf: [], formerly: [], renamedTo: [], imprints: [], founders: [], signedArtists: [],
 };
 
 const renderAbout = (about: LabelAbout | null) => render(
@@ -57,4 +57,13 @@ test('shows nothing when no provider knows the label', () => {
   const { container } = renderAbout(empty);
   expect(container.textContent).toBe('');
   expect(renderAbout(null).container.textContent).toBe('');
+});
+
+test('lists the library artists signed to it, the first twelve by name and how many more', () => {
+  const signed = Array.from({ length: 14 }, (_, i) => ({ name: `Artist ${String(i + 1).padStart(2, '0')}`, artistId: `a${i + 1}`, from: null, to: null }));
+  renderAbout({ ...empty, signedArtists: signed });
+  const block = screen.getByRole('heading', { name: 'Signed artists in your library' }).nextElementSibling as HTMLElement;
+  expect(within(block).getAllByRole('link')).toHaveLength(12);
+  expect(within(block).getAllByRole('link')[0].getAttribute('href')).toBe('/library/artist/a1');
+  expect(block.textContent).toMatch(/Artist 11, Artist 12 and 2 more$/);
 });

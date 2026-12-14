@@ -2,8 +2,8 @@ import type { Pool } from 'pg';
 import {
   initDB, getSystemSetting, getLabelIdentity, getLabelReleaseMbids, getLabelSpellings, getReleaseLabelIdentities,
   findLabelByMbid, countLabelReleases, listLabelsAwaitingMbid, setLabelMbid, saveLabelInfo, saveLabelLogo,
-  getLabelRelationTargets, findLibraryArtistsNamed,
-  type LabelIdentity, type LabelDescription, type StoredLabelLogo, type LabelRelationTarget,
+  getLabelRelationTargets, findLibraryArtistsNamed, getLabelArtistRelations,
+  type ArtistLabelKind, type ArtistLabelSource, type LabelIdentity, type LabelDescription, type StoredLabelLogo, type LabelRelationTarget,
 } from '../database';
 import { labelMatchKey } from '../../shared/labelCredits';
 import type { MetadataProviderPriority } from '../../shared/metadataProviders';
@@ -358,25 +358,66 @@ export interface LabelAbout {
   renamedTo: Array<{ name: string; labelId: string | null }>;
   imprints: Array<{ name: string; labelId: string }>;
   founders: Array<{ name: string; artistId: string | null }>;
+  /** Library artists signed to it, from either side's relations. */
+  signedArtists: Array<{ name: string; artistId: string; from: string | null; to: string | null }>;
+}
+
+/** What library artists' own provider entries say about a label (artist_labels), by its MusicBrainz id. */
+export interface LabelArtistRelation {
+  artistId: string;
+  name: string;
+  source: ArtistLabelSource;
+  kind: ArtistLabelKind;
+  begin: string | null;
+  end: string | null;
 }
 
 const related = (rows: LabelRelationTarget[], kind: LabelRelationTarget['kind']) =>
   rows.filter(r => r.kind === kind).map(r => ({ name: r.targetName, labelId: r.labelId }));
 
 /** What the page shows, from what is stored; each part only while its provider is on the admin's list. */
-export function presentLabelAbout(label: LabelIdentity, relations: LabelRelationTarget[], priority: MetadataProviderPriority): LabelAbout {
+export function presentLabelAbout(
+  label: LabelIdentity,
+  relations: LabelRelationTarget[],
+  priority: MetadataProviderPriority,
+  artistRelations: LabelArtistRelation[] = [],
+): LabelAbout {
   const facts = priority.labelInfo.includes('musicbrainz');
+  // The artists' side: MusicBrainz under Label info's MusicBrainz, Wikidata under its Wikipedia.
+  const fromArtists = artistRelations.filter(r => priority.labelInfo.includes(r.source === 'musicbrainz' ? 'musicbrainz' : 'wikipedia'));
   const description = label.description && priority.labelInfo.includes(label.description.source) ? label.description : null;
   const logo = label.logo && priority.labelLogo.includes(label.logo.provider) ? label.logo : null;
   const links = facts && label.mbid
     ? [...(label.links ?? []), { url: `https://musicbrainz.org/label/${label.mbid}`, type: 'musicbrainz' }]
     : [];
   const founders: LabelAbout['founders'] = [];
-  for (const r of relations) {
-    if ((r.kind === 'founder' || r.kind === 'personal-label-of') && !founders.some(f => f.name === r.targetName)) {
-      founders.push({ name: r.targetName, artistId: r.artistId });
+  if (facts) {
+    for (const r of relations) {
+      if ((r.kind === 'founder' || r.kind === 'personal-label-of') && !founders.some(f => f.name === r.targetName)) {
+        founders.push({ name: r.targetName, artistId: r.artistId });
+      }
     }
   }
+  for (const r of fromArtists) {
+    if ((r.kind === 'founder' || r.kind === 'personal') && !founders.some(f => f.artistId === r.artistId || f.name === r.name)) {
+      founders.push({ name: r.name, artistId: r.artistId });
+    }
+  }
+  // Signed: contracts on the label's entry (library artists only) and on the artists' own, by artist.
+  const spans = new Map<string, { name: string; spans: Array<{ from: string | null; to: string | null }> }>();
+  const sign = (artistId: string, name: string, from: string | null, to: string | null) => {
+    const entry = spans.get(artistId) ?? { name, spans: [] };
+    entry.spans.push({ from, to });
+    spans.set(artistId, entry);
+  };
+  if (facts) for (const r of relations) if (r.kind === 'contract' && r.artistId) sign(r.artistId, r.targetName, r.begin, r.end);
+  for (const r of fromArtists) if (r.kind === 'contract' || r.kind === 'signed') sign(r.artistId, r.name, r.begin, r.end);
+  const signedArtists = [...spans].map(([artistId, { name, spans: s }]) => {
+    const begins = s.map(x => x.from).filter((v): v is string => !!v).sort();
+    const ends = s.map(x => x.to).filter((v): v is string => !!v).sort();
+    const open = s.some(x => x.from && !x.to);
+    return { name, artistId, from: begins[0] ?? null, to: open ? null : ends[ends.length - 1] ?? null };
+  }).sort((a, b) => a.name.localeCompare(b.name));
   return {
     movedTo: null,
     musicBrainzId: label.mbid,
@@ -397,7 +438,8 @@ export function presentLabelAbout(label: LabelIdentity, relations: LabelRelation
       .filter((r): r is LabelRelationTarget & { labelId: string } => r.kind === 'owns' && r.labelId !== null)
       .map(r => ({ name: r.targetName, labelId: r.labelId }))
       .filter((r, i, all) => all.findIndex(o => o.labelId === r.labelId) === i) : [],
-    founders: facts ? founders : [],
+    founders,
+    signedArtists,
   };
 }
 
@@ -450,5 +492,9 @@ async function buildLabelAbout(labelId: string): Promise<LabelAbout | null> {
       if (!label) return null;
     }
   }
-  return presentLabelAbout(label, await getLabelRelationTargets(labelId), priority);
+  const [relations, artistRelations] = await Promise.all([
+    getLabelRelationTargets(labelId),
+    label.mbid ? getLabelArtistRelations(label.mbid) : Promise.resolve([]),
+  ]);
+  return presentLabelAbout(label, relations, priority, artistRelations);
 }

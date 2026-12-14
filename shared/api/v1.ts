@@ -878,7 +878,27 @@ export const labelAboutSchema = z.object({
   renamedTo: z.array(relatedLabelSchema),
   imprints: z.array(z.object({ name: z.string(), labelId: z.string() })).describe('Labels it owns or owned that are in this library.'),
   founders: z.array(z.object({ name: z.string(), artistId: z.string().nullable() })).describe('Its founders, and the artist whose personal label it is; artistId when the library has them.'),
+  signedArtists: z.array(z.object({
+    name: z.string(),
+    artistId: z.string(),
+    from: z.string().nullable().describe('YYYY, YYYY-MM or YYYY-MM-DD, when known.'),
+    to: z.string().nullable().describe('Null while the contract runs, or when not known.'),
+  })).describe('Library artists signed to it: MusicBrainz recording contracts and Wikidata\'s record label, from either side.'),
 }).meta({ id: 'LabelAbout' });
+
+export const artistLabelsSchema = z.object({
+  labels: z.array(z.object({
+    labelId: z.string(),
+    name: z.string(),
+    releases: z.number().int().nonnegative().describe('The artist\'s releases on it in the library, from the files; 0 when only the providers relate them.'),
+    relations: z.array(z.object({
+      kind: z.enum(['founder', 'own', 'signed']).describe('founder; own: the artist\'s personal label; signed: a recording contract (MusicBrainz) or record label (Wikidata).'),
+      from: z.string().nullable().describe('For signed: YYYY, YYYY-MM or YYYY-MM-DD, when known.'),
+      to: z.string().nullable(),
+    })),
+    names: z.array(z.string()).describe('The names it goes by (the files\' spellings, the providers\' names, also with "Records"), never the artist\'s own: link these in the artist\'s bio, and only a name that belongs to one label.'),
+  })).describe('Labels of its own releases first (most first), then labels only the providers relate it to. Only labels in the library.'),
+}).meta({ id: 'ArtistLabels' });
 
 const libraryRanksSchema = z.object({
   energy: z.number().min(0).max(1).nullable(),
@@ -1017,6 +1037,7 @@ export type LabelRelease = z.infer<typeof labelReleaseSchema>;
 export type LabelArtist = z.infer<typeof labelArtistSchema>;
 export type LabelPopularTracks = z.infer<typeof labelPopularTracksSchema>;
 export type LabelAbout = z.infer<typeof labelAboutSchema>;
+export type ArtistLabels = z.infer<typeof artistLabelsSchema>;
 
 export type ApiError = z.infer<typeof apiErrorSchema>;
 export type AuroraUser = z.infer<typeof userSchema>;

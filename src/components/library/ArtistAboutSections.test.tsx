@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { ArtistAboutSection } from './ArtistAboutSections';
 
 
@@ -94,5 +95,31 @@ describe('About {artist}', () => {
     expect(screen.queryByRole('region', { name: 'About Daysend' })).toBeNull();
     rerender(about({ loading: true }));
     expect(screen.getByRole('region', { name: 'About Daysend' })).toBeTruthy();
+  });
+
+  it("shows its labels and links the bio's mentions of them, and only of them", () => {
+    render(<MemoryRouter>{about({
+      artistName: 'Above & Beyond',
+      bio: 'Above & Beyond founded Anjunabeats in 2000 and Anjunadeep in 2005. They headlined Ultra Music Festival.',
+      labels: [
+        { labelId: 'l-beats', name: 'Anjunabeats', releases: 12, relations: [{ kind: 'founder', from: null, to: null }], names: ['Anjunabeats', 'Anjunabeats Records'] },
+        { labelId: 'l-ultra', name: 'Ultra', releases: 1, relations: [], names: ['Ultra', 'Ultra Records'] },
+        { labelId: 'l-deep', name: 'Anjunadeep', releases: 0, relations: [{ kind: 'founder', from: null, to: null }], names: ['Anjunadeep'] },
+      ],
+    })}</MemoryRouter>);
+    const section = within(screen.getByRole('region', { name: 'About Above & Beyond' }));
+    expect(section.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Biography', 'Labels']);
+    const pills = within(section.getByRole('list', { name: "Above & Beyond's labels" })).getAllByRole('link');
+    expect(pills.map(a => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Founder · Anjunabeats', '/library/label/l-beats'],
+      ['Ultra', '/library/label/l-ultra'],
+      ['Founder · Anjunadeep', '/library/label/l-deep'],
+    ]);
+    const bio = section.getByText((_, el) => el?.tagName === 'P' && !!el.textContent?.startsWith('Above & Beyond founded'));
+    expect(bio.textContent).toBe('Above & Beyond founded Anjunabeats in 2000 and Anjunadeep in 2005. They headlined Ultra Music Festival.');
+    expect(within(bio).getAllByRole('link').map(a => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Anjunabeats', '/library/label/l-beats'],
+      ['Anjunadeep', '/library/label/l-deep'],
+    ]);
   });
 });

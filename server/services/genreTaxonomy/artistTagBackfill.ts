@@ -15,6 +15,7 @@ import { lastFmProKey } from '../lastfmPlan.service';
 import { mbGetArtist } from '../metadata/providers/musicbrainz';
 import { isRateLimitError } from '../metadata/errors';
 import { normaliseProviderTags, saveArtistTags, type ProviderTag, type TagProvider } from './artistTags';
+import { noteArtistLabelRelations } from '../artistLabels.service';
 
 const PACE_MS = 1500;
 const BATCH = 50;
@@ -67,13 +68,16 @@ export async function countRemaining(db: Pool): Promise<Record<TagProvider, numb
   return out;
 }
 
-async function fetchTags(provider: TagProvider, artist: { name: string; mbid: string | null }, key?: string): Promise<ProviderTag[] | null> {
+async function fetchTags(provider: TagProvider, artist: { id: string; name: string; mbid: string | null }, key?: string): Promise<ProviderTag[] | null> {
   if (provider === 'lastfm') {
     const top = await lastFmArtistTopTags(artist.name, key!);
     return (top?.tag || []).map((t: any) => ({ name: t?.name, count: Number(t?.count) }));
   }
   const mb = await mbGetArtist(artist.mbid!);
   if (!mb) return null; // lookup failed; mbGetArtist logs the reason
+  // Its label relations came along (inc=label-rels): keep them for the artist's Labels block.
+  await noteArtistLabelRelations(artist.id, mb.relations)
+    .catch((error: unknown) => console.warn('[Labels] Keeping artist label relations failed:', error instanceof Error ? error.message : error));
   return [...((mb as any).genres || []), ...((mb as any).tags || [])].map((t: any) => ({ name: t?.name, count: Number(t?.count) }));
 }
 

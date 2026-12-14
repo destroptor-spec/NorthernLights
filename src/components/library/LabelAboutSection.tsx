@@ -29,14 +29,19 @@ const RelatedLabel: React.FC<{ name: string; labelId: string | null; backLabel: 
     ? <Link to={labelPath(labelId)} state={{ backLabel }} className="about-card__link">{name}</Link>
     : <>{name}</>;
 
-function joined<T>(items: T[], render: (item: T) => React.ReactNode, key: (item: T) => string) {
-    return items.map((item, i) => (
+/** "A, B and C"; with `rest` ("12 more") the last item takes a comma and "and 12 more" ends it. */
+function joined<T>(items: T[], render: (item: T) => React.ReactNode, key: (item: T) => string, rest?: string) {
+    const parts = items.map((item, i) => (
         <React.Fragment key={key(item)}>
-            {i > 0 && (i === items.length - 1 ? ' and ' : ', ')}
+            {i > 0 && (i === items.length - 1 && !rest ? ' and ' : ', ')}
             {render(item)}
         </React.Fragment>
     ));
+    return rest ? [...parts, <React.Fragment key="rest">{` and ${rest}`}</React.Fragment>] : parts;
 }
+
+/** A big label can have many: the first ones by name, then how many more. */
+const SIGNED_SHOWN = 12;
 
 /** Links worth following, one per site, the label's own site first. */
 function shownLinks(links: LabelAbout['links']) {
@@ -65,7 +70,7 @@ export const LabelAboutSection: React.FC<{ name: string; about: LabelAbout | nul
     const glance = labelGlance(about);
     const links = shownLinks(about.links);
     const backLabel = `Back to ${name}`;
-    const hasRelations = about.partOf.length + about.formerly.length + about.renamedTo.length + about.founders.length + about.imprints.length > 0;
+    const hasRelations = about.partOf.length + about.formerly.length + about.renamedTo.length + about.founders.length + about.imprints.length + about.signedArtists.length > 0;
     if (!about.logo && !about.description && glance.length === 0 && !hasRelations && links.length === 0 && !about.type && !about.area) return null;
 
     return (
@@ -129,6 +134,16 @@ export const LabelAboutSection: React.FC<{ name: string; about: LabelAbout | nul
                         {joined(about.founders, f => f.artistId
                             ? <Link to={`/library/artist/${f.artistId}`} state={{ backLabel }} className="about-card__link">{f.name}</Link>
                             : <>{f.name}</>, f => f.name)}
+                    </p>
+                </AboutBlock>
+            )}
+
+            {about.signedArtists.length > 0 && (
+                <AboutBlock heading="Signed artists in your library">
+                    <p className="about-card__summary">
+                        {joined(about.signedArtists.slice(0, SIGNED_SHOWN), a => (
+                            <Link to={`/library/artist/${a.artistId}`} state={{ backLabel }} className="about-card__link">{a.name}</Link>
+                        ), a => a.artistId, about.signedArtists.length > SIGNED_SHOWN ? `${about.signedArtists.length - SIGNED_SHOWN} more` : undefined)}
                     </p>
                 </AboutBlock>
             )}

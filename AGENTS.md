@@ -172,6 +172,11 @@ The scanner indicator in `App.tsx` must use reactive Zustand subscriptions for `
     - Two labels with one id merge: `mergeLabelInto` writes a `musicbrainz` name decision, marks the tracks stale and runs the sync. `/about` answers `movedTo` for a label merged away.
     - `/about` reads MusicBrainz (`mbGetLabel`: facts, links, `label_relations`), Wikidata and Wikipedia (`providers/wikimedia.ts`), Last.fm (`lastFmArtistInfo` with `exactName`, only when `lastFmBioDescribesLabel` and no unrelated library artist has the name), fanart.tv (`fanartLabel`) and Commons for the logo (`labelLogo.ts`: fetched from the two image hosts only, `monochrome` = black-only or white-only over transparency, drawn as a CSS mask). It keeps them 90 days, in the admin's Label info and Label logo orders (`shared/metadataProviders.ts`).
     - Client: `LabelAboutSection` (About card, `LabelLogo`) and the hero logo (`.label-hero-logo`, outside the layout flow). Wording in `utils/labelAbout.ts`.
+  - Artists' labels (`services/artistLabels.service.ts`, migration 0004 `artist_labels`):
+    - `GET /api/v1/artists/:id/labels` = its own releases' labels (from the files, never stored) + library labels MusicBrainz (founder, personal label, recording contract; `mbArtistLabels`) and Wikidata (P264 → P966; `wikidataArtistLabels`) relate it to, by MusicBrainz id. Read when the page asks, kept 90 days (`artists.labels_mb_read_at` / `labels_wikidata_read_at`). `mbGetArtist` asks `label-rels` too, and its callers keep them (`noteArtistLabelRelations`).
+    - MusicBrainz relations show under Label info's MusicBrainz entry, Wikidata's under its Wikipedia.
+    - Artist page: a Labels block in "About {artist}" (`labelPillText`), and label links in the bio only for names in that set (`utils/labelLinks.ts`: one label per name, first mention only, never inside a longer proper name; `names` never holds the artist's own name).
+    - The label's About card links back: founders and "Signed artists in your library" (`signedArtists`, first 12) from both sides' relations.
 - `metadata/` — Modularized external metadata service:
   - `errors.ts` — `RateLimitError`, `ProviderError` classes for typed error handling
   - `cache.ts` — Database caching with conditional `updateLastUpdated` flag

@@ -10,7 +10,7 @@ import {
   labelArtistSchema,
   labelDetailSchema,
   labelPopularTracksSchema,
-  labelAboutSchema,
+  labelAboutSchema, artistLabelsSchema,
   labelReleaseSchema,
   labelStyleProfileSchema,
   browseAlbumSchema,
@@ -122,6 +122,7 @@ const schemas = {
   LabelArtist: registry.register('LabelArtist', labelArtistSchema),
   LabelPopularTracks: registry.register('LabelPopularTracks', labelPopularTracksSchema),
   LabelAbout: registry.register('LabelAbout', labelAboutSchema),
+  ArtistLabels: registry.register('ArtistLabels', artistLabelsSchema),
   LabelStyleProfile: registry.register('LabelStyleProfile', labelStyleProfileSchema),
 };
 
@@ -234,6 +235,7 @@ path({ method: 'get', path: '/browse/search', summary: 'Find genres and styles b
 path({ method: 'get', path: '/browse/sound-map', summary: 'The library\'s sound map', description: 'Every analysed track\'s sound embedding flattened onto two dimensions (its principal components), for the Rays page\'s night sky: a stable sample of up to 5,000 tracks and where each main genre sits. The first request starts the map (status building); it is rebuilt in the background when the library has changed. A track\'s own position comes with its rays (TrackRays.soundMap).', tags: ['Browse'], security: authed, responses: ok(schemas.SoundMap) });
 path({ method: 'get', path: '/browse/unsorted', summary: 'Genre tags on tracks without a genre', tags: ['Browse'], security: authed, responses: ok(schemas.BrowseUnsorted) });
 path({ method: 'get', path: '/albums/{id}/styles', summary: "An album's genres and styles, from its tracks", tags: ['Browse'], security: authed, request: { params: idParams }, responses: ok(schemas.AlbumStyleProfile) });
+path({ method: 'get', path: '/artists/{id}/labels', summary: "An artist's record labels", description: "The labels of its own releases, from the files, and the library labels the providers relate it to: MusicBrainz's founder, personal label and recording contracts (on Label info's MusicBrainz) and Wikidata's record labels (on its Wikipedia). The first request may ask MusicBrainz and Wikidata and take a few seconds; what they say is kept 90 days. Use `names` to link labels in the artist's bio: never link a name these don't list.", tags: ['Library'], security: authed, request: { params: idParams }, responses: { ...ok(schemas.ArtistLabels), 404: { description: 'ARTIST_NOT_FOUND: no such artist', content: json(schemas.ApiError) } } });
 path({ method: 'get', path: '/artists/{id}/styles', summary: "An artist's genres and styles, each album counted once, and listener tags", tags: ['Browse'], security: authed, request: { params: idParams }, responses: ok(schemas.ArtistStyleProfile) });
 
 const labelNotFound = { 404: { description: 'LABEL_NOT_FOUND: no such label', content: json(schemas.ApiError) } };

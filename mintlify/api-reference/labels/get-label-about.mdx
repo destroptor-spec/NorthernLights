@@ -12,6 +12,7 @@ The providers on the admin's **Label info** and **Label logo** lists, found by t
 - **`logo.monochrome`**: a black-only or white-only logo over transparency. Draw it as a mask in your text colour (CSS `mask`; both image hosts allow cross-origin use) so it reads on any background. Show other logos as they are, whole.
 - **`description.source`**: credit it with a link to `description.url`. Last.fm text is used only when it is about the label, not a band or channel of the same name.
 - **`partOf`**, **`formerly`**, **`renamedTo`**, **`imprints`**, **`founders`** carry `labelId` / `artistId` when the library has that label or artist; link those.
+- **`signedArtists`**: library artists signed to it, from MusicBrainz recording contracts and Wikidata's record labels on either the label's or the artist's entry, with years when known. A big label can have many: show the first few and a count.
 
 <RequestExample>
 
@@ -91,6 +92,14 @@ const { data } = await res.json();
       {
         "name": "Borealis",
         "artistId": "3f0c9a52-8e1b-4c7d-a2f6-9b5e1d0c7a43"
+      }
+    ],
+    "signedArtists": [
+      {
+        "name": "Northern Drift",
+        "artistId": "b84e1f27-5c3a-4d69-9e02-7f1a6c3d8e54",
+        "from": "2011",
+        "to": null
       }
     ]
   },

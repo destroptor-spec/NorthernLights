@@ -226,6 +226,12 @@ export async function getArtistData(
           ].map((t: any) => ({ name: t?.name, count: Number(t?.count) }));
           const members = extractMbMembers(mbArtist.relations || []);
           if (members.length > 0) data.members = members;
+          // Its label relations came along (inc=label-rels): keep them for the artist's Labels block.
+          if (cached?.id) {
+            void import('../artistLabels.service')
+              .then(m => m.noteArtistLabelRelations(String(cached.id), mbArtist.relations))
+              .catch((error: unknown) => console.warn('[Labels] Keeping artist label relations failed:', error instanceof Error ? error.message : error));
+          }
         }
       } catch (e) {
         console.warn('[Metadata] MusicBrainz artist lookup failed:', e);

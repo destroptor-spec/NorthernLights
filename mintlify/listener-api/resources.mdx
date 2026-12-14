@@ -43,7 +43,7 @@ Both search endpoints rank exact names and titles first and can match query word
 
 ### Record labels
 
-`GET /labels/:id` and its lists (`/releases`, `/artists`, `/tracks`, `/play`, `/popular`, `/styles`, `/about`) come from the files alone: every label a track's files name, publisher credits and "no label" left out, spellings that differ only in case, accents, punctuation or a trailing "Records" counted as one. An album's labels are `details.release.labels` and a track's are `release.labels` on its rays, each `{ id, name }`; a co-release names several. Only `/popular` (ListenBrainz) and `/about` (MusicBrainz, Wikipedia, Last.fm, fanart.tv, Wikimedia Commons, as the admin orders them) ask providers. See [Labels](/api-reference/labels/get-label).
+`GET /labels/:id` and its lists (`/releases`, `/artists`, `/tracks`, `/play`, `/popular`, `/styles`, `/about`) come from the files alone: every label a track's files name, publisher credits and "no label" left out, spellings that differ only in case, accents, punctuation or a trailing "Records" counted as one. An album's labels are `details.release.labels` and a track's are `release.labels` on its rays, each `{ id, name }`; a co-release names several. Only `/popular` (ListenBrainz) and `/about` (MusicBrainz, Wikipedia, Last.fm, fanart.tv, Wikimedia Commons, as the admin orders them) ask providers. An artist's labels are `GET /artists/:id/labels`: its own releases' labels, plus those MusicBrainz and Wikidata relate it to, with the names to link in its bio. See [Labels](/api-reference/labels/get-label) and [Get artist labels](/api-reference/library/get-artist-labels).
 
 ### Tracks and artwork
 

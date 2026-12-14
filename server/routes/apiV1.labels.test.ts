@@ -9,6 +9,7 @@ jest.mock('../database', () => ({
   getLabelQueueTrackIds: jest.fn(),
   listLabelReleaseRows: jest.fn(),
   listLabelArtistRows: jest.fn(),
+  getArtistById: jest.fn(async (id: string) => (id === 'ar1' ? { id: 'ar1', name: 'Kygo' } : null)),
 }));
 jest.mock('../services/browse.service', () => ({
   ...jest.requireActual('../services/browse.service'),
@@ -16,6 +17,7 @@ jest.mock('../services/browse.service', () => ({
 }));
 jest.mock('../services/popularTracks.service', () => ({ getLabelPopularTracks: jest.fn() }));
 jest.mock('../services/labelEnrichment.service', () => ({ getLabelAbout: jest.fn() }));
+jest.mock('../services/artistLabels.service', () => ({ getArtistLabels: jest.fn() }));
 jest.mock('../services/apiV1Dto.service', () => ({
   ...jest.requireActual('../services/apiV1Dto.service'),
   getApiV1TracksByIds: jest.fn(),
@@ -25,10 +27,11 @@ import router from './apiV1.routes';
 import { getLabelQueueTrackIds, getLabelSummary, getLabelTrackIds, listLabelArtistRows, listLabelReleaseRows } from '../database';
 import { getLabelPopularTracks } from '../services/popularTracks.service';
 import { getLabelAbout } from '../services/labelEnrichment.service';
+import { getArtistLabels } from '../services/artistLabels.service';
 import { getApiV1TracksByIds, mapTrackV1 } from '../services/apiV1Dto.service';
 import { RateLimitError } from '../services/metadata/errors';
 import {
-  labelArtistSchema, labelDetailSchema, labelPopularTracksSchema, labelReleaseSchema, labelAboutSchema, trackSchema,
+  labelArtistSchema, labelDetailSchema, labelPopularTracksSchema, labelReleaseSchema, labelAboutSchema, artistLabelsSchema, trackSchema,
 } from '../../shared/api/v1';
 
 async function get(path: string, query: Record<string, string> = {}, id = 'l1') {
@@ -123,11 +126,25 @@ describe('label routes', () => {
       links: [{ url: 'https://anjunabeats.com/', type: 'official site' }],
       partOf: [{ name: 'Involved Group', labelId: null }], formerly: [], renamedTo: [],
       imprints: [{ name: 'Anjunadeep', labelId: 'l2' }], founders: [{ name: 'Above & Beyond', artistId: 'ar1' }],
+      signedArtists: [{ name: 'Above & Beyond', artistId: 'ar1', from: '2000', to: null }],
     };
     jest.mocked(getLabelAbout).mockResolvedValue(about);
     const res = body(await get('/labels/:id/about'));
     expect(res.data).toEqual(about);
     expect(labelAboutSchema.safeParse(res.data).success).toBe(true);
     expect(getLabelAbout).toHaveBeenLastCalledWith('l1');
+  });
+
+  it("answers an artist's labels, and 404s an unknown artist", async () => {
+    const labels = { labels: [{ labelId: 'l1', name: 'Liquicity', releases: 3, relations: [{ kind: 'founder' as const, from: null, to: null }], names: ['Liquicity', 'Liquicity Records'] }] };
+    jest.mocked(getArtistLabels).mockResolvedValue(labels);
+    const res = body(await get('/artists/:id/labels', {}, 'ar1'));
+    expect(res.data).toEqual(labels);
+    expect(artistLabelsSchema.safeParse(res.data).success).toBe(true);
+    expect(getArtistLabels).toHaveBeenLastCalledWith('ar1');
+
+    const missing = await get('/artists/:id/labels', {}, 'nope');
+    expect(missing.status).toHaveBeenCalledWith(404);
+    expect(body(missing).error.code).toBe('ARTIST_NOT_FOUND');
   });
 });

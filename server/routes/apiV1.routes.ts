@@ -193,6 +193,7 @@ import {
 } from '../services/browse.service';
 import { getLabelPopularTracks } from '../services/popularTracks.service';
 import { getLabelAbout } from '../services/labelEnrichment.service';
+import { getArtistLabels } from '../services/artistLabels.service';
 import { isRateLimitError } from '../services/metadata/errors';
 import type { BrowseAlbum, BrowseArtist } from '../../shared/api/v1';
 import { getTrackRays } from '../services/trackRays.service';
@@ -905,6 +906,14 @@ router.get('/albums/:id/styles', async (req, res) => {
   const album = await getAlbumById(routeParam(req, 'id')).catch(() => null);
   if (!album) return sendApiV1Error(req, res, 404, 'ALBUM_NOT_FOUND', 'Album not found.');
   dataResponse(req, res, await getAlbumStyleProfile(await initDB(), String(album.id)));
+});
+
+router.get('/artists/:id/labels', async (req, res) => {
+  const artist = await getArtistById(routeParam(req, 'id')).catch(() => null);
+  if (!artist) return sendApiV1Error(req, res, 404, 'ARTIST_NOT_FOUND', 'Artist not found.');
+  const labels = await getArtistLabels(String(artist.id));
+  if (!labels) return sendApiV1Error(req, res, 404, 'ARTIST_NOT_FOUND', 'Artist not found.');
+  dataResponse(req, res, labels);
 });
 
 router.get('/artists/:id/styles', async (req, res) => {

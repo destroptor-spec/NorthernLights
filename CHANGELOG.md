@@ -10,6 +10,7 @@
   - the label's logo from fanart.tv or Wikimedia Commons, also at the top of the page. Black-only and white-only logos take the text colour, so they read in both themes.
 
   Two new items in Settings → Metadata → Provider order, **Label logos** and **Label info**, choose the providers. Aurora finds each label on MusicBrainz from your files' release ids: in the background for labels on two or more releases, and when a page first opens for the rest. Two spellings that MusicBrainz says are one label become one page. New for apps: `GET /api/v1/labels/{id}/about`.
+- **Labels on artist pages:** "About {artist}" gets a **Labels** block: the labels of the artist's releases in your library, plus those MusicBrainz and Wikidata relate the artist to ("Founder · Liquicity", "Signed 1982–1994 · Sire Records"). Label names in the biography link to their pages, but only for labels in that list. The text never decides on its own what to link. A label's About card links back to its founders and the artists signed to it in your library. Without providers, the Labels block still lists the labels from your files. New for apps: `GET /api/v1/artists/{id}/labels`.
 
 ### Improvements
 - **Every record label in your files:** Aurora now keeps all the labels a file names, not just the first: co-releases, and labels a tagger ran together with no separator ("Interscope RecordsCherrytree Records"). Publisher credits ("Kobalt Music Services", "… (BMI)") and "Self-released" aren't counted as labels. Files already in your library are read again once in the background after the update.
