@@ -1,0 +1,92 @@
+---
+title: "Play Label Radio"
+openapi: "POST /labels/{id}/radio"
+description: "A radio from a record label's sound and styles: some of its own tracks, then music like them from anywhere in the library."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+Offered only when [Get a label](/api-reference/labels/get-label) answers `radioAvailable: true` for the same filter. A label of one sound has a radio (most independent labels do); a major that releases everything doesn't. Each request builds a new mix; nothing is saved.
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://aurora.example.com/api/v1/labels/5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4/radio?style=58" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const id = "5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4";
+const res = await fetch(`${AURORA_URL}/api/v1/labels/${encodeURIComponent(id)}/radio?style=58`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "title": "Borealis Recordings · Drum n Bass Radio",
+    "tracks": [
+      {
+        "id": "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj",
+        "title": "First Light",
+        "artist": "Borealis",
+        "album": "Polar Night",
+        "durationSeconds": 254.6,
+        "albumId": "9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44",
+        "artworkId": "4f9a1c0e7b2d58e36a0c9f1b7e4d2a85"
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 409
+{
+  "error": {
+    "code": "LABEL_RADIO_UNAVAILABLE",
+    "message": "This label has no radio: too few analysed tracks, or too many different sounds.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Queue `tracks` in order and play from the first; they credit the performers, never the label. `title` names the radio, with the genre or style when narrowed. Narrow it with `genre` or `style` as on the label page: the label's own tracks then come from that part of its catalogue, and the sound and styles are that part's. The track list is trimmed here; each item is a full Track.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `409` | `LABEL_RADIO_UNAVAILABLE` | The label (or the part of it the filter keeps) has fewer than 5 analysed tracks, or too many different sounds. Don't offer Radio; `radioAvailable` says so in advance. |
+| `400` | `INVALID_LABEL_FILTER` | `genre` or `style` names nothing in the library. |
+| `404` | `LABEL_NOT_FOUND` | No label with this id. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Get the label](/api-reference/labels/get-label)
+- [Play its catalogue](/api-reference/labels/get-label-play)

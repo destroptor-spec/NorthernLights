@@ -119,7 +119,7 @@ describe('GET /browse/sound-map', () => {
 describe('GET /tracks/:id/rays', () => {
   it('answers with the v1 track and its rays, or 404 for an unknown track', async () => {
     const near = { styles: [{ id: 5, genre: 'Rock', name: 'Grunge', trackCount: 9 }], trackIds: ['n2', 'n1'] };
-    jest.mocked(getTrackRays).mockResolvedValue({ credits: [], tags: ['Rock'], styles: [], sound: null, album: null, artist: null, otherArtists: [], soundsCloseTo: near, otherAlbums: [],
+    jest.mocked(getTrackRays).mockResolvedValue({ credits: [], tags: ['Rock'], styles: [], sound: null, album: null, artist: null, labels: [], otherArtists: [], soundsCloseTo: near, otherAlbums: [],
       release: { label: null, labels: [], releaseDate: null, originalDate: null, media: null, catalogNumber: null, barcode: null, releaseStatus: null, copyright: null, discSubtitle: null, isrc: null, links: [] },
       fingerprint: null, soundMap: null });
     const res = await get('/tracks/:id/rays', {}, { id: 't1' });

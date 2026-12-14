@@ -6,16 +6,18 @@ import { auroraApiRequest, type Track } from '../../api/auroraApi';
 import {
   fetchBrowseAlbums,
   fetchBrowseArtists,
+  fetchBrowseLabels,
   fetchBrowseMix,
   stylePath,
   type BrowseFilter,
 } from '../../api/browse';
+import { labelPath } from '../../api/labels';
 import { toPlayableTracks } from '../../utils/playableTracks';
 import { AlbumCard, AlbumCardSkeleton } from '../library/AlbumCard';
 import { AlbumArt } from '../AlbumArt';
 import { ArtistInitial } from '../library/ArtistInitial';
 import { AuroraCard } from './AuroraCard';
-import type { BrowseAlbum, BrowseArtist, BrowseCountry, BrowseDecade, BrowseDescriptorCount, BrowseStyleRef } from '../../../shared/api/v1';
+import type { BrowseAlbum, BrowseArtist, BrowseLabel, BrowseCountry, BrowseDecade, BrowseDescriptorCount, BrowseStyleRef } from '../../../shared/api/v1';
 import { descriptorLabel } from '../../../shared/descriptors';
 import { countryName } from '../../../shared/places';
 
@@ -238,6 +240,56 @@ export const BrowseArtistGrid: React.FC<{ filter: BrowseFilter; initial: BrowseA
         ))}
       </div>
       {!complete && <MoreButton loading={loading} onClick={more} label="Show more artists" />}
+    </section>
+  );
+};
+
+/**
+ * Record labels with releases in the genre or style, most first: the first
+ * 12 come with the page, "Show all" loads the rest. Each opens the label
+ * narrowed to this genre or style, with the cover of its newest release here.
+ */
+export const BrowseLabelGrid: React.FC<{ filter: BrowseFilter; initial: BrowseLabel[]; total: number; backLabel: string }> = ({
+  filter, initial, total, backLabel,
+}) => {
+  const [items, setItems] = useState(initial);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => { setItems(initial); }, [initial]);
+  const showAll = async () => {
+    setLoading(true);
+    try {
+      const auth = usePlayerStore.getState().getAuthHeader();
+      const all: BrowseLabel[] = [];
+      let cursor: string | null = null;
+      do {
+        const page = await fetchBrowseLabels(auth, filter, cursor, 200);
+        all.push(...page.data);
+        cursor = page.page.nextCursor;
+      } while (cursor && all.length < 2000);
+      setItems(all);
+    } catch {
+      usePlayerStore.getState().addToast('Could not load more. Try again.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+  if (items.length === 0) return null;
+  const narrowed = filter.style !== undefined ? { style: filter.style } : filter.genre ? { genre: filter.genre } : null;
+  return (
+    <section className="browse-section" aria-label="Labels">
+      <h2 className="browse-section__title">Labels</h2>
+      <div className="artist-grid">
+        {items.map(({ label, releaseCount, artworkId }) => (
+          <Link key={label.id} to={labelPath(label.id, narrowed)} state={{ backLabel }} className="browse-artist no-underline">
+            <span className="browse-artist__image browse-artist__image--cover" aria-hidden="true">
+              <AlbumArt artUrl={coverUrlFor(artworkId)} album={label.name} size={256} className="w-full h-full object-cover" />
+            </span>
+            <span className="browse-artist__name">{label.name}</span>
+            <span className="browse-artist__meta">{releaseCount} {releaseCount === 1 ? 'release' : 'releases'}</span>
+          </Link>
+        ))}
+      </div>
+      {items.length < total && <MoreButton loading={loading} onClick={() => void showAll()} label={`Show all ${total} labels`} />}
     </section>
   );
 };

@@ -131,7 +131,7 @@ const { data } = await res.json();
 
 ## How to use it
 
-`limit` (1 to 100, default 50) applies to every type; `artistLimit`, `albumLimit` and `trackLimit` override it per type. An empty `q` returns three empty lists, not an error. Debounce keystrokes by about 150 ms.
+`limit` (1 to 100, default 50) applies to every type; `artistLimit`, `albumLimit`, `trackLimit` and `labelLimit` override it per type. `types` names what to search, comma-separated (`artist`, `album`, `track`, `label`); without it, artists, albums and tracks. Record labels come only when `label` is named: the response then also has `labels`, each `{id, name}`, found by the label's name or a spelling its files use. An artist and a label of the same name are two results. An empty `q` returns three empty lists, not an error. Debounce keystrokes by about 150 ms.
 
 ## Errors
 

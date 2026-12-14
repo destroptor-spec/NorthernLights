@@ -160,7 +160,7 @@ The scanner indicator in `App.tsx` must use reactive Zustand subscriptions for `
   - `tracks.labels` keeps every label value as tagged (`tracks.label` the first).
   - `parseLabelCredits` splits joined and run-together values. It marks publisher credits and "no label" placeholders, and keeps every piece in `track_label_credits` with its outcome and rule. `labelDictionary`, built from the library's own labels, splits names run together with no separator.
   - `syncLabelCredits` rebuilds stale tracks: their values or `LABEL_PARSER_VERSION` changed. It names labels by their most common spelling and drops labels with no tracks. Schedule it with `scheduleLabelSync()` after anything that changes label values or removes tracks.
-  - Membership is `LABEL_MEMBERSHIP_SQL`: build label reads on it.
+  - Membership is `LABEL_MEMBERSHIP_SQL`, or `labelMembership(labelId, params, filter)` for a read that follows the genre/style filter (`LabelFilter`, Genre Browse's own rule): build label reads on them.
   - `label_name_decisions` overrides the rules per match key.
   - The label page (`library/LabelDetail.tsx`, `/library/label/:id`) reads `GET /api/v1/labels/:id` plus `/releases`, `/artists`, `/tracks`, `/play`, `/popular` and `/styles` (`src/api/labels.ts`).
   - Popular comes from `getLabelPopularTracks`: ListenBrainz only (Last.fm has no label charts), up to 3 batches of 1,000 recordings, counts shared through `recording_popularity`.
@@ -177,6 +177,12 @@ The scanner indicator in `App.tsx` must use reactive Zustand subscriptions for `
     - MusicBrainz relations show under Label info's MusicBrainz entry, Wikidata's under its Wikipedia.
     - Artist page: a Labels block in "About {artist}" (`labelPillText`), and label links in the bio only for names in that set (`utils/labelLinks.ts`: one label per name, first mention only, never inside a longer proper name; `names` never holds the artist's own name).
     - The label's About card links back: founders and "Signed artists in your library" (`signedArtists`, first 12) from both sides' relations.
+  - Discovery and radio (step 5):
+    - Filter: `?genre=` / `?style=` (style wins) on the label routes and the page address; `resolveLabelFilter` checks it (400 `INVALID_LABEL_FILTER`). `/styles` and `/about` ignore it. The page keys itself on the filter; All releases replaces the address.
+    - Genre Browse: `listBrowseLabelRows` (labels ranked by releases there, on `trackSelection`), first 12 on the genre/style detail (`labels`, `labelCount`), `GET /browse/labels` for the rest; `BrowseLabelGrid` links to the label narrowed.
+    - Rays: `labels` (each track label with another release: count, newest other cover, style entries), the "The label" card in In context.
+    - Search: kind `label` in `librarySearch.ts` (name or `match_key`, plus review-merged keys), opt-in through `types` (`parseSearchTypes` in `shared/librarySearch.ts`; the app sends `SEARCH_RESULT_TYPES`).
+    - Label Radio (`labelRadio.service.ts`, `POST /labels/:id/radio`): gate = ≥ 5 analysed tracks with mean cosine distance to their EffNet centroid ≤ 0.25 (`labelRadioGate`, cached 5 min; `radioAvailable` on `/labels/:id`); own tracks interleaved with `scoredMix` around the sampled centroid and `labelRadioPaths`. Not persisted; the client queues it as source `radio`.
 - `metadata/` — Modularized external metadata service:
   - `errors.ts` — `RateLimitError`, `ProviderError` classes for typed error handling
   - `cache.ts` — Database caching with conditional `updateLastUpdated` flag

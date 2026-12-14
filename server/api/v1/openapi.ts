@@ -9,12 +9,15 @@ import {
   artistStyleProfileSchema,
   labelArtistSchema,
   labelDetailSchema,
+  labelFilterSchema,
+  labelRadioSchema,
   labelPopularTracksSchema,
   labelAboutSchema, artistLabelsSchema,
   labelReleaseSchema,
   labelStyleProfileSchema,
   browseAlbumSchema,
   browseArtistSchema,
+  browseLabelSchema,
   browseGenreDetailSchema,
   browseGenresSchema,
   browseSearchResultSchema,
@@ -111,13 +114,16 @@ const schemas = {
   BrowseStyleDetail: registry.register('BrowseStyleDetail', browseStyleDetailSchema),
   BrowseAlbum: registry.register('BrowseAlbum', browseAlbumSchema),
   BrowseArtist: registry.register('BrowseArtist', browseArtistSchema),
+  BrowseLabel: registry.register('BrowseLabel', browseLabelSchema),
   BrowseSearchResult: registry.register('BrowseSearchResult', browseSearchResultSchema),
   BrowseUnsorted: registry.register('BrowseUnsorted', browseUnsortedSchema),
   SoundMap: registry.register('SoundMap', soundMapSchema),
   AlbumStyleProfile: registry.register('AlbumStyleProfile', albumStyleProfileSchema),
   ArtistStyleProfile: registry.register('ArtistStyleProfile', artistStyleProfileSchema),
   TrackRays: registry.register('TrackRays', trackRaysSchema),
+  LabelFilter: registry.register('LabelFilter', labelFilterSchema),
   LabelDetail: registry.register('LabelDetail', labelDetailSchema),
+  LabelRadio: registry.register('LabelRadio', labelRadioSchema),
   LabelRelease: registry.register('LabelRelease', labelReleaseSchema),
   LabelArtist: registry.register('LabelArtist', labelArtistSchema),
   LabelPopularTracks: registry.register('LabelPopularTracks', labelPopularTracksSchema),
@@ -211,8 +217,9 @@ path({ method: 'get', path: '/tracks/{id}', summary: 'Get one path-free track re
 path({ method: 'get', path: '/tracks/{id}/rays', summary: '"Aurora rays from {title}": credits, genres and styles with their sources, sound, album and artist context, other albums with the recording', tags: ['Library'], security: authed, request: { params: idParams }, responses: ok(schemas.TrackRays) });
 path({ method: 'get', path: '/tracks/{id}/stream-format', summary: "A track's source audio (codec, sample rate, bit depth) and what an HLS stream of it carries at a quality", tags: ['Playback'], security: authed, request: { params: idParams, query: z.object({ quality: z.string().optional().describe('64k, 128k, 160k, 320k, source or auto (default 128k).'), codec: z.enum(['aac', 'mp3', 'ac3', 'eac3']).optional() }) }, responses: ok(schemas.StreamFormat) });
 path({ method: 'get', path: '/tracks/{id}/lyrics', summary: 'Get embedded synced or unsynced lyrics', tags: ['Library'], security: authed, request: { params: idParams }, responses: ok(schemas.Lyrics) });
-path({ method: 'get', path: '/search', summary: 'Search the listener library', tags: ['Library'], security: authed, request: { query: z.object({ q: z.string().min(1), limit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), artistLimit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), albumLimit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), trackLimit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional() }) }, responses: ok(unknownObject) });
-path({ method: 'get', path: '/search/ranked', summary: 'Relevance-ranked search across artists, albums and tracks, paginated', tags: ['Library'], security: authed, request: { query: z.object({ q: z.string().min(1), limit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), cursor: z.string().optional() }) }, responses: ok(unknownObject) });
+const searchTypesQuery = z.string().optional().describe('What to search, comma-separated: artist, album, track, label. Default artist,album,track: record labels only when named (the response then has labels: [{id, name}], and ranked results type label).');
+path({ method: 'get', path: '/search', summary: 'Search the listener library', tags: ['Library'], security: authed, request: { query: z.object({ q: z.string().min(1), limit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), artistLimit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), albumLimit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), trackLimit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), labelLimit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), types: searchTypesQuery }) }, responses: ok(unknownObject) });
+path({ method: 'get', path: '/search/ranked', summary: 'Relevance-ranked search across artists, albums and tracks, paginated', tags: ['Library'], security: authed, request: { query: z.object({ q: z.string().min(1), limit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), cursor: z.string().optional(), types: searchTypesQuery }) }, responses: ok(unknownObject) });
 
 const browseList = z.object({
   genre: z.string().optional().describe('A genre name, e.g. "Electronic".'),
@@ -231,6 +238,7 @@ path({ method: 'get', path: '/browse/tracks', summary: 'Tracks in a genre, style
 path({ method: 'get', path: '/browse/mix', summary: 'What Shuffle plays: 15 to 30 strong tracks (all of a small genre or style), spread over artists, in play order', tags: ['Browse'], security: authed, request: { query: browseList }, responses: ok(z.array(schemas.Track)) });
 path({ method: 'get', path: '/browse/albums', summary: 'Albums most in a genre or style', tags: ['Browse'], security: authed, request: { query: browseList }, responses: paged(z.array(schemas.BrowseAlbum)) });
 path({ method: 'get', path: '/browse/artists', summary: 'Artists most in a genre or style, each album counted once', tags: ['Browse'], security: authed, request: { query: browseList }, responses: paged(z.array(schemas.BrowseArtist)) });
+path({ method: 'get', path: '/browse/labels', summary: 'Record labels with releases in a genre or style', description: 'Most releases here first, then most tracks. The genre and style pages carry the first 12 (labels) and the count (labelCount); this lists them all. Open one narrowed to the genre or style with GET /labels/{id}?genre= or ?style=.', tags: ['Browse'], security: authed, request: { query: browseList }, responses: paged(z.array(schemas.BrowseLabel)) });
 path({ method: 'get', path: '/browse/search', summary: 'Find genres and styles by name or by a tag that maps to them', tags: ['Browse'], security: authed, request: { query: z.object({ q: z.string().min(1).max(100) }) }, responses: ok(z.array(schemas.BrowseSearchResult)) });
 path({ method: 'get', path: '/browse/sound-map', summary: 'The library\'s sound map', description: 'Every analysed track\'s sound embedding flattened onto two dimensions (its principal components), for the Rays page\'s night sky: a stable sample of up to 5,000 tracks and where each main genre sits. The first request starts the map (status building); it is rebuilt in the background when the library has changed. A track\'s own position comes with its rays (TrackRays.soundMap).', tags: ['Browse'], security: authed, responses: ok(schemas.SoundMap) });
 path({ method: 'get', path: '/browse/unsorted', summary: 'Genre tags on tracks without a genre', tags: ['Browse'], security: authed, responses: ok(schemas.BrowseUnsorted) });
@@ -239,13 +247,19 @@ path({ method: 'get', path: '/artists/{id}/labels', summary: "An artist's record
 path({ method: 'get', path: '/artists/{id}/styles', summary: "An artist's genres and styles, each album counted once, and listener tags", tags: ['Browse'], security: authed, request: { params: idParams }, responses: ok(schemas.ArtistStyleProfile) });
 
 const labelNotFound = { 404: { description: 'LABEL_NOT_FOUND: no such label', content: json(schemas.ApiError) } };
-const offsetQuery = z.object({ cursor: z.string().optional(), limit: z.coerce.number().int().min(1).max(200).optional() });
-path({ method: 'get', path: '/labels/{id}', summary: 'A record label and the size of its catalogue', description: 'Labels come from the files: every label a track\'s files name, with publisher credits and "no label" left out, and spellings that differ only in case, accents, punctuation or a trailing "Records" counted as one. Ids appear on albums (details.release.labels) and rays (release.labels).', tags: ['Labels'], security: authed, request: { params: idParams }, responses: { ...ok(schemas.LabelDetail), ...labelNotFound } });
+const labelFilterQuery = z.object({
+  genre: z.string().optional().describe('Only the label\'s tracks in this genre (as Genre Browse counts them).'),
+  style: z.coerce.number().int().positive().optional().describe('Only the label\'s tracks in this style; wins over genre.'),
+});
+const labelFilterInvalid = { 400: { description: 'INVALID_LABEL_FILTER: no such genre or style', content: json(schemas.ApiError) } };
+const offsetQuery = z.object({ cursor: z.string().optional(), limit: z.coerce.number().int().min(1).max(200).optional() }).extend(labelFilterQuery.shape);
+path({ method: 'get', path: '/labels/{id}', summary: 'A record label and the size of its catalogue', description: 'Labels come from the files: every label a track\'s files name, with publisher credits and "no label" left out, and spellings that differ only in case, accents, punctuation or a trailing "Records" counted as one. Ids appear on albums (details.release.labels) and rays (release.labels).', tags: ['Labels'], security: authed, request: { params: idParams, query: labelFilterQuery }, responses: { ...ok(schemas.LabelDetail), ...labelNotFound, ...labelFilterInvalid } });
+path({ method: 'post', path: '/labels/{id}/radio', summary: 'Label Radio: a radio from a label\'s sound and styles', description: 'Only when GET /labels/{id} says radioAvailable (for the same filter). Some of the label\'s own tracks, spread through, then music from anywhere in the library that sounds and styles like the label\'s. Different on every request; nothing is saved.', tags: ['Labels'], security: authed, request: { params: idParams, query: labelFilterQuery }, responses: { ...ok(schemas.LabelRadio), ...labelNotFound, ...labelFilterInvalid, 409: { description: 'LABEL_RADIO_UNAVAILABLE: too few analysed tracks, or too many different sounds', content: json(schemas.ApiError) } } });
 path({ method: 'get', path: '/labels/{id}/releases', summary: "A label's releases, newest first", tags: ['Labels'], security: authed, request: { params: idParams, query: offsetQuery }, responses: { ...paged(z.array(schemas.LabelRelease)), ...labelNotFound } });
 path({ method: 'get', path: '/labels/{id}/artists', summary: 'The artists on a label\'s releases, by how many they are on', tags: ['Labels'], security: authed, request: { params: idParams, query: offsetQuery }, responses: { ...paged(z.array(schemas.LabelArtist)), ...labelNotFound } });
 path({ method: 'get', path: '/labels/{id}/tracks', summary: "A label's tracks in catalogue order", description: 'Newest release first, then by release, disc and track.', tags: ['Labels'], security: authed, request: { params: idParams, query: offsetQuery }, responses: { ...paged(z.array(schemas.Track)), ...labelNotFound } });
-path({ method: 'get', path: '/labels/{id}/play', summary: 'What Play and Shuffle queue for a label', description: 'Up to 500 tracks: the catalogue in order, or with shuffle=true a random sample of all of it in random order.', tags: ['Labels'], security: authed, request: { params: idParams, query: z.object({ shuffle: z.enum(['true', 'false']).optional() }) }, responses: { ...ok(z.array(schemas.Track)), ...labelNotFound } });
-path({ method: 'get', path: '/labels/{id}/popular', summary: "A label's most listened songs in the library", description: 'ListenBrainz listen counts for the recordings its files name, when ListenBrainz is on the admin\'s Popular tracks list. Last.fm has no label charts, so it is never asked. The first request for a large label may take a few seconds; counts are kept 30 days.', tags: ['Labels'], security: authed, request: { params: idParams, query: z.object({ limit: z.coerce.number().int().min(1).max(50).optional() }) }, responses: { ...ok(schemas.LabelPopularTracks), ...labelNotFound, 503: { description: 'POPULAR_TRACKS_UNAVAILABLE: ListenBrainz is not answering; try again later', content: json(schemas.ApiError) } } });
+path({ method: 'get', path: '/labels/{id}/play', summary: 'What Play and Shuffle queue for a label', description: 'Up to 500 tracks: the catalogue in order, or with shuffle=true a random sample of all of it in random order.', tags: ['Labels'], security: authed, request: { params: idParams, query: labelFilterQuery.extend({ shuffle: z.enum(['true', 'false']).optional() }) }, responses: { ...ok(z.array(schemas.Track)), ...labelNotFound } });
+path({ method: 'get', path: '/labels/{id}/popular', summary: "A label's most listened songs in the library", description: 'ListenBrainz listen counts for the recordings its files name, when ListenBrainz is on the admin\'s Popular tracks list. Last.fm has no label charts, so it is never asked. The first request for a large label may take a few seconds; counts are kept 30 days.', tags: ['Labels'], security: authed, request: { params: idParams, query: labelFilterQuery.extend({ limit: z.coerce.number().int().min(1).max(50).optional() }) }, responses: { ...ok(schemas.LabelPopularTracks), ...labelNotFound, 503: { description: 'POPULAR_TRACKS_UNAVAILABLE: ListenBrainz is not answering; try again later', content: json(schemas.ApiError) } } });
 path({ method: 'get', path: '/labels/{id}/about', summary: 'What the providers say about a label', description: "Its MusicBrainz facts, owners, renames, founders, imprints in the library, links, description and logo, from the providers on the admin's Label info and Label logo lists. The first request looks the label up (MusicBrainz, then Wikipedia, Last.fm, fanart.tv or Wikimedia Commons) and may take several seconds; the answer is kept 90 days. With no provider, every field is empty.", tags: ['Labels'], security: authed, request: { params: idParams }, responses: { ...ok(schemas.LabelAbout), ...labelNotFound } });
 path({ method: 'get', path: '/labels/{id}/styles', summary: "A label's genres and styles, each release counted once", tags: ['Labels'], security: authed, request: { params: idParams }, responses: { ...ok(schemas.LabelStyleProfile), ...labelNotFound } });
 

@@ -8,6 +8,7 @@ import { AuroraCard } from './AuroraCard';
 import {
   BrowseAlbumGrid,
   BrowseArtistGrid,
+  BrowseLabelGrid,
   BrowseError,
   BrowseGridSkeleton,
   ShuffleFilters,
@@ -147,6 +148,7 @@ export const BrowseGenrePage: React.FC = () => {
 
           <BrowseAlbumGrid filter={filter} initial={detail.albums} title="Albums" backLabel={backLabel} onPlay={playAlbum} />
           <BrowseArtistGrid filter={filter} initial={detail.artists} title="Artists" backLabel={backLabel} name={detail.genre.name} />
+          <BrowseLabelGrid filter={filter} initial={detail.labels} total={detail.labelCount} backLabel={backLabel} />
         </>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { LabelDetail } from './LabelDetail';
 import { usePlayerStore } from '../../store';
 
@@ -36,6 +36,17 @@ beforeEach(() => {
       return ok({ label: { id: 'l1', name: 'Liquicity' }, trackCount: 297, releaseCount: 22, artistCount: 1, artworkId: null });
     }
     if (path === '/api/v1/labels/gone') return missing();
+    // Narrowed to Drum n Bass from Genre Browse, with a radio.
+    if (path === '/api/v1/labels/l1?style=58') {
+      return ok({
+        label: { id: 'l1', name: 'Liquicity' }, trackCount: 120, releaseCount: 9, artistCount: 1, artworkId: null,
+        filter: { genre: 'Electronic', styleId: 58, style: 'Drum n Bass' }, radioAvailable: true,
+      });
+    }
+    if (path === '/api/v1/labels/l1?style=999') return { ok: false, status: 400, headers: new Headers(), json: async () => ({ error: { code: 'INVALID_LABEL_FILTER', message: 'x' } }) } as Response;
+    if (path === '/api/v1/labels/l1/releases?style=58&limit=24') return ok([{ album: album('a9', 'Liquicity Drum & Bass'), trackCount: 12 }], { nextCursor: null });
+    if (path === '/api/v1/labels/l1/play?style=58') return ok([track('d1')]);
+    if (path === '/api/v1/labels/l1/radio?style=58') return ok({ title: 'Liquicity · Drum n Bass Radio', tracks: [track('r1'), track('r2')] });
     if (path.startsWith('/api/v1/labels/l1/releases?limit=24&cursor=c2')) return ok([{ album: album('a3', 'Third'), trackCount: 10 }], { nextCursor: null });
     if (path.startsWith('/api/v1/labels/l1/releases')) {
       return ok([{ album: album('a1', 'Never Give Up'), trackCount: 10 }, { album: album('a2', 'Liquicity Winter', 40), trackCount: 3 }], { nextCursor: 'c2' });
@@ -61,11 +72,46 @@ beforeEach(() => {
 });
 afterEach(() => { global.fetch = originalFetch; });
 
-const renderLabel = (id = 'l1') => render(
-  <MemoryRouter initialEntries={[`/library/label/${id}`]}>
-    <Routes><Route path="/library/label/:labelId" element={<LabelDetail />} /></Routes>
+const LocationProbe = () => {
+  const location = useLocation();
+  return <span data-testid="location">{location.pathname + location.search}</span>;
+};
+
+const renderLabel = (id = 'l1', search = '') => render(
+  <MemoryRouter initialEntries={[`/library/label/${id}${search}`]}>
+    <Routes><Route path="/library/label/:labelId" element={<><LabelDetail /><LocationProbe /></>} /></Routes>
   </MemoryRouter>,
 );
+
+test('narrowed from Genre Browse: shows the style, its part of the catalogue, Radio, and All releases clears it', async () => {
+  renderLabel('l1', '?style=58');
+  expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Liquicity');
+  expect(screen.getByText('Record label · 9 releases · 1 artist · 120 tracks')).toBeTruthy();
+  expect(screen.getByText('Drum n Bass · Electronic')).toBeTruthy();
+  const releases = within(await screen.findByRole('region', { name: 'Releases' }));
+  expect(releases.getByText('Liquicity Drum & Bass')).toBeTruthy();
+  expect(fetchMock.mock.calls.some(([url]) => String(url) === '/api/v1/labels/l1/popular?style=58&limit=10')).toBe(true);
+
+  // Play follows the filter; Radio is a mix named after both, queued as radio.
+  fireEvent.click(screen.getByRole('button', { name: 'Play Liquicity' }));
+  await waitFor(() => expect(setPlaylist).toHaveBeenLastCalledWith([track('d1')], 0, expect.objectContaining({ kind: 'label', name: 'Liquicity · Drum n Bass' })));
+  fireEvent.click(screen.getByRole('button', { name: 'Play Liquicity · Drum n Bass radio' }));
+  await waitFor(() => expect(setPlaylist).toHaveBeenLastCalledWith([track('r1'), track('r2')], 0, { kind: 'radio', id: 'l1', name: 'Liquicity · Drum n Bass' }));
+  const radioCall = fetchMock.mock.calls.find(([url]) => String(url) === '/api/v1/labels/l1/radio?style=58');
+  expect(radioCall?.[1]).toMatchObject({ method: 'POST' });
+
+  fireEvent.click(screen.getByRole('link', { name: 'All releases' }));
+  expect(await screen.findByText('Record label · 22 releases · 1 artist · 297 tracks')).toBeTruthy();
+  expect(screen.getByTestId('location').textContent).toBe('/library/label/l1');
+  expect(screen.queryByText('Drum n Bass · Electronic')).toBeNull();
+});
+
+test('has no Radio when the label has no sound of its own, and drops a style that no longer exists', async () => {
+  renderLabel('l1', '?style=999');
+  expect(await screen.findByText('Record label · 22 releases · 1 artist · 297 tracks')).toBeTruthy();
+  expect(screen.getByTestId('location').textContent).toBe('/library/label/l1');
+  expect(screen.queryByRole('button', { name: /radio/i })).toBeNull();
+});
 
 test('shows the label from the files: name, counts, popular songs, releases and artists', async () => {
   renderLabel();

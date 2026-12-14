@@ -139,6 +139,90 @@ describeDb('record labels from the files', () => {
     await pool.query(`DELETE FROM track_styles`);
   });
 
+  it('narrows a label to a genre or style, and ranks labels in Browse', async () => {
+    const columbia = (await labelId('Columbia Records'))!;
+    await pool.query(`INSERT INTO taxonomy_genre (name, taxonomy_version) VALUES ('Rock', 1), ('Electronic', 1) ON CONFLICT DO NOTHING`);
+    const grunge = (await pool.query(`INSERT INTO style (label, genre, name, taxonomy_version)
+      VALUES ('Rock---Grunge (test)', 'Rock', 'Grunge', 1) RETURNING id`)).rows[0].id as number;
+    await pool.query(`INSERT INTO track_styles (track_id, genre, style_id, strength, confidence, source, fusion_version)
+      VALUES ('boy-1', 'Rock', NULL, 1, 1, 'tag', 1), ('boy-1', 'Rock', $1, 0.8, 1, 'tag', 1),
+             ('hits-1', 'Electronic', NULL, 1, 1, 'tag', 1), ('dark-1', 'Rock', NULL, 1, 1, 'tag', 1)`, [grunge]);
+    try {
+      expect(await db.resolveLabelFilter({ genre: 'Rock' })).toEqual({ genre: 'Rock', styleId: null, style: null });
+      expect(await db.resolveLabelFilter({ styleId: grunge })).toEqual({ genre: 'Rock', styleId: grunge, style: 'Grunge' });
+      expect(await db.resolveLabelFilter({ genre: 'Polka' })).toBeNull();
+      expect(await db.resolveLabelFilter({ styleId: grunge + 1000 })).toBeNull();
+
+      // The label page narrowed: only its tracks in the genre or style.
+      expect(await db.getLabelSummary(columbia, { genre: 'Rock' })).toMatchObject({ tracks: 1, releases: 1, artists: 1 });
+      expect(await db.getLabelTrackIds(columbia, { styleId: grunge })).toEqual(['boy-1']);
+      expect(await db.listLabelReleaseRows(columbia, 0, 24, { genre: 'Electronic' })).toEqual({ rows: [{ albumId: albums.Hits, tracks: 1 }], hasMore: false });
+      expect(await db.getLabelQueueTrackIds(columbia, false, 500, { genre: 'Electronic' })).toEqual(['hits-1']);
+      expect(await db.getLabelTrackIds(columbia, { genre: 'Jazz' })).toEqual([]);
+
+      // Browse: labels with releases in the genre, most releases first; a co-release counts for both.
+      const { listBrowseLabelRows } = await import('../../services/browse.service');
+      const rock = await listBrowseLabelRows(pool, { genre: 'Rock' }, 0, 12);
+      expect(rock.rows.map(r => [r.name, r.releases, r.tracks])).toEqual([
+        ['Columbia Records', 1, 1], ['Iboga Records', 1, 1], ['Psy-Nation', 1, 1],
+      ]);
+      expect(rock).toMatchObject({ total: 3, hasMore: false });
+      expect((await listBrowseLabelRows(pool, { genre: 'Rock' }, 1, 1)).rows.map(r => r.name)).toEqual(['Iboga Records']);
+      const electronic = await listBrowseLabelRows(pool, { genre: 'Electronic' }, 0, 12);
+      expect(electronic.rows).toEqual([{ labelId: columbia, name: 'Columbia Records', releases: 1, tracks: 1, artworkId: 'hits-art' }]);
+      expect((await listBrowseLabelRows(pool, { styleId: grunge }, 0, 12)).rows.map(r => r.name)).toEqual(['Columbia Records']);
+    } finally {
+      await pool.query(`DELETE FROM track_styles`);
+      await pool.query(`DELETE FROM style WHERE id = $1`, [grunge]);
+    }
+  });
+
+  it('offers Label Radio only with enough analysed tracks of one sound', async () => {
+    const { labelRadioGate } = await import('../../services/labelRadio.service');
+    const columbia = (await labelId('Columbia Records'))!;
+    const vec = (from: number) => {
+      const v = Array(1280).fill(0);
+      for (let i = from; i < from + 10; i++) v[i] = 1;
+      return `[${v.join(',')}]`;
+    };
+    expect(await labelRadioGate(columbia, null, pool)).toEqual({ available: false, analysed: 0, spread: null });
+    await pool.query(`INSERT INTO track_features (track_id, embedding_vector) VALUES ('boy-1', $1), ('boy-2', $1), ('hits-1', $1)`, [vec(0)]);
+    await pool.query(`INSERT INTO track_features (track_id, embedding_vector) VALUES ('dark-1', $1)`, [vec(500)]);
+    try {
+      // Cached for 5 minutes: a filter is its own entry.
+      const gate = await labelRadioGate(columbia, { genre: 'Pop' }, pool);
+      expect(gate).toMatchObject({ available: false, analysed: 0 });
+      const iboga = await labelRadioGate((await labelId('Iboga Records'))!, null, pool);
+      expect(iboga).toMatchObject({ available: false, analysed: 1 });
+      expect(iboga.spread).toBeCloseTo(0, 5);
+    } finally {
+      await pool.query(`DELETE FROM track_features`);
+    }
+  });
+
+  it('shows a track\'s labels in Rays when they have another release', async () => {
+    const { getTrackRays } = await import('../../services/trackRays.service');
+    const columbia = (await labelId('Columbia Records'))!;
+    // The Boy is on Columbia; Hits is its other release.
+    expect((await getTrackRays(pool, 'boy-1'))!.labels).toEqual([
+      { id: columbia, name: 'Columbia Records', otherReleaseCount: 1, artworkId: 'hits-art', entries: [] },
+    ]);
+    // Dark Matter is Iboga's and Psy-Nation's only release.
+    expect((await getTrackRays(pool, 'dark-1'))!.labels).toEqual([]);
+  });
+
+  it('finds labels in search by name and spelling, only when asked', async () => {
+    const columbia = (await labelId('Columbia Records'))!;
+    const found = await db.searchLibrary('columbia', null, { artistLimit: 0, albumLimit: 0, trackLimit: 0, labelLimit: 5 });
+    expect(found.labels).toEqual([{ id: columbia, name: 'Columbia Records' }]);
+    // A spelling the files use ("Columbia") and the label's own name with "Records" both find it.
+    expect((await db.searchLibrary('columbia records', null, { labelLimit: 5 })).labels.map(l => l.name)).toEqual(['Columbia Records']);
+    expect((await db.searchLibrary('columbia', null, {})).labels).toEqual([]);
+    const ranked = await db.searchLibraryRanked('psy nation', null, { types: ['label'] });
+    expect(ranked.results.map(r => [r.type, String(r.item.name)])).toEqual([['label', 'Psy-Nation']]);
+    expect((await db.searchLibraryRanked('psy nation', null, {})).results.filter(r => r.type === 'label')).toEqual([]);
+  });
+
   it('does nothing when nothing changed', async () => {
     expect((await labels.syncLabelCredits(pool)).tracks).toBe(0);
   });

@@ -6,6 +6,7 @@ import { Check, ChevronDown, ExternalLink, Loader2, Pause, Play, User2, X } from
 import { HorizontalScrollRail } from '../HorizontalScrollRail';
 import { usePlayerStore } from '../../store/index';
 import { fetchTaxonomy, fetchTrackRays, genrePath, setTrackStyle, stylePath } from '../../api/browse';
+import { labelPath } from '../../api/labels';
 import { toPlayableTracks } from '../../utils/playableTracks';
 import { scoreWord } from '../../utils/styleScore';
 import { useArtistData } from '../../hooks/useArtistData';
@@ -593,7 +594,7 @@ const TrackRaysContent = ({ trackId }: { trackId: string }) => {
       {error && (error.missing ? <p className="browse-empty">{error.message}</p> : <BrowseError message={error.message} onRetry={load} />)}
       {rays && track && (
         <>
-          {(rays.album || rays.artist || rays.otherArtists.length > 0) && (
+          {(rays.album || rays.artist || rays.labels.length > 0 || rays.otherArtists.length > 0) && (
             <section className="browse-section" aria-label="In context">
               <h2 className="browse-section__title">In context</h2>
               <HorizontalScrollRail
@@ -620,6 +621,17 @@ const TrackRaysContent = ({ trackId }: { trackId: string }) => {
                     tags={rays.artist.listenerTags}
                   />
                 )}
+                {rays.labels.map(label => (
+                  <ContextCard
+                    key={label.id}
+                    to={labelPath(label.id)}
+                    art={<AlbumArt artUrl={coverUrlFor(label.artworkId)} album={label.name} size={256} className="w-full h-full object-cover" />}
+                    title={label.name}
+                    info="The label"
+                    line={`${label.otherReleaseCount} other ${label.otherReleaseCount === 1 ? 'release' : 'releases'} in your library`}
+                    entries={label.entries}
+                  />
+                ))}
                 {rays.otherArtists.map(other => (
                   <PersonContextCard
                     key={other.id}

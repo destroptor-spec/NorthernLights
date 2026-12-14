@@ -37,7 +37,7 @@ describe('quick search dropdown', () => {
   });
 
   it('copes with missing sections', () => {
-    expect(mapQuickSearchResults({})).toEqual({ matchedArtists: [], matchedAlbums: [], matchedTracks: [] });
+    expect(mapQuickSearchResults({})).toEqual({ matchedArtists: [], matchedLabels: [], matchedAlbums: [], matchedTracks: [] });
   });
 });
 

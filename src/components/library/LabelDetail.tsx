@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Disc3, Loader2, Play, Shuffle } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Disc3, Loader2, Play, Radio, Shuffle } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
 import type { LabelAbout, LabelArtist, LabelDetail as LabelInfo, LabelPopularTracks, LabelRelease } from '../../../shared/api/v1';
 import {
-    fetchLabel, fetchLabelAbout, fetchLabelArtists, fetchLabelPopular, fetchLabelQueue, fetchLabelReleases, labelPath,
+    fetchLabel, fetchLabelAbout, fetchLabelArtists, fetchLabelPopular, fetchLabelQueue, fetchLabelRadio, fetchLabelReleases, labelPath,
+    type LabelPageFilter,
 } from '../../api/labels';
 import type { PageEnvelope } from '../../api/auroraApi';
 import { toPlayableTracks } from '../../utils/playableTracks';
@@ -70,17 +71,17 @@ const releaseSubtitle = ({ album, trackCount }: LabelRelease) => {
 };
 
 /** "Popular in your library", as on artist pages: ListenBrainz's counts for the label's songs. */
-function useLabelPopular(labelId: string) {
+function useLabelPopular(labelId: string, filter: LabelPageFilter | null) {
     const available = usePlayerStore(s => s.hasPopularTracks);
     const [result, setResult] = useState<{ id: string; popular: LabelPopularTracks | null } | null>(null);
     useEffect(() => {
         if (available === false) return;
         let live = true;
-        fetchLabelPopular(usePlayerStore.getState().getAuthHeader(), labelId)
+        fetchLabelPopular(usePlayerStore.getState().getAuthHeader(), labelId, 10, filter)
             .then(popular => { if (live) setResult({ id: labelId, popular }); })
             .catch(() => { if (live) setResult({ id: labelId, popular: null }); });
         return () => { live = false; };
-    }, [available, labelId]);
+    }, [available, labelId, filter]);
     const current = result?.id === labelId ? result : null;
     return { popular: current?.popular ?? null, loading: available !== false && !current };
 }
@@ -107,40 +108,62 @@ function useLabelAbout(labelId: string) {
     return about?.id === labelId ? about.about : null;
 }
 
+/** The genre or style in the page's address (?style= wins over ?genre=), as Genre Browse links. */
+export function labelPageFilter(params: URLSearchParams): LabelPageFilter | null {
+    const style = Number(params.get('style'));
+    if (Number.isInteger(style) && style > 0) return { style };
+    const genre = params.get('genre')?.trim();
+    return genre ? { genre } : null;
+}
+
 export const LabelDetail: React.FC = () => {
     const { labelId } = useParams<{ labelId: string }>();
-    return labelId ? <LabelPage key={labelId} labelId={labelId} /> : null;
+    const [params] = useSearchParams();
+    const filter = labelPageFilter(params);
+    const filterKey = filter ? (filter.style !== undefined ? `style:${filter.style}` : `genre:${filter.genre}`) : '';
+    // A new filter is a new page: every section reloads with it.
+    return labelId ? <LabelPage key={`${labelId}|${filterKey}`} labelId={labelId} filter={filter} /> : null;
 };
 
-const LabelPage: React.FC<{ labelId: string }> = ({ labelId }) => {
+const LabelPage: React.FC<{ labelId: string; filter: LabelPageFilter | null }> = ({ labelId, filter: initialFilter }) => {
     const navigate = useNavigate();
     const setPlaylist = usePlayerStore(s => s.setPlaylist);
+    // Fixed for the page's life (the key changes with the filter).
+    const [filter] = useState(initialFilter);
     const [label, setLabel] = useState<LabelInfo | null>(null);
     const [failure, setFailure] = useState<'missing' | 'failed' | null>(null);
     const [attempt, setAttempt] = useState(0);
-    const [busy, setBusy] = useState<'play' | 'shuffle' | null>(null);
+    const [busy, setBusy] = useState<'play' | 'shuffle' | 'radio' | null>(null);
     const { playAlbum } = useBrowsePlayer();
 
     useEffect(() => {
         let live = true;
         setFailure(null);
-        fetchLabel(usePlayerStore.getState().getAuthHeader(), labelId)
+        fetchLabel(usePlayerStore.getState().getAuthHeader(), labelId, filter)
             .then(detail => { if (live) setLabel(detail); })
-            .catch((err: { status?: number }) => { if (live) setFailure(err?.status === 404 ? 'missing' : 'failed'); });
+            .catch((err: { status?: number }) => {
+                if (!live) return;
+                // A genre or style that no longer exists: the whole label instead.
+                if (err?.status === 400 && filter) navigate(labelPath(labelId), { replace: true });
+                else setFailure(err?.status === 404 ? 'missing' : 'failed');
+            });
         return () => { live = false; };
-    }, [labelId, attempt]);
+    }, [labelId, attempt, filter, navigate]);
 
     const loadReleases = useCallback((cursor: string | null) =>
-        fetchLabelReleases(usePlayerStore.getState().getAuthHeader(), labelId, cursor, PAGE), [labelId]);
+        fetchLabelReleases(usePlayerStore.getState().getAuthHeader(), labelId, cursor, PAGE, filter), [labelId, filter]);
     const loadArtists = useCallback((cursor: string | null) =>
-        fetchLabelArtists(usePlayerStore.getState().getAuthHeader(), labelId, cursor, PAGE), [labelId]);
+        fetchLabelArtists(usePlayerStore.getState().getAuthHeader(), labelId, cursor, PAGE, filter), [labelId, filter]);
     const releases = usePagedList<LabelRelease>(loadReleases);
     const artists = usePagedList<LabelArtist>(loadArtists);
-    const { popular, loading: popularLoading } = useLabelPopular(labelId);
+    const { popular, loading: popularLoading } = useLabelPopular(labelId, filter);
     const about = useLabelAbout(labelId);
 
     const name = label?.label.name ?? '';
-    const source = useMemo(() => ({ kind: 'label' as const, id: labelId, name: name || undefined }), [labelId, name]);
+    const narrowedTo = label?.filter ? label.filter.style ?? label.filter.genre : null;
+    const source = useMemo(() => ({
+        kind: 'label' as const, id: labelId, name: name ? (narrowedTo ? `${name} · ${narrowedTo}` : name) : undefined,
+    }), [labelId, name, narrowedTo]);
 
     const popularEntries = useMemo<PopularTrackEntry[]>(() => {
         const tracks = popular?.tracks ?? [];
@@ -160,11 +183,27 @@ const LabelPage: React.FC<{ labelId: string }> = ({ labelId }) => {
         const { addToast, getAuthHeader } = usePlayerStore.getState();
         setBusy(shuffle ? 'shuffle' : 'play');
         try {
-            const tracks = toPlayableTracks(await fetchLabelQueue(getAuthHeader(), labelId, shuffle));
+            const tracks = toPlayableTracks(await fetchLabelQueue(getAuthHeader(), labelId, shuffle, filter));
             if (tracks.length === 0) { addToast('No tracks to play here yet.', 'info'); return; }
             await setPlaylist(tracks, 0, source);
         } catch {
             addToast('Could not load these tracks. Try again.', 'error');
+        } finally {
+            setBusy(null);
+        }
+    };
+
+    const playRadio = async () => {
+        const { addToast, getAuthHeader } = usePlayerStore.getState();
+        setBusy('radio');
+        try {
+            const radio = await fetchLabelRadio(getAuthHeader(), labelId, filter);
+            const tracks = toPlayableTracks(radio.tracks);
+            if (tracks.length === 0) { addToast('No radio for this label right now.', 'info'); return; }
+            // As artist radio: the queue reads "{name} radio".
+            await setPlaylist(tracks, 0, { kind: 'radio', id: labelId, name: source.name });
+        } catch {
+            addToast('Could not start the radio. Try again.', 'error');
         } finally {
             setBusy(null);
         }
@@ -208,6 +247,14 @@ const LabelPage: React.FC<{ labelId: string }> = ({ labelId }) => {
                             <p className="mt-3 text-sm md:text-base text-[var(--color-text-secondary)]">
                                 {['Record label', plural(label.releaseCount, 'release'), plural(label.artistCount, 'artist'), plural(label.trackCount, 'track')].join(' · ')}
                             </p>
+                            {narrowedTo && (
+                                <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Narrowed to">
+                                    <span className="about-card__tag">
+                                        {label.filter?.style ? `${label.filter.style} · ${label.filter.genre}` : narrowedTo}
+                                    </span>
+                                    <Link to={labelPath(labelId)} replace className="btn btn-ghost btn-sm">All releases</Link>
+                                </div>
+                            )}
                         </>
                     ) : (
                         <>
@@ -240,6 +287,21 @@ const LabelPage: React.FC<{ labelId: string }> = ({ labelId }) => {
                                 : <Shuffle size={16} aria-hidden="true" />}
                             Shuffle
                         </button>
+                        {label?.radioAvailable && (
+                            <button
+                                type="button"
+                                className="btn btn-ghost btn-lg"
+                                onClick={() => void playRadio()}
+                                disabled={busy !== null}
+                                title={`Play a mix inspired by ${source.name ?? name}`}
+                                aria-label={`Play ${source.name ?? name} radio`}
+                            >
+                                {busy === 'radio'
+                                    ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                                    : <Radio size={16} aria-hidden="true" />}
+                                Radio
+                            </button>
+                        )}
                     </div>
                 </header>
 

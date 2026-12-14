@@ -964,6 +964,7 @@ describeDb('database read queries', () => {
         getTrackPathsByIds: [[`${TRACK_ID}0`]],
         getTracksForMoveMatching: [["eC5mbGFj"]],
         getLabelSummary: [USER_ID],
+        resolveLabelFilter: [{ genre: 'Rock' }],
         getAlbumLabels: [USER_ID],
         listLabelReleaseRows: [USER_ID, 0, 24],
         listLabelArtistRows: [USER_ID, 0, 24],

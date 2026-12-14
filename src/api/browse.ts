@@ -6,6 +6,7 @@ import type {
   BrowseAlbum,
   BrowseArtist,
   BrowseGenreDetail,
+  BrowseLabel,
   BrowseGenres,
   BrowseStyleDetail,
   BrowseUnsorted,
@@ -66,6 +67,10 @@ export const fetchBrowseAlbums = (auth: Auth, filter: BrowseFilter, cursor?: str
 
 export const fetchBrowseArtists = (auth: Auth, filter: BrowseFilter, cursor?: string | null, limit = 24) =>
   auroraApiPage<BrowseArtist[]>(`/browse/artists?${filterQuery(filter, { limit, cursor: cursor ?? undefined })}`, auth);
+
+/** Record labels with releases in a genre or style, most releases first. */
+export const fetchBrowseLabels = (auth: Auth, filter: BrowseFilter, cursor?: string | null, limit = 24) =>
+  auroraApiPage<BrowseLabel[]>(`/browse/labels?${filterQuery(filter, { limit, cursor: cursor ?? undefined })}`, auth);
 
 export const fetchAlbumStyles = (auth: Auth, albumId: string) =>
   auroraApiRequest<AlbumStyleProfile>(`/albums/${encodeURIComponent(albumId)}/styles`, auth);

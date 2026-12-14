@@ -4,7 +4,7 @@ import { getMetadataProviderPriority } from './metadata/providerPriority';
 import { lastFmProFeaturesAvailable } from './lastfmPlan.service';
 import { lbRecordingPopularity, LB_POPULARITY_BATCH } from './metadata/providers/listenbrainz';
 import { normalizePopularTitle, normalizePopularTitleLoose } from '../../shared/popularTitle';
-import { getLabelPopularCandidates } from '../database/labels';
+import { getLabelPopularCandidates, type LabelFilter } from '../database/labels';
 
 /**
  * "Popular in your library" on an artist page: the artist's songs in the
@@ -182,12 +182,12 @@ export interface LabelPopularTracks { source: PopularTracksSource | null; tracks
  * is a channel or a namesake), so it is never asked for labels; with only
  * Last.fm on the list the section stays empty, as on an artist page without data.
  */
-export async function getLabelPopularTracks(labelId: string, options: { limit?: number } = {}): Promise<LabelPopularTracks> {
+export async function getLabelPopularTracks(labelId: string, options: { limit?: number; filter?: LabelFilter | null } = {}): Promise<LabelPopularTracks> {
   const limit = Math.max(1, Math.min(50, Math.floor(options.limit ?? 10)));
   const order = (await getMetadataProviderPriority()).popularTracks;
   if (!order.includes('listenbrainz')) return { source: null, tracks: [] };
 
-  const candidates = await getLabelPopularCandidates(labelId, LABEL_MAX_RECORDINGS * 2);
+  const candidates = await getLabelPopularCandidates(labelId, LABEL_MAX_RECORDINGS * 2, options.filter);
   const mbids = [...new Set(candidates.map((t) => t.recordingMbid).filter((m): m is string => !!m))].slice(0, LABEL_MAX_RECORDINGS);
   if (mbids.length === 0) return { source: null, tracks: [] };
   const counts = await recordingCounts(mbids, LABEL_MAX_RECORDINGS);

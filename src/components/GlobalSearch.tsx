@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useLayoutEffect, useMe
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePlayerStore } from '../store';
-import { Search as SearchIcon, X, Play, MoreHorizontal, ArrowLeft } from 'lucide-react';
+import { Search as SearchIcon, X, Play, MoreHorizontal, ArrowLeft, Building2 } from 'lucide-react';
 import { TrackInfo } from '../utils/fileSystem';
 import { auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
 import { toPlayableTracks } from '../utils/playableTracks';
@@ -12,6 +12,8 @@ import { ArtistInitial } from './library/ArtistInitial';
 import { LoveButton } from './LoveButton';
 import { useKnownArtistKeys } from '../hooks/useKnownArtistKeys';
 import { ContextMenuTarget } from './ContextMenuTarget';
+import { labelPath } from '../api/labels';
+import { SEARCH_RESULT_TYPES } from '../../shared/librarySearch';
 import { buildArtistLinkMap, getTrackArtistDisplayNames, resolveArtistLink, resolveTrackArtistLink } from '../utils/artistLinks';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -34,6 +36,7 @@ interface ResultsProps {
     matchedArtists: { name: string; id: string }[];
     matchedAlbums: { title: string; artist: string; id: string; artUrl?: string }[];
     matchedTracks: TrackInfo[];
+    matchedLabels: { name: string; id: string }[];
     onArtistClick: (id: string) => void;
     onAlbumClick: (id: string) => void;
     onTrackPlay: (track: TrackInfo) => void;
@@ -48,6 +51,7 @@ interface SearchMatches {
     matchedArtists: { name: string; id: string }[];
     matchedAlbums: { title: string; artist: string; id: string; artUrl?: string }[];
     matchedTracks: TrackInfo[];
+    matchedLabels: { name: string; id: string }[];
 }
 
 const SearchResults = React.memo(function SearchResults({
@@ -55,6 +59,7 @@ const SearchResults = React.memo(function SearchResults({
     matchedArtists,
     matchedAlbums,
     matchedTracks,
+    matchedLabels,
     onArtistClick,
     onAlbumClick,
     onTrackPlay,
@@ -66,7 +71,7 @@ const SearchResults = React.memo(function SearchResults({
 }: ResultsProps) {
     const details = useMemo(() => searchRecordingDetails(matchedTracks), [matchedTracks]);
     const noResults =
-        matchedArtists.length === 0 && matchedAlbums.length === 0 && matchedTracks.length === 0;
+        matchedArtists.length === 0 && matchedAlbums.length === 0 && matchedTracks.length === 0 && matchedLabels.length === 0;
 
     return (
         <div className="global-search-results-list flex flex-col gap-6">
@@ -162,6 +167,33 @@ const SearchResults = React.memo(function SearchResults({
                 </div>
             )}
 
+            {matchedLabels.length > 0 && (
+                <div className="space-y-2">
+                    <h4 className="text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)] mx-2">
+                        Record labels
+                    </h4>
+                    <div className="grid grid-cols-1 gap-1">
+                        {matchedLabels.map(label => (
+                            <Link
+                                key={label.id}
+                                to={labelPath(label.id)}
+                                state={{ backLabel: 'Back to Search' }}
+                                onClick={onNavigate}
+                                className="global-search-result-row flex items-center gap-3 w-full text-left p-2 rounded-xl no-underline hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                            >
+                                <span className="w-10 h-10 rounded-md bg-primary/20 flex items-center justify-center flex-shrink-0 text-[var(--color-primary)]" aria-hidden="true">
+                                    <Building2 size={18} />
+                                </span>
+                                <span className="flex flex-col min-w-0">
+                                    <span className="font-medium text-[var(--color-text-primary)] truncate">{label.name}</span>
+                                    <span className="text-xs text-[var(--color-text-secondary)]">Record label</span>
+                                </span>
+                            </Link>
+                        ))}
+                    </div>
+                </div>
+            )}
+
             {matchedTracks.length > 0 && (
                 <div className="space-y-2">
                     <h4 className="text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)] mx-2">
@@ -252,9 +284,10 @@ const SearchResults = React.memo(function SearchResults({
  * Map GET /api/v1/search into the dropdown's shapes. Album cards read
  * `artist`/`artUrl`, which v1 names `artistName`/`imageUrl`.
  */
-export function mapQuickSearchResults(data: { artists?: ArtistSummary[]; albums?: AlbumSummary[]; tracks?: Track[] }) {
+export function mapQuickSearchResults(data: { artists?: ArtistSummary[]; albums?: AlbumSummary[]; tracks?: Track[]; labels?: Array<{ id: string; name: string }> }) {
     return {
         matchedArtists: (data.artists || []).map((a) => ({ name: a.name, id: a.id })),
+        matchedLabels: (data.labels || []).map((l) => ({ name: l.name, id: l.id })),
         matchedAlbums: (data.albums || []).map((a) => ({
             title: a.title || 'Unknown Album',
             artist: a.artistName || 'Unknown Artist',
@@ -275,8 +308,8 @@ function SearchPreview({ query, ...actions }: Omit<ResultsProps, keyof SearchMat
         const controller = new AbortController();
         const timer = window.setTimeout(async () => {
             try {
-                const data = await auroraApiRequest<{ artists: ArtistSummary[]; albums: AlbumSummary[]; tracks: Track[] }>(
-                    `/search?q=${encodeURIComponent(query)}&artistLimit=5&albumLimit=5&trackLimit=10`,
+                const data = await auroraApiRequest<{ artists: ArtistSummary[]; albums: AlbumSummary[]; tracks: Track[]; labels?: Array<{ id: string; name: string }> }>(
+                    `/search?q=${encodeURIComponent(query)}&artistLimit=5&albumLimit=5&trackLimit=10&labelLimit=3&types=${SEARCH_RESULT_TYPES}`,
                     usePlayerStore.getState().getAuthHeader(), { signal: controller.signal },
                 );
                 if (!controller.signal.aborted) setMatches(mapQuickSearchResults(data));

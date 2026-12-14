@@ -129,7 +129,7 @@ const { data } = await res.json();
 
 ## How to use it
 
-Check `type` (`artist`, `album` or `track`) to read `item`. Load more with `cursor` set to `data.nextCursor`; it is `null` on the last page.
+Check `type` (`artist`, `album`, `track`, or `label` when asked for) to read `item`. Name what to search with `types`, comma-separated (`artist`, `album`, `track`, `label`); without it, artists, albums and tracks. A `label` item is `{id, name}`. Load more with `cursor` set to `data.nextCursor`; it is `null` on the last page.
 
 ## Errors
 

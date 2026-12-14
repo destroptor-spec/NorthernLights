@@ -76,6 +76,18 @@ const { data } = await res.json();
     "artists": [
       "Borealis"
     ],
+    "labels": [
+      {
+        "label": {
+          "id": "5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4",
+          "name": "Borealis Recordings"
+        },
+        "releaseCount": 12,
+        "trackCount": 85,
+        "artworkId": "4f9a1c0e7b2d58e36a0c9f1b7e4d2a85"
+      }
+    ],
+    "labelCount": 1,
     "decades": [
       {
         "decade": 1990,
@@ -121,7 +133,7 @@ const { data } = await res.json();
 
 ## How to use it
 
-`{genre}` is the genre name, URL-encoded (`Hip%20Hop`).
+`{genre}` is the genre name, URL-encoded (`Hip%20Hop`). `labels` holds its first 12 record labels, most releases first, and `labelCount` how many there are; [List browse labels](/api-reference/browse/list-browse-labels) pages through all of them.
 
 ## Errors
 

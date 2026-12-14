@@ -8,7 +8,7 @@ import type { Pool } from 'pg';
 import type { TrackRays } from '../../shared/api/v1';
 import { creditRoleRank } from '../../shared/trackCredits';
 import { splitArtistNames, splitAtFeaturing } from '../../shared/artistCredit';
-import { getAlbumStyleProfile, getArtistStyleProfile } from './browse.service';
+import { getAlbumStyleProfile, getArtistStyleProfile, getLabelStyleProfile } from './browse.service';
 import { nearTrack } from './genreTaxonomy/centroids';
 import { getSoundMapPositions } from '../database';
 import { getTrackLabels } from '../database/labels';
@@ -147,6 +147,8 @@ export async function getTrackRays(db: Pool, trackId: string): Promise<TrackRays
     getTrackLabels([trackId]),
   ]);
 
+  const contextLabels = await raysLabels(db, labels, head.album_id ? String(head.album_id) : null, trackId);
+
   // The night sky: this track and its nearby tracks on the sound map. Starts
   // the map in the background the first time; until then the sky is left out.
   ensureSoundMap().catch(() => {});
@@ -188,6 +190,7 @@ export async function getTrackRays(db: Pool, trackId: string): Promise<TrackRays
       imageUrl: artistRow.image_url ?? null, artworkUrl: artistRow.artwork_url ?? null, musicBrainzId: artistRow.mbid ?? null,
       entries: artistProfile.entries, listenerTags: artistProfile.listenerTags,
     } : null,
+    labels: contextLabels,
     otherArtists,
     soundsCloseTo,
     release: {
@@ -213,6 +216,41 @@ export async function getTrackRays(db: Pool, trackId: string): Promise<TrackRays
       artworkId: r.art_hash ?? null,
     })),
   };
+}
+
+/**
+ * "The label" cards in In context: each of the track's labels (once, in the
+ * file's order) that has another release in the library, with how many,
+ * the cover of its newest other release, and the label's genres and styles.
+ * A release is an album; a track without one counts as its own.
+ */
+async function raysLabels(
+  db: Pool, labels: Array<{ labelId: string; name: string }>, albumId: string | null, trackId: string,
+): Promise<TrackRays['labels']> {
+  const unique = [...new Map(labels.map(l => [l.labelId, l])).values()];
+  if (!unique.length) return [];
+  const rows = (await db.query(`
+    SELECT c.label_id,
+           count(DISTINCT COALESCE(t.album_id::text, t.id))::int AS releases,
+           (array_agg(t.art_hash ORDER BY COALESCE(t.release_date, t.original_date, t.year::text) DESC NULLS LAST, t.album_id, t.id)
+              FILTER (WHERE COALESCE(t.art_hash, '') <> ''))[1] AS art_hash
+    FROM track_label_credits c JOIN tracks t ON t.id = c.track_id
+    WHERE c.label_id = ANY($1::uuid[])
+      AND ${albumId ? 't.album_id IS DISTINCT FROM $2::uuid' : 't.id <> $2'}
+    GROUP BY c.label_id`, [unique.map(l => l.labelId), albumId ?? trackId])).rows;
+  const byId = new Map(rows.map((r: any) => [String(r.label_id), r]));
+  const shown = unique.filter(l => (byId.get(l.labelId)?.releases ?? 0) > 0);
+  const profiles = await Promise.all(shown.map(l => getLabelStyleProfile(db, l.labelId)));
+  return shown.map((l, i) => {
+    const row: any = byId.get(l.labelId);
+    return {
+      id: l.labelId,
+      name: l.name,
+      otherReleaseCount: row.releases,
+      artworkId: row.art_hash ?? null,
+      entries: profiles[i].entries.map(({ genre, styleId, style, share, trackCount }) => ({ genre, styleId, style, share, trackCount })),
+    };
+  });
 }
 
 /**
