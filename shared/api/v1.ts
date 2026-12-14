@@ -847,6 +847,39 @@ export const labelPopularTracksSchema = z.object({
   })).describe('Most listened first, one version of each song.'),
 }).meta({ id: 'LabelPopularTracks' });
 
+const relatedLabelSchema = z.object({
+  name: z.string(),
+  labelId: z.string().nullable().describe('The label\'s page in this library, when the library has it.'),
+});
+
+export const labelAboutSchema = z.object({
+  movedTo: z.string().nullable().describe('Set when this label turned out to be one with another label (the same MusicBrainz id) and was merged into it: open that label instead.'),
+  musicBrainzId: z.string().nullable(),
+  logo: z.object({
+    url: z.string().describe('On assets.fanart.tv or Wikimedia; both allow cross-origin use.'),
+    monochrome: z.boolean().describe('One colour over transparency (often white-only): draw it as a mask in the text colour so it reads on any background.'),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+    provider: z.enum(['fanarttv', 'wikimedia']),
+  }).nullable(),
+  type: z.string().nullable().describe('MusicBrainz\'s label type: Original Production, Imprint, Holding, Distributor, …'),
+  area: z.string().nullable(),
+  founded: z.string().nullable().describe('YYYY, YYYY-MM or YYYY-MM-DD.'),
+  dissolved: z.string().nullable(),
+  labelCode: z.number().int().positive().nullable().describe('The LC number, without its "LC" prefix.'),
+  description: z.object({
+    text: z.string(),
+    source: z.enum(['wikipedia', 'lastfm']),
+    url: z.string().describe('The text\'s page, for credit.'),
+  }).nullable(),
+  links: z.array(z.object({ url: z.string(), type: z.string().describe('MusicBrainz\'s link type ("official site", "bandcamp", "social network", …), or "musicbrainz".') })),
+  partOf: z.array(relatedLabelSchema).describe('The labels or companies that own it today.'),
+  formerly: z.array(relatedLabelSchema),
+  renamedTo: z.array(relatedLabelSchema),
+  imprints: z.array(z.object({ name: z.string(), labelId: z.string() })).describe('Labels it owns or owned that are in this library.'),
+  founders: z.array(z.object({ name: z.string(), artistId: z.string().nullable() })).describe('Its founders, and the artist whose personal label it is; artistId when the library has them.'),
+}).meta({ id: 'LabelAbout' });
+
 const libraryRanksSchema = z.object({
   energy: z.number().min(0).max(1).nullable(),
   danceability: z.number().min(0).max(1).nullable(),
@@ -983,6 +1016,7 @@ export type LabelDetail = z.infer<typeof labelDetailSchema>;
 export type LabelRelease = z.infer<typeof labelReleaseSchema>;
 export type LabelArtist = z.infer<typeof labelArtistSchema>;
 export type LabelPopularTracks = z.infer<typeof labelPopularTracksSchema>;
+export type LabelAbout = z.infer<typeof labelAboutSchema>;
 
 export type ApiError = z.infer<typeof apiErrorSchema>;
 export type AuroraUser = z.infer<typeof userSchema>;

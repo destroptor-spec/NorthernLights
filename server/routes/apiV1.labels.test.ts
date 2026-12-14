@@ -15,6 +15,7 @@ jest.mock('../services/browse.service', () => ({
   getLabelStyleProfile: jest.fn(async () => ({ entries: [] })),
 }));
 jest.mock('../services/popularTracks.service', () => ({ getLabelPopularTracks: jest.fn() }));
+jest.mock('../services/labelEnrichment.service', () => ({ getLabelAbout: jest.fn() }));
 jest.mock('../services/apiV1Dto.service', () => ({
   ...jest.requireActual('../services/apiV1Dto.service'),
   getApiV1TracksByIds: jest.fn(),
@@ -23,10 +24,11 @@ import type { Request, Response } from 'express';
 import router from './apiV1.routes';
 import { getLabelQueueTrackIds, getLabelSummary, getLabelTrackIds, listLabelArtistRows, listLabelReleaseRows } from '../database';
 import { getLabelPopularTracks } from '../services/popularTracks.service';
+import { getLabelAbout } from '../services/labelEnrichment.service';
 import { getApiV1TracksByIds, mapTrackV1 } from '../services/apiV1Dto.service';
 import { RateLimitError } from '../services/metadata/errors';
 import {
-  labelArtistSchema, labelDetailSchema, labelPopularTracksSchema, labelReleaseSchema, trackSchema,
+  labelArtistSchema, labelDetailSchema, labelPopularTracksSchema, labelReleaseSchema, labelAboutSchema, trackSchema,
 } from '../../shared/api/v1';
 
 async function get(path: string, query: Record<string, string> = {}, id = 'l1') {
@@ -55,7 +57,7 @@ describe('label routes', () => {
   });
 
   it('404s an unknown label on every route', async () => {
-    for (const path of ['/labels/:id', '/labels/:id/releases', '/labels/:id/artists', '/labels/:id/tracks', '/labels/:id/play', '/labels/:id/popular', '/labels/:id/styles']) {
+    for (const path of ['/labels/:id', '/labels/:id/releases', '/labels/:id/artists', '/labels/:id/tracks', '/labels/:id/play', '/labels/:id/popular', '/labels/:id/styles', '/labels/:id/about']) {
       const res = await get(path, {}, 'nope');
       expect(res.status).toHaveBeenCalledWith(404);
       expect(body(res).error.code).toBe('LABEL_NOT_FOUND');
@@ -110,5 +112,22 @@ describe('label routes', () => {
     const failed = await get('/labels/:id/popular');
     expect(failed.status).toHaveBeenCalledWith(503);
     expect(body(failed).error.code).toBe('POPULAR_TRACKS_UNAVAILABLE');
+  });
+
+  it('answers what the providers say about the label', async () => {
+    const about = {
+      movedTo: null, musicBrainzId: '4fcdf709-d710-4524-ae76-0d1c19c77d42',
+      logo: { url: 'https://assets.fanart.tv/x.png', monochrome: true, width: 400, height: 270, provider: 'fanarttv' as const },
+      type: 'Original Production', area: 'United Kingdom', founded: '2000-04-01', dissolved: null, labelCode: null,
+      description: { text: 'A label.', source: 'wikipedia' as const, url: 'https://en.wikipedia.org/wiki/Anjunabeats' },
+      links: [{ url: 'https://anjunabeats.com/', type: 'official site' }],
+      partOf: [{ name: 'Involved Group', labelId: null }], formerly: [], renamedTo: [],
+      imprints: [{ name: 'Anjunadeep', labelId: 'l2' }], founders: [{ name: 'Above & Beyond', artistId: 'ar1' }],
+    };
+    jest.mocked(getLabelAbout).mockResolvedValue(about);
+    const res = body(await get('/labels/:id/about'));
+    expect(res.data).toEqual(about);
+    expect(labelAboutSchema.safeParse(res.data).success).toBe(true);
+    expect(getLabelAbout).toHaveBeenLastCalledWith('l1');
   });
 });

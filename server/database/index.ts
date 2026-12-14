@@ -1751,7 +1751,10 @@ export async function getAllTracks(userId: string | null = null) {
 export type { RankedSearchResult, RankedSearchResultType } from './librarySearch';
 export { searchLibrary, searchLibraryRanked, InvalidSearchCursorError, decodeRankedSearchCursor } from './librarySearch';
 export { getLabelSummary, getLabelTrackIds, getTrackLabels, getAlbumLabels, listLabelReleaseRows, listLabelArtistRows,
-  getLabelQueueTrackIds, getLabelPopularCandidates } from './labels';
+  getLabelQueueTrackIds, getLabelPopularCandidates, getLabelIdentity, getLabelReleaseMbids, getLabelSpellings,
+  getAlbumLabelIdentities, getReleaseLabelIdentities, findLabelByMbid, countLabelReleases, listLabelsAwaitingMbid,
+  setLabelMbid, saveLabelInfo, saveLabelLogo, getLabelRelationTargets, findLibraryArtistsNamed } from './labels';
+export type { LabelIdentity, LabelDescription, StoredLabelLogo, LabelRelationTarget } from './labels';
 
 // Returns which of the given track ids still exist — used to prune a restored
 // play queue without loading the whole library.

@@ -192,6 +192,7 @@ import {
   type BrowseFilter,
 } from '../services/browse.service';
 import { getLabelPopularTracks } from '../services/popularTracks.service';
+import { getLabelAbout } from '../services/labelEnrichment.service';
 import { isRateLimitError } from '../services/metadata/errors';
 import type { BrowseAlbum, BrowseArtist } from '../../shared/api/v1';
 import { getTrackRays } from '../services/trackRays.service';
@@ -1010,6 +1011,14 @@ router.get('/labels/:id/popular', async (req, res) => {
     res.set('Retry-After', '60');
     sendApiV1Error(req, res, 503, 'POPULAR_TRACKS_UNAVAILABLE', 'Popular tracks are unavailable right now.');
   }
+});
+
+router.get('/labels/:id/about', async (req, res) => {
+  const label = await labelOr404(req, res);
+  if (!label) return;
+  const about = await getLabelAbout(label.id);
+  if (!about) return sendApiV1Error(req, res, 404, 'LABEL_NOT_FOUND', 'Label not found.');
+  dataResponse(req, res, about);
 });
 
 router.get('/labels/:id/styles', async (req, res) => {

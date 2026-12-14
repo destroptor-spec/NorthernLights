@@ -4,6 +4,8 @@ import { LabelDetail } from './LabelDetail';
 import { usePlayerStore } from '../../store';
 
 jest.mock('../../hooks/useInView', () => ({ useInView: () => [() => {}, false] }));
+jest.mock('../../hooks/useDominantColor', () => ({ useDominantColor: () => ({ colors: [] }) }));
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 // The v1 → playable conversion has its own tests; the fixture tracks are partial.
 jest.mock('../../utils/playableTracks', () => ({ toPlayableTracks: (tracks: unknown[]) => tracks }));
 
@@ -18,10 +20,16 @@ const track = (id: string) => ({ id, title: `Song ${id}`, artist: 'Maduk', album
 
 let fetchMock: jest.Mock;
 let popular: Response | null;
+let about: Response;
+const noAbout = {
+  movedTo: null, musicBrainzId: null, logo: null, type: null, area: null, founded: null, dissolved: null, labelCode: null,
+  description: null, links: [], partOf: [], formerly: [], renamedTo: [], imprints: [], founders: [],
+};
 const setPlaylist = jest.fn(async () => {});
 
 beforeEach(() => {
   popular = ok({ source: 'listenbrainz', tracks: [{ track: track('p1'), listens: 1200, listeners: 80 }] });
+  about = ok(noAbout);
   fetchMock = jest.fn(async (url: RequestInfo | URL) => {
     const path = String(url);
     if (path === '/api/v1/labels/l1') {
@@ -39,6 +47,12 @@ beforeEach(() => {
     if (path === '/api/v1/labels/l1/play?shuffle=true') return ok([track('s1'), track('s2')]);
     if (path === '/api/v1/labels/l1/play') return ok([track('t1'), track('t2')]);
     if (path === '/api/v1/labels/l1/styles') return ok({ entries: [] });
+    if (path === '/api/v1/labels/l1/about') return about;
+    if (path === '/api/v1/labels/old/about') return ok({ ...noAbout, movedTo: 'l1' });
+    if (path === '/api/v1/labels/old') return ok({ label: { id: 'old', name: 'Liquicity Records' }, trackCount: 1, releaseCount: 1, artistCount: 1, artworkId: null });
+    if (path.startsWith('/api/v1/labels/old/releases') || path.startsWith('/api/v1/labels/old/artists')) return ok([], { nextCursor: null });
+    if (path === '/api/v1/labels/old/styles') return ok({ entries: [] });
+    if (path.startsWith('/api/v1/labels/old/popular')) return ok({ source: null, tracks: [] });
     return ok({});
   });
   global.fetch = fetchMock as unknown as typeof fetch;
@@ -104,4 +118,34 @@ test('hides Popular in your library when no provider has counts, and never asks 
 test('says so when no track names the label any more', async () => {
   renderLabel('gone');
   expect(await screen.findByText('Label not found')).toBeTruthy();
+});
+
+test('fills in the logo and About card from the providers, after the catalogue', async () => {
+  about = ok({
+    ...noAbout, musicBrainzId: 'm1', area: 'Netherlands', founded: '2011',
+    logo: { url: 'https://assets.fanart.tv/liquicity.png', monochrome: false, width: 400, height: 155, provider: 'fanarttv' },
+    description: { text: 'Liquicity is a Dutch record label.', source: 'lastfm', url: 'https://www.last.fm/music/Liquicity' },
+    founders: [{ name: 'Maduk', artistId: 'ar1' }],
+  });
+  renderLabel();
+  const card = within(await screen.findByRole('region', { name: 'About Liquicity' }));
+  expect(card.getByText('Record label · Netherlands')).toBeTruthy();
+  expect(card.getByText('Founded in 2011.')).toBeTruthy();
+  expect(card.getByRole('link', { name: 'Last.fm' }).getAttribute('href')).toBe('https://www.last.fm/music/Liquicity');
+  // The hero shows the logo out of the flow, as it is (a colour logo).
+  const heroLogo = document.querySelector('img.label-hero-logo') as HTMLImageElement;
+  expect(heroLogo.getAttribute('src')).toBe('https://assets.fanart.tv/liquicity.png');
+  // About comes before Genres and styles, after the artists.
+  const order = [...document.querySelectorAll('section')].map(el => el.getAttribute('aria-label'));
+  expect(order.indexOf('About Liquicity')).toBeGreaterThan(order.indexOf('Artists on these releases'));
+});
+
+test('opens the label a spelling was merged into', async () => {
+  render(
+    <MemoryRouter initialEntries={['/library/label/old']}>
+      <Routes><Route path="/library/label/:labelId" element={<LabelDetail />} /></Routes>
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url) === '/api/v1/labels/l1')).toBe(true));
+  expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Liquicity');
 });

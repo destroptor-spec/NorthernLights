@@ -1,0 +1,225 @@
+{
+  "id": "4fcdf709-d710-4524-ae76-0d1c19c77d42",
+  "name": "Anjunabeats",
+  "type": "Original Production",
+  "area": {
+    "name": "United Kingdom"
+  },
+  "life-span": {
+    "end": null,
+    "begin": "2000-04-01",
+    "ended": false
+  },
+  "label-code": null,
+  "relations": [
+    {
+      "target-type": "artist",
+      "type": "creative position at",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "artist": {
+        "id": "1cd6b10f-2bca-45a1-a3c4-9c8bb072faa0",
+        "name": "Ben Chadwick"
+      }
+    },
+    {
+      "target-type": "artist",
+      "type": "label founder",
+      "direction": "backward",
+      "begin": "2000",
+      "end": "2000",
+      "artist": {
+        "id": "450cbb21-9083-4a92-9b5d-b0b9c58dd330",
+        "name": "Jono Grant"
+      }
+    },
+    {
+      "target-type": "artist",
+      "type": "label founder",
+      "direction": "backward",
+      "begin": "2000",
+      "end": "2000",
+      "artist": {
+        "id": "4e1c503c-6791-4ca7-8b5b-805ab048321b",
+        "name": "Paavo Siljamäki"
+      }
+    },
+    {
+      "target-type": "artist",
+      "type": "label founder",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "artist": {
+        "id": "370bd5a3-4abf-4356-8576-3a8fc0c11d65",
+        "name": "Above & Beyond"
+      }
+    },
+    {
+      "target-type": "artist",
+      "type": "producer position at",
+      "direction": "backward",
+      "begin": "2021-01-16",
+      "end": null,
+      "artist": {
+        "id": "449748d7-598e-44d4-b262-dd7e205bea17",
+        "name": "Entel"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label ownership",
+      "direction": "forward",
+      "begin": "2006-10",
+      "end": "2009-07",
+      "label": {
+        "id": "8c238c20-6b6b-492a-b45f-bbca8fed7808",
+        "name": "CDjshop.com"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label ownership",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "298fb638-9c54-4b4f-a3cb-1ff7b34ea6d9",
+        "name": "AnjunaDigital"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label ownership",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "5b66608b-878d-4d7a-a96b-6da38356f6c8",
+        "name": "Anjunadeep"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label ownership",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "23dc1e6f-f051-4fcf-a99e-ab1a39d73c65",
+        "name": "Reflections"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label ownership",
+      "direction": "forward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "6f890c63-3b43-4e8a-8b4f-51ea110c9365",
+        "name": "Anjunachill"
+      }
+    },
+    {
+      "target-type": "label",
+      "type": "label ownership",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "label": {
+        "id": "e9c9e432-fe6d-416a-9fa5-4c41df9f533c",
+        "name": "Involved Group"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "bandcamp",
+      "direction": "forward",
+      "url": {
+        "resource": "https://anjunabeats.bandcamp.com/"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "discogs",
+      "direction": "forward",
+      "url": {
+        "resource": "https://www.discogs.com/label/3870"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "official site",
+      "direction": "forward",
+      "url": {
+        "resource": "https://anjunabeats.com/"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "other databases",
+      "direction": "forward",
+      "url": {
+        "resource": "https://rateyourmusic.com/label/anjunabeats/"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "social network",
+      "direction": "forward",
+      "url": {
+        "resource": "https://twitter.com/anjunabeats"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "social network",
+      "direction": "forward",
+      "url": {
+        "resource": "https://www.facebook.com/anjunabeats"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "social network",
+      "direction": "forward",
+      "url": {
+        "resource": "https://www.instagram.com/anjunabeats/"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "soundcloud",
+      "direction": "forward",
+      "url": {
+        "resource": "https://soundcloud.com/anjunabeats"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "video channel",
+      "direction": "forward",
+      "url": {
+        "resource": "https://www.twitch.tv/anjuna"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "wikidata",
+      "direction": "forward",
+      "url": {
+        "resource": "https://www.wikidata.org/wiki/Q551566"
+      }
+    },
+    {
+      "target-type": "url",
+      "type": "youtube",
+      "direction": "forward",
+      "url": {
+        "resource": "https://www.youtube.com/channel/UCC1qRH2kSGu7AzBwqEPVnjg"
+      }
+    }
+  ]
+}

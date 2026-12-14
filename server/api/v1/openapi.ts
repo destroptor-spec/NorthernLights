@@ -10,6 +10,7 @@ import {
   labelArtistSchema,
   labelDetailSchema,
   labelPopularTracksSchema,
+  labelAboutSchema,
   labelReleaseSchema,
   labelStyleProfileSchema,
   browseAlbumSchema,
@@ -120,6 +121,7 @@ const schemas = {
   LabelRelease: registry.register('LabelRelease', labelReleaseSchema),
   LabelArtist: registry.register('LabelArtist', labelArtistSchema),
   LabelPopularTracks: registry.register('LabelPopularTracks', labelPopularTracksSchema),
+  LabelAbout: registry.register('LabelAbout', labelAboutSchema),
   LabelStyleProfile: registry.register('LabelStyleProfile', labelStyleProfileSchema),
 };
 
@@ -242,6 +244,7 @@ path({ method: 'get', path: '/labels/{id}/artists', summary: 'The artists on a l
 path({ method: 'get', path: '/labels/{id}/tracks', summary: "A label's tracks in catalogue order", description: 'Newest release first, then by release, disc and track.', tags: ['Labels'], security: authed, request: { params: idParams, query: offsetQuery }, responses: { ...paged(z.array(schemas.Track)), ...labelNotFound } });
 path({ method: 'get', path: '/labels/{id}/play', summary: 'What Play and Shuffle queue for a label', description: 'Up to 500 tracks: the catalogue in order, or with shuffle=true a random sample of all of it in random order.', tags: ['Labels'], security: authed, request: { params: idParams, query: z.object({ shuffle: z.enum(['true', 'false']).optional() }) }, responses: { ...ok(z.array(schemas.Track)), ...labelNotFound } });
 path({ method: 'get', path: '/labels/{id}/popular', summary: "A label's most listened songs in the library", description: 'ListenBrainz listen counts for the recordings its files name, when ListenBrainz is on the admin\'s Popular tracks list. Last.fm has no label charts, so it is never asked. The first request for a large label may take a few seconds; counts are kept 30 days.', tags: ['Labels'], security: authed, request: { params: idParams, query: z.object({ limit: z.coerce.number().int().min(1).max(50).optional() }) }, responses: { ...ok(schemas.LabelPopularTracks), ...labelNotFound, 503: { description: 'POPULAR_TRACKS_UNAVAILABLE: ListenBrainz is not answering; try again later', content: json(schemas.ApiError) } } });
+path({ method: 'get', path: '/labels/{id}/about', summary: 'What the providers say about a label', description: "Its MusicBrainz facts, owners, renames, founders, imprints in the library, links, description and logo, from the providers on the admin's Label info and Label logo lists. The first request looks the label up (MusicBrainz, then Wikipedia, Last.fm, fanart.tv or Wikimedia Commons) and may take several seconds; the answer is kept 90 days. With no provider, every field is empty.", tags: ['Labels'], security: authed, request: { params: idParams }, responses: { ...ok(schemas.LabelAbout), ...labelNotFound } });
 path({ method: 'get', path: '/labels/{id}/styles', summary: "A label's genres and styles, each release counted once", tags: ['Labels'], security: authed, request: { params: idParams }, responses: { ...ok(schemas.LabelStyleProfile), ...labelNotFound } });
 
 path({ method: 'get', path: '/playlists', summary: 'List readable playlists', tags: ['Playlists'], security: authed, responses: ok(z.array(schemas.Playlist)) });

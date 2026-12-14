@@ -208,7 +208,8 @@
               "api-reference/labels/list-label-tracks",
               "api-reference/labels/get-label-play",
               "api-reference/labels/get-label-popular",
-              "api-reference/labels/get-label-styles"
+              "api-reference/labels/get-label-styles",
+              "api-reference/labels/get-label-about"
             ]
           },
           {

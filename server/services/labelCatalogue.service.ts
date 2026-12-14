@@ -27,13 +27,13 @@ const STALE_SQL = `(t.label_credits_version IS DISTINCT FROM $1::smallint OR t.l
 
 const log = (message: string) => console.log(`[Labels] ${message}`);
 
-interface NameDecision { outcome: LabelCreditOutcome; labelId: string | null }
+interface NameDecision { outcome: LabelCreditOutcome; labelId: string | null; source?: 'review' | 'musicbrainz' }
 
 interface PlannedCredit {
   raw: string;
   part: string;
   outcome: LabelCreditOutcome;
-  rule: LabelCreditRule | 'review';
+  rule: LabelCreditRule | 'review' | 'musicbrainz';
   key: string;
   /** A label a review merged this name into. */
   labelId: string | null;
@@ -55,7 +55,9 @@ export function planTrackCredits(
       raw: credit.raw,
       part: credit.part,
       outcome,
-      rule: decision && (decision.outcome !== credit.outcome || decision.labelId) ? 'review' : credit.rule,
+      rule: decision && (decision.outcome !== credit.outcome || decision.labelId)
+        ? (decision.source === 'musicbrainz' ? 'musicbrainz' : 'review')
+        : credit.rule,
       key,
       labelId: outcome === 'label' ? decision?.labelId ?? null : null,
     };
@@ -80,9 +82,9 @@ export async function syncLabelCredits(db: Pool): Promise<LabelSyncResult> {
     const values = (await db.query<{ v: string }>(`SELECT DISTINCT v FROM tracks t, unnest(${SOURCE_SQL}) AS v`)).rows.map((row) => row.v);
     const knownKeys = labelDictionary(values);
     const decisions = new Map<string, NameDecision>(
-      (await db.query<{ match_key: string; outcome: LabelCreditOutcome; label_id: string | null }>(
-        'SELECT match_key, outcome, label_id FROM label_name_decisions')).rows
-        .map((row) => [row.match_key, { outcome: row.outcome, labelId: row.label_id }]));
+      (await db.query<{ match_key: string; outcome: LabelCreditOutcome; label_id: string | null; source: 'review' | 'musicbrainz' }>(
+        'SELECT match_key, outcome, label_id, source FROM label_name_decisions')).rows
+        .map((row) => [row.match_key, { outcome: row.outcome, labelId: row.label_id, source: row.source }]));
 
     let after = '';
     for (;;) {
@@ -209,6 +211,8 @@ export function scheduleLabelSync(delayMs = 5000) {
     if (running) { rerun = true; return; }
     running = initDB()
       .then((db) => syncLabelCredits(db))
+      // Then the MusicBrainz ids of labels on two or more releases, slowly.
+      .then(() => import('./labelEnrichment.service').then((m) => m.scheduleLabelIdentityBackfill()))
       .then(() => undefined)
       .catch((error) => console.error('[Labels] Sync failed:', error?.message || error))
       .finally(() => {

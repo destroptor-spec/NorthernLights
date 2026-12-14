@@ -675,7 +675,13 @@ export async function getAlbumRecordingPlaces(albumId: string): Promise<Recordin
     return [];
   }
   try {
-    const places = await mbReleaseRecordingPlaces(releaseId);
+    const places = await mbReleaseRecordingPlaces(releaseId, (labels) => {
+      // The release's labels fill their MusicBrainz ids (docs/record-labels.md).
+      if (!labels.length) return;
+      import('../labelEnrichment.service')
+        .then(({ noteReleaseLabels }) => noteReleaseLabels(releaseId, labels))
+        .catch((error) => console.warn('[Labels] Release labels not kept:', error instanceof Error ? error.message : error));
+    });
     await storeRecordingPlaces(albumId, places);
     return places;
   } catch (error) {
