@@ -3,6 +3,10 @@ jest.mock('./auth.service', () => ({
   getJwtSecret: async () => 'test-secret',
   getTokenExpiry: () => '7d',
 }));
+// Never the database: unmocked, verifying a token reads the user's sign-out
+// cutoff through initDB(), which with no .env loaded connects to the default
+// (the dev database) and runs the schema's migrations on it.
+jest.mock('./tokenCutoff.service', () => ({ isTokenCurrent: async () => true }));
 import jwt from 'jsonwebtoken';
 import {
   generateEphemeralScopedToken,
