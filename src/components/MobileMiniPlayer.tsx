@@ -128,7 +128,7 @@ const MobileMiniPlayer = () => {
 
       <div
         ref={swipeRef}
-        className={`md:hidden fixed left-0 right-0 z-40 bg-[var(--glass-bg)] backdrop-blur-2xl border-t border-[var(--glass-border)] transition-transform duration-200 ${
+        className={`md:hidden fixed left-0 right-0 z-40 bg-[var(--glass-bg)] backdrop-blur-2xl transition-transform duration-200 ${
           swipeDir === 'left' ? '-translate-x-2' : swipeDir === 'right' ? 'translate-x-2' : 'translate-x-0'
         }`}
         style={{ bottom: 'calc(3.5rem + var(--safe-area-bottom))' }}

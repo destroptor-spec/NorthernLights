@@ -44,17 +44,17 @@ const auxBtnClass =
   'transition-ui duration-150';
 
 const transportBtnClass =
-  'flex items-center justify-center w-9 h-9 rounded-full border border-black/10 bg-black/5 ' +
-  'text-black/65 hover:text-black/95 hover:border-black/20 hover:bg-black/10 ' +
-  'dark:border-white/10 dark:bg-white/5 dark:text-white/75 dark:hover:text-white ' +
-  'dark:hover:border-white/20 dark:hover:bg-white/10 active:scale-95 transition-ui duration-150 ' +
+  'flex items-center justify-center w-9 h-9 rounded-full bg-black/5 ' +
+  'text-black/65 hover:text-black/95 hover:bg-black/10 ' +
+  'dark:bg-white/5 dark:text-white/75 dark:hover:text-white ' +
+  'dark:hover:bg-white/10 active:scale-95 transition-ui duration-150 ' +
   'disabled:opacity-40 disabled:cursor-default disabled:pointer-events-none';
 
 const playBtnClass =
-  'flex items-center justify-center w-11 h-11 rounded-full border border-emerald-500/40 ' +
+  'flex items-center justify-center w-11 h-11 rounded-full ' +
   'bg-gradient-to-br from-emerald-500/85 to-emerald-600/90 text-white ' +
   'shadow-[0_0_18px_rgba(16,185,129,0.32),inset_0_1px_0_rgba(255,255,255,0.2)] ' +
-  'hover:from-emerald-400/90 hover:to-emerald-500/95 hover:border-emerald-300/60 ' +
+  'hover:from-emerald-400/90 hover:to-emerald-500/95 ' +
   'hover:shadow-[0_0_28px_rgba(16,185,129,0.55),inset_0_1px_0_rgba(255,255,255,0.25)] ' +
   'active:scale-95 transition-ui duration-200';
 

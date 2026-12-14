@@ -233,7 +233,7 @@ function AnimatedTileSlot<T>({ value, signature, children }: AnimatedTileSlotPro
 }
 
 const HubCardSkeleton: React.FC = () => (
-  <div className="p-4 sm:p-5 bg-[var(--glass-bg)] border border-[var(--glass-border)] rounded-[var(--radius)] animate-pulse motion-reduce:animate-none">
+  <div className="p-4 sm:p-5 bg-[var(--color-surface)] rounded-[var(--radius)] animate-pulse motion-reduce:animate-none">
     <div className="flex items-center gap-2 mb-3">
       <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-[var(--color-surface-variant)]" />
       <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-[var(--color-surface-variant)] -ml-2" />
@@ -319,7 +319,7 @@ const HubCard: React.FC<HubCardProps> = ({ collection, onOpen, onPlay, onPinTogg
 
   return (
     <div
-      className={`relative overflow-hidden p-4 sm:p-5 cursor-pointer group rounded-[var(--radius)] bg-[var(--glass-bg)] border border-[var(--glass-border)] backdrop-blur-sm transition-ui duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${animate ? 'hub-card-animate' : ''}`}
+      className={`relative overflow-hidden p-4 sm:p-5 cursor-pointer group rounded-[var(--radius)] bg-[var(--color-surface)] transition-ui duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${animate ? 'hub-card-animate' : ''}`}
       onClick={onOpen}
       onPointerEnter={prefetchPlaylistDetail}
       onPointerDown={prefetchPlaylistDetail}

@@ -53,7 +53,8 @@
 
   /* Shared green play-button gradient */
   --aurora-play-gradient: linear-gradient(145deg, rgba(16, 185, 129, 0.85), rgba(5, 150, 105, 0.9));
-  --aurora-play-border: 1px solid rgba(16, 185, 129, 0.4);
+  /* No ring: the play buttons are the fill and the glow (Hub polish). */
+  --aurora-play-border: none;
   --aurora-play-glow: 0 0 24px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255,255,255,0.2);
 
   /* Floating action button shadow — emerald glow under cover-mounted play discs */
@@ -1265,7 +1266,7 @@ button :where(span),
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: none;
   background: rgba(0, 0, 0, 0.06);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -1281,9 +1282,8 @@ button :where(span),
 
 .player-control-btn:hover {
   color: rgba(0, 0, 0, 0.9);
-  border-color: rgba(0, 0, 0, 0.18);
   background: rgba(0, 0, 0, 0.1);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255,255,255,0.6);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
 }
 
 .player-control-btn:active {
@@ -1293,16 +1293,14 @@ button :where(span),
 
 /* Dark mode: white-on-dark glass */
 .dark .player-control-btn {
-  border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.75);
 }
 
 .dark .player-control-btn:hover {
   color: #fff;
-  border-color: rgba(255, 255, 255, 0.28);
   background: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255,255,255,0.12);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
 
 .dark .player-control-btn:active {
@@ -1335,7 +1333,6 @@ button :where(span),
 
 .play-btn-main:hover {
   background: linear-gradient(145deg, rgba(52, 211, 153, 0.9), rgba(16, 185, 129, 0.95));
-  border-color: rgba(110, 231, 183, 0.6);
   box-shadow: 0 0 36px rgba(16, 185, 129, 0.65), inset 0 1px 0 rgba(255,255,255,0.25);
 }
 
@@ -11434,7 +11431,7 @@ a.rays-chip:focus-visible {
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
-  border: 1px solid var(--glass-border);
+  /* No hairline: the glass and the shadow set the bar apart. */
   /* Float <-> dock switches its layout in one step (animating width, left and
      padding re-laid out the player, and re-read the waveform, every frame);
      PlayerShell slides and fades the bar into its new place instead. */
@@ -11463,18 +11460,15 @@ a.rays-chip:focus-visible {
   width: 100%;
   max-width: 100%;
   border-radius: 0;
-  border-left: none;
-  border-right: none;
-  border-bottom: none;
   box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.18);
   padding: 8px 24px;
 }
 
 .dark .player-shell--float {
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
 }
 .dark .player-shell--dock {
-  box-shadow: 0 -16px 50px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+  box-shadow: 0 -16px 50px rgba(0, 0, 0, 0.65);
 }
 
 .player-shell-inner {
