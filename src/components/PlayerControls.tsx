@@ -315,6 +315,7 @@ export const PlayerControls: React.FC = () => {
       if (queueSource.kind === 'album') return { href: `/library/album/${queueSource.id}`, label: 'album' };
       if (queueSource.kind === 'playlist') return { href: `/playlists/${queueSource.id}`, label: 'playlist' };
       if (queueSource.kind === 'artist-top') return { href: `/library/artist/${queueSource.id}`, label: 'artist' };
+      if (queueSource.kind === 'label') return { href: `/library/label/${queueSource.id}`, label: 'label' };
     }
     if (currentTrack?.albumId) return { href: `/library/album/${currentTrack.albumId}`, label: 'album' };
     return null;

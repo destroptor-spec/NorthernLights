@@ -162,6 +162,10 @@ The scanner indicator in `App.tsx` must use reactive Zustand subscriptions for `
   - `syncLabelCredits` rebuilds stale tracks: their values or `LABEL_PARSER_VERSION` changed. It names labels by their most common spelling and drops labels with no tracks. Schedule it with `scheduleLabelSync()` after anything that changes label values or removes tracks.
   - Membership is `LABEL_MEMBERSHIP_SQL`: build label reads on it.
   - `label_name_decisions` overrides the rules per match key.
+  - The label page (`library/LabelDetail.tsx`, `/library/label/:id`) reads `GET /api/v1/labels/:id` plus `/releases`, `/artists`, `/tracks`, `/play`, `/popular` and `/styles` (`src/api/labels.ts`).
+  - Popular comes from `getLabelPopularTracks`: ListenBrainz only (Last.fm has no label charts), up to 3 batches of 1,000 recordings, counts shared through `recording_popularity`.
+  - `PopularTracksSection` is shared with the artist page.
+  - Albums carry `details.release.labels` and rays `release.labels` (`{id, name}`); At a glance (`albumSummaryParts`) and the Rays Release card link each label. Subsonic `getAlbum` sends OpenSubsonic `recordLabels`.
 - `metadata/` — Modularized external metadata service:
   - `errors.ts` — `RateLimitError`, `ProviderError` classes for typed error handling
   - `cache.ts` — Database caching with conditional `updateLastUpdated` flag

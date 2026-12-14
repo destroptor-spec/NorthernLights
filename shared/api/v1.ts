@@ -654,6 +654,11 @@ export const artistDetailSchema = z.object({
     .describe('Albums owned by the Various Artists pseudo-artist. Always empty for real artists.'),
 }).meta({ id: 'ArtistDetail' });
 
+export const labelRefSchema = z.object({
+  id: OPAQUE_ID,
+  name: z.string().describe('The label as most of its releases spell it.'),
+}).meta({ id: 'LabelRef' });
+
 export const albumDetailSchema = z.object({
   album: albumSummarySchema,
   details: z.object({
@@ -663,6 +668,7 @@ export const albumDetailSchema = z.object({
     editionLabel: z.string().nullable(),
     release: z.object({
       label: z.string().nullable().describe('The record label, as most of its files tag it.'),
+      labels: z.array(labelRefSchema).describe('Every record label its files name, the one on most tracks first: one for most releases, several for a co-release. Each opens with GET /labels/{id}. Publisher credits and "no label" are left out.'),
       releaseDate: z.string().nullable().describe('This release\'s date as tagged: "2011-04-12", "2011-04" or "2011".'),
       originalDate: z.string().nullable().describe('When the music first came out, as tagged; differs from releaseDate for a reissue.'),
       media: z.string().nullable().describe('The medium as tagged: "CD", "12\\" Vinyl", "Digital Media".'),
@@ -808,6 +814,39 @@ export const artistStyleProfileSchema = z.object({
   listenerTags: z.array(z.string()).describe('What listeners tag the artist with on Last.fm and MusicBrainz; empty without provider data.'),
 }).meta({ id: 'ArtistStyleProfile' });
 
+export const labelStyleProfileSchema = z.object({
+  entries: z.array(styleProfileEntrySchema.extend({ albumCount: z.number().int().nonnegative() }))
+    .describe('As for artists: the label\'s tracks, each of its releases counted once.'),
+}).meta({ id: 'LabelStyleProfile' });
+
+export const labelDetailSchema = z.object({
+  label: labelRefSchema,
+  trackCount: z.number().int().nonnegative().describe('Tracks in the library whose files name the label.'),
+  releaseCount: z.number().int().nonnegative().describe('Albums with at least one of those tracks; a compilation counts once.'),
+  artistCount: z.number().int().nonnegative().describe('Performers on those tracks, Various Artists aside.'),
+  artworkId: z.string().nullable().describe('The cover of its newest release that has one (GET /artwork/{hash}).'),
+}).meta({ id: 'LabelDetail' });
+
+export const labelReleaseSchema = z.object({
+  album: albumSummarySchema,
+  trackCount: z.number().int().nonnegative().describe('Its tracks on this label: fewer than album.trackCount on a compilation of several labels.'),
+}).meta({ id: 'LabelRelease' });
+
+export const labelArtistSchema = z.object({
+  artist: artistSummarySchema,
+  releaseCount: z.number().int().nonnegative().describe('The label\'s releases the artist performs on.'),
+  trackCount: z.number().int().nonnegative(),
+}).meta({ id: 'LabelArtist' });
+
+export const labelPopularTracksSchema = z.object({
+  source: z.enum(['listenbrainz']).nullable().describe('Where the counts come from; null when no provider has any (the section is then hidden).'),
+  tracks: z.array(z.object({
+    track: trackSchema,
+    listens: z.number().int().nonnegative(),
+    listeners: z.number().int().nonnegative().nullable(),
+  })).describe('Most listened first, one version of each song.'),
+}).meta({ id: 'LabelPopularTracks' });
+
 const libraryRanksSchema = z.object({
   energy: z.number().min(0).max(1).nullable(),
   danceability: z.number().min(0).max(1).nullable(),
@@ -897,6 +936,7 @@ export const trackRaysSchema = z.object({
   }).nullable().describe('The track on the library\'s sound map (GET /browse/sound-map); null until the map includes it.'),
   release: z.object({
     label: z.string().nullable().describe('The record label, as the file tags it.'),
+    labels: z.array(labelRefSchema).describe('Every record label the file names, in its order. Publisher credits and "no label" are left out.'),
     releaseDate: z.string().nullable().describe('This release\'s date as tagged: "2011-04-12", "2011-04" or "2011".'),
     originalDate: z.string().nullable().describe('When the music first came out, as tagged; differs from releaseDate for a reissue.'),
     media: z.string().nullable().describe('The medium as tagged: "CD", "12\\" Vinyl", "Digital Media".'),
@@ -937,6 +977,12 @@ export type SoundMap = z.infer<typeof soundMapSchema>;
 export type StyleProfileEntry = z.infer<typeof styleProfileEntrySchema>;
 export type AlbumStyleProfile = z.infer<typeof albumStyleProfileSchema>;
 export type ArtistStyleProfile = z.infer<typeof artistStyleProfileSchema>;
+export type LabelStyleProfile = z.infer<typeof labelStyleProfileSchema>;
+export type LabelRef = z.infer<typeof labelRefSchema>;
+export type LabelDetail = z.infer<typeof labelDetailSchema>;
+export type LabelRelease = z.infer<typeof labelReleaseSchema>;
+export type LabelArtist = z.infer<typeof labelArtistSchema>;
+export type LabelPopularTracks = z.infer<typeof labelPopularTracksSchema>;
 
 export type ApiError = z.infer<typeof apiErrorSchema>;
 export type AuroraUser = z.infer<typeof userSchema>;

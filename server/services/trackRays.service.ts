@@ -11,6 +11,7 @@ import { splitArtistNames, splitAtFeaturing } from '../../shared/artistCredit';
 import { getAlbumStyleProfile, getArtistStyleProfile } from './browse.service';
 import { nearTrack } from './genreTaxonomy/centroids';
 import { getSoundMapPositions } from '../database';
+import { getTrackLabels } from '../database/labels';
 import { trackFingerprint } from './libraryRanks.service';
 import { ensureSoundMap } from './soundMap.service';
 
@@ -134,7 +135,7 @@ export async function getTrackRays(db: Pool, trackId: string): Promise<TrackRays
     ? (await db.query(`
         SELECT id, name, image_url, artwork_url, mbid FROM artists
         WHERE id = $1 AND COALESCE(is_va_pseudo, FALSE) = FALSE`, [head.artist_id])).rows[0] : null;
-  const [albumProfile, artistProfile, otherArtists, soundsCloseTo] = await Promise.all([
+  const [albumProfile, artistProfile, otherArtists, soundsCloseTo, labels] = await Promise.all([
     albumRow ? getAlbumStyleProfile(db, String(albumRow.id)) : null,
     artistRow ? getArtistStyleProfile(db, String(artistRow.id)) : null,
     contextArtists(db, [
@@ -143,6 +144,7 @@ export async function getTrackRays(db: Pool, trackId: string): Promise<TrackRays
     ], artistRow ? String(artistRow.id) : null),
     // Needs only the audio embedding (nearTrack checks), not the sound vector.
     nearTrack(db, trackId),
+    getTrackLabels([trackId]),
   ]);
 
   // The night sky: this track and its nearby tracks on the sound map. Starts
@@ -190,6 +192,7 @@ export async function getTrackRays(db: Pool, trackId: string): Promise<TrackRays
     soundsCloseTo,
     release: {
       label: text(head.label),
+      labels: labels.map(l => ({ id: l.labelId, name: l.name })),
       releaseDate: text(head.release_date),
       originalDate: text(head.original_date),
       media: text(head.media),

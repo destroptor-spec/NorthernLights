@@ -3019,6 +3019,21 @@ button.rays-bar:focus-visible {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.rays-release__link,
+.about-card__link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--glass-border-hover);
+  text-underline-offset: 0.2em;
+  transition: color var(--transition-fast), text-decoration-color var(--transition-fast);
+}
+.rays-release__link:hover,
+.rays-release__link:focus-visible,
+.about-card__link:hover,
+.about-card__link:focus-visible {
+  color: var(--color-primary);
+  text-decoration-color: currentColor;
+}
 .rays-release__value--code {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;

@@ -10,12 +10,14 @@ const query = jest.fn(async (sql: string, params: unknown[]) => {
 });
 
 jest.mock('../database', () => ({ initDB: jest.fn(async () => ({ query })) }));
+jest.mock('../database/labels', () => ({ getLabelPopularCandidates: jest.fn() }));
 jest.mock('./metadata', () => ({ getArtistTopTracks: jest.fn() }));
 jest.mock('./metadata/providerPriority', () => ({ getMetadataProviderPriority: jest.fn() }));
 jest.mock('./lastfmPlan.service', () => ({ lastFmProFeaturesAvailable: jest.fn() }));
 jest.mock('./metadata/providers/listenbrainz', () => ({ lbRecordingPopularity: jest.fn(), LB_POPULARITY_BATCH: 1000 }));
 
-import { getPopularTracks } from './popularTracks.service';
+import { getLabelPopularTracks, getPopularTracks } from './popularTracks.service';
+import { getLabelPopularCandidates } from '../database/labels';
 import { getArtistTopTracks } from './metadata';
 import { getMetadataProviderPriority } from './metadata/providerPriority';
 import { lastFmProFeaturesAvailable } from './lastfmPlan.service';
@@ -134,5 +136,43 @@ describe('popular tracks', () => {
     query.mockClear();
     await getPopularTracks('100%_Pure', { artistId: "1; DROP TABLE" });
     expect(query.mock.calls[0][1]).toEqual([null, '100%_Pure', '%100\\%\\_Pure%']);
+  });
+});
+
+describe('popular tracks on a label page', () => {
+  const candidate = (trackId: string, title: string, artistId: string, n: number | null) =>
+    ({ trackId, title, artistId, recordingMbid: n === null ? null : REC(n) });
+
+  it('ranks the label\'s songs by ListenBrainz listens, one version of each, the preferred one kept', async () => {
+    jest.mocked(getLabelPopularCandidates).mockResolvedValue([
+      candidate('album-version', 'Afterglow', 'a1', 1),
+      candidate('comp-version', 'Afterglow', 'a1', 1),
+      candidate('other', 'Afterglow', 'a2', 2),
+      candidate('quiet', 'Rain', 'a1', 3),
+      candidate('untagged', 'Demo', 'a1', null),
+    ]);
+    counts([[1, 5000, 300], [2, 900, 40], [3, null, null]]);
+    const result = await getLabelPopularTracks('label', { limit: 10 });
+    // Same title by another artist is another song; a song without listens is left out.
+    expect(result).toEqual({ source: 'listenbrainz', tracks: [
+      { trackId: 'album-version', listens: 5000, listeners: 300 },
+      { trackId: 'other', listens: 900, listeners: 40 },
+    ] });
+    expect(getArtistTopTracks).not.toHaveBeenCalled();
+  });
+
+  it('asks ListenBrainz in batches of 1,000, three at most', async () => {
+    jest.mocked(getLabelPopularCandidates).mockResolvedValue(
+      Array.from({ length: 3500 }, (_, i) => candidate(`t${i}`, `Song ${i}`, 'a1', i + 1)));
+    jest.mocked(lbRecordingPopularity).mockResolvedValue([]);
+    await getLabelPopularTracks('label');
+    expect(jest.mocked(lbRecordingPopularity).mock.calls.map(([batch]) => batch.length)).toEqual([1000, 1000, 1000]);
+  });
+
+  it('never asks Last.fm: with only Last.fm on the list there is nothing to show', async () => {
+    order(['lastfm']);
+    expect(await getLabelPopularTracks('label')).toEqual({ source: null, tracks: [] });
+    expect(getLabelPopularCandidates).not.toHaveBeenCalled();
+    expect(getArtistTopTracks).not.toHaveBeenCalled();
   });
 });

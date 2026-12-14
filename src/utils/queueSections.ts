@@ -107,7 +107,7 @@ export function nextFromLabel(
   return name ? `Next from: ${name}` : 'Next up';
 }
 
-type QueueSourceRef = { kind: 'album' | 'playlist' | 'artist' | 'artist-top' | 'radio'; name?: string };
+type QueueSourceRef = { kind: 'album' | 'playlist' | 'artist' | 'artist-top' | 'radio' | 'label'; name?: string };
 
 /**
  * What the queue plays from, by name: the album, the playlist, "<artist>

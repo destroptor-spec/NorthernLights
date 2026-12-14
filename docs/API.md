@@ -176,6 +176,22 @@ Aurora's own 15 genres and 400 styles (docs/Aurora genre and style redesign.md),
 
 A filter that names nothing, or a cursor that is not one Aurora issued, is `400 INVALID_BROWSE_FILTER`; an unknown genre or style is `404 GENRE_NOT_FOUND` / `STYLE_NOT_FOUND`. Rankings change whenever the server recomputes genres (after scans and reviews), so a cursor reflects the order when it was issued.
 
+### Record labels
+
+Labels come from the files alone (docs/record-labels.md): every label a track's files name, publisher credits ("… (BMI)", "Kobalt Music Services") and "no label" placeholders left out, and spellings that differ only in case, accents, punctuation or a trailing "Records" counted as one label. Albums carry their labels as `details.release.labels` and rays as `release.labels`, each `{id, name}`; a co-release names several. Nothing here needs a metadata provider except Popular.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/labels/:id` | The label (`{id, name}`, named by the spelling on most releases), `trackCount`, `releaseCount` (albums with at least one of its tracks; a compilation counts once), `artistCount` (performers, Various Artists aside) and `artworkId` (the cover of its newest release that has one). |
+| `GET` | `/api/v1/labels/:id/releases` | Its releases, newest first, each an AlbumSummary with `trackCount` on the label (fewer than the album's on a compilation of several labels). Cursor-paged, 24 by default. |
+| `GET` | `/api/v1/labels/:id/artists` | The performers on its tracks with `releaseCount` and `trackCount`, most releases first. Cursor-paged. |
+| `GET` | `/api/v1/labels/:id/tracks` | Its tracks in catalogue order (newest release first, then release, disc and track). Cursor-paged. |
+| `GET` | `/api/v1/labels/:id/play` | What Play queues: up to 500 tracks in catalogue order; `?shuffle=true` a random sample of the whole catalogue in random order. |
+| `GET` | `/api/v1/labels/:id/popular` | Its most listened songs in the library, one version each: ListenBrainz counts for the recordings its files name (up to 3,000, kept 30 days and shared with artist pages), when ListenBrainz is on the admin's Popular tracks list. Last.fm has no label charts and is never asked. `source: null` and no tracks when there is nothing to show; `503 POPULAR_TRACKS_UNAVAILABLE` while ListenBrainz isn't answering. |
+| `GET` | `/api/v1/labels/:id/styles` | Its genres and styles, as for an artist: each of its releases counted once. |
+
+An unknown label is `404 LABEL_NOT_FOUND`; a label whose last track goes is removed, so a link to it can go stale after a rescan.
+
 ### Playback sources
 
 Resolve a playable source immediately before playback:
@@ -405,7 +421,7 @@ These are Aurora JWT endpoints, not `/rest` endpoints.
 | Group | Endpoints |
 | --- | --- |
 | System | `ping`, `getLicense`, `getOpenSubsonicExtensions`, `tokenInfo`, `getScanStatus`, `startScan`, `getUser` |
-| Browsing/library | `getMusicFolders`, `getIndexes`, `getMusicDirectory`, `getGenres`, `getArtists`, `getArtist`, `getAlbum`, `getSong`, empty `getArtistInfo`/`getArtistInfo2`/`getAlbumInfo`/`getAlbumInfo2` |
+| Browsing/library | `getMusicFolders`, `getIndexes`, `getMusicDirectory`, `getGenres`, `getArtists`, `getArtist`, `getAlbum` (with OpenSubsonic `recordLabels`), `getSong`, empty `getArtistInfo`/`getArtistInfo2`/`getAlbumInfo`/`getAlbumInfo2` |
 | Lists/search | `getAlbumList`, `getAlbumList2`, `getRandomSongs`, `getSongsByGenre`, `getStarred`, `getStarred2`, `getSimilarSongs`, `getSimilarSongs2`, `search`, `search2`, `search3`, empty `getNowPlaying`/`getTopSongs` |
 | Lyrics | `getLyricsBySongId` (`songLyrics` extension) and legacy `getLyrics`, sourced from embedded synced/unsynced file lyrics |
 | Play queue | `getPlayQueue`, `savePlayQueue`, and the `indexBasedQueue` variants `getPlayQueueByIndex`/`savePlayQueueByIndex` |

@@ -9,6 +9,8 @@ export interface AlbumSummaryFacts {
     /** Album, EP, Single, Compilation. */
     releaseType: string;
     label?: string | null;
+    /** The labels its files name, as label pages: used before `label` when there are any. */
+    labels?: Array<{ id: string; name: string }> | null;
     /** As tagged: "2011-04-12", "2011-04" or "2011". */
     releaseDate?: string | null;
     originalDate?: string | null;
@@ -76,41 +78,63 @@ function medium(media: string): string {
     return text.replace(/"/g, '″').replace(/\bVinyl\b/, 'vinyl');
 }
 
-export function albumSummary(facts: AlbumSummaryFacts): string[] {
-    const sentences: string[] = [];
+/** A piece of a summary sentence: text, or a label to link to its page. */
+export type SummaryPart = string | { labelId: string; name: string };
+
+/** Each sentence as its parts, so a page can link the labels. */
+export function albumSummaryParts(facts: AlbumSummaryFacts): SummaryPart[][] {
+    const sentences: SummaryPart[][] = [];
     const title = facts.title.trim();
     const kind = KIND[facts.releaseType.toLowerCase()] ?? 'an album';
     const released = facts.releaseDate ? when(facts.releaseDate) : null;
-    const label = facts.label?.trim();
+    const labels: SummaryPart[] = (facts.labels ?? []).length > 0
+        ? facts.labels!.map(l => ({ labelId: l.id, name: l.name }))
+        : facts.label?.trim() ? [facts.label.trim()] : [];
 
     // Who, when and by whom: only with a date or a label (the kind and artist
     // alone are under the title already).
-    if (released || label) {
-        const parts = [released, label && `by ${label}`].filter(Boolean).join(' ');
-        sentences.push(`${title} is ${kind} by ${facts.artist.trim()}, released ${parts}.`);
+    if (released || labels.length) {
+        const by: SummaryPart[] = labels.length ? ['by ', ...listParts(labels)] : [];
+        sentences.push([
+            `${title} is ${kind} by ${facts.artist.trim()}, released `,
+            ...(released && by.length ? [`${released} `, ...by] : released ? [released] : by),
+            '.',
+        ]);
     }
+    const say = (sentence: string) => sentences.push([sentence]);
 
     // A reissue: the music came out earlier than this release.
     const first = yearOf(facts.originalDate);
     const thisOne = yearOf(facts.releaseDate);
-    if (first && thisOne && first < thisOne) sentences.push(`It first came out in ${first}.`);
-    else if (first && !thisOne && !released) sentences.push(`It first came out in ${first}.`);
+    if (first && thisOne && first < thisOne) say(`It first came out in ${first}.`);
+    else if (first && !thisOne && !released) say(`It first came out in ${first}.`);
 
     const places = (facts.recordedAt ?? []).map(placeName);
-    if (places.length > MAX_PLACES) sentences.push(`It was recorded at ${list(places.slice(0, MAX_PLACES))}, among other places.`);
-    else if (places.length) sentences.push(`It was recorded at ${list(places)}.`);
+    if (places.length > MAX_PLACES) say(`It was recorded at ${list(places.slice(0, MAX_PLACES))}, among other places.`);
+    else if (places.length) say(`It was recorded at ${list(places)}.`);
 
-    if (facts.media?.trim()) sentences.push(`Your copy is the ${medium(facts.media)} release.`);
+    if (facts.media?.trim()) say(`Your copy is the ${medium(facts.media)} release.`);
     const status = facts.releaseStatus ? STATUS[facts.releaseStatus.toLowerCase()] : undefined;
-    if (status) sentences.push(status);
+    if (status) say(status);
 
     // For collectors: which pressing it is.
     const catalog = facts.catalogNumber?.trim();
     const code = facts.barcode?.trim();
-    if (catalog && code) sentences.push(`Its catalog number is ${catalog} and its barcode ${code}.`);
-    else if (catalog) sentences.push(`Its catalog number is ${catalog}.`);
-    else if (code) sentences.push(`Its barcode is ${code}.`);
+    if (catalog && code) say(`Its catalog number is ${catalog} and its barcode ${code}.`);
+    else if (catalog) say(`Its catalog number is ${catalog}.`);
+    else if (code) say(`Its barcode is ${code}.`);
     return sentences;
+}
+
+/** "A, B and C" as parts. */
+function listParts(items: SummaryPart[]): SummaryPart[] {
+    return items.flatMap((item, i) => (i === 0 ? [item] : [i === items.length - 1 ? ' and ' : ', ', item]));
+}
+
+export const summaryText = (sentence: SummaryPart[]) => sentence.map(p => (typeof p === 'string' ? p : p.name)).join('');
+
+export function albumSummary(facts: AlbumSummaryFacts): string[] {
+    return albumSummaryParts(facts).map(summaryText);
 }
 
 /** The kind of disc a medium is, for the disc that rolls out of the cover. */

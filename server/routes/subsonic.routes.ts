@@ -8,7 +8,7 @@ import path from 'path';
 import { parseAudioFile } from '../utils/parseAudioFile';
 import { spawn } from 'child_process';
 import { trackChild } from '../shutdown';
-import { initDB, touchSubsonicApiKey, getActiveSubsonicApiKeyByPrefix, updateSubsonicApiKeyHash, getPlaylists, getPlaylistTracks, getPlaylistMeta, createPlaylist, addTracksToPlaylist, deletePlaylist, recordPlaybackForUser, setTrackRatingForUser, getUserSetting, setUserSetting, getSystemSetting, getArtworkInfoForPath } from '../database';
+import { initDB, touchSubsonicApiKey, getActiveSubsonicApiKeyByPrefix, updateSubsonicApiKeyHash, getPlaylists, getPlaylistTracks, getPlaylistMeta, createPlaylist, addTracksToPlaylist, deletePlaylist, recordPlaybackForUser, setTrackRatingForUser, getUserSetting, setUserSetting, getSystemSetting, getArtworkInfoForPath, getAlbumLabels } from '../database';
 import { fetchCandidatePool, computeArtistCentroids } from '../services/candidatePool.service';
 import { isPathAllowed, pathToBuffer } from '../state';
 import { maybeMeasureLoudnessForUser } from '../services/loudness.service';
@@ -1426,8 +1426,10 @@ async function handleBrowsing(req: Request, res: Response, method: string, ctx: 
         albumRow.genre = albumRow.genre ?? firstTrack.genre;
       }
       const summary = mapAlbum(albumRow, tracks.rows.length, tracks.rows.reduce((sum, row) => sum + Number(row.duration || 0), 0));
+      // OpenSubsonic: the labels the album's files name (publisher credits left out).
+      const recordLabels = (await getAlbumLabels(id)).map((label) => ({ name: label.name }));
       writeSubsonicLog(`getAlbum id=${id} songs=${tracks.rows.length}`);
-      return sendSubsonic(req, res, subsonicSuccess({ album: { ...summary, song: tracks.rows.map((row) => mapTrackToSubsonic(row, ctx.userId)) } }));
+      return sendSubsonic(req, res, subsonicSuccess({ album: { ...summary, ...(recordLabels.length ? { recordLabels } : {}), song: tracks.rows.map((row) => mapTrackToSubsonic(row, ctx.userId)) } }));
     }
     case 'getsong': {
       const track = await getTrackRow(getParam(req, 'id') || '', ctx.userId);

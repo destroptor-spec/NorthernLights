@@ -1,4 +1,4 @@
-import { albumSummary, discKind, type AlbumSummaryFacts } from './albumSummary';
+import { albumSummary, albumSummaryParts, discKind, type AlbumSummaryFacts } from './albumSummary';
 
 const facts = (patch: Partial<AlbumSummaryFacts>): AlbumSummaryFacts => ({ title: 'Wasting Light', artist: 'Foo Fighters', releaseType: 'Album', ...patch });
 
@@ -62,4 +62,23 @@ it('tells a CD from a record', () => {
   expect(discKind('12" Vinyl')).toBe('vinyl');
   expect(discKind('Digital Media')).toBeNull();
   expect(discKind(null)).toBeNull();
+});
+
+describe('albumSummaryParts', () => {
+  it('names the labels as label pages, a co-release naming each', () => {
+    const labels = [{ id: 'l1', name: 'Iboga Records' }, { id: 'l2', name: 'Psy-Nation' }];
+    const [first] = albumSummaryParts(facts({ releaseDate: '2011-04-12', label: 'Iboga Records;Psy-Nation', labels }));
+    expect(first).toEqual([
+      'Wasting Light is an album by Foo Fighters, released ', 'on 12 April 2011 ', 'by ',
+      { labelId: 'l1', name: 'Iboga Records' }, ' and ', { labelId: 'l2', name: 'Psy-Nation' }, '.',
+    ]);
+    // The plain text reads the same.
+    expect(albumSummary(facts({ releaseDate: '2011-04-12', labels }))[0])
+      .toBe('Wasting Light is an album by Foo Fighters, released on 12 April 2011 by Iboga Records and Psy-Nation.');
+  });
+
+  it('falls back to the tagged label as text before the labels are known', () => {
+    expect(albumSummary(facts({ label: 'RCA Records' }))).toEqual(['Wasting Light is an album by Foo Fighters, released by RCA Records.']);
+    expect(albumSummaryParts(facts({ label: 'RCA Records', labels: [] }))[0]).toEqual(['Wasting Light is an album by Foo Fighters, released ', 'by ', 'RCA Records', '.']);
+  });
 });

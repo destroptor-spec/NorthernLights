@@ -2,8 +2,11 @@
 
 ## [Unreleased]
 
+### Features
+- **Record label pages:** open a label from an album's At a glance or a track's Release card. The page shows its releases (newest first), the artists on them, its genres and styles, and Play and Shuffle for the whole catalogue. Like an artist page, it has "Popular in your library" when ListenBrainz is in your Popular tracks providers. A co-release links every label. Labels come from your files, so the pages work with no metadata provider set up. New for apps: `GET /api/v1/labels/{id}` and its lists, `labels` on an album's release and a track's rays, and OpenSubsonic `recordLabels` on `getAlbum`.
+
 ### Improvements
-- **Every record label in your files:** Aurora now keeps all the labels a file names, not just the first: co-releases, and labels a tagger ran together with no separator ("Interscope RecordsCherrytree Records"). Publisher credits ("Kobalt Music Services", "… (BMI)") and "Self-released" aren't counted as labels. This is the groundwork for label pages. Files already in your library are read again once in the background after the update.
+- **Every record label in your files:** Aurora now keeps all the labels a file names, not just the first: co-releases, and labels a tagger ran together with no separator ("Interscope RecordsCherrytree Records"). Publisher credits ("Kobalt Music Services", "… (BMI)") and "Self-released" aren't counted as labels. Files already in your library are read again once in the background after the update.
 
 ## [v1.0.0-rc.9] - 2026-12-13
 

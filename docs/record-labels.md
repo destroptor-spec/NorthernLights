@@ -1,6 +1,6 @@
 # Record labels
 
-Plan, 14 Dec 2026. Step 1 (catalogue) built; steps 2–6 not started.
+Plan, 14 Dec 2026. Steps 1 (catalogue) and 2 (label page and API) built; steps 3–6 not started.
 
 A label page that reads like the artist page. It is built from every label in the files, given an identity and artwork by MusicBrainz, fanart.tv and Wikimedia, and linked from albums, Rays, search, Genre Browse and artist bios. Library navigation stays Artists and Albums.
 
@@ -205,7 +205,7 @@ On the artist page:
 All listener routes under `/api/v1`:
 
 - `GET /labels/:id` (identity, counts, logo, info, active filter)
-- `GET /labels/:id/releases`, `/tracks` (keyset pages), `/track-ids` (Play and Shuffle), `/popular`, `/artists`, `/styles`
+- `GET /labels/:id/releases`, `/artists`, `/tracks` (cursor pages, offset-based like Browse), `/play` (Play and Shuffle: up to 500 full tracks, `?shuffle=true` a random sample; ids alone would cost every client a second round trip), `/popular`, `/styles`
 - `POST /labels/:id/radio`
 - Label references `{id, name}` on album `details.release.labels`, Rays `release.labels`, artist About `labels`, and genre/style detail `labels`. Existing fields stay.
 - OpenAPI, generated types, `docs/API.md`, Mintlify docs.
@@ -227,6 +227,15 @@ All listener routes under `/api/v1`:
    - LabelDetail with the no-logo hero, Popular in your library, Releases, Artists, Genres and styles;
    - links from the album page and the Rays Release card;
    - Subsonic `recordLabels`.
+
+   Built 14 Dec 2026 (branch `feat/label-page`, on top of step 1):
+   - `/library/label/:id`: the name over the faded cover of its newest release, "Record label · N releases · N artists · N tracks", then Play, Shuffle, Popular in your library, Releases, Artists on these releases, and Genres and styles.
+   - `PopularTracksSection` is shared with the artist page.
+   - Queues play as the label (queue source `label`), so the now-playing title opens the label page.
+   - Every label in At a glance and the Rays Release card links to its page.
+   - Not yet: no About card or logo (step 3), and no genre or style filter (step 5, with its first use).
+
+   On the dev library: every read takes under 100 ms. Sony Music (2,592 tracks) reads its summary in 48 ms and its style profile in 83 ms. Liquicity's first Popular request (one ListenBrainz call, 297 recordings) took 0.4 s, then 7 ms from the stored counts.
 3. **Identity and enrichment**: MusicBrainz label ids (background plus lazy), the Label logo and Label info provider items, monochrome logo detection, the About card with ownership and renames.
 4. **Bios**: `artist_labels` from catalogue, MusicBrainz and Wikidata, the Labels block, relation-scoped links in bio text, links back from the label page.
 5. **Discovery and radio**: Genre Browse Labels with the filtered URL, the Rays label card, Search, Label Radio with its coherence gate.

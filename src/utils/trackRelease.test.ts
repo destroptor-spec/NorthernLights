@@ -2,7 +2,7 @@ import { trackReleaseFacts, trackReleaseLinks } from './trackRelease';
 import type { TrackRays } from '../../shared/api/v1';
 
 const empty: TrackRays['release'] = {
-  label: null, releaseDate: null, originalDate: null, media: null, catalogNumber: null, barcode: null,
+  label: null, labels: [], releaseDate: null, originalDate: null, media: null, catalogNumber: null, barcode: null,
   releaseStatus: null, copyright: null, discSubtitle: null, isrc: null, links: [],
 };
 const track = { discNumber: 1, trackNumber: 3 };
@@ -55,4 +55,14 @@ test('links the MusicBrainz recording and the file\'s release links, never an ar
     'https://www.discogs.com/master/2-Album',
     'https://www.allmusic.com/song/mt0001',
   ]);
+});
+
+test('links each label the file names, a co-release naming both', () => {
+  const one = trackReleaseFacts({ ...empty, label: 'Liquicity', labels: [{ id: 'l1', name: 'Liquicity' }], catalogNumber: 'LIQ042' }, track);
+  expect(one[0]).toEqual({
+    key: 'label', label: 'Label', value: 'Liquicity', detail: 'LIQ042', links: [{ to: '/library/label/l1', text: 'Liquicity' }],
+  });
+  const both = trackReleaseFacts({ ...empty, label: 'Iboga Records;Psy-Nation', labels: [{ id: 'l2', name: 'Iboga Records' }, { id: 'l3', name: 'Psy-Nation' }] }, track);
+  expect(both[0]).toMatchObject({ label: 'Labels', value: 'Iboga Records, Psy-Nation' });
+  expect(both[0].links?.map(l => l.text)).toEqual(['Iboga Records', 'Psy-Nation']);
 });

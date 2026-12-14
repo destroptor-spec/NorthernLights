@@ -15,7 +15,7 @@ import type { TrackInfo } from '../utils/fileSystem';
 const CLIENT_ID_STORAGE_KEY = 'aurora.listenerClientId';
 
 type DataEnvelope<T> = { data: T; meta: { requestId: string } };
-type PageEnvelope<T> = DataEnvelope<T> & { page: { nextCursor: string | null } };
+export type PageEnvelope<T> = DataEnvelope<T> & { page: { nextCursor: string | null } };
 
 export class AuroraApiError extends Error {
   constructor(
