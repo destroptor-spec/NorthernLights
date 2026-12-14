@@ -1,4 +1,4 @@
-import { labelPillText, linkLabelsInText, type LinkableLabel } from './labelLinks';
+import { labelRelationNote, linkLabelsInText, type LinkableLabel } from './labelLinks';
 
 const anjunabeats: LinkableLabel = { labelId: 'l-beats', names: ['Anjunabeats', 'Anjunabeats Records'] };
 const anjunadeep: LinkableLabel = { labelId: 'l-deep', names: ['Anjunadeep', 'Anjunadeep Records'] };
@@ -41,14 +41,14 @@ describe('linkLabelsInText', () => {
   });
 });
 
-describe('labelPillText', () => {
+describe('labelRelationNote', () => {
   it('says how the artist is related, with years for a contract', () => {
-    expect(labelPillText({ name: 'Liquicity', releases: 4, relations: [{ kind: 'founder', from: null, to: null }] })).toBe('Founder · Liquicity');
-    expect(labelPillText({ name: 'Kygo', releases: 2, relations: [{ kind: 'own', from: null, to: null }] })).toBe('Own label · Kygo');
-    expect(labelPillText({ name: 'Maverick', releases: 3, relations: [{ kind: 'signed', from: '1992', to: '2004-06' }] })).toBe('Signed 1992–2004 · Maverick');
-    expect(labelPillText({ name: 'Ultra', releases: 0, relations: [{ kind: 'signed', from: '2014', to: null }] })).toBe('Signed since 2014 · Ultra');
-    expect(labelPillText({ name: 'Sony Music', releases: 6, relations: [{ kind: 'signed', from: null, to: null }] })).toBe('Sony Music');
-    expect(labelPillText({ name: 'Sire', releases: 0, relations: [{ kind: 'signed', from: null, to: null }] })).toBe('Signed · Sire');
-    expect(labelPillText({ name: 'Hospital Records', releases: 2, relations: [] })).toBe('Hospital Records');
+    expect(labelRelationNote({ releases: 4, relations: [{ kind: 'founder', from: null, to: null }] })).toBe('founder');
+    expect(labelRelationNote({ releases: 2, relations: [{ kind: 'own', from: null, to: null }] })).toBe('own label');
+    expect(labelRelationNote({ releases: 3, relations: [{ kind: 'signed', from: '1992', to: '2004-06' }] })).toBe('signed 1992–2004');
+    expect(labelRelationNote({ releases: 0, relations: [{ kind: 'signed', from: '2014', to: null }] })).toBe('signed since 2014');
+    expect(labelRelationNote({ releases: 6, relations: [{ kind: 'signed', from: null, to: null }] })).toBeNull();
+    expect(labelRelationNote({ releases: 0, relations: [{ kind: 'signed', from: null, to: null }] })).toBe('signed');
+    expect(labelRelationNote({ releases: 2, relations: [] })).toBeNull();
   });
 });

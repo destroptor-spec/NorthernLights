@@ -187,7 +187,7 @@ Links come from relations stored in `artist_labels`:
 
 On the artist page:
 
-- The "About {artist}" card gets a **Labels** block: label pills with relation and years ("Anjunadeep", "Founder · Liquicity"), owned-catalogue labels first. It appears whether or not the bio mentions them.
+- The "About {artist}" card gets a **Labels** block: label names as links with relation and years ("Anjunadeep", "Liquicity (founder)"), owned-catalogue labels first. It appears whether or not the bio mentions them.
 - Inside the bio text, a label is linked only when it is in that artist's relation set. The text is used to place a link the relations already justify, never to find one. A name with no relation stays plain text, as does any name that matches more than one related label.
 - The label page's About card links back the other way: founders and contracted artists go to their artist pages when the artist is in the library.
 
@@ -312,6 +312,7 @@ All listener routes under `/api/v1`:
    - Different from the plan: no publisher questions on the dev library yet, since MusicBrainz types are read with a label's About card and none is a publisher. No questions for names joined by a plain space ("Rhino Atlantic"): most such names are one label.
 
 8. **Follow-up: the page's actions, and one meaning of "popular".** Built 14 Dec 2026 (branch `feat/label-page-actions`, migration 0006):
+   - **Labels on the artist page are names, not tags**: the About card's Labels block is a list like Members, each label a link with its tie as a quiet note ("Anjunabeats (founder) · Ultra · Maverick (signed 1992–2004)"), no longer tag pills (`labelRelationNote` replaces `labelPillText`).
    - **Actions as on the artist page**: Radio (round, greyed out with the reason when the label has no sound of its own), Play {label}, and a **Links** button. Shuffle is gone (`/play?shuffle=true` stays for apps). The About card no longer lists links: the official site first, one per site, sit in the Links menu (`HeroLinksMenu`, shared with the artist page; `labelLinks` in `utils/labelAbout.ts`).
    - **Popular, defined once** (`shared/popularity.ts`, for artist and label pages): a song's score is the share of its artist's listeners who played it, times the artist's size (log of its listeners up to a cap). A smaller artist's hit, played by most of their listeners, ranks among a big artist's songs that few of theirs play; on an artist page it is simply most listeners first.
      - Guards per provider (Last.fm counts are about twenty times ListenBrainz's): a song with fewer than 500 Last.fm / 10 ListenBrainz listeners goes after every song with enough; an artist's audience counts as at least 5,000 / 100, so a handful of listeners can't be "everyone"; size stops growing at 3 million / 150,000 listeners.

@@ -109,11 +109,13 @@ describe('About {artist}', () => {
     })}</MemoryRouter>);
     const section = within(screen.getByRole('region', { name: 'About Above & Beyond' }));
     expect(section.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Biography', 'Labels']);
-    const pills = within(section.getByRole('list', { name: "Above & Beyond's labels" })).getAllByRole('link');
-    expect(pills.map(a => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Founder · Anjunabeats', '/library/label/l-beats'],
-      ['Ultra', '/library/label/l-ultra'],
-      ['Founder · Anjunadeep', '/library/label/l-deep'],
+    // A list of names like Members, not tag pills: each a link, with what ties the artist to it.
+    const list = section.getByRole('list', { name: "Above & Beyond's labels" });
+    expect(within(list).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Anjunabeats (founder)', 'Ultra', 'Anjunadeep (founder)']);
+    expect(within(list).getAllByRole('link').map(a => [a.textContent, a.getAttribute('href'), a.className])).toEqual([
+      ['Anjunabeats', '/library/label/l-beats', 'about-card__link'],
+      ['Ultra', '/library/label/l-ultra', 'about-card__link'],
+      ['Anjunadeep', '/library/label/l-deep', 'about-card__link'],
     ]);
     const bio = section.getByText((_, el) => el?.tagName === 'P' && !!el.textContent?.startsWith('Above & Beyond founded'));
     expect(bio.textContent).toBe('Above & Beyond founded Anjunabeats in 2000 and Anjunadeep in 2005. They headlined Ultra Music Festival.');

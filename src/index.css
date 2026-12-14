@@ -3117,14 +3117,9 @@ button.rays-bar:focus-visible {
   font-size: 0.75rem;
   color: var(--color-text-muted);
 }
-a.about-card__tag--link {
-  text-decoration: none;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast);
-}
-a.about-card__tag--link:hover,
-a.about-card__tag--link:focus-visible {
-  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
-  border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+/* A quiet aside after a name in a list: "Anjunabeats (founder)". */
+.about-card__note {
+  color: var(--color-text-secondary);
 }
 .rays-release__value--code {
   font-variant-numeric: tabular-nums;
