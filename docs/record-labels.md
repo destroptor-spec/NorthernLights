@@ -84,7 +84,7 @@ Labels checked: Anjunadeep, Anjunabeats, Liquicity, mau5trap, Warner Records, Wa
 - `track_label_credits`: track_id, position, raw (as tagged), part, outcome (`label` | `publisher` | `no-label`), rule (`tag` | `split` | `unsure-split` | `rights-society` | `publisher-name` | `no-label` | `review`), label_id (exactly when outcome is `label`), catalog_number (only when the file has one label). Keyed by track id, so moves and renames (#78) keep it; a deleted track takes its credits.
 - `label_name_decisions`: match_key → outcome, optionally label_id (a merge), source (`review` | `musicbrainz`). Calls that override the rules, kept across rescans. Step 3 (MusicBrainz merges) and step 6 (review) write them; the sync already applies them.
 
-Added in later steps: `mbid`, `mbid_source`, type, area, dates, label code, links, logo and description on `labels` (step 3); `label_relations` (step 3); `artist_labels` (step 4); split decisions for review (step 6).
+Added in later steps: `mbid`, `mbid_source`, type, area, dates, label code, links, logo and description on `labels` (step 3); `label_relations` (step 3); `artist_labels` (step 4); `label_name_decisions.parts` (a name split into labels), `labels.mb_suggestion` and `label_review_decisions` (step 6).
 
 **Reading the tags** (`utils/releaseTags.ts`; the pure parser and its tests in `shared/labelCredits.ts`):
 
@@ -296,6 +296,20 @@ All listener routes under `/api/v1`:
    - merge proposals MusicBrainz can't confirm;
    - tag-versus-MusicBrainz name differences;
    - publisher calls, both ways ("This is a publisher" / "This is a label").
+
+   Built 14 Dec 2026 (branch `feat/label-review`, migration 0005):
+   - **Where**: Settings → Library entities → Labels, on the same queue as Artists and Genres (`LabelEntitiesTab`, `LabelReviewEntry`). Server: `services/labelReview.service.ts`, admin routes `/api/library/label-reviews` (list, `preview?key=`, `decide`, `decisions`, `decisions/:id/undo`), like the artist reviews.
+   - **The questions**:
+     - *One label, or several?* A name that splits into labels the library already has, at a comma, " - " or a case change: "Columbia,Legacy", "BMGRCA", "AtlanticGrand Hustle", "Bite This!Deadbeats". Never at a plain space ("RCA Victor", "Universal Motown" are labels) or a hyphen ("EMI‐Medley"), and never for a label MusicBrainz knows by that name. A name the parser kept whole as unsure ("GoodGroove") is asked too.
+     - *One label under two names?* Spellings whose name words agree once company and territory words are set aside ("Yo-Yo Records" / "YoYo Records", "Elektra Entertainment" / "Elektra", "Atlantic Records UK" / "Atlantic"), unless MusicBrainz knows both. The smaller name is asked about, against the one MusicBrainz knows, else the plainest name.
+     - *The label MusicBrainz names?* When a release's label-info names its one label under another name, `noteReleaseLabels` keeps that as `labels.mb_suggestion` (never applied on its own). If a library label has that id, the answer is one label or two; otherwise whether the label is that MusicBrainz label, which then gives it the id (`mbid_source` `review`).
+     - *A label or a publisher?* MusicBrainz types it Publisher or Rights Society, or every one of its tracks also carries a publisher credit.
+     - *A publisher or a label?* A publisher credit by name ("Kobalt Music Services Ltd.") on a release with no other label.
+   - **Answers** are name decisions by match key (source `review`), which the sync applies, so they hold across rescans: a split is `parts` on the name's decision; a merge points every name of the label at the other; a publisher call sets the outcome. A label is named by its own spellings first, so names merged into it never rename it.
+   - **Preview**: each answer's label pages before and after (removed, new, changed: release counts and the releases that join or leave), computed with the sync's own plan (`planTrackCredits`) over the tracks the answer touches, so the preview is what happens.
+   - **Undo**: every answer, also "keep as it is", is logged in `label_review_decisions` with the name decisions before and after and the tracks it touched. Undo puts them back for 30 days and the question is asked again. A later answer about the same names has to be undone first. An answer once given isn't asked again.
+   - On a copy of the dev library (906 labels): 45 questions in 240 ms: 8 joined names, 36 spellings, 1 publisher credit. A preview takes about 250 ms. Splitting "Columbia,Legacy", merging "Asylum Records UK" into "Asylum Records" and calling Kobalt a label each took 0.3 s, each undo under 0.1 s.
+   - Different from the plan: no publisher questions on the dev library yet, since MusicBrainz types are read with a label's About card and none is a publisher. No questions for names joined by a plain space ("Rhino Atlantic"): most such names are one label.
 
 TASKS.md gets an entry per PR as each starts and ends.
 

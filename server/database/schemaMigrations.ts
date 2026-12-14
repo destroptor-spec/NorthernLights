@@ -127,6 +127,38 @@ export const NUMBERED_MIGRATIONS: Migration[] = [
       ALTER TABLE artists ADD COLUMN IF NOT EXISTS labels_wikidata_read_at TIMESTAMPTZ;
     `,
   },
+  {
+    id: 5,
+    name: 'label review',
+    sql: `
+      -- Reviewing labels (docs/record-labels.md, step 6). A name decision
+      -- can split a name into several labels ("Columbia,Legacy" → Columbia
+      -- and Legacy): parts, applied by the label sync like the other calls.
+      ALTER TABLE label_name_decisions ADD COLUMN IF NOT EXISTS parts TEXT[];
+      ALTER TABLE label_name_decisions ADD CONSTRAINT label_name_decisions_parts_check
+        CHECK (parts IS NULL OR (outcome = 'label' AND label_id IS NULL AND cardinality(parts) >= 2));
+      -- The label MusicBrainz lists one of this label's releases under, when
+      -- its name differs from the files' ("Atlantic Records UK" in the files,
+      -- Atlantic on MusicBrainz): {mbid, name, releaseMbid}. Never applied on
+      -- its own; review asks whether they are one label.
+      ALTER TABLE labels ADD COLUMN IF NOT EXISTS mb_suggestion JSONB;
+      -- Every review answer: what it changed (the name decisions before and
+      -- after, a MusicBrainz id given), so it can be undone for 30 days, and
+      -- so a question answered is not asked again.
+      CREATE TABLE IF NOT EXISTS label_review_decisions (
+        id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        entry_key  TEXT NOT NULL,
+        kind       TEXT NOT NULL,
+        decision   TEXT NOT NULL,
+        signature  TEXT NOT NULL,
+        names      TEXT[] NOT NULL,
+        changes    JSONB NOT NULL DEFAULT '{}'::jsonb,
+        decided_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS label_review_decisions_key_idx ON label_review_decisions (entry_key);
+    `,
+  },
 ];
 
 /** The baseline's number (database/index.ts runs it as migration 1). */

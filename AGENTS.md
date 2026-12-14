@@ -183,6 +183,10 @@ The scanner indicator in `App.tsx` must use reactive Zustand subscriptions for `
     - Rays: `labels` (each track label with another release: count, newest other cover, style entries), the "The label" card in In context.
     - Search: kind `label` in `librarySearch.ts` (name or `match_key`, plus review-merged keys), opt-in through `types` (`parseSearchTypes` in `shared/librarySearch.ts`; the app sends `SEARCH_RESULT_TYPES`).
     - Label Radio (`labelRadio.service.ts`, `POST /labels/:id/radio`): gate = ≥ 5 analysed tracks with mean cosine distance to their EffNet centroid ≤ 0.25 (`labelRadioGate`, cached 5 min; `radioAvailable` on `/labels/:id`); own tracks interleaved with `scoredMix` around the sampled centroid and `labelRadioPaths`. Not persisted; the client queues it as source `radio`.
+  - Review (step 6, `services/labelReview.service.ts`, migration 0005; Settings → Library entities → Labels, `LabelEntitiesTab` on `useReviewQueue`, admin routes `/api/library/label-reviews*`):
+    - Kinds: `split` (`proposeLabelSplit`: known labels at a comma, " - " or case change, never a plain space; or the parser's `unsure-split`), `merge` (`looseLabelKey` spellings MusicBrainz doesn't settle), `musicbrainz-name` (`labels.mb_suggestion`, kept by `noteReleaseLabels` via `suggestedReleaseLabel`, never applied alone), `publisher`, `label`.
+    - Answers are `label_name_decisions` with source `review` (a split is `parts`), so the sync applies them and rescans keep them. Every answer, "keep" too, is a `label_review_decisions` row with the decisions before/after and the tracks touched: undo for 30 days, a later answer on the same names first; an answered key isn't asked again.
+    - Previews run `planTrackCredits` (with `loadLabelPlanContext`) over the touched tracks, so they match what the sync does. `nameLabels` names a label by its own spellings first, so merged names never rename it.
 - `metadata/` — Modularized external metadata service:
   - `errors.ts` — `RateLimitError`, `ProviderError` classes for typed error handling
   - `cache.ts` — Database caching with conditional `updateLastUpdated` flag

@@ -1,4 +1,4 @@
-import { lastFmBioDescribesLabel, pickReleaseLabel, pickSearchHit } from './labelEnrichment.service';
+import { lastFmBioDescribesLabel, pickReleaseLabel, pickSearchHit, suggestedReleaseLabel } from './labelEnrichment.service';
 
 const A = '4fcdf709-d710-4524-ae76-0d1c19c77d42';
 const B = 'c595c289-47ce-4fba-b999-b87503e8cb71';
@@ -17,6 +17,23 @@ describe('which MusicBrainz label a label is', () => {
     // Two labels of one name (Lofi Records, Good Looking Records): neither.
     expect(pickSearchHit('lofi', [{ mbid: A, name: 'Lofi Records', aliases: [] }, { mbid: B, name: 'Lofi Records', aliases: [] }])).toBeNull();
     expect(pickSearchHit('avenue', [])).toBeNull();
+  });
+});
+
+describe('suggestedReleaseLabel', () => {
+  const label = (matchKey: string, mbid: string | null = null) => ({ id: matchKey, matchKey, mbid });
+
+  it('keeps MusicBrainz\'s other name for a release\'s one label, for review', () => {
+    const ref = { mbid: A, name: 'Atlantic' };
+    expect(suggestedReleaseLabel([label('atlantic records uk')], [ref])).toEqual({ labelId: 'atlantic records uk', ref });
+  });
+
+  it('asks nothing when the release has several labels, the name matches or the label is known', () => {
+    expect(suggestedReleaseLabel([label('a'), label('b')], [{ mbid: A, name: 'Atlantic' }])).toBeNull();
+    expect(suggestedReleaseLabel([label('atlantic uk')], [{ mbid: A, name: 'Atlantic' }, { mbid: B, name: 'Rhino' }])).toBeNull();
+    expect(suggestedReleaseLabel([label('atlantic')], [{ mbid: A, name: 'Atlantic Records' }])).toBeNull();
+    expect(suggestedReleaseLabel([label('atlantic uk', B)], [{ mbid: A, name: 'Atlantic' }])).toBeNull();
+    expect(suggestedReleaseLabel([label('atlantic uk')], [])).toBeNull();
   });
 });
 

@@ -6128,6 +6128,7 @@ a.rays-chip:focus-visible {
 }
 
 .entity-review-page[data-status="changed"] .entity-review-page__head .entity-review-tag,
+.entity-review-page[data-status="new"] .entity-review-page__head .entity-review-tag,
 .entity-review-tag--added {
   border-color: color-mix(in srgb, var(--color-primary) 40%, var(--glass-border));
   color: var(--color-primary);

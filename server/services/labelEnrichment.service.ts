@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import {
   initDB, getSystemSetting, getLabelIdentity, getLabelReleaseMbids, getLabelSpellings, getReleaseLabelIdentities,
-  findLabelByMbid, countLabelReleases, listLabelsAwaitingMbid, setLabelMbid, saveLabelInfo, saveLabelLogo,
+  findLabelByMbid, countLabelReleases, listLabelsAwaitingMbid, setLabelMbid, setLabelMbSuggestion, saveLabelInfo, saveLabelLogo,
   getLabelRelationTargets, findLibraryArtistsNamed, getLabelArtistRelations,
   type ArtistLabelKind, type ArtistLabelSource, type LabelIdentity, type LabelDescription, type StoredLabelLogo, type LabelRelationTarget,
 } from '../database';
@@ -60,6 +60,22 @@ export function pickSearchHit(matchKey: string, hits: readonly MbLabelHit[]): st
     .filter(hit => labelMatchKey(hit.name) === matchKey || hit.aliases.some(alias => labelMatchKey(alias) === matchKey))
     .map(hit => hit.mbid));
   return ids.size === 1 ? [...ids][0] : null;
+}
+
+/**
+ * The release's one label in the files and its one label on MusicBrainz when
+ * their names differ and nothing matched: a question for review, not an id.
+ */
+export function suggestedReleaseLabel(
+  labels: ReadonlyArray<{ id: string; matchKey: string; mbid: string | null }>,
+  refs: readonly MbLabelRef[],
+): { labelId: string; ref: MbLabelRef } | null {
+  const ids = new Set(refs.map(ref => ref.mbid));
+  if (labels.length !== 1 || ids.size !== 1) return null;
+  const [label] = labels;
+  const ref = refs[0];
+  if (label.mbid || labelMatchKey(ref.name) === label.matchKey) return null;
+  return { labelId: label.id, ref };
 }
 
 /**
@@ -129,10 +145,17 @@ async function assignMbid(labelId: string, mbid: string, source: 'release' | 'se
 export async function noteReleaseLabels(releaseMbid: string, refs: readonly MbLabelRef[]): Promise<Map<string, MbidResult>> {
   const results = new Map<string, MbidResult>();
   if (!refs.length) return results;
-  for (const label of await getReleaseLabelIdentities(releaseMbid)) {
+  const labels = await getReleaseLabelIdentities(releaseMbid);
+  for (const label of labels) {
     if (label.mbid) continue;
     const mbid = pickReleaseLabel(label.matchKey, refs);
     if (mbid) results.set(label.id, await assignMbid(label.id, mbid, 'release'));
+  }
+  // One label in the files, one on MusicBrainz, under other names ("Atlantic
+  // Records UK" / Atlantic): perhaps one label. Review asks; nothing changes here.
+  const other = suggestedReleaseLabel(labels, refs);
+  if (other && !results.has(other.labelId)) {
+    await setLabelMbSuggestion(other.labelId, { mbid: other.ref.mbid, name: other.ref.name, releaseMbid });
   }
   return results;
 }
