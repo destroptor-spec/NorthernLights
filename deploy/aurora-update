@@ -68,6 +68,7 @@ finish() { # status result [message]
 
 # --- arguments -------------------------------------------------------------
 
+ARGS=$*
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes) YES=1 ;;
@@ -97,7 +98,7 @@ runs_stack() { [ -n "$($1 ps -a -q --filter "label=com.docker.compose.project=$P
 if [ -n "${AURORA_COMPOSE:-}" ]; then
   COMPOSE=$AURORA_COMPOSE
 else
-  COMPOSE=""; fallback=""
+  COMPOSE=""; fallback=""; denied=""
   for candidate in "docker compose" podman-compose docker-compose "podman compose"; do
     case "$candidate" in
       "docker compose") docker compose version >/dev/null 2>&1 || continue ;;
@@ -106,9 +107,17 @@ else
     esac
     case "$candidate" in *podman*) engine=podman ;; *) engine=docker ;; esac
     if runs_stack "$engine"; then COMPOSE=$candidate; break; fi
-    [ -n "$fallback" ] || ! $engine info >/dev/null 2>&1 || fallback=$candidate
+    [ -z "$fallback" ] || continue
+    if info=$($engine info 2>&1 >/dev/null); then fallback=$candidate
+    else case "$info" in *[Pp]ermission\ denied*) denied=${denied:-$engine} ;; esac
+    fi
   done
   COMPOSE=${COMPOSE:-$fallback}
+  if [ -z "$COMPOSE" ] && [ -n "${denied:-}" ]; then
+    echo "This user may not use $denied (permission denied). Run aurora-update with sudo:" >&2
+    echo "  sudo $0${ARGS:+ $ARGS}" >&2
+    exit 64
+  fi
   [ -n "$COMPOSE" ] || { echo "No Docker Compose or podman-compose that can reach a running engine (set AURORA_COMPOSE)." >&2; exit 64; }
 fi
 case "${AURORA_ENGINE:-$COMPOSE}" in *podman*) ENGINE=${AURORA_ENGINE:-podman} ;; *) ENGINE=${AURORA_ENGINE:-docker} ;; esac
