@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixes
+- `aurora-update` run by a user who may not use Docker (Docker runs as root and the user isn't in the `docker` group) now says so and shows the same command with `sudo`, instead of "No Docker Compose or podman-compose that can reach a running engine".
+
 ## [v1.0.0-rc.10] - 2026-12-15
 
 ### Updating

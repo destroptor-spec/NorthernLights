@@ -37,6 +37,8 @@ interface FakeState {
   pullFails?: boolean;
   exportFails?: boolean;
   verifyFails?: boolean;
+  /** The engine refuses this user (Docker as root, user not in the docker group). */
+  denied?: boolean;
   backups: string[];
 }
 
@@ -54,9 +56,14 @@ const out = (s) => process.stdout.write(s + '\\n');
 const running = () => state.app === 'running';
 const img = () => state.images[state.appImage] || {};
 
+if (state.denied && args[0] !== 'compose') {
+  console.error('permission denied while trying to connect to the docker API at unix:///var/run/docker.sock');
+  process.exit(1);
+}
 if (args[0] !== 'compose') {
   const [cmd, ...rest] = args;
   if (cmd === 'info') return out(dir);
+  if (cmd === 'ps') return out('c0ffee');
   if (cmd === 'pull') { if (state.pullFails) { console.error('manifest unknown'); process.exit(1); } return; }
   if (cmd === 'image' && rest[0] === 'inspect') process.exit(state.images[rest[1]] ? 0 : 1);
   if (cmd === 'run') {
@@ -69,6 +76,7 @@ if (args[0] !== 'compose') {
 
 const c = args.slice(1);
 const sub = c[0];
+if (sub === 'version') return out('Docker Compose version v5.8.1');
 if (sub === 'exec' && c.includes('db')) {
   if (c.includes('pg_isready')) return;
   const q = c[c.length - 1];
@@ -109,11 +117,19 @@ if (sub === 'logs') return out('aurora log line');
 console.error('fake compose: unexpected ' + c.join(' ')); process.exit(9);
 `;
 
-function setup(overrides: Partial<FakeState> = {}, images: Record<string, Partial<FakeImage>> = {}) {
+function setup(
+  overrides: Partial<FakeState> = {},
+  images: Record<string, Partial<FakeImage>> = {},
+  extraEnv: Record<string, string | undefined> = {},
+) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-update-'));
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'docker'), FAKE, { mode: 0o755 });
+  // The host's own Podman and Compose tools stay out of the guess.
+  for (const tool of ['podman', 'podman-compose', 'docker-compose']) {
+    fs.writeFileSync(path.join(bin, tool), '#!/bin/sh\nexit 127\n', { mode: 0o755 });
+  }
   fs.copyFileSync(path.join(__dirname, 'compose.yaml'), path.join(dir, 'compose.yaml'));
   fs.writeFileSync(path.join(dir, '.env'), `AURORA_URL=http://aurora.test:3001\nMUSIC_DIR=/srv/music\nAURORA_IMAGE=${OLD}\n`);
   const state: FakeState = {
@@ -134,6 +150,7 @@ function setup(overrides: Partial<FakeState> = {}, images: Record<string, Partia
       env: {
         PATH: `${bin}:${process.env.PATH}`, FAKE_DIR: dir, AURORA_BUNDLE: dir,
         AURORA_COMPOSE: 'docker compose', AURORA_ENGINE: 'docker', AURORA_UPDATE_POLL: '0',
+        ...extraEnv,
       },
     });
     return { status: result.status, out: result.stdout + result.stderr };
@@ -182,6 +199,22 @@ describe('aurora-update', () => {
     expect(out).toContain('Preflight passed: Aurora 1.1.0 (schema 2; the database is at 1).');
     expect(s.calls().some(c => /^compose stop/.test(c))).toBe(false);
     expect(s.env()).toContain(`AURORA_IMAGE=${OLD}`);
+  });
+
+  it('finds Docker Compose by the stack it runs when AURORA_COMPOSE is not set', () => {
+    const s = stack({}, {}, { AURORA_COMPOSE: undefined, AURORA_ENGINE: undefined });
+    const { status, out } = s.run('--check', '1.1.0');
+    expect(out).toContain('Preflight passed');
+    expect(status).toBe(0);
+  });
+
+  it('says to use sudo when the engine refuses this user', () => {
+    const s = stack({ denied: true }, {}, { AURORA_COMPOSE: undefined, AURORA_ENGINE: undefined });
+    const { status, out } = s.run('--check', '1.1.0');
+    expect(status).toBe(64);
+    expect(out).toContain('This user may not use docker (permission denied). Run aurora-update with sudo:');
+    expect(out).toContain(`sudo ${SCRIPT} --check 1.1.0`);
+    expect(out).not.toContain('No Docker Compose');
   });
 
   it('a pull failure changes nothing', () => {
