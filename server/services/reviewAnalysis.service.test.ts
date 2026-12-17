@@ -233,3 +233,47 @@ describe('the MusicBrainz artist tool', () => {
     expect(String(mbFetch.mock.calls[0][0])).toContain('/artist/AABBCCDD-0000-0000-0000-000000000002?inc=aliases+artist-rels&fmt=json');
   });
 });
+
+describe('when MusicBrainz is busy', () => {
+  beforeEach(() => {
+    forgetReviewAnalyses();
+    forgetReviewToolResults();
+    mbFetch.mockReset();
+    create.mockReset();
+    query.mockReset().mockResolvedValue({ rows: [] });
+    entries = [spelling];
+    preview = spellingPreview;
+    llmConfig.apiKey = 'key';
+    llmConfig.baseUrl = 'http://localhost:1234/v1';
+    jest.useFakeTimers();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('a lookup waits and asks again', async () => {
+    mbFetch
+      .mockRejectedValueOnce(new Error('MusicBrainz HTTP 503'))
+      .mockResolvedValueOnce({ artists: [{ id: 'aabbccdd-0000-0000-0000-000000000001', name: 'Tiësto' }] });
+    create
+      .mockResolvedValueOnce(toolCall('c1', 'search_musicbrainz_artists', { name: 'Tiesto' }))
+      .mockResolvedValueOnce(answer('{"outcome":"merge:a1","confidence":"high","reasons":["Found it."]}'));
+    const result = analyzeArtistReview(spelling.key, 'sig-1');
+    await jest.advanceTimersByTimeAsync(2000);
+    await expect(result).resolves.toMatchObject({ outcomeId: 'merge:a1' });
+    expect(mbFetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(create.mock.calls[1][0].messages[2].content).artists[0].name).toBe('Tiësto');
+  });
+
+  it('still busy after two waits: the AI is told, and no more lookups are made', async () => {
+    mbFetch.mockRejectedValue(new Error('MusicBrainz HTTP 503'));
+    create
+      .mockResolvedValueOnce(toolCall('c1', 'search_musicbrainz_artists', { name: 'Tiesto' }))
+      .mockResolvedValueOnce(toolCall('c2', 'search_musicbrainz_artists', { name: 'Tiësto' }))
+      .mockResolvedValueOnce(answer('{"outcome":"merge:a1","confidence":"medium","reasons":["Same name without the accent."]}'));
+    const result = analyzeArtistReview(spelling.key, 'sig-1');
+    await jest.advanceTimersByTimeAsync(7000);
+    await expect(result).resolves.toMatchObject({ outcomeId: 'merge:a1' });
+    expect(mbFetch).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(create.mock.calls[1][0].messages[2].content).error).toMatch(/MusicBrainz is busy/);
+    expect(create.mock.calls[1][0].tool_choice).toBe('none');
+  });
+});

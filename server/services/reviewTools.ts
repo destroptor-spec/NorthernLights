@@ -24,6 +24,42 @@ const SEARCH_HITS = 5;
 const ALIASES_SHOWN = 10;
 const RELATIONS_SHOWN = 25;
 
+/** MusicBrainz sheds load with 503: a lookup is asked again after these waits (as mbRead does for labels). */
+const RETRY_DELAYS_MS = [2000, 5000];
+
+const httpStatus = (error: unknown) => Number(/MusicBrainz HTTP (\d{3})/.exec((error as Error)?.message || '')?.[1]) || 0;
+
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+    const onAbort = () => { clearTimeout(timer); reject(signal?.reason); };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/** A MusicBrainz read, asked again on 503 or 429 (busy) after a short wait, twice at most. */
+async function mbReadRetrying(url: string, signal?: AbortSignal): Promise<any> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await mbFetch(url, signal);
+    } catch (error) {
+      const status = httpStatus(error);
+      if ((status === 503 || status === 429) && attempt < RETRY_DELAYS_MS.length && !signal?.aborted) {
+        await pause(RETRY_DELAYS_MS[attempt], signal);
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
+/** Whether a lookup failed because MusicBrainz is busy (still, after the retries). */
+export function musicBrainzBusy(error: unknown): boolean {
+  const status = httpStatus(error);
+  return status === 503 || status === 429;
+}
+
 const results = new Map<string, { at: number; value: unknown }>();
 
 async function remembered(key: string, load: () => Promise<unknown>): Promise<unknown> {
@@ -65,7 +101,7 @@ export const searchMusicBrainzArtists: ReviewTool = {
     const name = typeof args.name === 'string' ? args.name.trim().slice(0, 200) : '';
     if (!name) return { error: 'name is required' };
     return remembered(`search-artist:${name.toLowerCase()}`, async () => {
-      const data = await mbFetch(`${MB_API}/artist/?query=${encodeURIComponent(`artist:${luceneQuoted(name)}`)}&limit=${SEARCH_HITS}&fmt=json`, signal);
+      const data = await mbReadRetrying(`${MB_API}/artist/?query=${encodeURIComponent(`artist:${luceneQuoted(name)}`)}&limit=${SEARCH_HITS}&fmt=json`, signal);
       return {
         artists: (Array.isArray(data?.artists) ? data.artists : []).slice(0, SEARCH_HITS).map((artist: any) => compact({
           id: artist.id,
@@ -95,7 +131,7 @@ export const getMusicBrainzArtist: ReviewTool = {
     const id = typeof args.id === 'string' ? args.id.trim() : '';
     if (!UUID.test(id)) return { error: 'id must be a MusicBrainz artist id (a UUID)' };
     return remembered(`artist:${id.toLowerCase()}`, async () => {
-      const artist = await mbFetch(`${MB_API}/artist/${id}?inc=aliases+artist-rels&fmt=json`, signal);
+      const artist = await mbReadRetrying(`${MB_API}/artist/${id}?inc=aliases+artist-rels&fmt=json`, signal);
       if (!artist?.id) return { error: 'No such artist' };
       return compact({
         id: artist.id,

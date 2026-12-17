@@ -14,7 +14,7 @@
 import OpenAI from 'openai';
 import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources/chat/completions';
 import { extractJson, getLlmConfig, isPlaceholderOpenAi } from './llm.service';
-import { ARTIST_REVIEW_TOOLS, type ReviewTool } from './reviewTools';
+import { ARTIST_REVIEW_TOOLS, musicBrainzBusy, type ReviewTool } from './reviewTools';
 import {
   REVIEW_ANALYSIS_NOT_CONFIGURED,
   type ReviewAnalysis,
@@ -109,7 +109,9 @@ async function runTool(tools: readonly ReviewTool[], name: string, rawArgs: stri
   } catch (error) {
     if (signal?.aborted) throw error;
     console.warn(`[ReviewAnalysis] lookup ${name} failed:`, (error as Error).message);
-    return { error: 'The lookup failed; answer from what you have.' };
+    return musicBrainzBusy(error)
+      ? { error: 'MusicBrainz is busy right now; do not look anything else up, answer from what you have.', busy: true }
+      : { error: 'The lookup failed; answer from what you have.' };
   }
 }
 
@@ -171,6 +173,8 @@ async function askAi(
         ? await runTool(offered, call.function.name, call.function.arguments, signal)
         : { error: 'No lookups left: answer now with what you have.' };
       lookups += 1;
+      // MusicBrainz busy even after waiting: no more lookups this time.
+      if ((result as { busy?: boolean })?.busy) lookups = MAX_LOOKUPS;
       messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result).slice(0, 8000) });
     }
   }
