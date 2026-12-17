@@ -1875,6 +1875,31 @@
         renderQueue();
       }
 
+      // How loaded the page is, for the heartbeat: page age in seconds, the
+      // script heap (Chrome's performance.memory, in MB: used/total/limit) and
+      // the CAF queue length. Beoplay speakers stall more the longer one page
+      // runs and recover on a reload (prod 2026-12), so this shows whether
+      // the heap grows with it. Each part is left out where it is missing.
+      function describeReceiverLoad() {
+        var parts = [];
+        try {
+          if (window.performance && performance.now) {
+            parts.push('page=' + Math.floor(performance.now() / 1000));
+          }
+          var memory = window.performance && performance.memory;
+          if (memory && memory.usedJSHeapSize) {
+            var mb = function(bytes) { return (bytes / 1048576).toFixed(1); };
+            parts.push('heap=' + mb(memory.usedJSHeapSize) + '/' +
+              mb(memory.totalJSHeapSize) + '/' + mb(memory.jsHeapSizeLimit) + 'MB');
+          }
+          var items = queueManager && queueManager.getItems ? queueManager.getItems() : null;
+          if (items) parts.push('queue=' + items.length);
+        } catch (e) {
+          parts.push('load=unavailable');
+        }
+        return parts.length ? ' ' + parts.join(' ') : '';
+      }
+
       function postReceiverHeartbeat(reason) {
         if (!currentAuthToken) return;
         try {
@@ -1889,7 +1914,8 @@
               ' title=' + title +
               ' time=' + Math.floor(currentTime || 0) +
               ' duration=' + Math.floor(duration || 0) +
-              ' overlay=active'
+              ' overlay=active' +
+              describeReceiverLoad()
           );
         } catch (e) {
           postServerLog('warn', '[' + LOG_TAG + '] Receiver heartbeat failed', safeStringify(e));
