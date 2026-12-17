@@ -7,6 +7,8 @@ jest.mock('./llm.service', () => ({
   ...jest.requireActual('./llm.service'),
   getLlmConfig: jest.fn(async () => llmConfig),
 }));
+const mbFetch = jest.fn();
+jest.mock('./musicbrainz.service', () => ({ mbFetch: (...args: unknown[]) => mbFetch(...args) }));
 const query = jest.fn();
 let entries: ArtistReviewEntry[] = [];
 let preview: ArtistReviewPreview | null = null;
@@ -19,6 +21,7 @@ jest.mock('../database', () => ({
 import {
   analyzeArtistReview, buildArtistReviewPrompt, forgetReviewAnalyses, parseReviewAnswer, ReviewAnalysisError,
 } from './reviewAnalysis.service';
+import { forgetReviewToolResults, getMusicBrainzArtist } from './reviewTools';
 
 const spelling: ArtistReviewEntry = {
   key: 'artist-identity:tiesto',
@@ -100,6 +103,8 @@ describe('the question for the AI', () => {
 describe('analyzeArtistReview', () => {
   beforeEach(() => {
     forgetReviewAnalyses();
+    forgetReviewToolResults();
+    mbFetch.mockReset();
     create.mockReset();
     query.mockReset().mockResolvedValue({ rows: [{ id: 'a1', artist_type: 'Person', members: '[{"name":"X"}]' }] });
     entries = [spelling];
@@ -134,5 +139,97 @@ describe('analyzeArtistReview', () => {
     await expect(analyzeArtistReview(spelling.key, 'sig-1')).rejects.toMatchObject({ status: 502 });
     create.mockResolvedValueOnce({ choices: [{ message: { content: '{"outcome":"keep-apart","confidence":"low","reasons":["Unsure."]}' } }] });
     await expect(analyzeArtistReview(spelling.key, 'sig-1')).resolves.toMatchObject({ outcomeId: 'keep-apart' });
+  });
+});
+
+const answer = (content: string) => ({ choices: [{ message: { role: 'assistant', content } }] });
+const toolCall = (id: string, name: string, args: Record<string, unknown>) =>
+  ({ choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }] });
+
+describe('lookups the AI asks Aurora for', () => {
+  beforeEach(() => {
+    forgetReviewAnalyses();
+    forgetReviewToolResults();
+    mbFetch.mockReset();
+    create.mockReset();
+    query.mockReset().mockResolvedValue({ rows: [] });
+    entries = [spelling];
+    preview = spellingPreview;
+    llmConfig.apiKey = 'key';
+    llmConfig.baseUrl = 'http://localhost:1234/v1';
+  });
+
+  it('offers the MusicBrainz tools, runs the one asked for, and hands its result back', async () => {
+    mbFetch.mockResolvedValue({ artists: [{ id: 'aabbccdd-0000-0000-0000-000000000001', name: 'Tiësto', score: 100, type: 'Person', country: 'NL', aliases: [{ name: 'Tiesto' }] }] });
+    create
+      .mockResolvedValueOnce(toolCall('c1', 'search_musicbrainz_artists', { name: 'Tiesto' }))
+      .mockResolvedValueOnce(answer('{"outcome":"merge:a1","confidence":"high","reasons":["MusicBrainz lists Tiesto as an alias of Tiësto."]}'));
+
+    await expect(analyzeArtistReview(spelling.key, 'sig-1')).resolves.toMatchObject({ outcomeId: 'merge:a1', confidence: 'high' });
+
+    const first = create.mock.calls[0][0];
+    expect(first.tools.map((tool: any) => tool.function.name)).toEqual(['search_musicbrainz_artists', 'get_musicbrainz_artist']);
+    expect(first.tool_choice).toBe('auto');
+    expect(first.messages[0].content).toContain('at most 4 lookups');
+    expect(String(mbFetch.mock.calls[0][0])).toBe('https://musicbrainz.org/ws/2/artist/?query=artist%3A%22Tiesto%22&limit=5&fmt=json');
+    const second = create.mock.calls[1][0];
+    expect(second.messages[1]).toMatchObject({ role: 'assistant', tool_calls: [{ id: 'c1' }] });
+    expect(second.messages[2]).toMatchObject({ role: 'tool', tool_call_id: 'c1' });
+    expect(JSON.parse(second.messages[2].content).artists[0]).toMatchObject({ name: 'Tiësto', aliases: ['Tiesto'] });
+  });
+
+  it('asks again without tools when the AI server refuses them', async () => {
+    create
+      .mockRejectedValueOnce(Object.assign(new Error('tools are not supported'), { status: 400 }))
+      .mockResolvedValueOnce(answer('{"outcome":"keep-apart","confidence":"low","reasons":["Not sure."]}'));
+    await expect(analyzeArtistReview(spelling.key, 'sig-1')).resolves.toMatchObject({ outcomeId: 'keep-apart' });
+    expect(create.mock.calls[1][0].tools).toBeUndefined();
+    expect(create.mock.calls[1][0].messages).toHaveLength(1);
+    expect(create.mock.calls[1][0].messages[0].content).not.toContain('lookups');
+  });
+
+  it('stops lookups after four and then asks for the answer', async () => {
+    mbFetch.mockResolvedValue({ artists: [] });
+    for (let i = 0; i < 5; i += 1) create.mockResolvedValueOnce(toolCall(`c${i}`, 'search_musicbrainz_artists', { name: `Name ${i}` }));
+    create.mockResolvedValueOnce(answer('{"outcome":null,"confidence":"low","reasons":["Nothing found."]}'));
+    await expect(analyzeArtistReview(spelling.key, 'sig-1')).resolves.toMatchObject({ outcomeId: null });
+    expect(mbFetch).toHaveBeenCalledTimes(4);
+    expect(create.mock.calls[4][0].tool_choice).toBe('none');
+    const lastTool = create.mock.calls[5][0].messages.at(-1);
+    expect(JSON.parse(lastTool.content)).toEqual({ error: 'No lookups left: answer now with what you have.' });
+  });
+
+  it('a lookup that fails is reported to the AI, which still answers', async () => {
+    mbFetch.mockRejectedValue(new Error('503'));
+    create
+      .mockResolvedValueOnce(toolCall('c1', 'search_musicbrainz_artists', { name: 'Tiesto' }))
+      .mockResolvedValueOnce(answer('{"outcome":"merge:a1","confidence":"medium","reasons":["Same spelling without the accent."]}'));
+    await expect(analyzeArtistReview(spelling.key, 'sig-1')).resolves.toMatchObject({ outcomeId: 'merge:a1' });
+    expect(JSON.parse(create.mock.calls[1][0].messages[2].content)).toEqual({ error: 'The lookup failed; answer from what you have.' });
+  });
+});
+
+describe('the MusicBrainz artist tool', () => {
+  beforeEach(() => { forgetReviewToolResults(); mbFetch.mockReset(); });
+
+  it('asks only for a real id, keeps the artist relations, and remembers the answer', async () => {
+    await expect(getMusicBrainzArtist.run({ id: 'not-an-id' })).resolves.toEqual({ error: 'id must be a MusicBrainz artist id (a UUID)' });
+    expect(mbFetch).not.toHaveBeenCalled();
+    mbFetch.mockResolvedValue({
+      id: 'aabbccdd-0000-0000-0000-000000000002', name: 'Grandmaster Flash and the Furious Five', type: 'Group',
+      'life-span': { begin: '1978', end: '1988', ended: true },
+      relations: [
+        { 'target-type': 'artist', type: 'member of band', direction: 'backward', artist: { id: 'x', name: 'Grandmaster Flash' }, begin: '1978' },
+        { 'target-type': 'url', type: 'wikidata', url: { resource: 'https://www.wikidata.org/wiki/Q1' } },
+      ],
+    });
+    const artist = await getMusicBrainzArtist.run({ id: 'AABBCCDD-0000-0000-0000-000000000002' });
+    expect(artist).toEqual({
+      id: 'aabbccdd-0000-0000-0000-000000000002', name: 'Grandmaster Flash and the Furious Five', type: 'Group', lifeSpan: '1978–1988',
+      relations: [{ type: 'member of band', direction: 'backward', artist: 'Grandmaster Flash', artistId: 'x', period: '1978–' }],
+    });
+    await getMusicBrainzArtist.run({ id: 'aabbccdd-0000-0000-0000-000000000002' });
+    expect(mbFetch).toHaveBeenCalledTimes(1);
+    expect(String(mbFetch.mock.calls[0][0])).toContain('/artist/AABBCCDD-0000-0000-0000-000000000002?inc=aliases+artist-rels&fmt=json');
   });
 });

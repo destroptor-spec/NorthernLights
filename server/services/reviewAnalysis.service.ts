@@ -1,13 +1,20 @@
 // "Analyze with AI" for the review queues in Settings → Library entities
 // (artists now; labels next). The server writes the question itself, from what
 // the library already knows: the names, their MusicBrainz facts as cached, and
-// what each outcome would do to the pages (the queue's own preview). No
-// provider is asked. The AI answers with one of the question's outcomes, or
-// none, and short reasons; nothing is applied. Answers are kept in memory per
-// question and signature, so reopening a question doesn't ask again.
+// what each outcome would do to the pages (the queue's own preview). The AI
+// may look more up with the tools Aurora offers (reviewTools.ts: MusicBrainz,
+// run by Aurora, a few per question); an AI that refuses tools is asked again
+// without them. It answers with one of the question's outcomes, or none, and
+// short reasons; nothing is applied. Answers are kept in memory per question
+// and signature, so reopening a question doesn't ask again.
+//
+// Only the config reader and JSON reader are shared with llm.service.ts: the
+// playlist features' calls are left as they are.
 
 import OpenAI from 'openai';
+import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources/chat/completions';
 import { extractJson, getLlmConfig, isPlaceholderOpenAi } from './llm.service';
+import { ARTIST_REVIEW_TOOLS, type ReviewTool } from './reviewTools';
 import {
   REVIEW_ANALYSIS_NOT_CONFIGURED,
   type ReviewAnalysis,
@@ -21,8 +28,12 @@ import type {
   ReleasePreview,
 } from '../../shared/artistReview';
 
-/** A local model may take a while; past this the request gives up. */
-const ANALYSIS_TIMEOUT_MS = 120_000;
+/** A local model may take a while, and lookups add rounds; past this the analysis gives up. */
+const ANALYSIS_TIMEOUT_MS = 180_000;
+/** Lookups the AI may make per question. */
+const MAX_LOOKUPS = 4;
+/** Model turns per question: lookups come in batches, then the answer. */
+const MAX_ROUNDS = 6;
 const CACHE_LIMIT = 200;
 const RELEASES_IN_PROMPT = 8;
 const MAX_REASONS = 3;
@@ -67,25 +78,103 @@ Answer with JSON only, in this form:
 Give one to three reasons, in English, each about the facts above or what you reliably know about these names.
 If you don't recognise the names and the facts don't settle it, answer {"outcome": null, "confidence": "low", "reasons": ["why not"]}. Never invent facts.`;
 
-/** Asks the AI connected in Settings one review question. */
-async function askAi(prompt: string, outcomeIds: readonly string[], signal?: AbortSignal): Promise<ReviewAnalysis> {
+const TOOLS_NOTE = (tools: readonly ReviewTool[]) => tools.length === 0 ? '' : `
+You can look things up with the tools given (${tools.map(tool => tool.name).join(', ')}), at most ${MAX_LOOKUPS} lookups in all. Use them for names you don't know, or to check aliases, members and collaborations. Then answer, and mention what you found in your reasons.`;
+
+const toolSpec = (tool: ReviewTool): ChatCompletionTool => ({
+  type: 'function',
+  function: { name: tool.name, description: tool.description, parameters: tool.parameters },
+});
+
+/** An AI server that doesn't take tools answers a request with them with a client error. */
+function refusedTools(error: unknown): boolean {
+  const status = (error as { status?: number })?.status;
+  return status === 400 || status === 404 || status === 422 || status === 501;
+}
+
+async function runTool(tools: readonly ReviewTool[], name: string, rawArgs: string, signal?: AbortSignal): Promise<unknown> {
+  const tool = tools.find(candidate => candidate.name === name);
+  if (!tool) return { error: `No tool named ${name}` };
+  let args: Record<string, unknown> = {};
+  try {
+    const parsed = rawArgs ? JSON.parse(rawArgs) : {};
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) args = parsed;
+  } catch {
+    return { error: 'The arguments were not valid JSON' };
+  }
+  try {
+    const result = await tool.run(args, signal);
+    console.log(`[ReviewAnalysis] lookup ${name} ${JSON.stringify(args).slice(0, 200)}`);
+    return result;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    console.warn(`[ReviewAnalysis] lookup ${name} failed:`, (error as Error).message);
+    return { error: 'The lookup failed; answer from what you have.' };
+  }
+}
+
+/**
+ * Asks the AI connected in Settings one review question. With `tools`, the AI
+ * may ask Aurora to run them (OpenAI-style tool calls, which LM Studio, Ollama
+ * and OpenAI take) before it answers.
+ */
+async function askAi(
+  prompt: string, outcomeIds: readonly string[], tools: readonly ReviewTool[], signal?: AbortSignal,
+): Promise<ReviewAnalysis> {
   const { apiKey, baseUrl, modelName } = await getLlmConfig();
   if (isPlaceholderOpenAi(baseUrl, apiKey)) {
     throw new ReviewAnalysisError('No AI is set up. Add one in Settings → GenAI.', 409, REVIEW_ANALYSIS_NOT_CONFIGURED);
   }
   const openai = new OpenAI({ baseURL: baseUrl, apiKey, timeout: ANALYSIS_TIMEOUT_MS, maxRetries: 0 });
+  const deadline = Date.now() + ANALYSIS_TIMEOUT_MS;
+  let offered = [...tools];
+  const firstMessage = (): ChatCompletionMessageParam => ({
+    role: 'user', content: `${prompt}\n${TOOLS_NOTE(offered)}\n${ANSWER_FORMAT(outcomeIds)}`,
+  });
+  let messages: ChatCompletionMessageParam[] = [firstMessage()];
+  let lookups = 0;
   let content: string | null | undefined;
-  try {
-    const response = await openai.chat.completions.create(
-      { model: modelName, messages: [{ role: 'user', content: `${prompt}\n${ANSWER_FORMAT(outcomeIds)}` }] },
-      { signal },
-    );
-    content = response.choices[0]?.message?.content;
-  } catch (error) {
-    if (signal?.aborted) throw new ReviewAnalysisError('Cancelled', 499);
-    console.warn('[ReviewAnalysis] the AI did not answer:', (error as Error).message);
-    throw new ReviewAnalysisError('The AI did not answer. Try again.', 502);
+
+  for (let round = 0; round < MAX_ROUNDS; round += 1) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new ReviewAnalysisError('The AI took too long. Try again.', 504);
+    const lastRound = round === MAX_ROUNDS - 1 || lookups >= MAX_LOOKUPS;
+    let message;
+    try {
+      const response = await openai.chat.completions.create({
+        model: modelName,
+        messages,
+        ...(offered.length > 0 ? { tools: offered.map(toolSpec), tool_choice: lastRound ? 'none' as const : 'auto' as const } : {}),
+      }, { signal, timeout: remaining });
+      message = response.choices[0]?.message;
+    } catch (error) {
+      if (signal?.aborted) throw new ReviewAnalysisError('Cancelled', 499);
+      if (offered.length > 0 && round === 0 && refusedTools(error)) {
+        // This AI server or model takes no tools: the facts alone, as before.
+        console.warn('[ReviewAnalysis] the AI took no tools, asking without them:', (error as Error).message);
+        offered = [];
+        messages = [firstMessage()];
+        round = -1;
+        continue;
+      }
+      console.warn('[ReviewAnalysis] the AI did not answer:', (error as Error).message);
+      throw new ReviewAnalysisError('The AI did not answer. Try again.', 502);
+    }
+    const calls = message?.tool_calls?.filter(call => call.type === 'function') ?? [];
+    if (calls.length === 0 || offered.length === 0) {
+      content = message?.content;
+      break;
+    }
+    messages.push({ role: 'assistant', content: message?.content ?? null, tool_calls: calls });
+    for (const call of calls) {
+      const result = lookups < MAX_LOOKUPS
+        ? await runTool(offered, call.function.name, call.function.arguments, signal)
+        : { error: 'No lookups left: answer now with what you have.' };
+      lookups += 1;
+      messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result).slice(0, 8000) });
+    }
   }
+
   const answer = content ? parseReviewAnswer(content, outcomeIds) : null;
   if (!answer) {
     console.warn('[ReviewAnalysis] unreadable answer:', String(content || '').slice(0, 200));
@@ -250,7 +339,7 @@ export async function analyzeArtistReview(key: string, signature: string, signal
   const [preview, facts] = await Promise.all([getArtistReviewPreview(key), loadArtistFacts(entry.artists.map(a => a.id))]);
   if (!preview) throw new ReviewAnalysisError('This question is no longer in the queue', 404);
 
-  const answer = await askAi(buildArtistReviewPrompt(entry, preview, facts), entry.outcomes.map(o => o.id), signal);
+  const answer = await askAi(buildArtistReviewPrompt(entry, preview, facts), entry.outcomes.map(o => o.id), ARTIST_REVIEW_TOOLS, signal);
   remember(cacheKey, answer);
   return answer;
 }
