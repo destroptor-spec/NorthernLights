@@ -13246,3 +13246,47 @@ button.connect-line:disabled {
     to { transform: translateX(0); opacity: 1; }
   }
 }
+
+/* "Analyze with AI" on a review question: the AI's suggestion above the outcomes. */
+.entity-review-entry__actions .entity-review-analyze {
+  margin-right: auto;
+}
+
+.entity-review-analysis {
+  display: grid;
+  gap: 6px;
+  /* A card inside a panel: a fill, no hairline (DESIGN.md), tinted as the AI's. */
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-variant));
+  padding: 12px 14px;
+  font-size: 0.82rem;
+}
+
+.entity-review-analysis__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--color-primary);
+}
+
+.entity-review-analysis__title {
+  color: var(--color-text-primary);
+  font-weight: 650;
+}
+
+.entity-review-analysis__reasons {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--color-text-secondary);
+  list-style: disc;
+}
+
+.entity-review-analysis__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+}

@@ -4,6 +4,8 @@ import { useReviewQueue } from '../../hooks/useReviewQueue';
 import { ArtistReviewEntry, REVIEW_QUESTION } from './ArtistReviewEntry';
 import { ManualArtistMerge } from './ManualArtistMerge';
 import { ReviewQueue, ReviewSection } from './ReviewQueue';
+import { useAiConfigured } from './ReviewAnalysis';
+import type { ReviewAnalysis } from '../../../shared/reviewAnalysis';
 import type { ArtistReviewDecision, ArtistReviewEntry as Entry, ArtistReviewKind, ArtistReviewPreview } from '../../../shared/artistReview';
 
 const KIND_LABEL: Record<ArtistReviewKind, string> = {
@@ -46,7 +48,10 @@ const totalTracks = (entry: Entry) => entry.totalTracks;
 export const ArtistEntitiesTab: React.FC = () => {
   const fetchLibraryFromServer = usePlayerStore(state => state.fetchLibraryFromServer);
   const queue = useReviewQueue<Entry, ArtistReviewDecision, ArtistReviewPreview>('/api/library/artist-reviews');
-  const { decide, loadPreview, refresh } = queue;
+  const { decide, loadPreview, refresh, post } = queue;
+  const aiConfigured = useAiConfigured();
+  const analyze = useCallback((entry: Entry, signal: AbortSignal) =>
+    post<ReviewAnalysis>('/analyze', { key: entry.key, signature: entry.signature }, { signal }), [post]);
 
   const apply = useCallback(async (entry: Entry, outcomeId: string) => {
     const decisionId = await decide(entry, { outcomeId });
@@ -81,6 +86,7 @@ export const ArtistEntitiesTab: React.FC = () => {
           onSkip={context.onSkip}
           canSkip={context.canSkip}
           autoFocus={context.autoFocus}
+          analyze={aiConfigured ? analyze : undefined}
         />
       )}
     >
