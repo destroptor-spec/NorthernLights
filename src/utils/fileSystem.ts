@@ -69,6 +69,10 @@ export interface TrackInfo {
   queued?: boolean;
   /** Who queued it by hand (a user ID), from the playback session: shown during a gig. */
   queuedBy?: string;
+  /** Queued with Play next: never mixed by shuffle. See utils/shuffleQueue. */
+  playNext?: boolean;
+  /** When it joined the queue (this device only): the display order while shuffled. See utils/shuffleQueue. */
+  addedSeq?: number;
 }
 
 export async function readDirRecursive(dirHandle: FileSystemDirectoryHandle): Promise<FileSystemFileHandle[]> {

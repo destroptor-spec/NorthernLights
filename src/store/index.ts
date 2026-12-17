@@ -12,6 +12,7 @@ import { playbackManager, PlaybackState } from '../utils/PlaybackManager';
 import { castManager } from '../utils/CastManager';
 import { cloneTrackForQueue, ensureQueueEntryIds, hasNextTrack, rekeyLegacyQueueEntryIds } from '../utils/queue';
 import { addToQueueIndex, queuedAfterMove } from '../utils/queueSections';
+import { bringUpNext, insertShuffled, reshuffleForRepeat, shuffleFromStart, shuffleUpcoming, unshuffleUpcoming } from '../utils/shuffleQueue';
 import { storedSignInLacksUrlTokens } from '../utils/urlTokens';
 import { preloadManager } from '../utils/PreloadManager';
 import { setPlaybackDebugLogging } from '../utils/playbackDebug';
@@ -943,7 +944,11 @@ export interface PlayerState {
   toggleTrackLove: (track: TrackInfo) => Promise<void>;
 
   // Play Queue Actions
-  setPlaylist: (tracks: TrackInfo[], startIndex?: number, source?: QueueSource | null) => Promise<void>;
+  /**
+   * Starts a new queue. With shuffle on, the start track plays first and the
+   * rest is mixed behind it, unless `keepOrder` (a queue restored as it was).
+   */
+  setPlaylist: (tracks: TrackInfo[], startIndex?: number, source?: QueueSource | null, options?: { keepOrder?: boolean }) => Promise<void>;
   addTrackToPlaylist: (track: TrackInfo, options?: QueueMutationOptions) => void;
   /** Add to queue for several tracks (an album): behind the tracks queued by hand, in order, one toast. */
   addTracksToQueue: (tracks: TrackInfo[], options?: QueueMutationOptions) => void;
@@ -977,7 +982,7 @@ export interface PlayerState {
    * played by. A Cast device gets the repeat mode; only the device that
    * plays tops Infinity up.
    */
-  adoptSessionSettings: (settings: { repeat: 'none' | 'all' | 'one'; shuffle: boolean; infinity: boolean }) => void;
+  adoptSessionSettings: (settings: { repeat: 'none' | 'all' | 'one'; shuffle: boolean; infinity: boolean }, options?: { reorder?: boolean }) => void;
   /**
    * This device is the session's output (it plays, or casts): take in the
    * session's queue, which another device changed (Phase 3). What plays
@@ -1004,6 +1009,11 @@ export interface PlayerState {
   clearSettingsTarget: () => void;
   /** A queue row tapped here (routes to the playing device when chosen). */
   playQueueEntry: (index: number) => Promise<void>;
+  /**
+   * Plays a queue entry on this device. While shuffled, an upcoming entry first
+   * moves up to play next, so the tracks mixed in before it stay upcoming.
+   */
+  jumpInQueue: (index: number) => Promise<void>;
   /** A seek from the progress bar here (routes like playQueueEntry). */
   seekTo: (seconds: number) => void;
   stop: () => void;
@@ -1141,7 +1151,7 @@ export const usePlayerStore = create<PlayerState>()(
           } else if (repeat === 'none') {
             // Stop at end of list
             const currentIdx = get().currentIndex!;
-            if (currentIdx < get().playlist.length - 1 || get().shuffle) {
+            if (currentIdx < get().playlist.length - 1) {
               void nextTrack({ notifyUpNext: true });
             } else if (get().isInfinityMode) {
               // Infinity Mode bounds reached! Fetch the next track natively
@@ -1369,6 +1379,24 @@ export const usePlayerStore = create<PlayerState>()(
       // A track this user queues by hand carries their ID, as the playback session records it.
       const queuedByMe = (state: PlayerState): { queuedBy?: string } =>
         (state.currentUser?.id ? { queuedBy: state.currentUser.id } : {});
+
+      /**
+       * Shuffle switched on or off here: the upcoming tracks are mixed, or put
+       * back in the order the display showed (utils/shuffleQueue). Goes to a
+       * Cast device and the session like any queue edit (as Undo does).
+       */
+      const reorderForShuffle = (on: boolean) => {
+        const { playlist, currentIndex } = get();
+        if (playlist.length < 2) return;
+        const reordered = on ? shuffleUpcoming(playlist, currentIndex) : unshuffleUpcoming(playlist, currentIndex);
+        if (reordered.every((track, index) => track === playlist[index])) return;
+        if (currentIndex === null) {
+          set({ playlist: reordered });
+          persistContinuitySnapshot(true);
+          return;
+        }
+        get().restoreQueueSnapshot(reordered, currentIndex);
+      };
 
       const prewarmNextFromState = (state: PlayerState, currentIndex: number | null = state.currentIndex) => {
         const nextIndex = currentIndex !== null ? currentIndex + 1 : null;
@@ -2977,17 +3005,23 @@ export const usePlayerStore = create<PlayerState>()(
           }
         },
 
-        setPlaylist: async (playlist: TrackInfo[], startIndex: number = 0, source: QueueSource | null = null) => {
-          if (playlist[startIndex] && routeToPlayingDevice(
-            { type: 'load', tracks: playlist, startIndex },
-            () => get().setPlaylist(playlist, startIndex, source),
+        setPlaylist: async (playlist: TrackInfo[], startIndex: number = 0, source: QueueSource | null = null, options?: { keepOrder?: boolean }) => {
+          // New entries in the order given (the order shuffle's display keeps);
+          // shuffled, the start track first and the rest mixed behind it.
+          const cloned = playlist.map((track) => cloneTrackForQueue(track));
+          const shuffled = get().shuffle && !options?.keepOrder && cloned.length > 1;
+          const queuePlaylist = shuffled ? shuffleFromStart(cloned, startIndex) : cloned;
+          const start = shuffled ? 0 : startIndex;
+          // To the device that plays: in the mixed order when shuffled, else as given.
+          if (queuePlaylist[start] && routeToPlayingDevice(
+            { type: 'load', tracks: shuffled ? queuePlaylist : playlist, startIndex: start },
+            () => get().setPlaylist(playlist, startIndex, source, options),
           )) return;
           sessionMirror.notePlayIntent();
-          const queuePlaylist = playlist.map((track) => cloneTrackForQueue(track));
-          set({ playlist: queuePlaylist, currentIndex: startIndex, queueSource: source });
+          set({ playlist: queuePlaylist, currentIndex: start, queueSource: source });
           persistContinuitySnapshot(true);
-          if (queuePlaylist.length > 0 && startIndex < queuePlaylist.length) {
-            await get().playAtIndex(startIndex);
+          if (queuePlaylist.length > 0 && start < queuePlaylist.length) {
+            await get().playAtIndex(start);
           } else {
             get().stop();
           }
@@ -3003,18 +3037,36 @@ export const usePlayerStore = create<PlayerState>()(
           const snapshotIndex = state.currentIndex;
           // Behind the tracks queued by hand, before the rest of the album or playlist, in order.
           const queueTracks = tracks.map((track) => ({ ...cloneTrackForQueue(track), queued: true, ...queuedByMe(state) }));
-          const insertAt = addToQueueIndex(state.playlist, state.currentIndex);
-          const nextPlaylist = [...state.playlist];
-          nextPlaylist.splice(insertAt, 0, ...queueTracks);
-          if (castManager.isConnected()) {
-            const before = insertAt >= state.playlist.length ? undefined : state.playlist[insertAt]?.queueEntryId;
-            // One at a time, so the Cast queue keeps their order.
-            void (async () => {
-              for (const queueTrack of queueTracks) {
-                if (before) await castManager.insertNextInQueue(queueTrack, before);
-                else await castManager.appendToQueue(queueTrack);
-              }
-            })();
+          let nextPlaylist: TrackInfo[];
+          if (state.shuffle) {
+            // Shuffled: each at a random place among the mixed tracks.
+            nextPlaylist = insertShuffled(state.playlist, state.currentIndex, queueTracks);
+            if (castManager.isConnected()) {
+              const mixed = nextPlaylist;
+              // From the last one up, so the entry each goes before is already there.
+              const placed = queueTracks.map((track) => mixed.indexOf(track)).sort((a, b) => b - a);
+              void (async () => {
+                for (const at of placed) {
+                  const before = mixed[at + 1]?.queueEntryId;
+                  if (before) await castManager.insertNextInQueue(mixed[at], before);
+                  else await castManager.appendToQueue(mixed[at]);
+                }
+              })();
+            }
+          } else {
+            const insertAt = addToQueueIndex(state.playlist, state.currentIndex);
+            nextPlaylist = [...state.playlist];
+            nextPlaylist.splice(insertAt, 0, ...queueTracks);
+            if (castManager.isConnected()) {
+              const before = insertAt >= state.playlist.length ? undefined : state.playlist[insertAt]?.queueEntryId;
+              // One at a time, so the Cast queue keeps their order.
+              void (async () => {
+                for (const queueTrack of queueTracks) {
+                  if (before) await castManager.insertNextInQueue(queueTrack, before);
+                  else await castManager.appendToQueue(queueTrack);
+                }
+              })();
+            }
           }
           prewarmNextFromState({ ...state, playlist: nextPlaylist });
           queueMicrotask(() => {
@@ -3040,7 +3092,8 @@ export const usePlayerStore = create<PlayerState>()(
           const newPlaylist = [...state.playlist];
           // The top of the tracks queued by hand.
           const insertAt = state.currentIndex !== null ? state.currentIndex + 1 : newPlaylist.length;
-          const queueTrack = { ...cloneTrackForQueue(track), queued: true, ...queuedByMe(state) };
+          // Play next is never mixed by shuffle.
+          const queueTrack = { ...cloneTrackForQueue(track), queued: true, playNext: true, ...queuedByMe(state) };
           newPlaylist.splice(insertAt, 0, queueTrack);
           if (castManager.isConnected()) {
             void castManager.insertNextInQueue(queueTrack);
@@ -3334,10 +3387,12 @@ export const usePlayerStore = create<PlayerState>()(
           persistContinuitySnapshot(true);
         },
 
-        adoptSessionSettings: (settings: { repeat: 'none' | 'all' | 'one'; shuffle: boolean; infinity: boolean }) => {
+        adoptSessionSettings: (settings: { repeat: 'none' | 'all' | 'one'; shuffle: boolean; infinity: boolean }, options?: { reorder?: boolean }) => {
           const state = get();
           if (state.repeat === settings.repeat && state.shuffle === settings.shuffle && state.isInfinityMode === settings.infinity) return;
           set({ repeat: settings.repeat, shuffle: settings.shuffle, isInfinityMode: settings.infinity });
+          // Shuffle switched on another device: the device that plays mixes its queue.
+          if (options?.reorder && state.shuffle !== settings.shuffle) reorderForShuffle(settings.shuffle);
           if (state.repeat !== settings.repeat && castManager.isConnected()) void castManager.setRepeatMode(settings.repeat);
           if (settings.infinity && !state.isInfinityMode && !isFollowingAnotherDevice(get())) void get().ensureInfinityQueue();
         },
@@ -3360,10 +3415,17 @@ export const usePlayerStore = create<PlayerState>()(
           // Infinity picks keep their look, and tracks queued by hand stay queued.
           const infinity = new Set(state.playlist.filter((track) => track.isInfinity).map((track) => track.queueEntryId));
           const queued = new Set(state.playlist.filter((track) => track.queued).map((track) => track.queueEntryId));
+          // So do what only this device knows: Play next, and when each was added (shuffle's display).
+          const local = new Map(state.playlist.map((track) => [track.queueEntryId, track]));
           const tracks = incoming.map((track) => {
-            if (infinity.has(track.queueEntryId)) return { ...track, isInfinity: true };
-            if (track.queued === undefined && queued.has(track.queueEntryId)) return { ...track, queued: true };
-            return track;
+            const mine = local.get(track.queueEntryId);
+            let out = track;
+            if (mine && (mine.addedSeq !== undefined || mine.playNext)) {
+              out = { ...out, ...(mine.addedSeq !== undefined ? { addedSeq: mine.addedSeq } : {}), ...(mine.playNext ? { playNext: true } : {}) };
+            }
+            if (infinity.has(track.queueEntryId)) return { ...out, isInfinity: true };
+            if (track.queued === undefined && queued.has(track.queueEntryId)) return { ...out, queued: true };
+            return out;
           });
           const currentIndex = index >= 0 ? index : (tracks.length ? 0 : null);
           set({ playlist: tracks, currentIndex, queueSource: null });
@@ -3437,7 +3499,21 @@ export const usePlayerStore = create<PlayerState>()(
           const track = get().playlist[index];
           if (!track) return;
           if (routeToPlayingDevice({ type: 'jump', track }, () => get().playQueueEntry(index))) return;
-          await get().playAtIndex(index);
+          await get().jumpInQueue(index);
+        },
+
+        jumpInQueue: async (index: number) => {
+          const { playlist, currentIndex, shuffle } = get();
+          if (!playlist[index]) return;
+          if (!shuffle || currentIndex === null || index <= currentIndex + 1) {
+            await get().playAtIndex(index);
+            return;
+          }
+          const moved = bringUpNext(playlist, currentIndex, index);
+          const entryId = playlist[index].queueEntryId;
+          set({ playlist: moved.playlist });
+          if (castManager.isConnected() && entryId) void castManager.moveQueueItem(entryId, moved.index);
+          await get().playAtIndex(moved.index);
         },
 
         seekTo: (seconds: number) => {
@@ -3471,20 +3547,23 @@ export const usePlayerStore = create<PlayerState>()(
             get().recordSkip(playlist[currentIndex].id);
           }
 
-          if (!shuffle && currentIndex !== null && currentIndex >= playlist.length - 1 && get().repeat !== 'all') {
+          if (currentIndex !== null && currentIndex >= playlist.length - 1 && get().repeat !== 'all') {
             await get().fetchNextInfinityTrack(false); // only Infinity gets here
             return;
           }
 
-          let nextIndex = 0;
-          if (shuffle) {
-            nextIndex = Math.floor(Math.random() * playlist.length);
-          } else if (currentIndex !== null) {
-            nextIndex = (currentIndex + 1) % playlist.length;
+          // The queue is the play order, shuffled or not (utils/shuffleQueue).
+          let nextIndex = currentIndex !== null ? (currentIndex + 1) % playlist.length : 0;
+          let order = playlist;
+          if (shuffle && currentIndex !== null && nextIndex === 0 && playlist.length > 1) {
+            // Repeat all, shuffled: everything again, mixed anew.
+            order = reshuffleForRepeat(playlist, currentIndex);
+            set({ playlist: order, currentIndex: order.indexOf(playlist[currentIndex]) });
+            nextIndex = 0;
           }
 
-          if (options?.notifyUpNext && playlist.length > 1) {
-            const upcoming = playlist[nextIndex];
+          if (options?.notifyUpNext && order.length > 1) {
+            const upcoming = order[nextIndex];
             if (upcoming) {
               const title = upcoming.title || upcoming.path.split(/[\\/]/).pop() || 'track';
               get().addToast(`Up next: ${title}`, 'info', { duration: 3200 });
@@ -3618,7 +3697,15 @@ export const usePlayerStore = create<PlayerState>()(
           await audioOutputManager.ensureDeviceAccess();
         },
 
-        toggleShuffle: () => set((state: PlayerState) => ({ shuffle: !state.shuffle })),
+        toggleShuffle: () => {
+          const state = get();
+          const on = !state.shuffle;
+          set({ shuffle: on });
+          // Following another device: the setting goes to the session, and the
+          // device that plays mixes (or unmixes) its queue.
+          if (isFollowingAnotherDevice(state)) return;
+          reorderForShuffle(on);
+        },
 
         cycleRepeat: () => set((state: PlayerState) => {
           const nextMode = state.repeat === 'none' ? 'all' : state.repeat === 'all' ? 'one' : 'none';
