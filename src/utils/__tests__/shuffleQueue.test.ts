@@ -36,7 +36,7 @@ describe('shuffle mixes the queue; the display keeps the order tracks were added
     expect(ids(shuffleUpcoming(playlist, 0, zero)).pop()).toBe('i1');
   });
 
-  it('the display shows the upcoming tracks as added: queued (Play next first), the rest, Infinity', () => {
+  it('the display shows the upcoming tracks: Play next, then the rest as added (queued, started, Infinity)', () => {
     const playlist: Entry[] = [
       { id: 'cur', addedSeq: 1 },
       { id: 'c3', addedSeq: 13 },
@@ -48,7 +48,8 @@ describe('shuffle mixes the queue; the display keeps the order tracks were added
       { id: 'c2', addedSeq: 12 },
     ];
     const display = shuffledDisplay(playlist, 0);
-    expect(display.queued.map((index) => playlist[index].id)).toEqual(['n', 'q1', 'q2']);
+    expect(display.playNext.map((index) => playlist[index].id)).toEqual(['n']);
+    expect(display.queued.map((index) => playlist[index].id)).toEqual(['q1', 'q2']);
     expect(display.context.map((index) => playlist[index].id)).toEqual(['c1', 'c2', 'c3']);
     expect(display.infinity.map((index) => playlist[index].id)).toEqual(['i1']);
     expect(shuffledDisplayOrder(playlist, 0).map((index) => playlist[index].id)).toEqual(['n', 'q1', 'q2', 'c1', 'c2', 'c3', 'i1']);

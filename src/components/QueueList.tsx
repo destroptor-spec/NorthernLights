@@ -21,7 +21,7 @@ import { useKnownArtistKeys } from '../hooks/useKnownArtistKeys';
 import { PlaylistItem } from './PlaylistItem';
 import { useToast } from '../hooks/useToast';
 import type { TrackInfo } from '../utils/fileSystem';
-import { canMoveInSections, nextFromLabel, queueSections } from '../utils/queueSections';
+import { canMoveInSections, nextFromLabel, queueSections, shufflingFromLabel } from '../utils/queueSections';
 import { shuffledDisplay, shuffledDisplayOrder } from '../utils/shuffleQueue';
 import { useGigPeople } from '../hooks/useGigPeople';
 import { usePresenceList } from '../hooks/usePresenceList';
@@ -174,13 +174,23 @@ export const QueueList = forwardRef<QueueListHandle, QueueListProps>(function Qu
       }
       return playlist.map((_, index) => trackRow(index));
     }
-    const parts = shuffle ? { current, ...shuffledDisplay(playlist, current) } : queueSections(playlist, currentIndex);
     const out: QueueRow[] = [];
     const add = (key: string, label: string, indexes: number[]) => {
       if (indexes.length === 0) return;
       if (!collapsed) out.push({ type: 'heading', key, label });
       for (const index of indexes) out.push(trackRow(index));
     };
+    if (shuffle) {
+      // Shuffled, only Play next is still next; the rest plays somewhere in the mix.
+      const parts = shuffledDisplay(playlist, current);
+      if (current !== null) add('current', 'Current track', [current]);
+      add('playNext', 'Playing next', parts.playNext);
+      add('queued', 'Added to queue', parts.queued);
+      add('context', shufflingFromLabel(queueSource, parts.context.map((index) => playlist[index])), parts.context);
+      add('infinity', 'Next from: Infinity', parts.infinity);
+      return out;
+    }
+    const parts = queueSections(playlist, currentIndex);
     if (parts.current !== null) add('current', 'Current track', [parts.current]);
     add('queued', 'Next in Queue', parts.queued);
     add('context', nextFromLabel(queueSource, parts.context.map((index) => playlist[index])), parts.context);

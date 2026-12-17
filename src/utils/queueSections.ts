@@ -107,6 +107,18 @@ export function nextFromLabel(
   return name ? `Next from: ${name}` : 'Next up';
 }
 
+/**
+ * The heading over the rest of what was started while shuffled: where the
+ * tracks come from, without promising an order.
+ */
+export function shufflingFromLabel(
+  source: QueueSourceRef | null,
+  tracks: readonly Pick<TrackInfo, 'album'>[],
+): string {
+  const name = queueSourceName(source, tracks);
+  return name ? `Shuffling from: ${name}` : 'Shuffling';
+}
+
 type QueueSourceRef = { kind: 'album' | 'playlist' | 'artist' | 'artist-top' | 'radio' | 'label'; name?: string };
 
 /**

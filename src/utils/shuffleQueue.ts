@@ -43,7 +43,9 @@ function byAdded(playlist: readonly ShuffleEntry[]) {
 }
 
 export interface UpcomingDisplay {
-  /** Queued by hand: Play next tracks first (in play order), then Add to queue tracks as added. */
+  /** Play next tracks, in play order: they still play next ("Playing next"). */
+  playNext: number[];
+  /** Add to queue tracks, as added: they play somewhere in the mix ("Added to queue"). */
   queued: number[];
   /** The rest of what was started, as added. */
   context: number[];
@@ -68,13 +70,13 @@ export function shuffledDisplay(playlist: readonly ShuffleEntry[], currentIndex:
     else context.push(index);
   }
   const sort = byAdded(playlist);
-  return { queued: [...playNext, ...queued.sort(sort)], context: context.sort(sort), infinity: infinity.sort(sort) };
+  return { playNext, queued: queued.sort(sort), context: context.sort(sort), infinity: infinity.sort(sort) };
 }
 
 /** The upcoming tracks in the order the shuffled display shows them. */
 export function shuffledDisplayOrder(playlist: readonly ShuffleEntry[], currentIndex: number | null): number[] {
   const display = shuffledDisplay(playlist, currentIndex);
-  return [...display.queued, ...display.context, ...display.infinity];
+  return [...display.playNext, ...display.queued, ...display.context, ...display.infinity];
 }
 
 /** Fisher–Yates on a copy. */
