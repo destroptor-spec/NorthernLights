@@ -1,5 +1,6 @@
 import type { TrackInfo } from './fileSystem';
 import { createUuid, isUuid } from './uuid';
+import { nextAddedSeq } from './shuffleQueue';
 
 /**
  * Queue entry IDs are UUIDs, the form the server's playback sessions require,
@@ -9,10 +10,13 @@ export function createQueueEntryId(): string {
   return createUuid();
 }
 
+/** A new queue entry for a track: its own ID and when it joined (shuffle's display order). */
 export function cloneTrackForQueue(track: TrackInfo): TrackInfo {
+  const { playNext: _playNext, ...rest } = track;
   return {
-    ...track,
+    ...rest,
     queueEntryId: createQueueEntryId(),
+    addedSeq: nextAddedSeq(),
   };
 }
 
@@ -45,8 +49,8 @@ export function rekeyLegacyQueueEntryIds(tracks: TrackInfo[]): { tracks: TrackIn
 }
 
 /**
- * Whether Next leads anywhere. On the last track only repeat-all, shuffle or
- * Infinity continue; otherwise Next is disabled rather than ending playback
+ * Whether Next leads anywhere. On the last track only repeat-all or Infinity
+ * continue; otherwise Next is disabled rather than ending playback
  * (which closed the mobile player and popped it up again).
  */
 export function hasNextTrack(state: {
@@ -54,6 +58,7 @@ export function hasNextTrack(state: {
   repeat: 'none' | 'one' | 'all'; isInfinityMode: boolean;
 }): boolean {
   if (state.playlist.length === 0) return false;
-  if (state.shuffle || state.repeat === 'all' || state.isInfinityMode) return true;
+  // Shuffle mixes the queue itself (utils/shuffleQueue), so it ends like any other.
+  if (state.repeat === 'all' || state.isInfinityMode) return true;
   return state.currentIndex === null || state.currentIndex < state.playlist.length - 1;
 }

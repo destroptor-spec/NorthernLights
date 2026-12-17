@@ -1,4 +1,4 @@
-import { addToQueueIndex, canMoveInSections, nextFromLabel, queuedAfterMove, queueSections, queueSourceName } from '../queueSections';
+import { addToQueueIndex, canMoveInSections, nextFromLabel, queuedAfterMove, queueSections, queueSourceName, shufflingFromLabel } from '../queueSections';
 
 // c = context (what was started), q = queued by hand, i = Infinity.
 const queue = (spec: string) => spec.split('').map((kind) => ({
@@ -96,5 +96,13 @@ describe('queueSourceName ("Playing from …" on phones)', () => {
     expect(queueSourceName({ kind: 'radio', name: 'ATB' }, [])).toBe('ATB radio');
     expect(queueSourceName(null, [{ album: 'Kid A' }, { album: 'Kid A' }])).toBe('Kid A');
     expect(queueSourceName(null, [{ album: 'Kid A' }, { album: 'Amnesiac' }])).toBeNull();
+  });
+});
+
+describe('shufflingFromLabel', () => {
+  it('names where shuffled tracks come from, without promising an order', () => {
+    expect(shufflingFromLabel({ kind: 'album', name: 'Kid A' }, [])).toBe('Shuffling from: Kid A');
+    expect(shufflingFromLabel({ kind: 'radio', name: 'ATB' }, [])).toBe('Shuffling from: ATB radio');
+    expect(shufflingFromLabel(null, [{ album: 'Kid A' }, { album: 'Amnesiac' }])).toBe('Shuffling');
   });
 });

@@ -568,7 +568,7 @@ class PlaybackManager {
 
         try {
             if (state.playlist.length === 0) {
-                await state.setPlaylist(playlist, index);
+                await state.setPlaylist(playlist, index, null, { keepOrder: true });
             } else {
                 await state.playAtIndex(index);
             }

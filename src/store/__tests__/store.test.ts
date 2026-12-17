@@ -191,11 +191,11 @@ describe('Music Store Logic', () => {
       expect(fetchNextInfinityTrack).not.toHaveBeenCalled();
     });
 
-    it('hasNextTrack: repeat-all, shuffle or Infinity keep Next enabled on the last track', () => {
+    it('hasNextTrack: repeat-all or Infinity keep Next enabled on the last track; shuffle does not', () => {
       const base = { playlist: queue(), currentIndex: 1, repeat: 'none' as const, shuffle: false, isInfinityMode: false };
       expect(hasNextTrack(base)).toBe(false);
       expect(hasNextTrack({ ...base, repeat: 'all' })).toBe(true);
-      expect(hasNextTrack({ ...base, shuffle: true })).toBe(true);
+      expect(hasNextTrack({ ...base, shuffle: true })).toBe(false);
       expect(hasNextTrack({ ...base, isInfinityMode: true })).toBe(true);
       expect(hasNextTrack({ ...base, currentIndex: 0 })).toBe(true);
       expect(hasNextTrack({ ...base, playlist: [] })).toBe(false);
@@ -832,5 +832,86 @@ describe('"Play there" to a device that casts (Connect, 2026-10-27)', () => {
     usePlayerStore.setState({ castConnected: false, sessionFollow: null });
     await usePlayerStore.getState().playHereOnTransfer();
     expect(stop).not.toHaveBeenCalled();
+  });
+});
+
+describe('shuffle mixes the queue itself (utils/shuffleQueue)', () => {
+  const seqQueue = (...names: string[]): TrackInfo[] => names.map((id, index) => ({ id, path: `/${id}.mp3`, title: id, queueEntryId: `e-${id}`, addedSeq: 100 + index }));
+  const order = () => usePlayerStore.getState().playlist.map((t: TrackInfo) => t.id);
+  let random: jest.SpyInstance;
+  let playAtIndex: jest.Mock;
+
+  beforeEach(() => {
+    random = jest.spyOn(Math, 'random').mockReturnValue(0);
+    playAtIndex = jest.fn().mockResolvedValue(undefined);
+    usePlayerStore.setState({
+      authToken: 'jwt', playAtIndex, recordSkip: jest.fn(), _scrobbleEligible: true,
+      repeat: 'none', isInfinityMode: false, sessionFollow: null, shuffle: false, playbackState: 'paused',
+    } as never);
+  });
+  afterEach(() => random.mockRestore());
+
+  it('on mixes the upcoming tracks; off puts them back as added', () => {
+    usePlayerStore.setState({ playlist: seqQueue('a', 'b', 'c', 'd', 'e'), currentIndex: 1 });
+    usePlayerStore.getState().toggleShuffle();
+    expect(usePlayerStore.getState().shuffle).toBe(true);
+    expect(order().slice(0, 2)).toEqual(['a', 'b']);
+    expect(order().slice(2)).not.toEqual(['c', 'd', 'e']);
+    expect(usePlayerStore.getState().currentIndex).toBe(1);
+    usePlayerStore.getState().toggleShuffle();
+    expect(order()).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('Next plays the next track in the mixed queue, never a random jump', async () => {
+    usePlayerStore.setState({ playlist: seqQueue('a', 'b', 'c'), currentIndex: 0, shuffle: true });
+    random.mockReturnValue(0.99);
+    await usePlayerStore.getState().nextTrack();
+    expect(playAtIndex).toHaveBeenCalledWith(1);
+  });
+
+  it('a new album while shuffled starts with the chosen track, the rest mixed behind it', async () => {
+    usePlayerStore.setState({ playlist: [], currentIndex: null, shuffle: true });
+    await usePlayerStore.getState().setPlaylist(seqQueue('a', 'b', 'c', 'd'), 2);
+    expect(order()[0]).toBe('c');
+    expect(order().slice(1).sort()).toEqual(['a', 'b', 'd']);
+    expect(playAtIndex).toHaveBeenCalledWith(0);
+    // The display keeps the album order: added numbers follow it.
+    const added = [...usePlayerStore.getState().playlist].sort((x, y) => x.addedSeq! - y.addedSeq!).map((t) => t.id);
+    expect(added).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('a restored queue keeps its order', async () => {
+    usePlayerStore.setState({ playlist: [], currentIndex: null, shuffle: true });
+    await usePlayerStore.getState().setPlaylist(seqQueue('a', 'b', 'c'), 1, null, { keepOrder: true });
+    expect(order()).toEqual(['a', 'b', 'c']);
+    expect(playAtIndex).toHaveBeenCalledWith(1);
+  });
+
+  it('Add to queue joins the mix; Play next stays right after the current track and is marked', () => {
+    usePlayerStore.setState({ playlist: seqQueue('a', 'b', 'c'), currentIndex: 0, shuffle: true });
+    usePlayerStore.getState().playNext({ id: 'n', path: '/n.mp3' });
+    random.mockReturnValue(0.99);
+    usePlayerStore.getState().addTrackToPlaylist({ id: 'x', path: '/x.mp3' });
+    expect(order()).toEqual(['a', 'n', 'b', 'c', 'x']);
+    expect(usePlayerStore.getState().playlist[1].playNext).toBe(true);
+    usePlayerStore.getState().toggleShuffle();
+    usePlayerStore.getState().toggleShuffle();
+    expect(order()[1]).toBe('n');
+  });
+
+  it('a tap on an upcoming track while shuffled moves it up first, so the others stay upcoming', async () => {
+    usePlayerStore.setState({ playlist: seqQueue('a', 'b', 'c', 'd'), currentIndex: 0, shuffle: true });
+    await usePlayerStore.getState().jumpInQueue(3);
+    expect(order()).toEqual(['a', 'd', 'b', 'c']);
+    expect(playAtIndex).toHaveBeenCalledWith(1);
+  });
+
+  it('shuffle switched on another device mixes the queue of the device that plays, not a follower', () => {
+    usePlayerStore.setState({ playlist: seqQueue('a', 'b', 'c', 'd'), currentIndex: 0 });
+    usePlayerStore.getState().adoptSessionSettings({ repeat: 'none', shuffle: true, infinity: false });
+    expect(order()).toEqual(['a', 'b', 'c', 'd']);
+    usePlayerStore.setState({ shuffle: false });
+    usePlayerStore.getState().adoptSessionSettings({ repeat: 'none', shuffle: true, infinity: false }, { reorder: true });
+    expect(order().slice(1)).not.toEqual(['b', 'c', 'd']);
   });
 });

@@ -91,7 +91,8 @@ sessionFollower.start(usePlayerStore, {
   adoptPlayingQueue: (session) => {
     const store = usePlayerStore.getState();
     store.adoptSessionQueueAsOutput(sessionQueueTracks(session), session.currentEntryId);
-    store.adoptSessionSettings({ repeat: session.repeatMode, shuffle: session.shuffle, infinity: session.infinity });
+    // This device plays: shuffle switched elsewhere mixes its queue here.
+    store.adoptSessionSettings({ repeat: session.repeatMode, shuffle: session.shuffle, infinity: session.infinity }, { reorder: true });
   },
   setPlaybackTime: (currentTime, duration) => setPlaybackTimeState({ currentTime, duration }),
   onPlaybackSyncChanged: () => void usePlayerStore.getState().refreshPlaybackSync(),
@@ -107,7 +108,7 @@ sessionFollower.start(usePlayerStore, {
       seek: (seconds) => playbackManager.seek(seconds),
       setVolume: (level) => store().setVolume(level),
       playlist: () => store().playlist,
-      playAtIndex: (index) => store().playAtIndex(index),
+      playAtIndex: (index) => store().jumpInQueue(index),
       playQueue: (tracks, index) => store().playSessionQueue(tracks, index),
       fetchSession: (id) => getPlaybackSession(store().getAuthHeader(), id),
       toTracks: sessionQueueTracks,

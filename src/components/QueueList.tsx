@@ -21,7 +21,8 @@ import { useKnownArtistKeys } from '../hooks/useKnownArtistKeys';
 import { PlaylistItem } from './PlaylistItem';
 import { useToast } from '../hooks/useToast';
 import type { TrackInfo } from '../utils/fileSystem';
-import { canMoveInSections, nextFromLabel, queueSections } from '../utils/queueSections';
+import { canMoveInSections, nextFromLabel, queueSections, shufflingFromLabel } from '../utils/queueSections';
+import { shuffledDisplay, shuffledDisplayOrder } from '../utils/shuffleQueue';
 import { useGigPeople } from '../hooks/useGigPeople';
 import { usePresenceList } from '../hooks/usePresenceList';
 
@@ -133,6 +134,9 @@ export const QueueList = forwardRef<QueueListHandle, QueueListProps>(function Qu
   // A tap goes to the device that plays, when this one controls it.
   const playAtIndex = usePlayerStore(state => state.playQueueEntry);
   const moveInPlaylist = usePlayerStore(state => state.moveInPlaylist);
+  // Shuffled, the list keeps the order tracks were added in, not the play order.
+  const shuffle = usePlayerStore(state => state.shuffle);
+  const addToast = usePlayerStore(state => state.addToast);
   const openContextMenu = usePlayerStore(state => state.openContextMenu);
   // The menu knows which queue entry it was opened on (Remove from queue).
   const openRowMenu = useCallback((track: TrackInfo, x: number, y: number) =>
@@ -157,24 +161,42 @@ export const QueueList = forwardRef<QueueListHandle, QueueListProps>(function Qu
     const trackRow = (index: number): QueueRow => ({
       type: 'track', index, id: sortableItems[index], track: playlist[index], active: currentIndex === index,
     });
+    const current = currentIndex !== null && currentIndex < playlist.length ? currentIndex : null;
     if (upcoming && !sections) {
-      const from = currentIndex !== null && currentIndex < playlist.length ? currentIndex : 0;
+      if (shuffle) return [...(current !== null ? [current] : []), ...shuffledDisplayOrder(playlist, current)].map(trackRow);
+      const from = current ?? 0;
       return playlist.slice(from).map((_, offset) => trackRow(from + offset));
     }
-    if (!sections) return playlist.map((_, index) => trackRow(index));
-    const parts = queueSections(playlist, currentIndex);
+    if (!sections) {
+      if (shuffle) {
+        const played = current !== null ? Array.from({ length: current + 1 }, (_, index) => index) : [];
+        return [...played, ...shuffledDisplayOrder(playlist, current)].map(trackRow);
+      }
+      return playlist.map((_, index) => trackRow(index));
+    }
     const out: QueueRow[] = [];
     const add = (key: string, label: string, indexes: number[]) => {
       if (indexes.length === 0) return;
       if (!collapsed) out.push({ type: 'heading', key, label });
       for (const index of indexes) out.push(trackRow(index));
     };
+    if (shuffle) {
+      // Shuffled, only Play next is still next; the rest plays somewhere in the mix.
+      const parts = shuffledDisplay(playlist, current);
+      if (current !== null) add('current', 'Current track', [current]);
+      add('playNext', 'Playing next', parts.playNext);
+      add('queued', 'Added to queue', parts.queued);
+      add('context', shufflingFromLabel(queueSource, parts.context.map((index) => playlist[index])), parts.context);
+      add('infinity', 'Next from: Infinity', parts.infinity);
+      return out;
+    }
+    const parts = queueSections(playlist, currentIndex);
     if (parts.current !== null) add('current', 'Current track', [parts.current]);
     add('queued', 'Next in Queue', parts.queued);
     add('context', nextFromLabel(queueSource, parts.context.map((index) => playlist[index])), parts.context);
     add('infinity', 'Next from: Infinity', parts.infinity);
     return out;
-  }, [sections, upcoming, playlist, sortableItems, currentIndex, queueSource, collapsed]);
+  }, [sections, upcoming, shuffle, playlist, sortableItems, currentIndex, queueSource, collapsed]);
 
   // In the sidebar, rows and headings fold open as they come and shut as they
   // go (a track queued, the played one leaving the top), as in the Connect card.
@@ -217,6 +239,12 @@ export const QueueList = forwardRef<QueueListHandle, QueueListProps>(function Qu
 
   const handleDragEnd = useCallback((event: DragEndEvent) => {
     const { active, over } = event;
+    // Shuffled, the list is not the play order, so a drag means nothing: the
+    // row snaps back (Andreas, 2026-12-17).
+    if (shuffle && over && active.id !== over.id) {
+      addToast('Dragging is disabled while shuffling.', 'info');
+      return;
+    }
     if (over && active.id !== over.id) {
       const oldIndex = sortableItems.indexOf(active.id as string);
       const newIndex = sortableItems.indexOf(over.id as string);
@@ -227,7 +255,7 @@ export const QueueList = forwardRef<QueueListHandle, QueueListProps>(function Qu
         moveInPlaylist(oldIndex, newIndex);
       }
     }
-  }, [sortableItems, moveInPlaylist, sections, upcoming, currentIndex]);
+  }, [sortableItems, moveInPlaylist, sections, upcoming, currentIndex, shuffle, addToast]);
 
   return (
     <div className={listClassName}>
