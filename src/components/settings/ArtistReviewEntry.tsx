@@ -16,6 +16,7 @@ export const REVIEW_QUESTION: Record<ArtistReviewKind, string> = {
   'same-identity': 'One artist, two spellings?',
   'same-musicbrainz': 'One artist under two names?',
   'compound-credit': 'A credit or an artist?',
+  'merged-collab': 'Merged earlier: a collaboration?',
 };
 
 const RELEASES_SHOWN = 3;

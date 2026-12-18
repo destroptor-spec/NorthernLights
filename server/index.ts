@@ -578,6 +578,8 @@ async function resumeInterruptedWork(): Promise<void> {
   // download) instead of skipping the work.
   const { resumeLibraryWorkWhenIdle } = await import('./routes/library.routes');
   resumeLibraryWorkWhenIdle();
+  // Collaboration names MusicBrainz hasn't been asked about yet (once each).
+  void import('./services/artistCollabEnrichment.service').then(m => m.scheduleCollabBackfill());
 }
 
 // A fresh server prints its one-time setup code as soon as the database

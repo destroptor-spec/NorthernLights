@@ -16,12 +16,18 @@ export type ArtistReviewKind =
   /** A comma list stored as one name, leading tracks of its own, whose names are
    * all library artists, or which has no MusicBrainz id: one artist, or
    * several people ("Morten Hampenberg, Alexander Brown")? */
-  | 'people-credit';
+  | 'people-credit'
+  /** A joined name merged into one of its people before the review could
+   * answer "collaboration" ("Macklemore & Ryan Lewis" into Macklemore):
+   * a collaboration after all, or keep it merged? */
+  | 'merged-collab';
 
-export type ArtistReviewOutcomeKind = 'merge' | 'keep-apart' | 'keep-together' | 'split';
+export type ArtistReviewOutcomeKind = 'merge' | 'keep-apart' | 'keep-together' | 'split' | 'collab' | 'keep-merged';
 
 export interface ArtistReviewOutcome {
-  /** `merge:<canonical artist id>`, `keep-apart`, `keep-together` or `split`. */
+  /** `merge:<canonical artist id>`, `keep-apart`, `keep-together`, `split`,
+   * `collab` (an artist of its own, credited to its people too: its releases
+   * also show on each of their pages) or `keep-merged`. */
   id: string;
   kind: ArtistReviewOutcomeKind;
   label: string;
@@ -45,6 +51,8 @@ export interface ArtistReviewEntry {
   artists: ArtistReviewArtist[];
   /** joined-credit, people-credit: the artists it would split into. */
   splitInto?: string[];
+  /** With a `collab` outcome: the people the collaboration would be credited to. */
+  collabMembers?: string[];
   totalTracks: number;
   outcomes: ArtistReviewOutcome[];
 }
@@ -77,7 +85,7 @@ export interface ArtistReviewPreview {
   outcomes: Array<{ id: string; pages: ArtistPagePreview[] }>;
 }
 
-export type ArtistReviewDecisionKind = 'merged' | 'dismissed' | 'kept' | 'split';
+export type ArtistReviewDecisionKind = 'merged' | 'dismissed' | 'kept' | 'split' | 'collab';
 
 export interface ArtistReviewDecision {
   id: string;

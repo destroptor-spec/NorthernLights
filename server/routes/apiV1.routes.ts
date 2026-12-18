@@ -43,6 +43,8 @@ import {
   listLabelReleaseRows,
   getTracksByArtist,
   getUncreditedTracksOnOwnedAlbums,
+  getMemberCollabs,
+  getCollabMembers,
   getAlbumsOwnedByArtistName,
   getTracksByGenre,
   getUserSetting,
@@ -677,12 +679,23 @@ router.get('/artists/:id', async (req, res) => {
   // the credited tracks; the Various Artists pseudo-artist owns hundreds of
   // comps, so it gets album rows instead of their tracks.
   const isVaPseudo = Boolean(artist.is_va_pseudo);
-  const [creditedTracks, ownedAlbumTracks, ownedAlbumRows] = await Promise.all([
-    getTracksByArtist(req.params.id, userId),
-    isVaPseudo ? Promise.resolve([]) : getUncreditedTracksOnOwnedAlbums(req.params.id, artist.name, userId),
+  const db = await initDB();
+  const artistId = String(artist.id);
+  const [creditedTracks, ownedAlbumTracks, ownedAlbumRows, collaborations, collabMembers] = await Promise.all([
+    getTracksByArtist(artistId, userId),
+    isVaPseudo ? Promise.resolve([]) : getUncreditedTracksOnOwnedAlbums(artistId, artist.name, userId),
     isVaPseudo ? getAlbumsOwnedByArtistName(artist.name) : Promise.resolve([]),
+    getMemberCollabs(db, artistId),
+    getCollabMembers(db, artistId),
   ]);
-  const trackIds = [...new Set([...creditedTracks, ...ownedAlbumTracks].map((track: any) => String(track.id)))];
+  // A collaboration's releases are its members' own too ("Macklemore &
+  // Ryan Lewis" on Macklemore's page): its tracks come after the artist's,
+  // and `collaborations` says which artist ids they belong to.
+  const collabTracks = (await Promise.all(collaborations.flatMap(collab => [
+    getTracksByArtist(collab.id, userId),
+    getUncreditedTracksOnOwnedAlbums(collab.id, collab.name, userId),
+  ]))).flat();
+  const trackIds = [...new Set([...creditedTracks, ...ownedAlbumTracks, ...collabTracks].map((track: any) => String(track.id)))];
   const tracks = await getApiV1TracksByIds(userId, trackIds);
   dataResponse(req, res, {
     artist: mapArtistSummaryV1(artist),
@@ -695,6 +708,9 @@ router.get('/artists/:id', async (req, res) => {
     }),
     tracks,
     ownedAlbums: ownedAlbumRows.map(mapAlbumSummaryV1),
+    // The collaborations it is in, with their members; for a collaboration, its members.
+    collaborations,
+    collaborationMembers: collabMembers,
   });
 });
 

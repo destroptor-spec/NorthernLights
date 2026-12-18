@@ -9,6 +9,11 @@
 // Hampenberg, Alexander Brown")? Their answers are stored in
 // artist_duplicate_reviews like merges and dismissals, and
 // splitJoinedArtistCredits() applies them after every scan.
+//
+// Credit rows, joined names and comma lists can also be a collaboration: an
+// artist of its own credited to its people too (artistCollabs.ts). Joined
+// names merged into one of their people before that answer existed are asked
+// about once more (merged-collab).
 
 import type { Pool } from 'pg';
 import {
@@ -27,6 +32,7 @@ import {
   purgeOrphanedEntities,
   runArtistCreditSplitInBackground,
   parseJoinedCreditSignature,
+  getOrCreateArtist,
   JOINED_CREDIT_KEY_PREFIX,
   type ArtistDuplicateCandidate,
   type JoinedCreditSignature,
@@ -40,7 +46,21 @@ import {
   type ArtistReviewKind,
   type ArtistReviewPreview,
 } from '../../shared/artistReview';
-import { applyNameChanges, previewArtistPages, type NameChanges, type PreviewTrack } from '../utils/artistReviewPreview';
+import { applyCollab, applyNameChanges, previewArtistPages, restoreFileOwner, type NameChanges, type PreviewTrack } from '../utils/artistReviewPreview';
+import { collabMemberNames, linkCollabMembers, unlinkCollab } from './artistCollabs';
+
+/** Key of a merged-collab question: the merged-away row's id. */
+export const MERGED_COLLAB_KEY_PREFIX = 'artist-merged-collab:';
+
+interface MergedCollabSignature {
+  subject: string;
+  names: string[];
+  /** The row it was merged into. */
+  into: string;
+}
+
+const collabOutcome = (names: string[]) =>
+  ({ id: 'collab', kind: 'collab' as const, label: `Collaboration of ${list(names)}` });
 
 const keyOf = (name: string) => normalizeArtistIdentityKey(name) || name.toLowerCase();
 
@@ -74,6 +94,7 @@ async function getJoinedCreditEntries(db: Pool): Promise<ArtistReviewEntry[]> {
     WHERE a.merged_into IS NULL
       AND ((a.mbid IS NULL AND a.name ~* '\\s(&|\\+|and)\\s') OR a.name LIKE '%,%')
       AND NOT EXISTS (SELECT 1 FROM artists r WHERE r.merged_into = a.id)
+      AND NOT EXISTS (SELECT 1 FROM artist_collab_members m WHERE m.collab_id = a.id)
     GROUP BY a.id
   `)).rows;
 
@@ -108,9 +129,11 @@ async function getJoinedCreditEntries(db: Pool): Promise<ArtistReviewEntry[]> {
       subject: row.name,
       artists: [toArtist(row), ...names.map(name => halfByKey.get(keyOf(name))).filter(Boolean).map(toArtist)],
       splitInto: names,
+      collabMembers: names,
       totalTracks: Number(row.track_count || 0),
       outcomes: [
         { id: 'keep-together', kind: 'keep-together' as const, label: kind === 'people-credit' ? 'Keep as one artist' : 'Keep together' },
+        collabOutcome(names),
         { id: 'split', kind: 'split' as const, label: `Split into ${list(names)}` },
       ],
     };
@@ -133,31 +156,84 @@ function duplicateEntry(candidate: ArtistDuplicateCandidate): ArtistReviewEntry 
     trackCount: artist.trackCount,
     albumCount: artist.albumCount,
   }));
+  // A credit row is listed after the artist it would fold into.
+  const subject = (kind === 'compound-credit' ? artists[1] : artists[0])?.name || candidate.normalizedKey;
+  const members = kind === 'compound-credit' ? collabMemberNames(subject) : null;
   return {
     key: candidate.candidateKey,
     signature: candidate.signature,
     kind,
-    // A credit row is listed after the artist it would fold into.
-    subject: (kind === 'compound-credit' ? artists[1] : artists[0])?.name || candidate.normalizedKey,
+    subject,
     artists,
+    ...(members ? { collabMembers: members } : {}),
     totalTracks: candidate.totalTracks,
     outcomes: [
       ...artists.map(artist => ({ id: `merge:${artist.id}`, kind: 'merge' as const, label: `Keep "${artist.name}"` })),
+      ...(members ? [collabOutcome(members)] : []),
       { id: 'keep-apart', kind: 'keep-apart' as const, label: 'Keep apart' },
     ],
   };
 }
 
+// Joined names merged into one of their people ("Macklemore & Ryan Lewis"
+// into Macklemore) before "collaboration" was an answer: asked once more.
+// Merges answered in the review since then were a choice among the answers,
+// so they aren't asked again; nor is a merge into a different spelling
+// ("Simon and Garfunkel" into "Simon & Garfunkel"). Tracks still credit the
+// name as the files spell it, so they count what it would get back.
+async function getMergedCollabEntries(db: Pool): Promise<ArtistReviewEntry[]> {
+  const rows = (await db.query(`
+    SELECT d.id, d.name, d.mbid, d.image_url,
+           c.id AS into_id, c.name AS into_name, c.mbid AS into_mbid, c.image_url AS into_image_url,
+           (SELECT COUNT(*)::int FROM tracks t WHERE t.artists ILIKE '%' || to_json(d.name)::text || '%'
+               OR lower(btrim(t.artist)) = lower(d.name)) AS track_count,
+           (SELECT COUNT(*)::int FROM tracks t WHERE t.artist_id = c.id) AS into_track_count
+    FROM artists d JOIN artists c ON c.id = d.merged_into AND c.merged_into IS NULL
+    WHERE (d.name ~* '\\s(&|\\+|and)\\s' OR d.name LIKE '%,%')
+      AND NOT EXISTS (SELECT 1 FROM artist_duplicate_reviews r WHERE r.candidate_key = $1 || d.id::text)
+      AND NOT EXISTS (
+        SELECT 1 FROM artist_duplicate_reviews r
+        WHERE r.decision = 'merged' AND r.artist_ids ? d.id::text
+          AND r.created_at >= COALESCE((SELECT applied_at FROM schema_migrations WHERE id = 7), NOW())
+      )
+  `, [MERGED_COLLAB_KEY_PREFIX])).rows;
+
+  return rows.flatMap((row: any): ArtistReviewEntry[] => {
+    const names = collabMemberNames(row.name);
+    if (!names || names.length < 2 || !names.some(name => keyOf(name) === keyOf(row.into_name))) return [];
+    if (Number(row.track_count) === 0) return [];
+    const signature: MergedCollabSignature = { subject: row.name, names, into: String(row.into_id) };
+    return [{
+      key: `${MERGED_COLLAB_KEY_PREFIX}${row.id}`,
+      signature: JSON.stringify(signature),
+      kind: 'merged-collab',
+      subject: String(row.name),
+      artists: [
+        toArtist({ id: row.id, name: row.name, mbid: row.mbid, image_url: row.image_url, track_count: row.track_count, album_count: 0 }),
+        toArtist({ id: row.into_id, name: row.into_name, mbid: row.into_mbid, image_url: row.into_image_url, track_count: row.into_track_count, album_count: 0 }),
+      ],
+      collabMembers: names,
+      totalTracks: Number(row.track_count),
+      outcomes: [
+        collabOutcome(names),
+        { id: 'keep-merged', kind: 'keep-merged', label: `Keep it merged into "${row.into_name}"` },
+      ],
+    }];
+  });
+}
+
 export async function getArtistReviewEntries(): Promise<ArtistReviewEntry[]> {
   const db = await initDB();
-  const [duplicates, joined] = await Promise.all([getArtistDuplicateCandidates(), getJoinedCreditEntries(db)]);
+  const [duplicates, joined, merged] = await Promise.all([
+    getArtistDuplicateCandidates(), getJoinedCreditEntries(db), getMergedCollabEntries(db),
+  ]);
   // A joined credit or comma list is asked about once, as that: not also as a
   // credit row, or as a spelling of the artist whose MusicBrainz id it carries.
   const joinedIds = new Set(joined.map(entry => entry.artists[0].id));
   const others = duplicates
     .filter(candidate => duplicateKind(candidate) === 'same-identity' || !candidate.artists.some(a => joinedIds.has(a.id)))
     .map(duplicateEntry);
-  return [...joined, ...others].sort((a, b) => b.totalTracks - a.totalTracks || a.subject.localeCompare(b.subject));
+  return [...joined, ...merged, ...others].sort((a, b) => b.totalTracks - a.totalTracks || a.subject.localeCompare(b.subject));
 }
 
 function nameChangesFor(entry: ArtistReviewEntry, outcomeId: string): NameChanges {
@@ -206,15 +282,29 @@ export async function getArtistReviewPreview(key: string): Promise<ArtistReviewP
       owner,
       credited: artists.filter(name => keyOf(name) !== keyOf(owner)),
       albumOwners: coOwners.get(credit.toLowerCase()) || [credit],
+      fileOwner: artists[0] || t.artist || '',
+      fileAlbumOwner: t.albumArtist || '',
     };
   });
 
   const pages = entry.artists.map(artist => ({ name: artist.name, artistId: artist.id, imageUrl: artist.imageUrl }));
+  const known = new Set(pages.map(page => keyOf(page.name)));
+  // A collaboration's people without a page yet get one: it shows its releases.
+  const memberPages = (entry.collabMembers || [])
+    .filter(name => !known.has(keyOf(name)))
+    .map(name => ({ name, artistId: null, imageUrl: null }));
+  const after = (outcomeId: string) => {
+    if (outcomeId === 'collab' && entry.collabMembers) {
+      const own = entry.kind === 'merged-collab' ? restoreFileOwner(before, entry.subject, keyOf) : before;
+      return applyCollab(own, entry.subject, entry.collabMembers, keyOf);
+    }
+    return applyNameChanges(before, nameChangesFor(entry, outcomeId), keyOf);
+  };
   return {
     key,
     outcomes: entry.outcomes.map(outcome => ({
       id: outcome.id,
-      pages: previewArtistPages(pages, before, applyNameChanges(before, nameChangesFor(entry, outcome.id), keyOf), keyOf),
+      pages: previewArtistPages(outcome.id === 'collab' ? [...pages, ...memberPages] : pages, before, after(outcome.id), keyOf),
     })),
   };
 }
@@ -224,13 +314,21 @@ export async function decideArtistReview(opts: {
   signature: string;
   outcomeId: string;
   userId?: string | null;
-}): Promise<{ decisionId: string }> {
+}): Promise<{ decisionId: string; trackIdsToReread: string[] }> {
   const entry = (await getArtistReviewEntries()).find(candidate => candidate.key === opts.key);
   if (!entry || entry.signature !== opts.signature) throw new Error('This entry has changed since it was loaded');
   if (!entry.outcomes.some(outcome => outcome.id === opts.outcomeId)) throw new Error('Unknown outcome');
   const db = await initDB();
+  let trackIdsToReread: string[] = [];
 
-  if (entry.kind === 'joined-credit' || entry.kind === 'people-credit') {
+  if (opts.outcomeId === 'collab') {
+    trackIdsToReread = await decideCollab(db, entry, opts.userId || null);
+  } else if (opts.outcomeId === 'keep-merged') {
+    await db.query(`
+      INSERT INTO artist_duplicate_reviews (candidate_key, signature, decision, artist_ids, decided_by)
+      VALUES ($1, $2, 'dismissed', $3::jsonb, $4)
+    `, [entry.key, entry.signature, JSON.stringify(entry.artists.map(a => a.id)), opts.userId || null]);
+  } else if (entry.kind === 'joined-credit' || entry.kind === 'people-credit') {
     await db.query('DELETE FROM artist_duplicate_reviews WHERE candidate_key = $1', [entry.key]);
     await db.query(`
       INSERT INTO artist_duplicate_reviews (candidate_key, signature, decision, artist_ids, decided_by)
@@ -255,7 +353,48 @@ export async function decideArtistReview(opts: {
   const decision = await db.query(
     'SELECT id FROM artist_duplicate_reviews WHERE candidate_key = $1 ORDER BY created_at DESC LIMIT 1', [entry.key],
   );
-  return { decisionId: String(decision.rows[0].id) };
+  return { decisionId: String(decision.rows[0].id), trackIdsToReread };
+}
+
+// The tracks whose files credit this name, as performer or album artist.
+async function tracksCreditedTo(db: Pool, name: string): Promise<string[]> {
+  return (await db.query(`
+    SELECT id FROM tracks
+    WHERE strpos(lower(artist), lower($1)) > 0 OR strpos(lower(COALESCE(album_artist, '')), lower($1)) > 0
+       OR artists ILIKE '%' || to_json($1::text)::text || '%'
+  `, [name])).rows.map((r: any) => String(r.id));
+}
+
+// "Collaboration of A and B": the credit stays an artist of its own and is
+// linked to its people, creating a page for one the library has only inside
+// the credit ("Ryan Lewis"). A merged-away credit is its own artist again;
+// its tracks' files are re-read (returned) so they find it.
+async function decideCollab(db: Pool, entry: ArtistReviewEntry, userId: string | null): Promise<string[]> {
+  const names = entry.collabMembers || [];
+  const collab = entry.artists.find(artist => keyOf(artist.name) === keyOf(entry.subject));
+  if (!collab || names.length < 2) throw new Error('This question has no collaboration to choose');
+  let reread: string[] = [];
+  if (entry.kind === 'merged-collab') {
+    const { into } = JSON.parse(entry.signature) as MergedCollabSignature;
+    await db.query('UPDATE artists SET merged_into = NULL WHERE id = $1 AND merged_into = $2', [collab.id, into]);
+    clearEntityCaches();
+    reread = await tracksCreditedTo(db, entry.subject);
+  }
+  const memberIds: string[] = [];
+  for (const name of names) {
+    const known = entry.artists.find(artist => artist.id !== collab.id && keyOf(artist.name) === keyOf(name));
+    memberIds.push(known ? known.id : await getOrCreateArtist(name));
+  }
+  if (!(await linkCollabMembers(db, collab.id, memberIds, 'review'))) throw new Error('A collaboration needs two people');
+  if (entry.kind === 'joined-credit' || entry.kind === 'people-credit') {
+    await db.query('DELETE FROM artist_duplicate_reviews WHERE candidate_key = $1', [entry.key]);
+  }
+  await db.query(`
+    INSERT INTO artist_duplicate_reviews (candidate_key, signature, decision, canonical_artist_id, artist_ids, decided_by)
+    VALUES ($1, $2, 'collab', $3, $4::jsonb, $5)
+  `, [entry.key, entry.signature, collab.id, JSON.stringify([collab.id, ...memberIds.filter(id => id !== collab.id)]), userId]);
+  clearEntityCaches();
+  return reread;
 }
 
 const undoableUntil = (decidedAt: Date) => new Date(decidedAt.getTime() + ARTIST_REVIEW_UNDO_DAYS * 86_400_000);
@@ -281,10 +420,13 @@ export async function getRecentArtistReviewDecisions(): Promise<ArtistReviewDeci
       ? [String(row.canonical_artist_id), ...artistIds.filter(id => id !== String(row.canonical_artist_id))]
       : artistIds;
     const decidedAt = new Date(row.created_at);
+    // Keeping an earlier merge reads as that merge: "Merged A & B into A".
+    const keptMerge = String(row.candidate_key).startsWith(MERGED_COLLAB_KEY_PREFIX) && row.decision === 'dismissed';
+    if (keptMerge) ordered.reverse();
     return {
       id: String(row.id),
       key: String(row.candidate_key),
-      decision: row.decision,
+      decision: keptMerge ? 'merged' : row.decision,
       names: signature ? [signature.subject, ...signature.names] : ordered.map(id => names.get(id) || '').filter(Boolean),
       decidedAt: decidedAt.toISOString(),
       undoableUntil: undoableUntil(decidedAt).toISOString(),
@@ -305,7 +447,21 @@ export async function undoArtistReviewDecision(decisionId: string): Promise<{ tr
   }
 
   let trackIdsToReread: string[] = [];
-  if (row.decision === 'split') {
+  if (row.decision === 'collab' && row.canonical_artist_id) {
+    // Unlinked; a credit that was merged away before is merged back, and its
+    // tracks' files re-read so they follow it. People created only for the
+    // collaboration go with the next purge.
+    const collabId = String(row.canonical_artist_id);
+    await unlinkCollab(db, collabId);
+    if (String(row.candidate_key).startsWith(MERGED_COLLAB_KEY_PREFIX)) {
+      const { into, subject } = JSON.parse(row.signature) as MergedCollabSignature;
+      await db.query('UPDATE artists SET merged_into = $2 WHERE id = $1 AND merged_into IS NULL', [collabId, into]);
+      await db.query('UPDATE tracks SET artist_id = $2 WHERE artist_id = $1', [collabId, into]);
+      trackIdsToReread = await tracksCreditedTo(db, subject);
+    }
+    clearEntityCaches();
+    await purgeOrphanedEntities();
+  } else if (row.decision === 'split') {
     const { subject } = parseJoinedCreditSignature(row.signature);
     trackIdsToReread = (await db.query(`
       SELECT id FROM tracks

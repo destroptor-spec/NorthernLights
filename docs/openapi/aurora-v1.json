@@ -662,13 +662,80 @@
               "$ref": "#/components/schemas/AlbumSummary"
             },
             "description": "Albums owned by the Various Artists pseudo-artist. Always empty for real artists."
+          },
+          "collaborations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistCollaboration"
+            },
+            "description": "Collaborations the artist is a member of (\"Macklemore & Ryan Lewis\" for Macklemore), each with its members in order. Their tracks are in `tracks` after the artist's own: a collaboration's releases are its members' releases too."
+          },
+          "collaborationMembers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollabArtist"
+            },
+            "description": "For a collaboration, its members in order; empty otherwise."
           }
         },
         "required": [
           "artist",
           "details",
           "tracks",
-          "ownedAlbums"
+          "ownedAlbums",
+          "collaborations",
+          "collaborationMembers"
+        ]
+      },
+      "ArtistCollaboration": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollabArtist"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "imageUrl",
+          "members"
+        ]
+      },
+      "CollabArtist": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "imageUrl"
         ]
       },
       "AlbumDetail": {

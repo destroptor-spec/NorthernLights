@@ -174,6 +174,31 @@ export const NUMBERED_MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: 7,
+    name: 'artist collaborations',
+    sql: `
+      -- A collaboration ("Macklemore & Ryan Lewis") is an artist of its own
+      -- whose members are artists too: its releases also show on each
+      -- member's page (database/artistCollabs.ts). Linked by the review
+      -- (source 'review') or by MusicBrainz's collaboration relation when
+      -- every member is in the library ('musicbrainz').
+      CREATE TABLE IF NOT EXISTS artist_collab_members (
+        collab_id  UUID NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+        member_id  UUID NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+        position   SMALLINT NOT NULL DEFAULT 0,
+        source     TEXT NOT NULL CHECK (source IN ('review', 'musicbrainz')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (collab_id, member_id),
+        CHECK (collab_id <> member_id)
+      );
+      CREATE INDEX IF NOT EXISTS artist_collab_members_member_idx ON artist_collab_members (member_id);
+      -- The review's answer "Collaboration of A and B".
+      ALTER TABLE artist_duplicate_reviews DROP CONSTRAINT IF EXISTS artist_duplicate_reviews_decision_check;
+      ALTER TABLE artist_duplicate_reviews ADD CONSTRAINT artist_duplicate_reviews_decision_check
+        CHECK (decision IN ('dismissed', 'merged', 'kept', 'split', 'collab'));
+    `,
+  },
 ];
 
 /** The baseline's number (database/index.ts runs it as migration 1). */

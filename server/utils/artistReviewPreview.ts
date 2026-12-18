@@ -17,6 +17,9 @@ export interface PreviewTrack {
   credited: string[];
   /** Who owns the album: its album-artist credit, or the artists it names. */
   albumOwners: string[];
+  /** The performer and album artist as the file credits them, before any merge. */
+  fileOwner?: string;
+  fileAlbumOwner?: string;
 }
 
 export interface PreviewArtist {
@@ -49,6 +52,33 @@ export function applyNameChanges(tracks: PreviewTrack[], changes: NameChanges, k
     const credited = uniqueBy([...owners.slice(1), ...track.credited.flatMap(rename)], keyOf)
       .filter(name => keyOf(name) !== keyOf(owner));
     return { ...track, owner, credited, albumOwners: uniqueBy(track.albumOwners.flatMap(rename), keyOf) };
+  });
+}
+
+/**
+ * A collaboration's tracks count for its members too: its albums are theirs,
+ * as on their pages (artistCollabs.ts). Their own track counts don't change.
+ */
+export function applyCollab(tracks: PreviewTrack[], collab: string, members: string[], keyOf: KeyOf): PreviewTrack[] {
+  const key = keyOf(collab);
+  return tracks.map(track => (keyOf(track.owner) === key || track.albumOwners.some(owner => keyOf(owner) === key)
+    ? { ...track, albumOwners: uniqueBy([...track.albumOwners, ...members], keyOf) }
+    : track));
+}
+
+/** Undoes a merge of `name` into another artist: its tracks and albums are its own again, as the files credit them. */
+export function restoreFileOwner(tracks: PreviewTrack[], name: string, keyOf: KeyOf): PreviewTrack[] {
+  const key = keyOf(name);
+  return tracks.map(track => {
+    const owns = keyOf(track.fileOwner || '') === key;
+    const ownsAlbum = keyOf(track.fileAlbumOwner || '') === key;
+    if (!owns && !ownsAlbum) return track;
+    return {
+      ...track,
+      owner: owns ? name : track.owner,
+      credited: owns ? track.credited.filter(c => keyOf(c) !== key) : track.credited,
+      albumOwners: ownsAlbum ? [name] : track.albumOwners,
+    };
   });
 }
 

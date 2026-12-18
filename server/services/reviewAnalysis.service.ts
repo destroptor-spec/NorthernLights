@@ -216,12 +216,17 @@ export interface ArtistFacts {
   members?: string[];
 }
 
+// A collaboration: an act of its own, made of artists who also stand alone
+// (Macklemore & Ryan Lewis); its releases then also show on each person's page.
+const COLLAB = 'a collaboration: an act with its own name made of these artists, kept as its own artist and also credited to each of them (MusicBrainz relates such an act to its people with "collaboration")';
+
 const ARTIST_QUESTION: Record<ArtistReviewKind, string> = {
   'same-identity': 'These artist names differ only in spelling, accents, case or punctuation. Are they one artist (merge, keeping the name chosen) or different artists (keep apart)?',
   'same-musicbrainz': 'The music files give these artist names the same MusicBrainz artist id. Is it one artist under several names (merge, keeping the name chosen), or different artists that were tagged with one id by mistake (keep apart)?',
-  'compound-credit': 'This credit begins with the name of an artist who has tracks of their own. Is it only a credit for that artist with someone else (merge into the artist), or an act of its own (keep apart)?',
-  'joined-credit': 'This joined name leads tracks of its own, and each of its parts is an artist in the library. Is it one act with its own name (keep together), or a collaboration that should be credited to each artist (split)?',
-  'people-credit': 'This comma-separated list is stored as one artist name. Is it one artist whose name has a comma (keep together), or several people who should each get the credit (split)?',
+  'compound-credit': `This credit begins with the name of an artist who has tracks of their own. Is it only a credit for that artist with someone else (merge into the artist), ${COLLAB}, or an unrelated act of its own (keep apart)?`,
+  'joined-credit': `This joined name leads tracks of its own, and each of its parts is an artist in the library. Is it one act with its own name (keep together), ${COLLAB}, or just several artists credited together (split)?`,
+  'people-credit': `This comma-separated list is stored as one artist name. Is it one artist whose name has a comma (keep together), ${COLLAB}, or several people who should each get the credit (split)?`,
+  'merged-collab': `This name was merged into one of its people earlier, before Aurora could keep collaborations. Is it ${COLLAB}, or only a credit for that person, to keep merged?`,
 };
 
 const releaseLine = (release: ReleasePreview) =>
