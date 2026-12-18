@@ -14,7 +14,7 @@ describe('the line under a release card', () => {
   });
 
   it('puts the year before the credited artist under Also appears on', () => {
-    expect(appearsOnSubtitle('Macklemore', 2012)).toBe('2012 · Macklemore');
+    expect(appearsOnSubtitle('Macklemore', 2012)).toBe('2012 Macklemore');
     expect(appearsOnSubtitle('Macklemore', null)).toBe('Macklemore');
   });
 });
