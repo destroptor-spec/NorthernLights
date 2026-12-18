@@ -32,6 +32,7 @@ import { readArtistHeroState, type ArtistHeroState } from '../../utils/heroState
 import { getLinkLabel, isArtistLevelUrl } from '../../utils/linkLabels';
 import { normalizePopularTitle, normalizePopularTitleLoose } from '../../../shared/popularTitle';
 import { collabCredits, releaseCollab, type ArtistCollaboration, type CollabArtist } from '../../utils/artistCollabs';
+import { releaseSubtitle, releaseYear } from '../../utils/releaseSubtitle';
 
 
 type SimilarArtist = {
@@ -580,7 +581,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
         // trackCount overrides tracks.length for card subtitles when the album
         // arrived as a track-less owned-album row (VA pseudo-artists).
         // collab: a collaboration's release, credited to it.
-        const albumMap = new Map<string, { title: string, artist: string, artUrl?: string, albumId?: string, editionLabel?: string, type: 'Album' | 'EP' | 'Single' | 'Compilation', tracks: TrackInfo[], trackCount?: number, collab?: string | null }>();
+        const albumMap = new Map<string, { title: string, artist: string, artUrl?: string, albumId?: string, editionLabel?: string, type: 'Album' | 'EP' | 'Single' | 'Compilation', tracks: TrackInfo[], trackCount?: number, collab?: string | null, year?: number | null }>();
 
         tracks.forEach(track => {
             const albumTitle = track.album || 'Unknown Album';
@@ -613,6 +614,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
             entry.tracks.sort((a, b) =>
                 ((a.discNumber || 1) - (b.discNumber || 1)) || ((a.trackNumber || 0) - (b.trackNumber || 0)));
             entry.collab = releaseCollab(partners, entry.tracks, entry.artist);
+            entry.year = releaseYear(entry.tracks);
         }
 
         const all = Array.from(albumMap.values()).sort((a, b) => a.title.localeCompare(b.title));
@@ -682,6 +684,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
             type: 'Compilation' as const,
             tracks: tracksByAlbumId.get(al.id) || [],
             trackCount: al.trackCount,
+            year: al.year,
         }));
         return [...releaseGroups.compilations, ...extra]
             .sort((a, b) => a.title.localeCompare(b.title));
@@ -934,8 +937,6 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                             <h2 className="font-semibold text-xl tracking-wide text-[var(--color-text-secondary)] mb-4 md:mb-6 border-b border-[var(--glass-border)] pb-2">{section.title}</h2>
                             <div className="album-grid">
                                 {section.data.map(album => {
-                                    const trackCount = album.trackCount ?? album.tracks.length;
-                                    const tracksLabel = `${trackCount} track${trackCount !== 1 ? 's' : ''}`;
                                     const collab = 'collab' in album ? album.collab : null;
                                     return (
                                         <AlbumCard
@@ -943,7 +944,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                                             title={album.title}
                                             artist={album.artist}
                                             artUrl={album.artUrl}
-                                            subtitle={collab ? `${collab} · ${tracksLabel}` : tracksLabel}
+                                            subtitle={releaseSubtitle(album.type, album.year, collab)}
                                             editionLabel={album.editionLabel}
                                             linkTo={album.albumId ? `/library/album/${album.albumId}` : undefined}
                                             albumId={album.albumId || undefined}
