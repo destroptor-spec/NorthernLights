@@ -19,3 +19,8 @@ export function releaseSubtitle(type: string, year: number | null | undefined, c
   const kind = year ? `${year} ${type}` : type;
   return collab ? `${collab} · ${kind}` : kind;
 }
+
+/** "Also appears on": the year, then who the release is by ("2012 · Macklemore"). */
+export function appearsOnSubtitle(artist: string, year: number | null | undefined): string {
+  return year ? `${year} · ${artist}` : artist;
+}

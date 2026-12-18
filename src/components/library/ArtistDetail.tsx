@@ -32,7 +32,7 @@ import { readArtistHeroState, type ArtistHeroState } from '../../utils/heroState
 import { getLinkLabel, isArtistLevelUrl } from '../../utils/linkLabels';
 import { normalizePopularTitle, normalizePopularTitleLoose } from '../../../shared/popularTitle';
 import { collabCredits, releaseCollab, type ArtistCollaboration, type CollabArtist } from '../../utils/artistCollabs';
-import { releaseSubtitle, releaseYear } from '../../utils/releaseSubtitle';
+import { appearsOnSubtitle, releaseSubtitle, releaseYear } from '../../utils/releaseSubtitle';
 
 
 type SimilarArtist = {
@@ -1020,7 +1020,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                                 title={album.title}
                                 artist={album.artist}
                                 artUrl={album.artUrl}
-                                subtitle={album.artist}
+                                subtitle={appearsOnSubtitle(album.artist, ('year' in album && album.year) || releaseYear(album.tracks))}
                                 editionLabel={album.editionLabel}
                                 linkTo={album.albumId ? `/library/album/${album.albumId}` : undefined}
                                 albumId={album.albumId || undefined}
