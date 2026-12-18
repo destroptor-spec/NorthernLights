@@ -9,7 +9,7 @@ import type { ArtistLabel } from '../../hooks/useArtistLabels';
 import { labelRelationNote, linkLabelsInText } from '../../utils/labelLinks';
 import { labelPath } from '../../api/labels';
 import { PersonCard } from './PersonCard';
-import { withPartners, type ArtistCollaboration, type CollabArtist } from '../../utils/artistCollabs';
+import type { CollabArtist } from '../../utils/artistCollabs';
 
 // The artist page's "About {artist}" section, above Similar artists. (Its
 // "Genres and styles", below them, is browse/StyleProfileSection.) The header
@@ -58,10 +58,7 @@ export const ArtistAboutSection: React.FC<{
     labels?: ArtistLabel[];
     /** For a collaboration, its members: cards in place of the MusicBrainz names. */
     collaborationMembers?: CollabArtist[];
-    /** The collaborations this artist is in. */
-    collaborations?: ArtistCollaboration[];
-    artistId?: string;
-}> = ({ artistName, imageUrl, bio, loading, members, roles, type, disambiguation, area, lifeSpan, stats, listeners, tags, heroImages, labels = [], collaborationMembers = [], collaborations = [], artistId }) => {
+}> = ({ artistName, imageUrl, bio, loading, members, roles, type, disambiguation, area, lifeSpan, stats, listeners, tags, heroImages, labels = [], collaborationMembers = [] }) => {
     const bioParts = useMemo(() => (bio ? linkLabelsInText(bio, labels) : []), [bio, labels]);
     // "At a glance": a short summary written from the facts (utils/artistSummary).
     const glance = artistSummary({
@@ -78,7 +75,7 @@ export const ArtistAboutSection: React.FC<{
     const hasMemberCards = collaborationMembers.length > 0;
     const hasMembers = !hasMemberCards && !!members && members.length > 0;
     if (!bio && !loading && !type && !disambiguation && glance.length === 0 && !hasMembers && !hasMemberCards
-        && collaborations.length === 0 && tags.length === 0 && labels.length === 0) return null;
+        && tags.length === 0 && labels.length === 0) return null;
 
     return (
         <AboutCard
@@ -128,23 +125,6 @@ export const ArtistAboutSection: React.FC<{
                         {collaborationMembers.map(member => (
                             <PersonCard key={member.id} name={member.name} imageUrl={member.imageUrl} to={`/library/artist/${member.id}`} size="compact" />
                         ))}
-                    </div>
-                </AboutBlock>
-            )}
-
-            {collaborations.length > 0 && (
-                <AboutBlock heading="Collaborations">
-                    <div className="about-card__people" aria-label={`${artistName}'s collaborations`}>
-                        {collaborations.map(collab => {
-                            const others = collab.members.filter(member => member.id !== artistId).map(member => member.name);
-                            return (
-                                <PersonCard key={collab.id} name={collab.name} imageUrl={collab.imageUrl} to={`/library/artist/${collab.id}`} size="compact">
-                                    {others.length > 0 && (
-                                        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-[var(--color-text-muted)]">{withPartners(others)}</p>
-                                    )}
-                                </PersonCard>
-                            );
-                        })}
                     </div>
                 </AboutBlock>
             )}

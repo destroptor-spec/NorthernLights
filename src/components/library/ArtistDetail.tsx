@@ -1048,8 +1048,6 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                 heroImages={heroImages}
                 labels={artistLabels}
                 collaborationMembers={artistMeta?.collaborationMembers}
-                collaborations={artistMeta?.collaborations}
-                artistId={artistId}
             />
 
             <SimilarArtistsSection artists={similarArtists} loading={similarArtistsLoading} />

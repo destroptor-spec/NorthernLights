@@ -140,15 +140,10 @@ describe('collaborations in About', () => {
     expect(within(section).queryAllByRole('listitem')).toHaveLength(0);
   });
 
-  it("shows a member's collaborations as cards, with the other members", () => {
-    render(<MemoryRouter>{about({
-      artistName: 'Macklemore', artistId: 'm',
-      collaborations: [{ id: 'mrl', name: 'Macklemore & Ryan Lewis', imageUrl: null, members: [mack, lewis] }],
-    })}</MemoryRouter>);
+  it("doesn't mention collaborations on a member's page", () => {
+    render(<MemoryRouter>{about({ artistName: 'Macklemore', bio: 'A rapper from Seattle.' })}</MemoryRouter>);
     const section = screen.getByRole('region', { name: 'About Macklemore' });
-    expect(within(section).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Collaborations']);
-    const card = within(section).getByRole('link', { name: 'Macklemore & Ryan Lewis' });
-    expect(card.getAttribute('href')).toBe('/library/artist/mrl');
-    expect(within(card).getByText('with Ryan Lewis')).toBeTruthy();
+    expect(within(section).queryByText(/Collaboration/)).toBeNull();
+    expect(within(section).queryAllByRole('link')).toHaveLength(0);
   });
 });

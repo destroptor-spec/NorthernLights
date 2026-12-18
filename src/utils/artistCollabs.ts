@@ -35,9 +35,3 @@ export function releaseCollab(
   }
   return credits.get(`name:${keyOf(albumOwner)}`) || null;
 }
-
-/** "with Ryan Lewis", "with A and B": a member's collaboration in About. */
-export function withPartners(names: readonly string[]): string {
-  const list = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return `with ${list}`;
-}
