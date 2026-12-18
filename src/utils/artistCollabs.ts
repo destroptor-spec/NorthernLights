@@ -1,6 +1,6 @@
 // Collaborations on an artist page (server/database/artistCollabs.ts): a
-// collaboration's releases sit with each member's own releases, marked with
-// the other members ("with Ryan Lewis").
+// collaboration's releases sit with each member's own releases, credited to
+// the collaboration ("Macklemore & Ryan Lewis").
 import type { ArtistDetail } from '../../shared/api/v1';
 import { normalizeArtistIdentityKey } from './artistUtils';
 
@@ -10,35 +10,33 @@ export type CollabArtist = ArtistDetail['collaborationMembers'][number];
 const keyOf = (name: string) => normalizeArtistIdentityKey(name) || name.toLowerCase();
 
 /**
- * Each collaboration the page's artist is in, by its id and by its name's
- * key (an album credits it by name), → the other members' names.
+ * The collaborations the page's artist is in, by id and by their name's key
+ * (an album credits one by name), → the collaboration's name.
  */
-export function collabPartners(collaborations: readonly ArtistCollaboration[], artistId: string | undefined): Map<string, string[]> {
-  const partners = new Map<string, string[]>();
+export function collabCredits(collaborations: readonly ArtistCollaboration[]): Map<string, string> {
+  const credits = new Map<string, string>();
   for (const collab of collaborations) {
-    const others = collab.members.filter(member => member.id !== artistId).map(member => member.name);
-    if (others.length === 0) continue;
-    partners.set(collab.id, others);
-    partners.set(`name:${keyOf(collab.name)}`, others);
+    credits.set(collab.id, collab.name);
+    credits.set(`name:${keyOf(collab.name)}`, collab.name);
   }
-  return partners;
+  return credits;
 }
 
-/** The other members of the collaboration a release belongs to, or null for the artist's own. */
-export function releasePartners(
-  partners: Map<string, string[]>,
+/** The collaboration a release on a member's page belongs to, or null for the artist's own. */
+export function releaseCollab(
+  credits: Map<string, string>,
   tracks: ReadonlyArray<{ artistId?: string | null }>,
   albumOwner: string,
-): string[] | null {
-  if (partners.size === 0) return null;
+): string | null {
+  if (credits.size === 0) return null;
   for (const track of tracks) {
-    const found = track.artistId ? partners.get(track.artistId) : undefined;
+    const found = track.artistId ? credits.get(track.artistId) : undefined;
     if (found) return found;
   }
-  return partners.get(`name:${keyOf(albumOwner)}`) || null;
+  return credits.get(`name:${keyOf(albumOwner)}`) || null;
 }
 
-/** "with Ryan Lewis", "with A and B". */
+/** "with Ryan Lewis", "with A and B": a member's collaboration in About. */
 export function withPartners(names: readonly string[]): string {
   const list = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
   return `with ${list}`;

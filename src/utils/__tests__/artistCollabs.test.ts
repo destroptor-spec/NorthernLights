@@ -1,4 +1,4 @@
-import { collabPartners, releasePartners, withPartners } from '../artistCollabs';
+import { collabCredits, releaseCollab, withPartners } from '../artistCollabs';
 
 const collab = {
   id: 'mrl', name: 'Macklemore & Ryan Lewis', imageUrl: null,
@@ -6,16 +6,16 @@ const collab = {
 };
 
 describe('collaboration releases on a member page', () => {
-  const partners = collabPartners([collab], 'm');
+  const credits = collabCredits([collab]);
 
-  it('marks a release by the collaboration with the other members, by track owner or album credit', () => {
-    expect(releasePartners(partners, [{ artistId: 'mrl' }], 'Whoever')).toEqual(['Ryan Lewis']);
-    expect(releasePartners(partners, [{ artistId: 'x' }], 'Macklemore & Ryan Lewis')).toEqual(['Ryan Lewis']);
-    expect(releasePartners(partners, [{ artistId: 'm' }], 'Macklemore')).toBeNull();
-    expect(releasePartners(new Map(), [{ artistId: 'mrl' }], 'Macklemore & Ryan Lewis')).toBeNull();
+  it('credits a release to the collaboration, by track owner or album credit', () => {
+    expect(releaseCollab(credits, [{ artistId: 'mrl' }], 'Whoever')).toBe('Macklemore & Ryan Lewis');
+    expect(releaseCollab(credits, [{ artistId: 'x' }], 'Macklemore & Ryan Lewis')).toBe('Macklemore & Ryan Lewis');
+    expect(releaseCollab(credits, [{ artistId: 'r' }], 'Ryan Lewis')).toBeNull();
+    expect(releaseCollab(new Map(), [{ artistId: 'mrl' }], 'Macklemore & Ryan Lewis')).toBeNull();
   });
 
-  it('words the other members', () => {
+  it('words the other members for About', () => {
     expect(withPartners(['Ryan Lewis'])).toBe('with Ryan Lewis');
     expect(withPartners(['A', 'B', 'C'])).toBe('with A, B and C');
   });

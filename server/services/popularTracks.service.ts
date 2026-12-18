@@ -35,7 +35,8 @@ const likeEscape = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /**
  * The artist's songs in the library, as the artist page lists them: their own
- * tracks and the ones whose credits name them.
+ * tracks, their collaborations' tracks ("Macklemore & Ryan Lewis" for Ryan
+ * Lewis, database/artistCollabs.ts) and the ones whose credits name them.
  */
 export async function artistLibraryTracks(name: string, artistId?: string | null): Promise<LibraryTrack[]> {
   const db = await initDB();
@@ -43,10 +44,13 @@ export async function artistLibraryTracks(name: string, artistId?: string | null
   // Two halves so each uses its index (artist_id; the credit string's trigrams):
   // an OR across them scans every track (94 ms vs 9 ms on prod's 34k tracks).
   const { rows } = await db.query<{ title: string | null; mb_recording_id: string | null }>(`
-    WITH artist AS (
+    WITH named AS (
       SELECT a.id FROM artists a
        WHERE ($1::uuid IS NOT NULL AND a.id = $1::uuid)
-          OR ($1::uuid IS NULL AND lower(a.name) = lower($2)))
+          OR ($1::uuid IS NULL AND lower(a.name) = lower($2))),
+    artist AS (
+      SELECT id FROM named
+      UNION SELECT m.collab_id FROM artist_collab_members m WHERE m.member_id IN (SELECT id FROM named))
     SELECT t.title, t.mb_recording_id FROM tracks t WHERE t.artist_id IN (SELECT id FROM artist)
     UNION
     SELECT t.title, t.mb_recording_id FROM tracks t

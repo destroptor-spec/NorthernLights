@@ -96,6 +96,9 @@ describeDb('artist collaborations', () => {
     expect(theirs).toEqual([expect.objectContaining({ id: duo, name: 'Macklemore & Ryan Lewis' })]);
     expect(names(theirs[0].members)).toEqual(['Macklemore', 'Ryan Lewis']);
     expect((await db.getArtistLibraryRoles()).inLibrary.has(lewis)).toBe(true);
+    // "Popular in your library" ranks the collaboration's songs for each member.
+    const { artistLibraryTracks } = await import('../../services/popularTracks.service');
+    expect(await artistLibraryTracks('Ryan Lewis', lewis)).toHaveLength(1);
     expect((await collabs.getCollabLinkedArtistIds(pool, mack)).sort()).toEqual([duo, lewis].sort());
     expect((await db.wholeActNames(pool, ['macklemore & ryan lewis'])).has('macklemore & ryan lewis')).toBe(true);
 
