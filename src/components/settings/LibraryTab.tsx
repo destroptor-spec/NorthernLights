@@ -437,10 +437,6 @@ export const LibraryTab: React.FC = () => {
                     <h3>Library Sources</h3>
                     <p>Map server folders, scan tracks, and prepare audio analysis models.</p>
                 </div>
-                <button type="button" className="btn btn-primary btn-sm" onClick={handleAddFolder}>
-                    <FolderPlus size={15} aria-hidden="true" />
-                    Map Folder
-                </button>
             </header>
 
             <section className="library-overview" aria-label="Library coverage">
@@ -468,7 +464,10 @@ export const LibraryTab: React.FC = () => {
                         <Folder size={17} aria-hidden="true" />
                         <h4>Mapped Folders</h4>
                     </div>
-                    <p>Folders here are scanned from the server filesystem.</p>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={handleAddFolder}>
+                        <FolderPlus size={15} aria-hidden="true" />
+                        Map Folder
+                    </button>
                 </div>
 
                 <ul className="library-folder-list">
