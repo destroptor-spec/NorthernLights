@@ -203,13 +203,14 @@ export const GenAiTab: React.FC = () => {
                 </div>
             );
         }
-        const remove = saved.has(field.setting) && (
-            <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={() => removeSecret(field)}>Remove</button>
+        const removable = saved.has(field.setting);
+        const remove = removable && (
+            <button type="button" className="ai-field-inline-action" onClick={() => removeSecret(field)} aria-label={`Remove the saved ${field.label}`}>Remove</button>
         );
         return (
             <div key={field.setting}>
                 {label}
-                <div className="flex items-start gap-2">
+                <div className={`ai-secret-field ${removable ? 'ai-secret-field--action' : ''}`}>
                     {field.kind === 'secret-multiline' ? (
                         <textarea id={id} className="ai-field-input font-mono text-xs" rows={4} value={secrets[field.setting] ?? ''} onChange={(e) => changeSecret(field, e.target.value)} placeholder={placeholderFor(field)} spellCheck={false} autoComplete="off" />
                     ) : (

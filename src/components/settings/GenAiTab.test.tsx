@@ -70,3 +70,13 @@ test('a provider that doesn\'t list its models is not asked', () => {
   fireEvent.focus(model);
   expect(modelCalls()).toHaveLength(0);
 });
+
+test('a saved key has its Remove inside the field', async () => {
+  render(<GenAiTab />);
+  const field = screen.getByLabelText(/^API key/);
+  const remove = screen.getByRole('button', { name: 'Remove the saved API key' });
+  expect(remove.parentElement).toBe(field.parentElement);
+  expect(field.parentElement?.className).toContain('ai-secret-field--action');
+  fireEvent.click(remove);
+  await waitFor(() => expect(calls.some(call => call.url === '/api/settings' && call.body.llmApiKey === null)).toBe(true));
+});
