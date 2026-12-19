@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { LogLevel, ServerLoggingSetting } from '../../../shared/logging';
 import { usePlayerStore } from '../../store';
 import { useToast } from '../../hooks/useToast';
+import { Dropdown } from '../Dropdown';
 
 const options: Array<{ key: ServerLoggingSetting; title: string; description: string }> = [
   { key: 'scannerLoggingEnabled', title: 'Library scanner', description: 'Folder walks, metadata processing, file changes, and scan progress.' },
@@ -83,15 +84,14 @@ export function ServerLoggingSettings() {
           <p id="log-level-description">What the server prints and records in <code>logs/production.log</code>. Errors and warnings are recorded at every level, each also in its area's file.</p>
           {saving === 'logLevel' && <span role="status" className="text-xs text-[var(--color-text-muted)]">Saving…</span>}
         </div>
-        <select
+        <Dropdown
           aria-labelledby="log-level-label" aria-describedby="log-level-description"
-          aria-busy={saving === 'logLevel'} disabled={saving !== null}
-          className="shrink-0 min-h-11 p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] disabled:opacity-50"
+          busy={saving === 'logLevel'} disabled={saving !== null}
+          className="shrink-0 w-40"
           value={logLevel}
-          onChange={event => void saveLevel(event.target.value as LogLevel)}
-        >
-          {LEVELS.map(level => <option key={level.value} value={level.value}>{level.label}</option>)}
-        </select>
+          onChange={value => void saveLevel(value)}
+          options={LEVELS}
+        />
       </div>
       <div className="library-toggle-row">
         <div>
@@ -99,16 +99,14 @@ export function ServerLoggingSettings() {
           <p id="hls-logging-description">Normal keeps failures and session summaries. Detailed adds segment requests and playlist snapshots to HLS files and extra console output.</p>
           {saving === 'hlsLoggingEnabled' && <span role="status" className="text-xs text-[var(--color-text-muted)]">Saving…</span>}
         </div>
-        <select
+        <Dropdown
           aria-labelledby="hls-logging-label" aria-describedby="hls-logging-description"
-          aria-busy={saving === 'hlsLoggingEnabled'} disabled={saving !== null}
-          className="shrink-0 min-h-11 p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] disabled:opacity-50"
+          busy={saving === 'hlsLoggingEnabled'} disabled={saving !== null}
+          className="shrink-0 w-40"
           value={hlsDetailed ? 'detailed' : 'normal'}
-          onChange={event => void toggle('hlsLoggingEnabled', event.target.value === 'detailed')}
-        >
-          <option value="normal">Normal</option>
-          <option value="detailed">Detailed</option>
-        </select>
+          onChange={value => void toggle('hlsLoggingEnabled', value === 'detailed')}
+          options={[{ value: 'normal', label: 'Normal' }, { value: 'detailed', label: 'Detailed' }]}
+        />
       </div>
       <div className="space-y-3">
         {options.map(option => <LoggingSwitch key={option.key} option={option} busy={saving !== null} saving={saving === option.key} onToggle={toggle} />)}

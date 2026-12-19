@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { usePlayerStore } from '../../store/index';
 import { useToast } from '../../hooks/useToast';
 import { ConfirmModal } from '../ConfirmModal';
+import { Dropdown } from '../Dropdown';
 import { auroraApiRequest } from '../../api/auroraApi';
 import type { PlaybackSyncMode } from '../../../shared/playbackSync';
 
@@ -241,45 +242,48 @@ export const SystemTab: React.FC = () => {
             {activeSubTab === 'processing' && (
                 <div className="space-y-6">
                     <div>
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Audio Analysis CPU Usage</label>
-                        <select
+                        <label htmlFor="setting-analysis-cpu" className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Audio Analysis CPU Usage</label>
+                        <Dropdown
+                            id="setting-analysis-cpu"
                             value={audioAnalysisCpu}
-                            onChange={e => setSettings({ audioAnalysisCpu: e.target.value })}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                        >
-                            <option value="Background">Background (1 process)</option>
-                            <option value="Balanced">Balanced (4 processes)</option>
-                            <option value="Performance">Performance (8 processes)</option>
-                            <option value="Intensive">Intensive (16 processes)</option>
-                            <option value="Maximum">Maximum (all CPU cores)</option>
-                        </select>
+                            onChange={value => setSettings({ audioAnalysisCpu: value })}
+                            options={[
+                                { value: 'Background', label: 'Background (1 process)' },
+                                { value: 'Balanced', label: 'Balanced (4 processes)' },
+                                { value: 'Performance', label: 'Performance (8 processes)' },
+                                { value: 'Intensive', label: 'Intensive (16 processes)' },
+                                { value: 'Maximum', label: 'Maximum (all CPU cores)' },
+                            ]}
+                        />
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Scanner Concurrency</label>
-                        <select
+                        <label htmlFor="setting-scanner-concurrency" className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Scanner Concurrency</label>
+                        <Dropdown
+                            id="setting-scanner-concurrency"
                             value={scannerConcurrency}
-                            onChange={e => setSettings({ scannerConcurrency: e.target.value })}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                        >
-                            <option value="HDD">HDD (4 processes)</option>
-                            <option value="SSD">Standard SSD (16 processes)</option>
-                            <option value="NVMe">Premium NVMe (32 processes)</option>
-                        </select>
+                            onChange={value => setSettings({ scannerConcurrency: value })}
+                            options={[
+                                { value: 'HDD', label: 'HDD (4 processes)' },
+                                { value: 'SSD', label: 'Standard SSD (16 processes)' },
+                                { value: 'NVMe', label: 'Premium NVMe (32 processes)' },
+                            ]}
+                        />
                         <p className="text-xs text-[var(--color-text-muted)] mt-1.5">Controls how many files are scanned simultaneously for metadata. Higher values require faster disk I/O.</p>
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Loudness Computation</label>
-                        <select
+                        <label htmlFor="setting-loudness-compute" className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Loudness Computation</label>
+                        <Dropdown
+                            id="setting-loudness-compute"
                             value={loudnessComputeMode}
-                            onChange={e => setSettings({ loudnessComputeMode: e.target.value as 'lazy' | 'full' | 'both' })}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                        >
-                            <option value="lazy">Lazy — measure tracks only as they're played</option>
-                            <option value="full">Full — backfill the whole library after each scan</option>
-                            <option value="both">Both — backfill after scans and measure on play</option>
-                        </select>
+                            onChange={value => setSettings({ loudnessComputeMode: value as 'lazy' | 'full' | 'both' })}
+                            options={[
+                                { value: 'lazy', label: "Lazy — measure tracks only as they're played" },
+                                { value: 'full', label: 'Full — backfill the whole library after each scan' },
+                                { value: 'both', label: 'Both — backfill after scans and measure on play' },
+                            ]}
+                        />
                         <p className="text-xs text-[var(--color-text-muted)] mt-1.5">When and how EBU R128 loudness is computed for volume normalization. After the initial run, "Full" only measures newly added tracks. The "Measure Loudness" button in Library settings always runs regardless of this setting.</p>
                     </div>
                 </div>
@@ -288,18 +292,19 @@ export const SystemTab: React.FC = () => {
             {activeSubTab === 'hub' && (
                 <div className="space-y-6">
                     <div>
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Hub Generation Schedule</label>
-                        <select
+                        <label htmlFor="setting-hub-schedule" className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Hub Generation Schedule</label>
+                        <Dropdown
+                            id="setting-hub-schedule"
                             value={hubGenerationSchedule}
-                            onChange={e => setSettings({ hubGenerationSchedule: e.target.value })}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                        >
-                            <option value="Manual Only">Manual Only</option>
-                            <option value="Hourly">Hourly</option>
-                            <option value="Every 2 Hours">Every 2 hours</option>
-                            <option value="Every 4 Hours">Every 4 hours</option>
-                            <option value="Daily">Daily</option>
-                        </select>
+                            onChange={value => setSettings({ hubGenerationSchedule: value })}
+                            options={[
+                                { value: 'Manual Only', label: 'Manual Only' },
+                                { value: 'Hourly', label: 'Hourly' },
+                                { value: 'Every 2 Hours', label: 'Every 2 hours' },
+                                { value: 'Every 4 Hours', label: 'Every 4 hours' },
+                                { value: 'Daily', label: 'Daily' },
+                            ]}
+                        />
                         <div className="mt-4">
                             <p className="text-xs text-[var(--color-text-muted)] mb-2 max-w-sm leading-relaxed">
                                 Refreshes are checked when a user logs in or opens the Hub. System playlist toggles apply on the next Hub load after settings are saved.

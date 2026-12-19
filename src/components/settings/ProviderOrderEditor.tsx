@@ -17,6 +17,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, X } from 'lucide-react';
+import { Dropdown } from '../Dropdown';
 import {
   METADATA_ITEMS,
   METADATA_PROVIDER_NAMES,
@@ -104,18 +105,13 @@ const ProviderList: React.FC<{
       )}
 
       {addable.length > 0 && (
-        <select
+        <Dropdown
           aria-label={`Add a provider for ${item.label.toLowerCase()}`}
           value=""
-          onChange={(e) => {
-            const provider = e.target.value as MetadataProvider;
-            if (provider) onChange([...providers, provider]);
-          }}
-          className="w-full p-2 rounded-lg border border-dashed border-[var(--glass-border)] bg-background text-[var(--color-text-secondary)] text-sm focus:outline-none focus:border-[var(--color-primary)] transition-colors"
-        >
-          <option value="">Add provider…</option>
-          {addable.map((p) => <option key={p} value={p}>{METADATA_PROVIDER_NAMES[p]}</option>)}
-        </select>
+          placeholder="Add provider…"
+          onChange={(provider) => onChange([...providers, provider])}
+          options={addable.map((p) => ({ value: p, label: METADATA_PROVIDER_NAMES[p] }))}
+        />
       )}
       {notSetUp.length > 0 && (
         <p className="text-xs text-[var(--color-text-muted)]">

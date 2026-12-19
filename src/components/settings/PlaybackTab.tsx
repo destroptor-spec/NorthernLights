@@ -4,7 +4,11 @@ import { HUB_PLAYLIST_COUNTS, specialListCount } from '../../../shared/hubPlayli
 import { usePlayerStore, type PrebufferPolicy } from '../../store/index';
 import { useNetworkInfo } from '../../hooks/useNetworkInfo';
 import { Speaker } from 'lucide-react';
+import { Dropdown } from '../Dropdown';
 import type { StreamingQualityPreset } from '../../utils/streaming';
+
+/** The dropdown's value for "no device chosen" (an option's value can't be empty). */
+const SYSTEM_DEFAULT_OUTPUT = 'system-default';
 
 const formatTelemetryTime = (timestamp: number | null): string => {
     if (!timestamp) return 'No data yet';
@@ -131,19 +135,20 @@ export const PlaybackTab: React.FC = () => {
                     </p>
 
                     <div className="mb-6">
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Streaming Quality</label>
-                        <select
+                        <label htmlFor="setting-streaming-quality" className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Streaming Quality</label>
+                        <Dropdown
+                            id="setting-streaming-quality"
                             value={streamingQuality}
-                            onChange={e => setSettings({ streamingQuality: e.target.value as StreamingQualityPreset })}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                        >
-                            <option value="auto">Auto — Adaptive (64–320 kbps)</option>
-                            <option value="64k">Low (64 kbps) — Saves data</option>
-                            <option value="128k">Normal (128 kbps) — Good balance</option>
-                            <option value="160k">High (160 kbps)</option>
-                            <option value="320k">Very High (320 kbps) — Near-lossless</option>
-                            <option value="source">Source — Original file, no conversion</option>
-                        </select>
+                            onChange={value => setSettings({ streamingQuality: value as StreamingQualityPreset })}
+                            options={[
+                                { value: 'auto', label: 'Auto — Adaptive (64–320 kbps)' },
+                                { value: '64k', label: 'Low (64 kbps) — Saves data' },
+                                { value: '128k', label: 'Normal (128 kbps) — Good balance' },
+                                { value: '160k', label: 'High (160 kbps)' },
+                                { value: '320k', label: 'Very High (320 kbps) — Near-lossless' },
+                                { value: 'source', label: 'Source — Original file, no conversion' },
+                            ]}
+                        />
                         <p className="text-xs text-[var(--color-text-muted)] mt-1.5">
                             {streamingQuality === 'source'
                                 ? 'Bit-perfect passthrough when the browser can play the file natively (FLAC, ALAC, WAV, MP3, AAC, Ogg, Opus) — bypasses HLS entirely and streams the raw bytes with Range seek. Falls back to high-bitrate AAC HLS for codecs the browser cannot decode (e.g. WMA). Chromecast still streams 128 kbps AAC HLS regardless of this setting.'
@@ -155,16 +160,17 @@ export const PlaybackTab: React.FC = () => {
                     </div>
 
                     <div className="mb-6">
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Prebuffer Policy</label>
-                        <select
+                        <label htmlFor="setting-prebuffer" className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Prebuffer Policy</label>
+                        <Dropdown
+                            id="setting-prebuffer"
                             value={prebufferPolicy}
-                            onChange={e => setSettings({ prebufferPolicy: e.target.value as PrebufferPolicy })}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                        >
-                            <option value="off">Off — No background preparation</option>
-                            <option value="conservative">Conservative — Prepare next track</option>
-                            <option value="aggressive">Aggressive — Prepare next track early</option>
-                        </select>
+                            onChange={value => setSettings({ prebufferPolicy: value as PrebufferPolicy })}
+                            options={[
+                                { value: 'off', label: 'Off — No background preparation' },
+                                { value: 'conservative', label: 'Conservative — Prepare next track' },
+                                { value: 'aggressive', label: 'Aggressive — Prepare next track early' },
+                            ]}
+                        />
                         <p className="text-xs text-[var(--color-text-muted)] mt-1.5">
                             {prebufferPolicy === 'off'
                                 ? 'Nothing is prepared in the background. Use this if a browser or device behaves badly with background preparation.'
@@ -176,17 +182,18 @@ export const PlaybackTab: React.FC = () => {
                     </div>
 
                     <div className="mb-6">
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Resume where you left off</label>
-                        <select
-                            value={resumeStalenessDays}
-                            onChange={e => setSettings({ resumeStalenessDays: Number(e.target.value) })}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                        >
-                            <option value={0}>Always — keep my place indefinitely</option>
-                            <option value={7}>Up to 7 days</option>
-                            <option value={14}>Up to 14 days</option>
-                            <option value={30}>Up to 30 days</option>
-                        </select>
+                        <label htmlFor="setting-resume-staleness" className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Resume where you left off</label>
+                        <Dropdown
+                            id="setting-resume-staleness"
+                            value={String(resumeStalenessDays)}
+                            onChange={value => setSettings({ resumeStalenessDays: Number(value) })}
+                            options={[
+                                { value: '0', label: 'Always — keep my place indefinitely' },
+                                { value: '7', label: 'Up to 7 days' },
+                                { value: '14', label: 'Up to 14 days' },
+                                { value: '30', label: 'Up to 30 days' },
+                            ]}
+                        />
                         <p className="text-xs text-[var(--color-text-muted)] mt-1.5">
                             {resumeStalenessDays === 0
                                 ? 'The Hub always offers to pick up your last queue, no matter how long ago you listened.'
@@ -257,16 +264,17 @@ export const PlaybackTab: React.FC = () => {
 
                         <div className={`mt-4 space-y-4 ${loudnessNormEnabled ? '' : 'opacity-50 pointer-events-none'}`}>
                             <div>
-                                <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Normalize by</label>
-                                <select
+                                <label htmlFor="setting-loudness-mode" className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Normalize by</label>
+                                <Dropdown
+                                    id="setting-loudness-mode"
                                     value={loudnessMode}
+                                    onChange={value => setSettings({ loudnessMode: value as 'track' | 'album' })}
                                     disabled={!loudnessNormEnabled}
-                                    onChange={e => setSettings({ loudnessMode: e.target.value as 'track' | 'album' })}
-                                    className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                                >
-                                    <option value="track">Track — every track at the same loudness</option>
-                                    <option value="album">Album — consistent between albums, dynamics kept within one</option>
-                                </select>
+                                    options={[
+                                        { value: 'track', label: 'Track — every track at the same loudness' },
+                                        { value: 'album', label: 'Album — consistent between albums, dynamics kept within one' },
+                                    ]}
+                                />
                             </div>
 
                             <div>
@@ -437,7 +445,7 @@ export const PlaybackTab: React.FC = () => {
                     </p>
 
                     <div className="mb-6">
-                        <label className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)] mb-2">
+                        <label htmlFor="setting-speaker" className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)] mb-2">
                             <Speaker
                                 size={16}
                                 className="flex-shrink-0"
@@ -445,17 +453,16 @@ export const PlaybackTab: React.FC = () => {
                             />
                             Speaker
                         </label>
-                        <select
-                            value={audioOutputActive ? audioOutputDeviceId : ''}
-                            onChange={e => { void setAudioOutputDevice(e.target.value); }}
+                        <Dropdown
+                            id="setting-speaker"
+                            value={audioOutputActive ? audioOutputDeviceId : SYSTEM_DEFAULT_OUTPUT}
+                            onChange={value => { void setAudioOutputDevice(value === SYSTEM_DEFAULT_OUTPUT ? '' : value); }}
                             disabled={castConnected || audioOutputSelecting || !audioOutputSupported || audioOutputPermission === 'denied'}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none disabled:opacity-60"
-                        >
-                            <option value="">{audioOutputDevices.find(d => d.isDefault)?.label || 'System default'}</option>
-                            {audioOutputDevices.filter(d => !d.isDefault).map(device => (
-                                <option key={device.deviceId} value={device.deviceId}>{device.label}</option>
-                            ))}
-                        </select>
+                            options={[
+                                { value: SYSTEM_DEFAULT_OUTPUT, label: audioOutputDevices.find(d => d.isDefault)?.label || 'System default' },
+                                ...audioOutputDevices.filter(d => !d.isDefault).map(device => ({ value: device.deviceId, label: device.label })),
+                            ]}
+                        />
 
                         {audioOutputSupported && !castConnected && audioOutputPermission === 'denied' ? (
                             <div className="mt-3 p-4 rounded-xl bg-[var(--color-surface)]">
@@ -521,19 +528,20 @@ export const PlaybackTab: React.FC = () => {
                     </p>
                     
                     <div className="mb-6">
-                        <label className="flex justify-between text-sm font-medium text-[var(--color-text-primary)] mb-2">
+                        <label htmlFor="setting-repeat-protection" className="flex justify-between text-sm font-medium text-[var(--color-text-primary)] mb-2">
                             <span>Repeat Protection</span>
                             <span>{artistAmnesiaLimit === 0 ? 'Off' : `${artistAmnesiaLimit} tracks`}</span>
                         </label>
-                        <select 
-                            value={artistAmnesiaLimit} 
-                            onChange={e => setSettings({ artistAmnesiaLimit: Number(e.target.value) })}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                        >
-                            <option value={0}>Off (no restriction)</option>
-                            <option value={10}>Standard (last 10)</option>
-                            <option value={50}>Strict (last 50)</option>
-                        </select>
+                        <Dropdown
+                            id="setting-repeat-protection"
+                            value={String(artistAmnesiaLimit)}
+                            onChange={value => setSettings({ artistAmnesiaLimit: Number(value) })}
+                            options={[
+                                { value: '0', label: 'Off (no restriction)' },
+                                { value: '10', label: 'Standard (last 10)' },
+                                { value: '50', label: 'Strict (last 50)' },
+                            ]}
+                        />
                         <p className="text-xs text-[var(--color-text-muted)] mt-1.5"><strong>Step 1:</strong> Blocks recently played tracks from being picked again, even when Infinity has to widen its search. Tracks in your queue are always skipped. "Off" means earlier tracks can come back; "Strict" remembers the last 50 tracks you heard.</p>
                     </div>
 
@@ -566,31 +574,29 @@ export const PlaybackTab: React.FC = () => {
                     </p>
 
                     <div className="mb-6">
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Number of Playlists</label>
-                        <select 
-                            value={llmPlaylistCount} 
-                            onChange={e => setSettings({ llmPlaylistCount: Number(e.target.value) })}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                        >
-                            {HUB_PLAYLIST_COUNTS.map(count => (
-                                <option key={count} value={count}>{count} playlists</option>
-                            ))}
-                        </select>
+                        <label htmlFor="setting-playlist-count" className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Number of Playlists</label>
+                        <Dropdown
+                            id="setting-playlist-count"
+                            value={String(llmPlaylistCount)}
+                            onChange={value => setSettings({ llmPlaylistCount: Number(value) })}
+                            options={HUB_PLAYLIST_COUNTS.map(count => ({ value: String(count), label: `${count} playlists` }))}
+                        />
                         <p className="text-xs text-[var(--color-text-muted)] mt-1.5"><strong>Step 1:</strong> How many separate playlists the AI creates. Each has its own theme (e.g., "Evening Chill", "Morning Energy"). Up to {specialListCount(llmPlaylistCount)} of them {specialListCount(llmPlaylistCount) === 1 ? 'is a special list' : 'are special lists'}: a tight theme your library has plenty of, like a style, a style from one country, or a decade, made only when your library can carry it.</p>
                     </div>
 
                     <div className="mb-6">
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Tracks per Playlist</label>
-                        <select 
-                            value={llmTracksPerPlaylist} 
-                            onChange={e => setSettings({ llmTracksPerPlaylist: Number(e.target.value) })}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                        >
-                            <option value={5}>5 tracks</option>
-                            <option value={10}>10 tracks</option>
-                            <option value={15}>15 tracks</option>
-                            <option value={20}>20 tracks</option>
-                        </select>
+                        <label htmlFor="setting-tracks-per-playlist" className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Tracks per Playlist</label>
+                        <Dropdown
+                            id="setting-tracks-per-playlist"
+                            value={String(llmTracksPerPlaylist)}
+                            onChange={value => setSettings({ llmTracksPerPlaylist: Number(value) })}
+                            options={[
+                                { value: '5', label: '5 tracks' },
+                                { value: '10', label: '10 tracks' },
+                                { value: '15', label: '15 tracks' },
+                                { value: '20', label: '20 tracks' },
+                            ]}
+                        />
                         <p className="text-xs text-[var(--color-text-muted)] mt-1.5"><strong>Step 2:</strong> The length of each generated playlist. More tracks = longer listening session per playlist.</p>
                     </div>
 
@@ -631,15 +637,16 @@ export const PlaybackTab: React.FC = () => {
                     </div>
 
                     <div className="mb-6">
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Banned Genre Handling</label>
-                        <select
+                        <label htmlFor="setting-veto-mode" className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">Banned Genre Handling</label>
+                        <Dropdown
+                            id="setting-veto-mode"
                             value={llmVetoMode}
-                            onChange={e => setSettings({ llmVetoMode: e.target.value as 'hard' | 'adaptive' })}
-                            className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-                        >
-                            <option value="hard">Hard Veto — never include banned genres</option>
-                            <option value="adaptive">Adaptive Penalty — relax only if the local pool fails</option>
-                        </select>
+                            onChange={value => setSettings({ llmVetoMode: value as 'hard' | 'adaptive' })}
+                            options={[
+                                { value: 'hard', label: 'Hard Veto — never include banned genres' },
+                                { value: 'adaptive', label: 'Adaptive Penalty — relax only if the local pool fails' },
+                            ]}
+                        />
                         <p className="text-xs text-[var(--color-text-muted)] mt-1.5"><strong>Step 7:</strong> Controls how LLM banned genres are enforced. Hard veto keeps excluded styles out entirely; adaptive penalty can recover sparse libraries by treating banned genres as heavily penalized fallback candidates.</p>
                     </div>
 

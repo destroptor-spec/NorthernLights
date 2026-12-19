@@ -3,6 +3,7 @@ import { usePlayerStore } from '../../store/index';
 import { useLlmConnectionTest } from '../../hooks/useLlmConnectionTest';
 import { DependencyBadge, DependencyGroup, DependencyInfoBox } from '../DependencyBadge';
 import { AiToolSettings } from './AiToolSettings';
+import { ComboboxInput, Dropdown } from '../Dropdown';
 import { Sparkles, Palette, ListMusic, Users, Loader2 } from 'lucide-react';
 import {
     AI_PROVIDERS, aiProviderInfo, DEFAULT_AI_PROVIDER, isAiProviderId,
@@ -51,8 +52,6 @@ export const GenAiTab: React.FC = () => {
         connectionStatus,
         connectionMessage,
         availableModels,
-        showModelDropdown,
-        setShowModelDropdown,
         testLlmConnection,
         resetConnectionTest,
     } = useLlmConnectionTest({
@@ -162,35 +161,15 @@ export const GenAiTab: React.FC = () => {
         );
         if (field.role === 'model') {
             return (
-                <div key={field.setting} className="relative">
+                <div key={field.setting}>
                     {label}
-                    <input
+                    <ComboboxInput
                         id={id}
-                        type="text"
-                        className="ai-field-input"
                         value={values[field.setting] ?? ''}
-                        onChange={(e) => changeText(field, e.target.value)}
-                        onFocus={() => setShowModelDropdown(true)}
-                        onBlur={() => setTimeout(() => setShowModelDropdown(false), 200)}
+                        onChange={(value) => changeText(field, value)}
+                        suggestions={availableModels}
                         placeholder={placeholderFor(field)}
-                        autoComplete="off"
                     />
-                    {availableModels.length > 0 && showModelDropdown && (
-                        <ul className="ai-model-list">
-                            {availableModels.map(m => (
-                                <li
-                                    key={m}
-                                    onMouseDown={(e) => {
-                                        e.preventDefault();
-                                        changeText(field, m);
-                                        setShowModelDropdown(false);
-                                    }}
-                                >
-                                    {m}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
                     {!info.modelDiscovery && <p className="text-xs text-[var(--color-text-muted)] mt-1">{info.label} doesn't list its models here: type the {field.label.toLowerCase()}.</p>}
                     {help}
                 </div>
@@ -280,9 +259,12 @@ export const GenAiTab: React.FC = () => {
                 <div className="flex flex-col gap-4">
                     <div>
                         <label htmlFor="ai-provider" className="block text-sm font-medium text-[var(--color-text-primary)] mb-1">Provider</label>
-                        <select id="ai-provider" className="ai-field-input" value={provider} onChange={(e) => chooseProvider(e.target.value)}>
-                            {AI_PROVIDERS.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-                        </select>
+                        <Dropdown
+                            id="ai-provider"
+                            value={provider}
+                            onChange={chooseProvider}
+                            options={AI_PROVIDERS.map(option => ({ value: option.id, label: option.label }))}
+                        />
                         <p className="text-xs text-[var(--color-text-muted)] mt-1">{info.description} {PRIVACY[info.privacy]}</p>
                     </div>
                     {info.fields.map(renderField)}

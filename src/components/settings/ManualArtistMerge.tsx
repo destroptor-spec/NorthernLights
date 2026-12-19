@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePlayerStore } from '../../store/index';
 import { useToast } from '../../hooks/useToast';
 import { Loader2, GitMerge, ArrowLeft, ArrowLeftRight, CheckCircle2, Trash2 } from 'lucide-react';
 import { ConfirmModal } from '../ConfirmModal';
+import { ComboboxInput } from '../Dropdown';
 
 interface ArtistMergeStats {
     trackCount: number;
@@ -112,7 +113,6 @@ export const ManualArtistMerge: React.FC<{ onMerged: () => void }> = ({ onMerged
     const [manualCanonical, setManualCanonical] = useState('');
     const [manualDuplicate, setManualDuplicate] = useState('');
     const [manualBusy, setManualBusy] = useState(false);
-    const manualListId = useId();
 
     const { addToast } = useToast();
     const showToast = useCallback((msg: string, type: 'success' | 'error' | 'info') => addToast(msg, type), [addToast]);
@@ -122,6 +122,7 @@ export const ManualArtistMerge: React.FC<{ onMerged: () => void }> = ({ onMerged
         () => [...allArtists].sort((a, b) => (a.name || '').localeCompare(b.name || '')),
         [allArtists]
     );
+    const artistNames = useMemo(() => sortedArtists.map(a => a.name || '').filter(Boolean), [sortedArtists]);
 
     // Track and album counts per artist_id, derived from the library snapshot.
     // The reviewed-candidates endpoint returns these for auto-detected pairs;
@@ -234,20 +235,15 @@ export const ManualArtistMerge: React.FC<{ onMerged: () => void }> = ({ onMerged
                 <div className="artist-entities-manual__grid">
                     <label className="artist-entities-manual__field">
                         <span>Keep</span>
-                        <input
-                            type="text"
-                            list={`${manualListId}-canonical`}
+                        <ComboboxInput
+                            inputClassName=""
                             value={manualCanonical}
-                            onChange={e => setManualCanonical(e.target.value)}
+                            onChange={setManualCanonical}
+                            suggestions={artistNames}
                             placeholder="Search artists…"
-                            autoComplete="off"
-                            spellCheck={false}
                             disabled={manualBusy}
                             aria-invalid={Boolean(manualCanonical) && !manualCanonicalArtist}
                         />
-                        <datalist id={`${manualListId}-canonical`}>
-                            {sortedArtists.map(a => <option key={a.id} value={a.name || ''} />)}
-                        </datalist>
                     </label>
                     <button
                         type="button"
@@ -261,20 +257,15 @@ export const ManualArtistMerge: React.FC<{ onMerged: () => void }> = ({ onMerged
                     </button>
                     <label className="artist-entities-manual__field">
                         <span>Fold in</span>
-                        <input
-                            type="text"
-                            list={`${manualListId}-duplicate`}
+                        <ComboboxInput
+                            inputClassName=""
                             value={manualDuplicate}
-                            onChange={e => setManualDuplicate(e.target.value)}
+                            onChange={setManualDuplicate}
+                            suggestions={artistNames}
                             placeholder="Search artists…"
-                            autoComplete="off"
-                            spellCheck={false}
                             disabled={manualBusy}
                             aria-invalid={Boolean(manualDuplicate) && !manualDuplicateArtist}
                         />
-                        <datalist id={`${manualListId}-duplicate`}>
-                            {sortedArtists.map(a => <option key={a.id} value={a.name || ''} />)}
-                        </datalist>
                     </label>
                 </div>
 

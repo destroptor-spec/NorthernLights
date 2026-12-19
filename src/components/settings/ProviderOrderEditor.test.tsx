@@ -31,10 +31,12 @@ it('offers only set-up providers the list lacks, and adds one at the end', () =>
   const onChange = setup({ ...DEFAULT_METADATA_PROVIDER_PRIORITY, albumArt: ['lastfm'] }, { ...allConnected, genius: false, theaudiodb: false, fanarttv: false });
 
   const add = screen.getByRole('combobox', { name: 'Add a provider for album art' });
-  expect(within(add).getAllByRole('option').map((o) => o.textContent)).toEqual(['Add provider…', 'MusicBrainz']);
+  expect(add.textContent).toBe('Add provider…');
+  fireEvent.click(add);
+  expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['MusicBrainz']);
   expect(screen.getAllByText('Set up Genius or TheAudioDB or fanart.tv to add them here.').length).toBeGreaterThan(0);
 
-  fireEvent.change(add, { target: { value: 'musicbrainz' } });
+  fireEvent.click(screen.getByRole('option', { name: 'MusicBrainz' }));
 
   expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_METADATA_PROVIDER_PRIORITY, albumArt: ['lastfm', 'musicbrainz'] });
 });
