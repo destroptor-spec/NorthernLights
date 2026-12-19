@@ -5,7 +5,7 @@ import { applyLoggingSettings, getLoggingSettings } from '../services/loggingCon
 import { Router } from 'express';
 import { getSystemSetting, saveSettingsBatch, setSystemSetting, getUserSetting, setUserSetting } from '../database';
 import { requireAdmin } from '../middleware/auth';
-import OpenAI from 'openai';
+import { AiError, getToolSupport, redactSecrets, testAiConnection } from '../services/ai';
 import { publishPlaybackSyncChanged } from '../services/playbackSync.service';
 import { PLAYBACK_SYNC_MODES } from '../../shared/playbackSync';
 import { normaliseMetadataProviderPriority } from '../../shared/metadataProviders';
@@ -49,6 +49,8 @@ router.get('/settings', async (req, res) => {
     settings.hasYouTubeKey = !!String((isAdmin ? settings.youtubeApiKey : await getSystemSetting('youtubeApiKey')) || '').trim();
     settings.hasJamBaseKey = !!process.env.JAMBASE_API_KEY?.trim();
     if (isAdmin) settings.metadataProviderPriority = await getMetadataProviderPriority();
+    // Whether the saved model takes tools, as the last connection test found ('untested' until then).
+    if (isAdmin) settings.llmToolSupport = await getToolSupport().catch(() => 'untested');
 
     // User-level settings (includes Last.fm which is per-user)
     const allUserKeys = ['discoveryLevel', 'genreStrictness', 'artistAmnesiaLimit', 'playedThresholdPercent', 'llmPlaylistDiversity', 'llmVetoMode', 'llmGenreCohesion', 'llmDiscoveryBias', 'llmArtistSpread', 'llmRecoveryStrength', 'llmAdjacentReach', 'llmTracksPerPlaylist', 'llmPlaylistCount', 'lastFmScrobbleEnabled', 'lastFmConnected', 'lastFmUsername', 'listenBrainzScrobbleEnabled', 'listenBrainzConnected', 'listenBrainzUsername', 'subsonicProviderScrobbleEnabled', 'subsonicProviderLoveSyncEnabled', 'concertsEnabled', 'concertsLat', 'concertsLng', 'concertsLocationLabel', 'concertsRadiusKm', 'concertsAutoAddEnabled', 'loudnessNormEnabled', 'loudnessTargetLufs', 'loudnessPreampDb', 'loudnessMode', 'playbackSyncEnabled', 'newBrowseEnabled'];
@@ -178,19 +180,18 @@ router.post('/settings', async (req, res) => {
   }
 });
 
-// LLM connection test
+// AI connection test (Settings → GenAI): the models, and with a model chosen,
+// one real question and one tool call (services/ai testAiConnection).
 router.post('/health/llm', requireAdmin, async (req, res) => {
+  const llmApiKey = typeof req.body?.llmApiKey === 'string' && req.body.llmApiKey ? req.body.llmApiKey : 'dummy-key';
   try {
-    const { llmBaseUrl, llmApiKey } = req.body;
-    const openai = new OpenAI({
-      baseURL: llmBaseUrl || 'https://api.openai.com/v1',
-      apiKey: llmApiKey || 'dummy-key',
-    });
-    const modelsResponse = await openai.models.list();
-    const models = modelsResponse.data.map((m: any) => m.id);
-    res.json({ status: 'ok', models });
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
+    const llmBaseUrl = typeof req.body?.llmBaseUrl === 'string' && req.body.llmBaseUrl ? req.body.llmBaseUrl : 'https://api.openai.com/v1';
+    const llmModelName = typeof req.body?.llmModelName === 'string' ? req.body.llmModelName.trim() : '';
+    const result = await testAiConnection({ provider: 'openai-compatible', baseUrl: llmBaseUrl, apiKey: llmApiKey, modelName: llmModelName });
+    res.json({ status: 'ok', models: result.models ?? [], generation: result.generation, tools: result.tools });
+  } catch (err) {
+    const message = err instanceof AiError ? err.message : redactSecrets(String((err as Error)?.message || 'Connection failed'), [llmApiKey]);
+    res.status(400).json({ error: message, code: err instanceof AiError ? err.code : 'provider' });
   }
 });
 

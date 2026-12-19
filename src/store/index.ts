@@ -848,6 +848,8 @@ export interface PlayerState {
   llmApiKey: string;
   llmModelName: string;
   llmConnected: boolean; // Live connection status
+  /** Whether the saved AI model takes tools, as the last full connection test found. Admins only. */
+  llmToolSupport: 'supported' | 'unsupported' | 'untested';
   autoFolderWalk: boolean;
 
   // Sign-in captcha (Cloudflare Turnstile, system-level, admin)
@@ -1713,6 +1715,7 @@ export const usePlayerStore = create<PlayerState>()(
         llmApiKey: '',
         llmModelName: '',
         llmConnected: false,
+        llmToolSupport: 'untested',
         turnstileEnabled: false as boolean,
         turnstileSiteKey: '',
         turnstileSecretKey: '',
@@ -2173,6 +2176,7 @@ export const usePlayerStore = create<PlayerState>()(
                 llmBaseUrl: data.llmBaseUrl || '',
                 llmApiKey: data.llmApiKey || '',
                 llmModelName: data.llmModelName || '',
+                llmToolSupport: data.llmToolSupport === 'supported' || data.llmToolSupport === 'unsupported' ? data.llmToolSupport : 'untested',
                 lastFmApiKey: data.lastFmApiKey || '',
                 lastFmSharedSecret: data.lastFmSharedSecret || '',
                 lastFmScrobbleEnabled: data.lastFmScrobbleEnabled ?? false,

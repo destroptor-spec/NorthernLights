@@ -11,9 +11,7 @@
 // Only the config reader and JSON reader are shared with llm.service.ts: the
 // playlist features' calls are left as they are.
 
-import OpenAI from 'openai';
-import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources/chat/completions';
-import { extractJson, getLlmConfig, isPlaceholderOpenAi } from './llm.service';
+import { AiError, extractJson, getAiProvider, type AiMessage, type AiToolSpec } from './ai';
 import { ARTIST_REVIEW_TOOLS, musicBrainzBusy, type ReviewTool } from './reviewTools';
 import {
   REVIEW_ANALYSIS_NOT_CONFIGURED,
@@ -81,16 +79,10 @@ If you don't recognise the names and the facts don't settle it, answer {"outcome
 const TOOLS_NOTE = (tools: readonly ReviewTool[]) => tools.length === 0 ? '' : `
 You can look things up with the tools given (${tools.map(tool => tool.name).join(', ')}), at most ${MAX_LOOKUPS} lookups in all. Use them for names you don't know, or to check aliases, members and collaborations. Then answer, and mention what you found in your reasons.`;
 
-const toolSpec = (tool: ReviewTool): ChatCompletionTool => ({
-  type: 'function',
-  function: { name: tool.name, description: tool.description, parameters: tool.parameters },
-});
+const toolSpec = (tool: ReviewTool): AiToolSpec => ({ name: tool.name, description: tool.description, parameters: tool.parameters });
 
-/** An AI server that doesn't take tools answers a request with them with a client error. */
-function refusedTools(error: unknown): boolean {
-  const status = (error as { status?: number })?.status;
-  return status === 400 || status === 404 || status === 422 || status === 501;
-}
+/** An AI server or model that doesn't take tools (the adapter says so). */
+const refusedTools = (error: unknown) => error instanceof AiError && error.code === 'unsupported' && error.capability === 'tools';
 
 async function runTool(tools: readonly ReviewTool[], name: string, rawArgs: string, signal?: AbortSignal): Promise<unknown> {
   const tool = tools.find(candidate => candidate.name === name);
@@ -123,17 +115,16 @@ async function runTool(tools: readonly ReviewTool[], name: string, rawArgs: stri
 async function askAi(
   prompt: string, outcomeIds: readonly string[], tools: readonly ReviewTool[], signal?: AbortSignal,
 ): Promise<ReviewAnalysis> {
-  const { apiKey, baseUrl, modelName } = await getLlmConfig();
-  if (isPlaceholderOpenAi(baseUrl, apiKey)) {
+  const ai = await getAiProvider();
+  if (!ai) {
     throw new ReviewAnalysisError('No AI is set up. Add one in Settings → GenAI.', 409, REVIEW_ANALYSIS_NOT_CONFIGURED);
   }
-  const openai = new OpenAI({ baseURL: baseUrl, apiKey, timeout: ANALYSIS_TIMEOUT_MS, maxRetries: 0 });
   const deadline = Date.now() + ANALYSIS_TIMEOUT_MS;
   let offered = [...tools];
-  const firstMessage = (): ChatCompletionMessageParam => ({
+  const firstMessage = (): AiMessage => ({
     role: 'user', content: `${prompt}\n${TOOLS_NOTE(offered)}\n${ANSWER_FORMAT(outcomeIds)}`,
   });
-  let messages: ChatCompletionMessageParam[] = [firstMessage()];
+  let messages: AiMessage[] = [firstMessage()];
   let lookups = 0;
   let content: string | null | undefined;
 
@@ -143,12 +134,13 @@ async function askAi(
     const lastRound = round === MAX_ROUNDS - 1 || lookups >= MAX_LOOKUPS;
     let message;
     try {
-      const response = await openai.chat.completions.create({
-        model: modelName,
+      message = await ai.chat({
         messages,
-        ...(offered.length > 0 ? { tools: offered.map(toolSpec), tool_choice: lastRound ? 'none' as const : 'auto' as const } : {}),
-      }, { signal, timeout: remaining });
-      message = response.choices[0]?.message;
+        ...(offered.length > 0 ? { tools: offered.map(toolSpec), toolChoice: lastRound ? 'none' as const : 'auto' as const } : {}),
+        signal,
+        timeoutMs: remaining,
+        maxRetries: 0,
+      });
     } catch (error) {
       if (signal?.aborted) throw new ReviewAnalysisError('Cancelled', 499);
       if (offered.length > 0 && round === 0 && refusedTools(error)) {
@@ -162,20 +154,20 @@ async function askAi(
       console.warn('[ReviewAnalysis] the AI did not answer:', (error as Error).message);
       throw new ReviewAnalysisError('The AI did not answer. Try again.', 502);
     }
-    const calls = message?.tool_calls?.filter(call => call.type === 'function') ?? [];
+    const calls = message.toolCalls;
     if (calls.length === 0 || offered.length === 0) {
-      content = message?.content;
+      content = message.text;
       break;
     }
-    messages.push({ role: 'assistant', content: message?.content ?? null, tool_calls: calls });
+    messages.push({ role: 'assistant', content: message.text, toolCalls: calls });
     for (const call of calls) {
       const result = lookups < MAX_LOOKUPS
-        ? await runTool(offered, call.function.name, call.function.arguments, signal)
+        ? await runTool(offered, call.name, call.arguments, signal)
         : { error: 'No lookups left: answer now with what you have.' };
       lookups += 1;
       // MusicBrainz busy even after waiting: no more lookups this time.
       if ((result as { busy?: boolean })?.busy) lookups = MAX_LOOKUPS;
-      messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result).slice(0, 8000) });
+      messages.push({ role: 'tool', toolCallId: call.id, content: JSON.stringify(result).slice(0, 8000) });
     }
   }
 
