@@ -3,6 +3,7 @@ import { Check, Copy, Download, ExternalLink, HardDriveDownload, Loader2, Trash2
 import { usePlayerStore } from '../../store/index';
 import { useToast } from '../../hooks/useToast';
 import { ConfirmModal } from '../ConfirmModal';
+import { Dropdown } from '../Dropdown';
 
 interface ExportManifest {
   name: string;
@@ -115,15 +116,14 @@ const ExportScheduleControls: React.FC<{ schedule: ExportSchedule; saving: boole
     {schedule.enabled && (
       <div className="flex flex-wrap items-center gap-3 mt-2">
         <label htmlFor="export-schedule-hour" className="text-sm text-[var(--color-text-primary)]">At</label>
-        <select
+        <Dropdown
           id="export-schedule-hour"
-          value={schedule.hour}
-          disabled={saving}
-          onChange={e => onChange({ enabled: true, hour: Number(e.target.value) })}
-          className="p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none"
-        >
-          {HOURS.map(hour => <option key={hour} value={hour}>{hourLabel(hour)}</option>)}
-        </select>
+          className="w-32"
+          value={String(schedule.hour)}
+          busy={saving}
+          onChange={value => onChange({ enabled: true, hour: Number(value) })}
+          options={HOURS.map(hour => ({ value: String(hour), label: hourLabel(hour) }))}
+        />
         {schedule.lastSuccessAt && (
           <span className="text-xs text-[var(--color-text-muted)]">Last: {new Date(schedule.lastSuccessAt).toLocaleString()}</span>
         )}

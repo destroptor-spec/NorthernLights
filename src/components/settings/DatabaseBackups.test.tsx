@@ -84,7 +84,8 @@ describe('DatabaseBackups', () => {
     const toggle = await screen.findByRole('switch', { name: 'Export automatically' });
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText(/newest 7 automatic exports and the newest 10 others/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('At'), { target: { value: '22' } });
+    fireEvent.click(screen.getByLabelText('At'));
+    fireEvent.click(screen.getByRole('option', { name: '22:00' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/admin/db/exports/schedule', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ enabled: true, hour: 22 }) })));
     // The switch waits while a save is in flight.
     await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));

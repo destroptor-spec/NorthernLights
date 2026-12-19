@@ -4,6 +4,7 @@ import { useToast } from '../../hooks/useToast';
 import { User, Shield, Crown, Link, Check, Trash2, Plus, Copy, KeyRound, MoreHorizontal } from 'lucide-react';
 import { accountProtection, ACCOUNT_PROTECTION_MESSAGES, type AccountProtection } from '../../../shared/accountProtection';
 import { ConfirmModal } from '../ConfirmModal';
+import { Dropdown } from '../Dropdown';
 import {
     ContextMenuButton,
     ContextMenuDivider,
@@ -338,14 +339,12 @@ export const AdminDashboard: React.FC = () => {
                                         onChange={e => setNewPassword(e.target.value)}
                                         className="w-full bg-background border border-[var(--glass-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
                                     />
-                                    <select 
+                                    <Dropdown
+                                        aria-label="Role"
                                         value={newRole}
-                                        onChange={e => setNewRole(e.target.value)}
-                                        className="w-full bg-background border border-[var(--glass-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text-primary)]"
-                                    >
-                                        <option value="user">User</option>
-                                        <option value="admin">Admin</option>
-                                    </select>
+                                        onChange={setNewRole}
+                                        options={[{ value: 'user', label: 'User' }, { value: 'admin', label: 'Admin' }]}
+                                    />
                                 </div>
                                 <div className="flex justify-end gap-2 pt-1">
                                     <button type="button" onClick={() => setShowCreateUser(false)} className="btn btn-sm btn-ghost">Cancel</button>

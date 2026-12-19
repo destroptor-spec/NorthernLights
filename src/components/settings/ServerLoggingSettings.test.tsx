@@ -39,15 +39,16 @@ test('failed saves keep the switch unchanged and report the error', async () => 
 
 test('HLS level uses the persisted flag and stays unchanged on a failed save', async () => {
   render(<ServerLoggingSettings />);
-  const level = screen.getByRole('combobox', { name: 'HLS diagnostics' }) as HTMLSelectElement;
+  const level = screen.getByRole('combobox', { name: 'HLS diagnostics' }) as HTMLButtonElement;
+  const choose = (name: string) => { fireEvent.click(level); fireEvent.click(screen.getByRole('option', { name })); };
   fetchMock.mockResolvedValueOnce({ ok: true });
-  fireEvent.change(level, { target: { value: 'detailed' } });
-  await waitFor(() => expect(level.value).toBe('detailed'));
+  choose('Detailed');
+  await waitFor(() => expect(level.textContent).toBe('Detailed'));
   expect(fetchMock).toHaveBeenCalledWith('/api/settings', expect.objectContaining({ body: JSON.stringify({ hlsLoggingEnabled: true }) }));
   fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Save failed' }) });
-  fireEvent.change(level, { target: { value: 'normal' } });
+  choose('Normal');
   await waitFor(() => expect(level.disabled).toBe(false));
-  expect(level.value).toBe('detailed');
+  expect(level.textContent).toBe('Detailed');
   expect(usePlayerStore.getState().toasts).toEqual([expect.objectContaining({ message: 'Save failed' })]);
 });
 

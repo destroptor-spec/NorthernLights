@@ -1,5 +1,6 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
+import { ComboboxInput } from '../Dropdown';
 import { targetKey, targetLabel, type GenreTarget } from '../../../shared/genreReview';
 
 export interface GenreTaxonomy {
@@ -23,7 +24,6 @@ export const StylePicker: React.FC<{
   disabled?: boolean;
   label: string;
 }> = ({ taxonomy, value, onChange, onFocus, disabled, label }) => {
-  const listId = useId();
   const [text, setText] = useState('');
 
   const options = useMemo(() => {
@@ -34,6 +34,7 @@ export const StylePicker: React.FC<{
     ];
     return targets.map(target => ({ target, text: optionText(target) }));
   }, [taxonomy]);
+  const optionTexts = useMemo(() => options.map(o => o.text), [options]);
   const byText = useMemo(() => new Map(options.map(o => [o.text.toLowerCase(), o.target])), [options]);
 
   const add = (raw: string) => {
@@ -67,16 +68,13 @@ export const StylePicker: React.FC<{
           ))}
         </ul>
       )}
-      <input
-        className="entity-review-input"
+      <ComboboxInput
+        inputClassName="entity-review-input"
         value={text}
-        onChange={event => {
-          // A pick from the list arrives as a replacement (no inputType in some
-          // browsers); typed text waits for Enter, so "Pop" doesn't stop "Pop Rock".
-          const inputType = (event.nativeEvent as InputEvent).inputType;
-          const fromList = !inputType || inputType === 'insertReplacementText';
-          if (!(fromList && add(event.target.value))) setText(event.target.value);
-        }}
+        // Typed text waits for Enter, so "Pop" doesn't stop "Pop Rock"; a pick from the list adds at once.
+        onChange={setText}
+        onPick={picked => { if (!add(picked)) setText(picked); }}
+        suggestions={optionTexts}
         onKeyDown={event => {
           if (event.key === 'Enter' && text.trim()) {
             // Enter picks the only match, or an exact one.
@@ -87,17 +85,11 @@ export const StylePicker: React.FC<{
           }
         }}
         onFocus={onFocus}
-        list={listId}
         placeholder={taxonomy ? (value.length ? 'Add another…' : 'Search genres and styles…') : 'Loading genres…'}
         aria-label={label}
-        aria-invalid={invalid || undefined}
-        autoComplete="off"
-        spellCheck={false}
+        aria-invalid={invalid}
         disabled={disabled || !taxonomy}
       />
-      <datalist id={listId}>
-        {options.map(o => <option key={o.text} value={o.text} />)}
-      </datalist>
       {invalid && <span className="genre-picker__hint">No genre or style by that name</span>}
     </div>
   );

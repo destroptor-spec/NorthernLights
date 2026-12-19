@@ -120,7 +120,8 @@ test('a tag with no genre is answered by picking a style from the list', async (
   const apply = screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement;
   expect(apply.disabled).toBe(true);
 
-  fireEvent.change(input, { target: { value: 'Trip Hop · Hip Hop' } });
+  fireEvent.change(input, { target: { value: 'trip' } });
+  fireEvent.click(screen.getByRole('option', { name: 'Trip Hop · Hip Hop' }));
   expect(screen.getByText('Hip Hop › Trip Hop')).toBeTruthy();
   fireEvent.click(apply);
   await waitFor(() => expect(decideBodies()).toHaveLength(1));
@@ -157,7 +158,8 @@ test('a lone artist\'s tags and the audio fill in a suggestion, and a style few 
 
   // Swapping in a style that only a quarter of the tracks have says so.
   fireEvent.click(chip);
-  fireEvent.change(screen.getByLabelText('Genre or style for Electric Hip Hop Soul'), { target: { value: 'Disco · Electronic' } });
+  fireEvent.change(screen.getByLabelText('Genre or style for Electric Hip Hop Soul'), { target: { value: 'disco' } });
+  fireEvent.click(screen.getByRole('option', { name: 'Disco · Electronic' }));
   expect(screen.getByText(/^Only 0 of the 135 analysed tracks sound most like Disco, but all 135 tracks/)).toBeTruthy();
   expect(screen.queryByText('Suggested')).toBeNull();
   expect(screen.queryByText(/^Suggested\./)).toBeNull();

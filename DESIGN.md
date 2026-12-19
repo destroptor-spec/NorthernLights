@@ -113,6 +113,10 @@ Use one global toast system. Toasts are for transient actionable messages and re
 
 Do not create feature-specific banners for Cast health, preload status, or playback warnings. If a state needs persistent presence, it belongs in the relevant control surface.
 
+### Dropdowns
+
+One dropdown everywhere a choice is made from a list (`src/components/Dropdown.tsx`): never a native `<select>` or `<datalist>`, whose open list the system draws in its own look. The field is filled (`--color-surface-variant`, no hairline) with a chevron; the list opens in the menus' glass (`--menu-bg` over a strong blur), the chosen option marked with a check, the highlighted one on `--color-surface-hover`. `Dropdown` is a choice from fixed options; `ComboboxInput` is a text field with the same list for a name you may type (a model, an artist, a style). Keyboard as in a native select: arrows, Home/End, letters jump, Enter chooses, Escape closes. Still native: the smart playlist builder's compact condition row (`QueryBuilderModal`), to move over with that row's fields.
+
 ### Progress And Sliders
 
 Progress is calm at rest and more tactile on hover or drag:
