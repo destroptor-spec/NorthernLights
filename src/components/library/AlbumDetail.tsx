@@ -239,7 +239,7 @@ const AlbumTrackRow = memo(({
                     {track.explicit && <ExplicitBadge />}
                 </span>
                 {(artistNames.length > 0 || (inlineCredits && inlineCredits.length > 0)) && (
-                    <span className="block text-xs text-[var(--color-text-muted)] mt-0.5 truncate">
+                    <span className="track-row-artist">
                         {artistNames.map((a, j) => {
                             const link = getArtistLink(a);
                             return (

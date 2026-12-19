@@ -8279,6 +8279,20 @@ a.rays-chip:focus-visible {
 /* A pill on the header row: the inactive tabs, Settings, the user menu (and
    the search pill at rest, which repeats these values). Same height, fill,
    border and hover everywhere on the row. */
+/* The artist line under a track's title in playlist, album and Popular
+   rows: one size, weight and colour everywhere. */
+.track-row-artist {
+  display: block;
+  margin-top: 0.125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  line-height: 1.2rem;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
 .header-pill {
   display: inline-flex;
   align-items: center;

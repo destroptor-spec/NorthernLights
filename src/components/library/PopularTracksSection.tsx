@@ -110,7 +110,7 @@ export const PopularTracksSection: React.FC<{
                             <span className="block truncate text-sm md:text-base font-medium text-[var(--color-text-primary)] group-hover:text-[var(--color-primary)] transition-colors">
                                 {track.title || track.path.split(/[\\/]/).pop()}
                             </span>
-                            <span className="block text-xs text-[var(--color-text-muted)] mt-0.5 truncate">
+                            <span className="track-row-artist">
                                 {track.artist || track.albumArtist || 'Unknown Artist'}
                             </span>
                         </div>
