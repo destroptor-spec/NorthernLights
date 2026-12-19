@@ -10,6 +10,7 @@ jest.mock('../../database', () => ({
   setSystemSetting: jest.fn(async (key: string, value: unknown) => { settings.set(key, value); }),
 }));
 jest.mock('../musicbrainz.service', () => ({ mbFetch: jest.fn() }));
+jest.mock('../recommendation.service', () => ({ originFilterOf: jest.fn(), originFilterSql: jest.fn() }));
 
 import { AI_TOOLS, aiToolCatalog, getAiToolsSetting, getEnabledTools, normaliseAiToolsSetting } from './registry';
 import { configKey } from './index';
@@ -31,11 +32,16 @@ describe('the AI tool registry', () => {
     }
   });
 
-  it("lists Analyze with AI's MusicBrainz tools, on by default; Generate a Playlist has none yet", async () => {
+  it("lists Analyze with AI's MusicBrainz tools, on by default, and Generate a Playlist's library tools, off until a blind A/B", async () => {
     const catalog = aiToolCatalog();
     expect(catalog.reviewAnalysis.map(tool => tool.name)).toEqual(['search_musicbrainz_artists', 'get_musicbrainz_artist']);
     expect(catalog.reviewAnalysis.every(tool => tool.defaultOn && tool.touches === 'musicbrainz')).toBe(true);
-    expect(catalog.customPlaylist).toEqual([]);
+    expect(catalog.customPlaylist.map(tool => tool.name)).toEqual([
+      'search_library', 'get_artist', 'get_album', 'search_tags', 'find_tracks', 'check_recipe', 'my_listening',
+    ]);
+    expect(catalog.customPlaylist.some(tool => tool.defaultOn)).toBe(false);
+    // Only my_listening reads a listener's own data; none asks an outside service.
+    expect(catalog.customPlaylist.filter(tool => tool.touches !== 'library').map(tool => tool.name)).toEqual(['my_listening']);
     await expect(getAiToolsSetting()).resolves.toEqual({ reviewAnalysis: ['search_musicbrainz_artists', 'get_musicbrainz_artist'], customPlaylist: [] });
   });
 

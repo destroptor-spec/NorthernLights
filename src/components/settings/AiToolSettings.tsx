@@ -5,7 +5,7 @@ import { AI_TOOL_FEATURES, AI_TOOL_FEATURE_LABELS, type AiToolFeature, type AiTo
 const TOUCHES_NOTE: Record<AiToolInfo['touches'], string> = {
   library: 'Reads your library only.',
   musicbrainz: 'Aurora asks MusicBrainz, one request a second.',
-  listening: "Reads the listener's own plays and likes.",
+  listening: "Sends the listener's own plays and loved songs to the AI provider.",
 };
 
 function ToolSwitch({ feature, tool, on, disabled, onToggle }: {

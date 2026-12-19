@@ -75,21 +75,21 @@ function years(from: number | null, to: number | null): string | null {
   return null;
 }
 
-/** "Hip Hop tracks from Denmark or sung in Danish from the 1990s". */
-export function describeTheme(styleNames: string[], filter: HardFilter, count: number): string {
+/** "Hip Hop tracks from Denmark or sung in Danish from the 1990s"; `tags`: "tagged christmas" (#325). */
+export function describeTheme(styleNames: string[], filter: HardFilter, count: number, tags: string | null = null): string {
   const names = orList(styleNames.slice(0, 3));
   const noun = count === 1 ? 'track' : 'tracks';
   const origin = orList([
     ...(filter.countries.length ? [`from ${orList(filter.countries.map(c => displayName(c, 'region')))}`] : []),
     ...(filter.languages.length ? [`sung in ${orList(filter.languages.map(l => displayName(l, 'language')))}`] : []),
   ]);
-  return [names ? `${names} ${noun}` : noun, origin, years(filter.yearFrom, filter.yearTo), filter.vocals ? `with ${filter.vocals} vocals` : null]
+  return [names ? `${names} ${noun}` : noun, tags, origin, years(filter.yearFrom, filter.yearTo), filter.vocals ? `with ${filter.vocals} vocals` : null]
     .filter(Boolean).join(' ');
 }
 
 /** The answer for a request the library can't carry. */
-export function thinRequest(styleNames: string[], filter: HardFilter, found: { songs: number; artists: number }, needed: number): ThinRequest {
-  const theme = describeTheme(styleNames, filter, found.songs);
+export function thinRequest(styleNames: string[], filter: HardFilter, found: { songs: number; artists: number }, needed: number, tags: string | null = null): ThinRequest {
+  const theme = describeTheme(styleNames, filter, found.songs, tags);
   const message = found.songs === 0
     ? `Your library has no ${theme}.`
     : `Your library has ${found.songs} ${theme}, too few for a ${needed}-track playlist.`;

@@ -121,3 +121,31 @@ test('with style targets, mood picks among tracks of the concept instead of repl
   expect(ungated[0].id).toBe('classic-rock-moody');
   expect(gated[0].id).toBe('indie-upbeat');
 });
+
+describe('seed styles (#325)', () => {
+  const { addSeedStyles, SEED_STYLE_WEIGHT } = jest.requireActual('./aiPlaylistScore.service') as typeof import('./aiPlaylistScore.service');
+  const base = { vector: null, weights: new Map([['s1', 1]]), styleIds: [1], genres: [], centroid: null, describe: 'House 1.00' };
+  const db = (rows: unknown[]) => ({ query: jest.fn(async () => ({ rows })) }) as any;
+
+  it("adds the seeds' styles by share of the strongest, as targets from half of it, never lowering a weight", async () => {
+    const styles = await addSeedStyles(db([
+      { style_id: 7, genre: 'Electronic', name: 'Electro House', total: 10 },
+      { style_id: 1, genre: 'Electronic', name: 'House', total: 6 },
+      { style_id: null, genre: 'Soundtrack', name: null, total: 4 },
+      { style_id: 9, genre: 'Pop', name: 'Synth-pop', total: 2 },
+    ]), base, ['t1', 't2']);
+    expect(styles.weights.get('s7')).toBeCloseTo(SEED_STYLE_WEIGHT);
+    expect(styles.weights.get('s1')).toBe(1);
+    expect(styles.weights.get('gSoundtrack')).toBeCloseTo(SEED_STYLE_WEIGHT * 0.4);
+    expect(styles.weights.has('s9')).toBe(false);
+    expect(styles.styleIds).toEqual([1, 7]);
+    expect(styles.genres).toEqual([]);
+    expect(styles.describe).toMatch(/seeds: Electro House 0\.90/);
+  });
+
+  it('changes nothing without seeds', async () => {
+    const query = jest.fn();
+    expect(await addSeedStyles({ query } as any, base, [])).toBe(base);
+    expect(query).not.toHaveBeenCalled();
+  });
+});

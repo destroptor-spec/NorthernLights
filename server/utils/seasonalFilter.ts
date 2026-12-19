@@ -20,11 +20,19 @@ export function isChristmasSeason(now: Date = new Date()): boolean {
  * query uses for the `tracks` table (e.g. `'t'`).
  */
 export function christmasExclusionSql(trackAlias: string): string {
-  if (isChristmasSeason()) return '';
-  return `
-    AND COALESCE(${trackAlias}.genre, '') !~* '(christmas|xmas|holiday|noel)'
-    AND COALESCE(${trackAlias}.album, '') !~* '(christmas|xmas|noel)'
-  `;
+  const condition = christmasExclusionCondition(trackAlias);
+  return condition ? `\n    AND ${condition}\n  ` : '';
+}
+
+/**
+ * The same rule as one SQL condition (true for a track that is not Christmas
+ * content), or null during the season, for callers that combine it with
+ * other conditions.
+ */
+export function christmasExclusionCondition(trackAlias: string, now: Date = new Date()): string | null {
+  if (isChristmasSeason(now)) return null;
+  return `(COALESCE(${trackAlias}.genre, '') !~* '(christmas|xmas|holiday|noel)'
+    AND COALESCE(${trackAlias}.album, '') !~* '(christmas|xmas|noel)')`;
 }
 
 /**

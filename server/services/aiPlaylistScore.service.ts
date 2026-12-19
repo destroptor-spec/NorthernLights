@@ -169,6 +169,56 @@ export async function conceptStyles(db: Db, paths: string[], adjacentReach: numb
   return { vector: normaliseStyleVector(new Map(weights)), weights, styleIds, genres: [...targetGenres], centroid, describe };
 }
 
+/** A seed's strongest style counts this much in the concept (the AI's first target counts 1). */
+export const SEED_STYLE_WEIGHT = 0.9;
+/** A seed style counts from this share of the seeds' strongest style on, and is a target (members fetched) from SEED_TARGET_SHARE. */
+const SEED_STYLE_MIN_SHARE = 0.3;
+const SEED_TARGET_SHARE = 0.5;
+
+/**
+ * The seeds' own styles join the concept (#325): "like Daft Punk" means
+ * Daft Punk's styles (Electronic, Electro House…) count as a fit, not only
+ * the ones the AI named. Each seed style weighs SEED_STYLE_WEIGHT × its share
+ * of the seeds' strongest style (by summed membership strength); the
+ * strongest are also targets, so their members are candidates.
+ */
+export async function addSeedStyles(db: Db, styles: ConceptStyles, seedTrackIds: string[]): Promise<ConceptStyles> {
+  if (!seedTrackIds.length) return styles;
+  const rows = (await db.query(`
+    SELECT ts.style_id, ts.genre, s.name, SUM(ts.strength)::float8 AS total
+    FROM track_styles ts LEFT JOIN style s ON s.id = ts.style_id
+    WHERE ts.track_id = ANY($1::text[]) AND ts.strength >= 0.15
+    GROUP BY ts.style_id, ts.genre, s.name`, [[...new Set(seedTrackIds)]])).rows as Array<{ style_id: number | null; genre: string; name: string | null; total: number }>;
+  const top = Math.max(0, ...rows.map(r => Number(r.total)));
+  if (top <= 0) return styles;
+  const weights = new Map(styles.weights);
+  const styleIds = [...styles.styleIds];
+  const genres = [...styles.genres];
+  const added: string[] = [];
+  for (const r of rows.sort((a, b) => b.total - a.total)) {
+    const share = Number(r.total) / top;
+    if (share < SEED_STYLE_MIN_SHARE) continue;
+    const key = r.style_id === null ? `g${r.genre}` : `s${r.style_id}`;
+    const weight = SEED_STYLE_WEIGHT * share;
+    if (weight > (weights.get(key) ?? 0)) {
+      weights.set(key, weight);
+      added.push(`${r.name ?? r.genre} ${weight.toFixed(2)}`);
+    }
+    if (share >= SEED_TARGET_SHARE) {
+      if (r.style_id !== null && !styleIds.includes(r.style_id)) styleIds.push(r.style_id);
+      if (r.style_id === null && !genres.includes(r.genre)) genres.push(r.genre);
+    }
+  }
+  return {
+    ...styles,
+    weights,
+    styleIds,
+    genres,
+    vector: normaliseStyleVector(new Map(weights)),
+    describe: added.length ? `${styles.describe}${styles.describe ? '; ' : ''}seeds: ${added.slice(0, 6).join(', ')}` : styles.describe,
+  };
+}
+
 /**
  * Two embedding targets ("[…]" strings), each normalised, averaged with
  * `styleShare` for the first and normalised again; either alone when the

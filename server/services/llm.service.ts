@@ -2,6 +2,9 @@ import { initDB } from '../database';
 import { getStyleVocabulary } from './genreTaxonomy/paths';
 import { MOOD_NAMES } from '../../shared/descriptors';
 import { extractJson, getAiProvider } from './ai';
+import type { AiTool } from './ai/tools';
+import { getEnabledTools } from './ai/registry';
+import { runToolConversation } from './ai/toolRunner';
 
 // The AI settings and helpers moved to the provider layer (services/ai, #323);
 // kept here for the callers that import them from this file.
@@ -30,6 +33,11 @@ export interface HubCollection {
   focus?: number;
   /** How the music should sound, 0–1, on any of the five moods from the sound (shared/audioMoods.ts). */
   sound_moods?: Partial<Record<'happy' | 'sad' | 'relaxed' | 'aggressive' | 'party' | 'acoustic' | 'instrumental', number>>;
+  /** Custom playlists with tools (#325): ids and tag keys the AI looked up (playlistRecipe.ts). */
+  seed_tracks?: string[];
+  seed_artists?: string[];
+  exclude_artists?: string[];
+  required_tags?: string[];
 }
 
 export async function generateHubConcepts(
@@ -94,9 +102,33 @@ Only output valid JSON matching this schema:
   }
 }
 
-export async function generateCustomPlaylist(userPrompt: string): Promise<HubCollection | null> {
+/** Generate a Playlist with tools (#325): lookups, rounds and time for one request. */
+const PLAYLIST_MAX_LOOKUPS = 10;
+const PLAYLIST_MAX_ROUNDS = 14;
+const PLAYLIST_TOOLS_TIMEOUT_MS = 300_000;
+
+/** What the AI is told when it has the playlist tools: ground the recipe, then answer with ids. */
+const playlistToolsNote = (tools: readonly AiTool[]) => tools.length === 0 ? '' : `You can look things up in the listener's library with the tools given (${tools.map(tool => tool.name).join(', ')}), at most ${PLAYLIST_MAX_LOOKUPS} lookups in all. Use them to ground the recipe in what the library really has:
+- Look up every artist, album or song the request names ("like Radiohead", "without Metallica") and put their ids in "seed_artists" (up to 5) or "seed_tracks" (up to 10): the playlist then aims at their measured sound and may include them. Put artists the listener wants left out in "exclude_artists".
+- When the theme is not a genre or style (Christmas, soundtracks, covers, live recordings, a word in titles), search its tags and put the requiredTags the search gives you in "required_tags": every song must then carry one of them.
+- Before answering, run check_recipe on your recipe when you have it. When too few songs qualify, loosen it (fewer or broader styles, a lower focus, fewer filters) and check again.
+Use only ids and tag keys the tools returned. Aurora picks and orders the songs from your recipe; don't list songs yourself.
+Besides the fields below, you may then include "seed_tracks", "seed_artists", "exclude_artists" (ids) and "required_tags" (tag keys).
+
+`;
+
+export async function generateCustomPlaylist(
+  userPrompt: string,
+  options: {
+    userId?: string | null;
+    playlistLength?: number;
+    /** These tools instead of the admin's choice (the blind A/B: scripts/ai-playlist-eval/make-tools-ab.ts). */
+    tools?: readonly AiTool[];
+  } = {},
+): Promise<HubCollection | null> {
   const ai = await getAiProvider();
   if (!ai) return null;
+  const tools = options.tools ?? await getEnabledTools('customPlaylist').catch(() => []);
 
   // The library's own genres and styles, so the AI's choices map onto tracks.
   const vocabulary = await getStyleVocabulary(await initDB());
@@ -104,7 +136,7 @@ export async function generateCustomPlaylist(userPrompt: string): Promise<HubCol
     ? `\nYou MUST only use names from this list of the listener's genres and styles (most common first) for "target_genres" and "banned_genres":\n${vocabulary.join(', ')}\nPrefer specific styles over the broad genres at the start of the list. Use a broad genre only when no style fits.\n`
     : '';
 
-  const prompt = `
+  const promptFor = (offered: readonly AiTool[]) => `
 You are a Creative Director for a music application.
 The user has asked you to create a playlist with the following description:
 "${userPrompt}"
@@ -135,7 +167,7 @@ Also include "moods" when the description has a mood: 1-3 of ${MOOD_NAMES.join('
 You must also include "focus": a number from 0 to 1 for what the playlist is mainly about. 1 = a genre or style ("90s Eurodance" 0.9, "Danish rap" 0.9, "Dinner jazz" 0.7); 0 = a mood, an activity or a feeling, whatever the genre ("Music for coding" 0.1, "Rainy day" 0.2). Both count in "Melancholic indie rock for a rainy day" (0.6). When the request names a genre or style, focus is at least 0.5: the mood then chooses within it. A low focus lets close-sounding music from neighbouring genres in; a high one keeps to the genres.
 You must also include "sound_moods": how the music should sound, on these scales from 0 to 1; include only the ones that matter for this playlist. happy = bright and cheerful; sad = slow, soft, tender or wistful (whatever the lyrics are about; a tender love ballad counts); relaxed = calm and unhurried; aggressive = hard, loud and intense; party = danceable and festive; acoustic = played on real instruments rather than produced electronically (a rock band counts as well as an unplugged guitar; low for electronic music); instrumental = without vocals. Examples: a rainy day {"sad": 0.8, "relaxed": 0.8, "party": 0.1}; music for coding {"relaxed": 0.8, "instrumental": 0.8, "aggressive": 0.1, "party": 0.1}; an acoustic Sunday morning {"relaxed": 0.9, "happy": 0.6, "acoustic": 0.9}; gym metal {"aggressive": 0.9, "relaxed": 0.1}; a 90s dance party {"party": 0.9, "happy": 0.7, "acoustic": 0.1}.
 
-Only output valid JSON matching this schema exactly (countries, languages, year_from, year_to and vocals only when asked for):
+${playlistToolsNote(offered)}Only output valid JSON matching this schema exactly (countries, languages, year_from, year_to and vocals only when asked for):
 {
   "section": "Custom",
   "title": "A short, catchy title for the playlist",
@@ -155,8 +187,25 @@ Only output valid JSON matching this schema exactly (countries, languages, year_
 `;
 
   try {
-    const response = await ai.chat({ messages: [{ role: 'user', content: prompt }] });
-    const content = response.text;
+    let content: string | null;
+    if (tools.length === 0) {
+      // No tools (none on, or the model doesn't call them): one question, as before.
+      const response = await ai.chat({ messages: [{ role: 'user', content: promptFor([]) }] });
+      content = response.text;
+    } else {
+      const answer = await runToolConversation({
+        provider: ai,
+        tools,
+        opening: offered => [{ role: 'user', content: promptFor(offered) }],
+        maxLookups: PLAYLIST_MAX_LOOKUPS,
+        maxRounds: PLAYLIST_MAX_ROUNDS,
+        deadline: Date.now() + PLAYLIST_TOOLS_TIMEOUT_MS,
+        logTag: '[LLM Custom Playlist]',
+        context: { userId: options.userId ?? null, playlistLength: options.playlistLength },
+      });
+      content = answer.text;
+      console.log(`[LLM Custom Playlist] ${answer.usedTools ? `${answer.lookups} lookups` : 'answered without tools'}`);
+    }
     if (!content) return null;
     const parsed = extractJson(content);
 
