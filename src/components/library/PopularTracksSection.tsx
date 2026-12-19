@@ -83,7 +83,7 @@ export const PopularTracksSection: React.FC<{
                         key={track.id}
                         onOpenMenu={(x, y) => openContextMenu(track, x, y)}
                         onClick={() => onPlay(index)}
-                        className={`grid grid-cols-[24px_40px_minmax(0,1fr)_32px] md:grid-cols-[34px_52px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px] gap-2 md:gap-3 px-1.5 md:px-4 py-2 border-b border-black/5 dark:border-white/5 cursor-pointer items-center transition-ui duration-200 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg my-0.5 group ${isCurrentPopular ? 'bg-primary/5' : ''}`}
+                        className={`grid grid-cols-[24px_40px_minmax(0,1fr)_32px] md:grid-cols-[34px_52px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px] gap-2 md:gap-3 px-1.5 md:px-4 py-2 cursor-pointer items-center transition-ui duration-200 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg my-0.5 group ${isCurrentPopular ? 'bg-primary/5' : ''}`}
                     >
                         {/* Rank */}
                         <div className="flex items-center justify-center md:justify-start text-[var(--color-text-muted)] group-hover:text-[var(--color-primary)] transition-colors text-sm tabular-nums">
