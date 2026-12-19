@@ -8292,6 +8292,10 @@ a.rays-chip:focus-visible {
   font-weight: 400;
   color: var(--color-text-muted);
 }
+/* Album rows: the title line is taller (explicit badge), so no extra gap. */
+.track-row-artist--flush {
+  margin-top: 0;
+}
 
 .header-pill {
   display: inline-flex;

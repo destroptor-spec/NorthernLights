@@ -69,24 +69,31 @@ function formatCount(raw: string | undefined): string | null {
 // ─── Skeleton ────────────────────────────────────────────────────────────────
 
 const TrackListHeading = () => (
-    <div className="grid grid-cols-[30px_1fr_40px] md:grid-cols-[40px_1fr_100px] px-2 md:px-4 py-3 border-b border-black/5 dark:border-white/10 font-semibold text-xs uppercase tracking-wider text-[var(--color-text-muted)] mb-1">
-        <div className="text-center md:text-left">#</div>
+    <div className="grid grid-cols-[30px_1fr_40px] md:grid-cols-[28px_1fr_auto] gap-2 px-2 md:px-4 py-3 border-b border-black/5 dark:border-white/10 font-semibold text-xs uppercase tracking-wider text-[var(--color-text-muted)] mb-1">
+        <div className="text-center md:text-right">#</div>
         <div>Title</div>
-        <div className="text-right hidden md:block">Time</div>
+        {/* Over the duration: the row's last cell is Love · duration · More. */}
+        <div className="hidden md:flex justify-end gap-3">
+            <span aria-hidden="true" className="w-7" />
+            <span className="w-12 text-right">Time</span>
+            <span aria-hidden="true" className="w-[30px]" />
+        </div>
     </div>
 );
 
 const TrackRowSkeleton: React.FC = () => (
-    <div className="grid grid-cols-[30px_1fr_40px] md:grid-cols-[40px_1fr_100px] gap-2 px-2 md:px-4 py-2 animate-pulse motion-reduce:animate-none">
-        <div className="flex justify-center md:justify-start">
+    <div className="grid grid-cols-[30px_1fr_40px] md:grid-cols-[28px_1fr_auto] gap-2 px-2 md:px-4 py-2 animate-pulse motion-reduce:animate-none">
+        <div className="flex justify-center md:justify-end">
             <div className="h-4 w-4 rounded bg-[var(--color-surface-variant)]" />
         </div>
         <div className="space-y-1.5">
             <div className="h-4 w-3/4 rounded bg-[var(--color-surface-variant)]" />
             <div className="h-3 w-1/2 rounded bg-[var(--color-surface-variant)] md:hidden" />
         </div>
-        <div className="hidden md:flex justify-end">
-            <div className="h-4 w-10 rounded bg-[var(--color-surface-variant)]" />
+        <div className="hidden md:flex justify-end gap-3">
+            <span aria-hidden="true" className="w-7" />
+            <div className="h-4 w-10 ml-2 rounded bg-[var(--color-surface-variant)]" />
+            <span aria-hidden="true" className="w-[30px]" />
         </div>
     </div>
 );
@@ -224,9 +231,9 @@ const AlbumTrackRow = memo(({
                     onPlay(index);
                 }
             }}
-            className={`grid grid-cols-[30px_1fr_40px] md:grid-cols-[40px_1fr_100px] gap-2 px-2 md:px-4 py-2 border-b border-black/5 dark:border-white/5 cursor-pointer items-center transition-ui duration-200 hover:bg-black/5 dark:hover:bg-white/5 focus-visible:bg-black/5 dark:focus-visible:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] rounded-lg my-0.5 group ${isCurrent ? 'bg-primary/5' : ''} ${isSearchTarget ? 'album-track-row--search-target' : ''}`}
+            className={`grid grid-cols-[30px_1fr_40px] md:grid-cols-[28px_1fr_auto] gap-2 px-2 md:px-4 py-2 border-b border-black/5 dark:border-white/5 cursor-pointer items-center transition-ui duration-200 hover:bg-black/5 dark:hover:bg-white/5 focus-visible:bg-black/5 dark:focus-visible:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] rounded-lg my-0.5 group ${isCurrent ? 'bg-primary/5' : ''} ${isSearchTarget ? 'album-track-row--search-target' : ''}`}
         >
-            <div className="flex items-center justify-center md:justify-start text-[var(--color-text-muted)] group-hover:text-[var(--color-primary)] transition-colors text-sm tabular-nums">
+            <div className="flex items-center justify-center md:justify-end text-[var(--color-text-muted)] group-hover:text-[var(--color-primary)] transition-colors text-sm tabular-nums">
                 {isCurrent && playbackState !== 'stopped' ? (
                     <NowPlayingBars state={playbackState === 'playing' ? 'playing' : 'paused'} />
                 ) : (
@@ -239,7 +246,7 @@ const AlbumTrackRow = memo(({
                     {track.explicit && <ExplicitBadge />}
                 </span>
                 {(artistNames.length > 0 || (inlineCredits && inlineCredits.length > 0)) && (
-                    <span className="track-row-artist">
+                    <span className="track-row-artist track-row-artist--flush">
                         {artistNames.map((a, j) => {
                             const link = getArtistLink(a);
                             return (

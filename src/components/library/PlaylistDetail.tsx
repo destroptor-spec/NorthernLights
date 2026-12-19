@@ -221,7 +221,7 @@ const PlaylistTrackHeading = () => (
     <div>Title</div>
     <div className="hidden md:block">Album</div>
     <div className="hidden md:block">Date Added</div>
-    <div className="hidden md:block md:text-left">Time</div>
+    <div className="hidden md:block text-right">Time</div>
     <div aria-hidden="true" />
   </div>
 );
@@ -433,8 +433,8 @@ const PlaylistTrackRow = memo(({
         {formatPlaylistAddedDate(track.playlistAddedAt)}
       </div>
 
-      <div className="hidden text-[var(--color-text-muted)] md:flex md:flex-row md:items-center md:justify-start md:gap-2">
-        <span className="w-12 text-right md:text-left hidden md:inline text-sm tabular-nums">
+      <div className="hidden text-[var(--color-text-muted)] md:flex md:flex-row md:items-center md:justify-end md:gap-2">
+        <span className="w-12 text-right hidden md:inline text-sm tabular-nums">
           {formatTime(track.duration, '--:--')}
         </span>
       </div>
