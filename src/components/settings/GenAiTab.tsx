@@ -2,7 +2,7 @@ import React, { useEffect, useCallback, useRef } from 'react';
 import { usePlayerStore } from '../../store/index';
 import { useLlmConnectionTest } from '../../hooks/useLlmConnectionTest';
 import { DependencyBadge, DependencyGroup, DependencyInfoBox } from '../DependencyBadge';
-import { Sparkles, Palette, ListMusic, Info } from 'lucide-react';
+import { Sparkles, Palette, ListMusic, Info, Users } from 'lucide-react';
 
 // Simple debounce helper
 function debounce<T extends (...args: any[]) => any>(fn: T, delay: number) {
@@ -18,6 +18,7 @@ export const GenAiTab: React.FC = () => {
     const llmApiKey = usePlayerStore(state => state.llmApiKey);
     const llmModelName = usePlayerStore(state => state.llmModelName);
     const llmConnected = usePlayerStore(state => state.llmConnected);
+    const llmToolSupport = usePlayerStore(state => state.llmToolSupport);
     const setSettings = usePlayerStore(state => state.setSettings);
     const saveSettings = usePlayerStore(state => state.saveSettings);
     const reportSaveError = (error: unknown) => usePlayerStore.getState().addToast(error instanceof Error ? error.message : 'Could not save settings', 'error');
@@ -33,6 +34,7 @@ export const GenAiTab: React.FC = () => {
         testLlmConnection: runConnectionTest,
     } = useLlmConnectionTest({
         getAuthHeader,
+        onToolSupport: (tools) => usePlayerStore.setState({ llmToolSupport: tools }),
         onModelsReceived: (models) => {
             if (!llmModelName && models.length > 0) {
                 setSettings({ llmModelName: models[0] });
@@ -53,6 +55,8 @@ export const GenAiTab: React.FC = () => {
     const handleInputChange = (updates: Partial<{ llmBaseUrl: string; llmApiKey: string; llmModelName: string }>) => {
         setSettings(updates);
         setLlmConnected(false);
+        // Another server or model: what it can do is unknown until tested.
+        if (updates.llmBaseUrl !== undefined || updates.llmModelName !== undefined) usePlayerStore.setState({ llmToolSupport: 'untested' });
         debouncedSaveAndTest();
     };
 
@@ -96,6 +100,15 @@ export const GenAiTab: React.FC = () => {
                         status={isConnected ? 'available' : connectionStatus === 'testing' ? 'partial' : 'unavailable'}
                         message={getConnectionMessage()}
                     />
+                    <DependencyBadge
+                        label="Tool calling"
+                        status={llmToolSupport === 'supported' ? 'available' : llmToolSupport === 'unsupported' ? 'unavailable' : 'partial'}
+                        message={llmToolSupport === 'supported'
+                            ? `${llmModelName || 'The model'} can look things up for Aurora`
+                            : llmToolSupport === 'unsupported'
+                                ? `${llmModelName || 'This model'} doesn't call tools: AI features ask it without lookups`
+                                : 'Test Connection to find out whether this model can call tools'}
+                    />
                 </DependencyGroup>
             </div>
 
@@ -115,6 +128,11 @@ export const GenAiTab: React.FC = () => {
                         title="Custom Playlists"
                         description="Create playlists from natural language prompts like 'moody acoustic songs for studying'"
                         icon={<ListMusic size={16} />}
+                    />
+                    <DependencyInfoBox
+                        title="Analyze with AI"
+                        description="Suggestions for the open questions in Library entities, with MusicBrainz lookups when the model can call tools"
+                        icon={<Users size={16} />}
                     />
                 </div>
             </div>
@@ -173,7 +191,7 @@ export const GenAiTab: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-4 mt-2">
                         <button 
-                            onClick={() => runConnectionTest(llmBaseUrl, llmApiKey)}
+                            onClick={() => runConnectionTest(llmBaseUrl, llmApiKey, llmModelName)}
                             disabled={connectionStatus === 'testing'}
                             className="btn btn-ghost disabled:opacity-50"
                         >
@@ -197,7 +215,7 @@ export const GenAiTab: React.FC = () => {
                         <p className="font-medium text-[var(--color-text-secondary)]">Recommended Providers</p>
                         <ul className="space-y-1">
                             <li>• <strong>Local (Private):</strong> LM Studio, Ollama, local LLM server</li>
-                            <li>• <strong>Cloud:</strong> OpenAI, Anthropic, Google AI</li>
+                            <li>• <strong>Cloud:</strong> OpenAI, or a service with an OpenAI-compatible API (OpenRouter, Mistral, DeepSeek…)</li>
                             <li>• For LM Studio: use <code className="bg-black/10 dark:bg-white/10 px-1 rounded">http://localhost:1234/v1</code></li>
                             <li>• For Ollama: use <code className="bg-black/10 dark:bg-white/10 px-1 rounded">http://localhost:11434/v1</code></li>
                         </ul>

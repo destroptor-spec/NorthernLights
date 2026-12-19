@@ -1,40 +1,11 @@
-import OpenAI from 'openai';
-import { getSystemSetting, initDB } from '../database';
+import { initDB } from '../database';
 import { getStyleVocabulary } from './genreTaxonomy/paths';
 import { MOOD_NAMES } from '../../shared/descriptors';
+import { extractJson, getAiProvider } from './ai';
 
-export async function getLlmConfig() {
-  const apiKey = (await getSystemSetting('llmApiKey')) || process.env.LLM_API_KEY || 'dummy-key';
-  const baseUrl = (await getSystemSetting('llmBaseUrl')) || process.env.LLM_BASE_URL || 'https://api.openai.com/v1';
-  const modelName = (await getSystemSetting('llmModelName')) || process.env.LLM_MODEL_NAME || 'gpt-4';
-  return { apiKey, baseUrl, modelName };
-}
-
-// Robustly extract the first valid JSON object or array from an LLM response.
-// Many local providers (LM Studio, Ollama) don't honour response_format and wrap
-// JSON in markdown fences or add preamble text. This handles all common cases.
-export function extractJson(text: string): any {
-  // 1. Try parsing the whole string first (clean case)
-  try { return JSON.parse(text); } catch { }
-
-  // 2. Strip markdown fences: ```json ... ``` or ``` ... ```
-  const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenceMatch) {
-    try { return JSON.parse(fenceMatch[1].trim()); } catch { }
-  }
-
-  // 3. Extract the first {...} or [...] block
-  const objMatch = text.match(/\{[\s\S]*\}/);
-  if (objMatch) {
-    try { return JSON.parse(objMatch[0]); } catch { }
-  }
-  const arrMatch = text.match(/\[[\s\S]*\]/);
-  if (arrMatch) {
-    try { return JSON.parse(arrMatch[0]); } catch { }
-  }
-
-  return null;
-}
+// The AI settings and helpers moved to the provider layer (services/ai, #323);
+// kept here for the callers that import them from this file.
+export { extractJson, getLlmConfig, isPlaceholderOpenAi } from './ai';
 
 export interface HubCollection {
   section: string;
@@ -61,30 +32,11 @@ export interface HubCollection {
   sound_moods?: Partial<Record<'happy' | 'sad' | 'relaxed' | 'aggressive' | 'party' | 'acoustic' | 'instrumental', number>>;
 }
 
-/**
- * The default OpenAI address with the placeholder key: no AI is set up, so
- * nothing is asked. Compares the URL's host (a substring check would also
- * match "api.openai.com.example.net").
- */
-export function isPlaceholderOpenAi(baseUrl: string, apiKey: string): boolean {
-  if (apiKey !== 'dummy-key') return false;
-  try {
-    return new URL(baseUrl).hostname === 'api.openai.com';
-  } catch {
-    return false;
-  }
-}
-
 export async function generateHubConcepts(
   context: { timeOfDay: string, historySummary: string, count?: number }
 ): Promise<HubCollection[]> {
-  const { apiKey, baseUrl, modelName } = await getLlmConfig();
-  if (isPlaceholderOpenAi(baseUrl, apiKey)) return [];
-
-  const openai = new OpenAI({
-    baseURL: baseUrl,
-    apiKey: apiKey,
-  });
+  const ai = await getAiProvider();
+  if (!ai) return [];
 
   const conceptCount = context.count ?? 3;
 
@@ -125,12 +77,9 @@ Only output valid JSON matching this schema:
 `;
 
   try {
-    const response = await openai.chat.completions.create({
-      model: modelName,
-      messages: [{ role: 'user', content: prompt }],
-    });
+    const response = await ai.chat({ messages: [{ role: 'user', content: prompt }] });
 
-    const content = response.choices[0].message.content;
+    const content = response.text;
     if (!content) return [];
 
     const parsed = extractJson(content);
@@ -146,10 +95,8 @@ Only output valid JSON matching this schema:
 }
 
 export async function generateCustomPlaylist(userPrompt: string): Promise<HubCollection | null> {
-  const { apiKey, baseUrl, modelName } = await getLlmConfig();
-  if (isPlaceholderOpenAi(baseUrl, apiKey)) return null;
-
-  const openai = new OpenAI({ baseURL: baseUrl, apiKey });
+  const ai = await getAiProvider();
+  if (!ai) return null;
 
   // The library's own genres and styles, so the AI's choices map onto tracks.
   const vocabulary = await getStyleVocabulary(await initDB());
@@ -208,11 +155,8 @@ Only output valid JSON matching this schema exactly (countries, languages, year_
 `;
 
   try {
-    const response = await openai.chat.completions.create({
-      model: modelName,
-      messages: [{ role: 'user', content: prompt }],
-    });
-    const content = response.choices[0].message.content;
+    const response = await ai.chat({ messages: [{ role: 'user', content: prompt }] });
+    const content = response.text;
     if (!content) return null;
     const parsed = extractJson(content);
 
@@ -249,9 +193,8 @@ export async function generateSpecialPicks(
   context: { timeOfDay?: string; historySummary?: string } = {},
 ): Promise<SpecialPick[]> {
   if (!menu.length || count <= 0) return [];
-  const { apiKey, baseUrl, modelName } = await getLlmConfig();
-  if (isPlaceholderOpenAi(baseUrl, apiKey)) return [];
-  const openai = new OpenAI({ baseURL: baseUrl, apiKey });
+  const ai = await getAiProvider();
+  if (!ai) return [];
   const lines = menu.map(m => `- ${m.key} | ${m.label}${m.describe ? ` (${m.describe})` : ''} | ${m.kind} | ${m.songs} songs, ${m.artists} artists`).join('\n');
   const prompt = `
 You are a Creative Director for a music application. These are themes the listener's own library can carry (key | theme | kind | size):
@@ -269,8 +212,8 @@ Only output valid JSON:
 }
 `;
   try {
-    const response = await openai.chat.completions.create({ model: modelName, messages: [{ role: 'user', content: prompt }] });
-    const parsed = extractJson(response.choices[0].message.content || '');
+    const response = await ai.chat({ messages: [{ role: 'user', content: prompt }] });
+    const parsed = extractJson(response.text || '');
     const keys = new Set(menu.map(m => m.key));
     const seen = new Set<string>();
     return (Array.isArray(parsed?.special_lists) ? parsed.special_lists : [])

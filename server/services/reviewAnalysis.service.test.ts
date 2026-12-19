@@ -2,9 +2,9 @@ import type { ArtistReviewEntry, ArtistReviewPreview } from '../../shared/artist
 
 const create = jest.fn();
 jest.mock('openai', () => jest.fn().mockImplementation(() => ({ chat: { completions: { create } } })));
-const llmConfig = { apiKey: 'key', baseUrl: 'http://localhost:1234/v1', modelName: 'local-model' };
-jest.mock('./llm.service', () => ({
-  ...jest.requireActual('./llm.service'),
+const llmConfig = { provider: 'openai-compatible', apiKey: 'key', baseUrl: 'http://localhost:1234/v1', modelName: 'local-model' };
+jest.mock('./ai/config', () => ({
+  ...jest.requireActual('./ai/config'),
   getLlmConfig: jest.fn(async () => llmConfig),
 }));
 const mbFetch = jest.fn();

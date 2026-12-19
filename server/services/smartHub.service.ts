@@ -1,6 +1,5 @@
 import { initDB, getPlaylistTracks, getSystemSetting, getUserSetting, setUserSetting } from '../database';
-import OpenAI from 'openai';
-import { getLlmConfig, extractJson, isPlaceholderOpenAi } from './llm.service';
+import { extractJson, getAiProvider } from './ai';
 import { withTransaction } from '../utils/db';
 import { christmasExclusionSql } from '../utils/seasonalFilter';
 import { artistImageSql } from '../utils/artistImage';
@@ -936,10 +935,8 @@ async function generateDaylistConcept(
   timeOfDay: string,
   recentGenres: string[]
 ): Promise<DaylistConcept | null> {
-  const { apiKey, baseUrl, modelName } = await getLlmConfig();
-  if (isPlaceholderOpenAi(baseUrl, apiKey)) return null;
-
-  const openai = new OpenAI({ baseURL: baseUrl, apiKey });
+  const ai = await getAiProvider();
+  if (!ai) return null;
   const recentGenresStr = recentGenres.length > 0 ? recentGenres.join(', ') : 'eclectic';
 
   const prompt = `You are curating a personalised daily mix for a music app, inspired by Spotify's "daylist".
@@ -965,11 +962,8 @@ Output ONLY valid JSON, no prose:
 `;
 
   try {
-    const response = await openai.chat.completions.create({
-      model: modelName,
-      messages: [{ role: 'user', content: prompt }],
-    });
-    const content = response.choices[0].message.content;
+    const response = await ai.chat({ messages: [{ role: 'user', content: prompt }] });
+    const content = response.text;
     if (!content) return null;
     const parsed = extractJson(content);
     if (!parsed || !parsed.title || !Array.isArray(parsed.target_genres)) return null;
