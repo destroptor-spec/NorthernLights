@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePlayerStore } from '../store/index';
+import { settingsTabMatches } from './settings/settingsSearch';
 import { Globe, User, Palette, Folder, Play, Cpu, LogOut, Search, X, Users, Database, Brain, Ticket, GitMerge, KeyRound, Radio, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -147,27 +148,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
         ] satisfies SettingsTab[]) : []),
     ], [isAdmin]);
 
-    const filteredTabs = useMemo(() => tabs.filter(tab => {
-        const query = searchQuery.trim().toLowerCase();
-        if (!query) return true;
-        if (tab.label.toLowerCase().includes(query)) return true;
-        
-        // Also search within common setting labels for this tab
-        if (tab.id === 'Scrobbling') return 'scrobble scrobbling lastfm last.fm listenbrainz listen brainz connect account now playing love listening services subsonic opensubsonic bridge symfonium'.includes(query);
-        if (tab.id === 'API Keys') return 'api key keys subsonic opensubsonic rest client rotate revoke delete'.includes(query);
-        if (tab.id === 'Appearance') return 'light dark system theme'.includes(query);
-        if (tab.id === 'Library') return 'folder path scan library stats analysis'.includes(query);
-        if (tab.id === 'Library Entities') return 'artist genre duplicate group merge canonical compound credit identity library hygiene'.includes(query);
-        if (tab.id === 'Metadata') return 'genius musicbrainz lastfm jambase provider album bio image api mapping keys concerts tour live'.includes(query);
-        if (tab.id === 'Live Music') return 'concerts tour live tickets jambase events location subscribe artists'.includes(query);
-        if (tab.id === 'Playback') return 'infinity discovery genre repeat protection artist amnesia matrix llm playlist diversity blend tracks wander played threshold scrobble count percent listened quality streaming'.includes(query);
-        if (tab.id === 'System') return 'cpu audio analysis hub schedule auto-start opensubsonic subsonic api rest security captcha turnstile cloudflare sign-in login protection'.includes(query);
-        if (tab.id === 'GenAI') return 'llm api host model key'.includes(query);
-        if (tab.id === 'Database') return 'database postgres container podman start stop status'.includes(query);
-        if (tab.id === 'Users') return 'admin users invites manage'.includes(query);
-        
-        return false;
-    }), [searchQuery, tabs]);
+    const filteredTabs = useMemo(() => tabs.filter(tab => settingsTabMatches(tab, searchQuery)), [searchQuery, tabs]);
 
     const navGroups: SettingsTab['category'][] = ['User Settings', 'App Settings', 'Server Settings', 'Admin'];
 
