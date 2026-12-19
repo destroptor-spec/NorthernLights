@@ -1,0 +1,69 @@
+import React from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { usePlayerStore } from '../../store/index';
+import { GenAiTab } from './GenAiTab';
+
+type Call = { url: string; body: Record<string, unknown> };
+let calls: Call[];
+let models: string[];
+
+beforeEach(() => {
+  calls = [];
+  models = ['gpt-4.1', 'gpt-4.1-mini'];
+  global.fetch = jest.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    calls.push({ url: String(url), body });
+    const json = String(url) === '/api/health/llm' ? { status: 'ok', models } : {};
+    return { ok: true, status: 200, json: async () => json } as Response;
+  }) as unknown as typeof fetch;
+  usePlayerStore.setState({
+    aiSettings: { provider: 'openai-compatible', values: { llmModelName: '' }, secretsSet: ['llmApiKey'], fromEnvironment: [] },
+    aiToolCatalog: null,
+    llmConnected: false,
+    getAuthHeader: () => ({}),
+  } as never);
+});
+afterEach(cleanup);
+
+const modelCalls = () => calls.filter(call => call.url === '/api/health/llm');
+
+test('opening the model field lists the models, without Test Connection', async () => {
+  render(<GenAiTab />);
+  expect(modelCalls()).toHaveLength(0);
+  fireEvent.focus(screen.getByLabelText('Model'));
+  expect(await screen.findByRole('option', { name: 'gpt-4.1-mini' })).toBeTruthy();
+  expect(modelCalls()).toEqual([{ url: '/api/health/llm', body: { provider: 'openai-compatible', values: {}, listOnly: true } }]);
+  // The connection line doesn't claim a test was run.
+  expect(screen.queryByText(/Reached the provider|Connection OK/)).toBeNull();
+
+  // Listed once: opening it again doesn't ask again.
+  fireEvent.blur(screen.getByLabelText('Model'));
+  fireEvent.focus(screen.getByLabelText('Model'));
+  expect(modelCalls()).toHaveLength(1);
+});
+
+test('a change still waiting is saved before the models are listed', async () => {
+  jest.useFakeTimers();
+  try {
+    render(<GenAiTab />);
+    fireEvent.change(screen.getByLabelText('API base URL'), { target: { value: 'http://localhost:1234/v1' } });
+    fireEvent.focus(screen.getByLabelText('Model'));
+    await act(async () => { await Promise.resolve(); });
+    await waitFor(() => expect(modelCalls()).toHaveLength(1));
+    const saveIndex = calls.findIndex(call => call.url === '/api/settings' && call.body.llmBaseUrl === 'http://localhost:1234/v1');
+    expect(saveIndex).toBeGreaterThanOrEqual(0);
+    expect(saveIndex).toBeLessThan(calls.indexOf(modelCalls()[0]));
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('a provider that doesn\'t list its models is not asked', () => {
+  usePlayerStore.setState({
+    aiSettings: { provider: 'azure-openai', values: {}, secretsSet: [], fromEnvironment: [] },
+  } as never);
+  render(<GenAiTab />);
+  const model = screen.getAllByRole('combobox').find(element => element.tagName === 'INPUT') as HTMLInputElement;
+  fireEvent.focus(model);
+  expect(modelCalls()).toHaveLength(0);
+});

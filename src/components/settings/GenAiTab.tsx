@@ -54,6 +54,7 @@ export const GenAiTab: React.FC = () => {
         connectionMessage,
         availableModels,
         testLlmConnection,
+        listModels,
         resetConnectionTest,
     } = useLlmConnectionTest({
         getAuthHeader,
@@ -114,6 +115,20 @@ export const GenAiTab: React.FC = () => {
         void save({ ...unsaved, llmProvider: next }, () => { void testLlmConnection({ provider: next, values: {}, listOnly: true }); });
     };
 
+    /** Opening the model field lists the models, saving any change still waiting first. */
+    const loadModels = () => {
+        if (!info.modelDiscovery || availableModels.length > 0) return;
+        if (saveTimer.current) {
+            clearTimeout(saveTimer.current);
+            saveTimer.current = null;
+            const toSave = pending.current;
+            pending.current = {};
+            void save(toSave, () => { void listModels(provider); });
+            return;
+        }
+        void listModels(provider);
+    };
+
     const changeText = (field: AiProviderField, value: string) => {
         setValues(current => ({ ...current, [field.setting]: value }));
         queueSave({ [field.setting]: value });
@@ -169,6 +184,7 @@ export const GenAiTab: React.FC = () => {
                         value={values[field.setting] ?? ''}
                         onChange={(value) => changeText(field, value)}
                         suggestions={availableModels}
+                        onFocus={loadModels}
                         placeholder={placeholderFor(field)}
                     />
                     {!info.modelDiscovery && <p className="text-xs text-[var(--color-text-muted)] mt-1">{info.label} doesn't list its models here: type the {field.label.toLowerCase()}.</p>}
