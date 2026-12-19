@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { AiProviderId } from '../../shared/aiProviders';
 
 type ConnectionStatus = 'idle' | 'testing' | 'success' | 'error';
@@ -57,7 +57,50 @@ export const useLlmConnectionTest = ({ getAuthHeader, onModelsReceived, onToolSu
     }
   };
 
+  // One list request at a time; a reset forgets a list still on its way.
+  const listing = useRef<{ provider: AiProviderId } | null>(null);
+  const [modelsLoading, setModelsLoading] = useState(false);
+
+  /**
+   * Lists the saved provider's models (listOnly, the saved settings) without
+   * touching the connection status, unless it fails.
+   */
+  const listModels = async (provider: AiProviderId) => {
+    if (listing.current) return;
+    const request = { provider };
+    listing.current = request;
+    setModelsLoading(true);
+    try {
+      const res = await fetch('/api/health/llm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify({ provider, values: {}, listOnly: true }),
+      });
+      const data = await res.json();
+      if (listing.current !== request) return;
+      if (res.ok && data.status === 'ok') {
+        const models: string[] = Array.isArray(data.models) ? data.models : [];
+        setAvailableModels(models);
+        if (models.length > 0) onModelsReceived?.(models);
+      } else {
+        setConnectionStatus('error');
+        setConnectionMessage(data.error || "Couldn't list the models");
+      }
+    } catch (err: any) {
+      if (listing.current !== request) return;
+      setConnectionStatus('error');
+      setConnectionMessage(err.message || 'Network error');
+    } finally {
+      if (listing.current === request) {
+        listing.current = null;
+        setModelsLoading(false);
+      }
+    }
+  };
+
   const resetConnectionTest = () => {
+    listing.current = null;
+    setModelsLoading(false);
     setConnectionStatus('idle');
     setConnectionMessage('');
     setAvailableModels([]);
@@ -70,6 +113,8 @@ export const useLlmConnectionTest = ({ getAuthHeader, onModelsReceived, onToolSu
     showModelDropdown,
     setShowModelDropdown,
     testLlmConnection,
+    listModels,
+    modelsLoading,
     resetConnectionTest,
   };
 };

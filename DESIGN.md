@@ -71,6 +71,7 @@ Use glass only when it supports hierarchy:
 - Borders are hairline and low-alpha, and belong to glass chrome (player, sidebar, header pills, menus, modals).
 - Cards (About cards, Hub tiles, concert tickets, rails) are a lifted surface, `--color-surface`, set apart from the page by tone. They don't need a hairline; drop it on cards that have one. In dark mode the surface is mixed about 6% toward white (menus 10%), with `--color-surface-variant` (about 8%) for fills inside a card and `--color-surface-hover` for a card under the pointer.
 - Shadows are soft lift or emerald glow, never hard separators.
+- No cards in cards. A section is either one card with plain content inside it (rows told apart by spacing, notes as muted text with an icon, a status as one coloured line) or a heading with a list of cards under it. Inside a card, a fill is only for what you click, pick or drag (answer choices, items to reorder, a row under the pointer) and for fields.
 
 If a panel needs high readability, use the existing surface variant instead of increasing blur and opacity until the glass becomes muddy.
 

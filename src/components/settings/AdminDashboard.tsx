@@ -14,6 +14,7 @@ import {
     ContextMenuPortal,
 } from '../ContextMenu';
 import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
+import { SettingsPageHeader } from './SettingsPageHeader';
 
 interface UserType {
     id: string;
@@ -63,18 +64,18 @@ const UserRow: React.FC<{
         <tr className="hover:bg-[var(--glass-bg)] transition-colors" {...(actions ? trigger : {})}>
             <td className="px-4 py-3 font-medium text-[var(--color-text-primary)]">{u.username}</td>
             <td className="px-4 py-3">
-                <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${u.role === 'admin' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'}`}>
+                <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${u.role === 'admin' ? 'bg-amber-500/10 text-amber-500' : 'bg-emerald-500/10 text-emerald-500'}`}>
                     {u.role === 'admin' ? <Shield size={10} className="mr-1" /> : <User size={10} className="mr-1" />}
                     {u.role.toUpperCase()}
                 </span>
                 {u.is_owner && (
-                    <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary border border-primary/20" title="Server owner">
+                    <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary" title="Server owner">
                         <Crown size={10} className="mr-1" aria-hidden="true" />
                         OWNER
                     </span>
                 )}
                 {u.must_change_password && (
-                    <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium text-[var(--color-text-secondary)] border border-[var(--glass-border)]" title="Must choose a new password at their next sign-in">
+                    <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium text-[var(--color-text-secondary)] bg-[var(--color-surface-variant)]" title="Must choose a new password at their next sign-in">
                         <KeyRound size={10} className="mr-1" aria-hidden="true" />
                         PASSWORD RESET
                     </span>
@@ -92,7 +93,7 @@ const UserRow: React.FC<{
                         ref={buttonRef}
                         type="button"
                         onClick={() => onOpenMenu(buttonRef.current)}
-                        className="btn btn-icon"
+                        className="settings-row-more"
                         aria-label={`Actions for ${u.username}`}
                         aria-haspopup="menu"
                         aria-expanded={menuOpen}
@@ -284,11 +285,9 @@ export const AdminDashboard: React.FC = () => {
 
     return (
         <div className="settings-section mb-8">
-            <div className="settings-section-header mb-6">
-                <h3 className="text-xl font-bold text-[var(--color-text-primary)]">User Management</h3>
-            </div>
+            <SettingsPageHeader eyebrow="Users" title="User Management" />
     
-            <div className="flex gap-2 mb-6 border-b border-[var(--glass-border)] pb-4">
+            <div className="flex gap-2 mb-6 pb-4">
                 <button 
                     onClick={() => setAdminTab('users')}
                     className={`btn-tab ${adminTab === 'users' ? 'active' : ''}`}
@@ -329,7 +328,7 @@ export const AdminDashboard: React.FC = () => {
                                         required
                                         value={newUsername}
                                         onChange={e => setNewUsername(e.target.value)}
-                                        className="w-full bg-background border border-[var(--glass-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
+                                        className="w-full bg-[var(--color-surface-variant)] rounded-lg px-3 py-2 text-sm text-[var(--color-text-primary)] focus:ring-2 focus:ring-[var(--color-primary)] focus:outline-none"
                                     />
                                     <input 
                                         type="password" 
@@ -337,7 +336,7 @@ export const AdminDashboard: React.FC = () => {
                                         required
                                         value={newPassword}
                                         onChange={e => setNewPassword(e.target.value)}
-                                        className="w-full bg-background border border-[var(--glass-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
+                                        className="w-full bg-[var(--color-surface-variant)] rounded-lg px-3 py-2 text-sm text-[var(--color-text-primary)] focus:ring-2 focus:ring-[var(--color-primary)] focus:outline-none"
                                     />
                                     <Dropdown
                                         aria-label="Role"
@@ -356,7 +355,7 @@ export const AdminDashboard: React.FC = () => {
     
                     <div className="bg-[var(--color-surface)] rounded-xl overflow-hidden">
                         <table className="w-full text-left text-sm">
-                            <thead className="bg-[var(--glass-bg)] border-b border-[var(--glass-border)]">
+                            <thead className="bg-[var(--color-surface-variant)]">
                                 <tr>
                                     <th className="px-4 py-3 font-medium text-[var(--color-text-secondary)]">User</th>
                                     <th className="px-4 py-3 font-medium text-[var(--color-text-secondary)]">Role</th>
@@ -365,7 +364,7 @@ export const AdminDashboard: React.FC = () => {
                                     <th className="px-4 py-3"></th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[var(--glass-border)]">
+                            <tbody>
                                 {users.map(u => {
                                     const actions = userActions(u);
                                     return (
@@ -398,7 +397,7 @@ export const AdminDashboard: React.FC = () => {
                     </div>
     
                     {invites.length === 0 ? (
-                        <div className="p-8 text-center border border-dashed border-[var(--glass-border)] rounded-xl text-sm text-[var(--color-text-muted)]">
+                        <div className="p-8 text-center bg-[var(--color-surface)] rounded-xl text-sm text-[var(--color-text-muted)]">
                             No active invitations.
                         </div>
                     ) : (
@@ -439,7 +438,7 @@ export const AdminDashboard: React.FC = () => {
                                         {!invalid && (
                                             <button 
                                                 onClick={() => copyInviteLink(inv.token)}
-                                                className="w-full btn btn-sm btn-ghost border border-[var(--glass-border)] hover:border-[var(--color-primary)] transition-colors flex justify-center items-center gap-2"
+                                                className="w-full btn btn-sm btn-ghost transition-colors flex justify-center items-center gap-2"
                                             >
                                                 {copiedToken === inv.token ? (
                                                     <><Check size={14} className="text-green-500" /> <span className="text-green-500">Copied!</span></>
@@ -524,7 +523,7 @@ export const AdminDashboard: React.FC = () => {
                     title={`New password for ${resetResult.username}`}
                     body={
                         <div className="space-y-3">
-                            <p className="font-mono text-lg tracking-wide text-[var(--color-text-primary)] bg-[var(--color-surface)] border border-[var(--glass-border)] rounded-xl px-4 py-3 text-center select-all break-all">
+                            <p className="font-mono text-lg tracking-wide text-[var(--color-text-primary)] bg-[var(--color-surface)] rounded-xl px-4 py-3 text-center select-all break-all">
                                 {resetResult.password}
                             </p>
                             <p>Give it to {resetResult.username}. You won't see it again, and they'll choose their own when they sign in.</p>

@@ -77,7 +77,7 @@ const ProviderList: React.FC<{
   return (
     <section
       aria-labelledby={headingId}
-      className="rounded-xl border border-[var(--glass-border)] p-4 flex flex-col gap-3"
+      className="rounded-xl bg-[var(--color-surface)] p-4 flex flex-col gap-3"
     >
       <div>
         <h5 id={headingId} className="text-sm font-semibold text-[var(--color-text-primary)]">{item.label}</h5>
@@ -135,7 +135,7 @@ const ProviderRow: React.FC<{
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition, zIndex: isDragging ? 10 : undefined }}
-      className={`flex items-center gap-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] pl-1 pr-1 py-1 ${isDragging ? 'shadow-lg' : ''}`}
+      className={`flex items-center gap-2 rounded-lg bg-[var(--color-surface-variant)] pl-1 pr-1 py-1 ${isDragging ? 'shadow-lg' : ''}`}
     >
       <button
         type="button"

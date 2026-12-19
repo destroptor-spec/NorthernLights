@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Loader2 } from 'lucide-react';
 
 /**
  * The one dropdown (Settings and anywhere a choice is made from a list): a
@@ -255,6 +255,8 @@ export interface ComboboxInputProps {
   /** Called for keys the list didn't use (Enter with nothing highlighted, …). */
   onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
   onFocus?: () => void;
+  /** The suggestions are on their way: a spinner in the field. */
+  busy?: boolean;
   /** On the wrapper: width and placement. */
   className?: string;
   /** The field's own look, where a page keeps its own; the list is always the dropdown's. */
@@ -263,7 +265,7 @@ export interface ComboboxInputProps {
 
 /** A text field with the dropdown's list under it: type anything, or pick from the list. */
 export function ComboboxInput({
-  value, onChange, onPick, suggestions, maxShown = 50, id, placeholder, disabled, onKeyDown: onOtherKey, onFocus,
+  value, onChange, onPick, suggestions, maxShown = 50, id, placeholder, disabled, onKeyDown: onOtherKey, onFocus, busy = false,
   className = 'w-full', inputClassName = 'dropdown-input', ...aria
 }: ComboboxInputProps) {
   const fallbackId = useId();
@@ -325,7 +327,8 @@ export function ComboboxInput({
         aria-label={aria['aria-label']}
         aria-describedby={aria['aria-describedby']}
         aria-invalid={aria['aria-invalid'] || undefined}
-        className={inputClassName}
+        aria-busy={busy || undefined}
+        className={busy ? `${inputClassName} dropdown-input--busy` : inputClassName}
         value={value}
         placeholder={placeholder}
         disabled={disabled}
@@ -337,6 +340,7 @@ export function ComboboxInput({
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
       />
+      {busy && <Loader2 size={16} className="dropdown-input-spinner animate-spin" aria-hidden="true" />}
       {visible && (
         <DropdownPopup id={listId} options={shown} selected={value} active={active} style={style} popupRef={popupRef} onHover={setActive} onChoose={choose} />
       )}

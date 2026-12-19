@@ -9,6 +9,7 @@ import {
     AI_PROVIDERS, aiProviderInfo, DEFAULT_AI_PROVIDER, isAiProviderId,
     type AiProviderField, type AiProviderId, type AiSettingsView,
 } from '../../../shared/aiProviders';
+import { SettingsPageHeader } from './SettingsPageHeader';
 
 const SAVE_DELAY_MS = 800;
 
@@ -53,6 +54,8 @@ export const GenAiTab: React.FC = () => {
         connectionMessage,
         availableModels,
         testLlmConnection,
+        listModels,
+        modelsLoading,
         resetConnectionTest,
     } = useLlmConnectionTest({
         getAuthHeader,
@@ -113,6 +116,20 @@ export const GenAiTab: React.FC = () => {
         void save({ ...unsaved, llmProvider: next }, () => { void testLlmConnection({ provider: next, values: {}, listOnly: true }); });
     };
 
+    /** Opening the model field lists the models, saving any change still waiting first. */
+    const loadModels = () => {
+        if (!info.modelDiscovery || availableModels.length > 0) return;
+        if (saveTimer.current) {
+            clearTimeout(saveTimer.current);
+            saveTimer.current = null;
+            const toSave = pending.current;
+            pending.current = {};
+            void save(toSave, () => { void listModels(provider); });
+            return;
+        }
+        void listModels(provider);
+    };
+
     const changeText = (field: AiProviderField, value: string) => {
         setValues(current => ({ ...current, [field.setting]: value }));
         queueSave({ [field.setting]: value });
@@ -168,6 +185,8 @@ export const GenAiTab: React.FC = () => {
                         value={values[field.setting] ?? ''}
                         onChange={(value) => changeText(field, value)}
                         suggestions={availableModels}
+                        onFocus={loadModels}
+                        busy={modelsLoading}
                         placeholder={placeholderFor(field)}
                     />
                     {!info.modelDiscovery && <p className="text-xs text-[var(--color-text-muted)] mt-1">{info.label} doesn't list its models here: type the {field.label.toLowerCase()}.</p>}
@@ -184,13 +203,14 @@ export const GenAiTab: React.FC = () => {
                 </div>
             );
         }
-        const remove = saved.has(field.setting) && (
-            <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={() => removeSecret(field)}>Remove</button>
+        const removable = saved.has(field.setting);
+        const remove = removable && (
+            <button type="button" className="ai-field-inline-action" onClick={() => removeSecret(field)} aria-label={`Remove the saved ${field.label}`}>Remove</button>
         );
         return (
             <div key={field.setting}>
                 {label}
-                <div className="flex items-start gap-2">
+                <div className={`ai-secret-field ${removable ? 'ai-secret-field--action' : ''}`}>
                     {field.kind === 'secret-multiline' ? (
                         <textarea id={id} className="ai-field-input font-mono text-xs" rows={4} value={secrets[field.setting] ?? ''} onChange={(e) => changeSecret(field, e.target.value)} placeholder={placeholderFor(field)} spellCheck={false} autoComplete="off" />
                     ) : (
@@ -205,12 +225,7 @@ export const GenAiTab: React.FC = () => {
 
     return (
         <div className="settings-section mb-8">
-            <div className="settings-section-header mb-4">
-                <h3>AI provider</h3>
-            </div>
-            <p className="text-sm text-[var(--color-text-muted)] mb-6">
-                Aurora asks the AI you choose here for Hub playlists, custom playlists and suggestions in Library entities. Only this provider is ever asked.
-            </p>
+            <SettingsPageHeader eyebrow="GenAI" title="AI Provider" description="Aurora asks the AI you choose here for Hub playlists, custom playlists and suggestions in Library entities. Only this provider is ever asked." />
 
             <div className="mb-6">
                 <DependencyGroup title="Connection Status">

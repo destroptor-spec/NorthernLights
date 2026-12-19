@@ -1,6 +1,12 @@
 import React from 'react';
+import { ListMusic, Sparkles } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
 import { AI_TOOL_FEATURES, AI_TOOL_FEATURE_LABELS, type AiToolFeature, type AiToolInfo, type AiToolSelection } from '../../../shared/aiTools';
+
+const FEATURE_ICON: Record<AiToolFeature, React.ReactNode> = {
+  reviewAnalysis: <Sparkles size={17} aria-hidden="true" />,
+  customPlaylist: <ListMusic size={17} aria-hidden="true" />,
+};
 
 const TOUCHES_NOTE: Record<AiToolInfo['touches'], string> = {
   library: 'Reads your library only.',
@@ -61,16 +67,23 @@ export function AiToolSettings() {
 
   const unsupported = toolSupport === 'unsupported';
   return (
-    <div className="mb-8">
-      <h4 className="text-sm font-medium text-[var(--color-text-primary)] mb-1">Tools the AI may use</h4>
-      <p className="text-xs text-[var(--color-text-muted)] mb-3">
+    // The title over the cards; one card per feature, its tools plain rows inside (no cards in cards).
+    <section className="mb-8" aria-labelledby="ai-tools-title">
+      <h4 id="ai-tools-title" className="settings-group-title">Tools the AI may use</h4>
+      <p className="settings-group-description">
         {unsupported
           ? "This model doesn't call tools, so the AI features ask it without them. Choose another model to use them."
           : 'Lookups Aurora runs for the AI while it works, so it answers from facts rather than from memory.'}
       </p>
+      <div className="grid gap-4">
       {features.map(feature => (
-        <div key={feature} className="mb-4">
-          <h5 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)] mb-1">{AI_TOOL_FEATURE_LABELS[feature]}</h5>
+        <section key={feature} className="library-panel" aria-labelledby={`ai-tools-${feature}`}>
+          <div className="library-panel__header">
+            <div className="library-panel__title">
+              {FEATURE_ICON[feature]}
+              <h5 id={`ai-tools-${feature}`}>{AI_TOOL_FEATURE_LABELS[feature]}</h5>
+            </div>
+          </div>
           {catalog[feature].map(tool => (
             <ToolSwitch
               key={tool.name}
@@ -81,8 +94,9 @@ export function AiToolSettings() {
               onToggle={toggle}
             />
           ))}
-        </div>
+        </section>
       ))}
-    </div>
+      </div>
+    </section>
   );
 }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Sun, Moon, Monitor } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
+import { SettingsPageHeader } from './SettingsPageHeader';
 
 export const AppearanceTab: React.FC = () => {
     const theme = usePlayerStore(state => state.theme);
@@ -14,12 +15,10 @@ export const AppearanceTab: React.FC = () => {
 
     return (
         <div className="settings-section mb-8">
-            <div className="settings-section-header mb-4">
-                <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Appearance</h3>
-            </div>
+            <SettingsPageHeader eyebrow="Appearance" title="Look and Feel" />
 
             <h5 className="appearance-group-title">Theme</h5>
-            <div className="flex gap-4 mb-4">
+            <div className="flex gap-4 mb-6">
                 <button
                     type="button"
                     aria-pressed={theme === 'light'}
@@ -49,6 +48,7 @@ export const AppearanceTab: React.FC = () => {
                 </button>
             </div>
 
+            <h5 className="appearance-group-title">Motion</h5>
             <div className="appearance-toggle-row">
                 <div>
                     <h5>Reduced motion</h5>
@@ -67,6 +67,7 @@ export const AppearanceTab: React.FC = () => {
                 </button>
             </div>
 
+            <h5 className="appearance-group-title">Now playing</h5>
             <div className="appearance-toggle-row">
                 <div>
                     <h5>Music video backgrounds</h5>
@@ -85,6 +86,7 @@ export const AppearanceTab: React.FC = () => {
                 </button>
             </div>
 
+            <h5 className="appearance-group-title">Browse</h5>
             <div className="appearance-toggle-row">
                 <div>
                     <h5>Genre and style browse (preview)</h5>

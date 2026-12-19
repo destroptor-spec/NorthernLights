@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePlayerStore } from '../store/index';
+import { settingsTabMatches } from './settings/settingsSearch';
 import { Globe, User, Palette, Folder, Play, Cpu, LogOut, Search, X, Users, Database, Brain, Ticket, GitMerge, KeyRound, Radio, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -147,27 +148,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
         ] satisfies SettingsTab[]) : []),
     ], [isAdmin]);
 
-    const filteredTabs = useMemo(() => tabs.filter(tab => {
-        const query = searchQuery.trim().toLowerCase();
-        if (!query) return true;
-        if (tab.label.toLowerCase().includes(query)) return true;
-        
-        // Also search within common setting labels for this tab
-        if (tab.id === 'Scrobbling') return 'scrobble scrobbling lastfm last.fm listenbrainz listen brainz connect account now playing love listening services subsonic opensubsonic bridge symfonium'.includes(query);
-        if (tab.id === 'API Keys') return 'api key keys subsonic opensubsonic rest client rotate revoke delete'.includes(query);
-        if (tab.id === 'Appearance') return 'light dark system theme'.includes(query);
-        if (tab.id === 'Library') return 'folder path scan library stats analysis'.includes(query);
-        if (tab.id === 'Library Entities') return 'artist genre duplicate group merge canonical compound credit identity library hygiene'.includes(query);
-        if (tab.id === 'Metadata') return 'genius musicbrainz lastfm jambase provider album bio image api mapping keys concerts tour live'.includes(query);
-        if (tab.id === 'Live Music') return 'concerts tour live tickets jambase events location subscribe artists'.includes(query);
-        if (tab.id === 'Playback') return 'infinity discovery genre repeat protection artist amnesia matrix llm playlist diversity blend tracks wander played threshold scrobble count percent listened quality streaming'.includes(query);
-        if (tab.id === 'System') return 'cpu audio analysis hub schedule auto-start opensubsonic subsonic api rest security captcha turnstile cloudflare sign-in login protection'.includes(query);
-        if (tab.id === 'GenAI') return 'llm api host model key'.includes(query);
-        if (tab.id === 'Database') return 'database postgres container podman start stop status'.includes(query);
-        if (tab.id === 'Users') return 'admin users invites manage'.includes(query);
-        
-        return false;
-    }), [searchQuery, tabs]);
+    const filteredTabs = useMemo(() => tabs.filter(tab => settingsTabMatches(tab, searchQuery)), [searchQuery, tabs]);
 
     const navGroups: SettingsTab['category'][] = ['User Settings', 'App Settings', 'Server Settings', 'Admin'];
 
@@ -212,12 +193,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                         type="button"
                         onClick={handleClose}
                         disabled={isClosing}
-                        className="w-10 h-10 rounded-full bg-[var(--color-surface)] border border-[var(--glass-border)] hover:bg-[var(--glass-bg-hover)] text-[var(--color-text-primary)] flex items-center justify-center backdrop-blur-md transition-ui active:scale-95 shadow-lg"
+                        className="w-10 h-10 rounded-full bg-[var(--color-surface)] hover:bg-[var(--glass-bg-hover)] text-[var(--color-text-primary)] flex items-center justify-center backdrop-blur-md transition-ui active:scale-95 shadow-lg"
                         aria-label="Close Settings"
                     >
                         <X size={20} />
                     </button>
-                    <span className="hidden md:block absolute right-14 px-2 py-1 bg-[var(--color-surface)] border border-[var(--glass-border)] text-[var(--color-text-primary)] text-xs rounded opacity-0 translate-x-[10px] group-hover:opacity-100 group-hover:translate-x-0 transition-ui pointer-events-none shadow-lg">ESC</span>
+                    <span className="hidden md:block absolute right-14 px-2 py-1 bg-[var(--color-surface)] text-[var(--color-text-primary)] text-xs rounded opacity-0 translate-x-[10px] group-hover:opacity-100 group-hover:translate-x-0 transition-ui pointer-events-none shadow-lg">ESC</span>
                 </div>
 
                 {/* Compact: phone and tablet navigation */}
@@ -289,7 +270,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
 
                 {/* Desktop: Sidebar */}
                 {!isCompactLayout && (
-                    <div className="w-72 shrink-0 bg-[var(--color-surface)] border-r border-[var(--glass-border)] flex flex-col pt-8 pb-4 z-10">
+                    <div className="w-72 shrink-0 bg-[var(--color-surface)] flex flex-col pt-8 pb-4 z-10">
                         <div className="px-6 mb-6">
                             <h2 id="settings-modal-title" className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">Settings</h2>
                         </div>
@@ -298,7 +279,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                             <input 
                                 type="text" 
                                 aria-label="Search settings"
-                                className="w-full bg-background border border-[var(--glass-border)] rounded-full pl-10 pr-4 py-2.5 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-primary/50 transition-ui placeholder:text-[var(--color-text-muted)]" 
+                                className="w-full bg-[var(--color-surface-variant)] rounded-full pl-10 pr-4 py-2.5 text-sm text-[var(--color-text-primary)] focus:ring-2 focus:ring-primary/50 transition-ui placeholder:text-[var(--color-text-muted)] focus:outline-none" 
                                 placeholder="Search settings" 
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -340,7 +321,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                                 );
                             })}
 
-                            <div className="mt-8 border-t border-[var(--glass-border)] pt-4">
+                            <div className="mt-8 pt-4">
                                 <button 
                                     type="button"
                                     className="w-full flex items-center px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--color-error)] hover:bg-error/10 transition-colors"

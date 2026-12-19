@@ -15,22 +15,19 @@ const statusConfig = {
   available: {
     icon: CheckCircle2,
     iconColor: 'text-emerald-500',
-    bgColor: 'bg-emerald-500/8',
-    borderColor: 'border-emerald-500/20',
+    bgColor: 'bg-emerald-500/10',
     labelColor: 'text-emerald-600 dark:text-emerald-400',
   },
   partial: {
     icon: AlertCircle,
     iconColor: 'text-amber-500',
-    bgColor: 'bg-amber-500/8',
-    borderColor: 'border-amber-500/20',
+    bgColor: 'bg-amber-500/10',
     labelColor: 'text-amber-600 dark:text-amber-400',
   },
   unavailable: {
     icon: XCircle,
     iconColor: 'text-red-500',
-    bgColor: 'bg-red-500/8',
-    borderColor: 'border-red-500/20',
+    bgColor: 'bg-red-500/10',
     labelColor: 'text-red-600 dark:text-red-400',
   },
 };
@@ -46,7 +43,7 @@ export const DependencyBadge: React.FC<DependencyBadgeProps> = ({
   const Icon = config.icon;
 
   return (
-    <div className={`flex items-start gap-3 p-3 rounded-xl border ${config.bgColor} ${config.borderColor}`}>
+    <div className={`flex items-start gap-3 p-3 rounded-xl ${config.bgColor}`}>
       <Icon className={`w-5 h-5 flex-shrink-0 mt-0.5 ${config.iconColor}`} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
@@ -98,7 +95,7 @@ export const DependencyInfoBox: React.FC<DependencyInfoBoxProps> = ({
   lockedReason,
 }) => {
   return (
-    <div className={`bg-surface/60 rounded-xl border border-[var(--glass-border)] p-4 ${lockedReason ? 'opacity-60' : ''}`}>
+    <div className={`bg-[var(--color-surface)] rounded-xl p-4 ${lockedReason ? 'opacity-60' : ''}`}>
       <div className="flex items-start gap-3">
         {icon && (
           <div className={`${lockedReason ? 'text-[var(--color-text-muted)]' : 'text-[var(--color-primary)]'} mt-0.5`}>{icon}</div>

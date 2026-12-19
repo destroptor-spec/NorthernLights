@@ -6,6 +6,7 @@ import { useNetworkInfo } from '../../hooks/useNetworkInfo';
 import { Speaker } from 'lucide-react';
 import { Dropdown } from '../Dropdown';
 import type { StreamingQualityPreset } from '../../utils/streaming';
+import { SettingsPageHeader } from './SettingsPageHeader';
 
 /** The dropdown's value for "no device chosen" (an option's value can't be empty). */
 const SYSTEM_DEFAULT_OUTPUT = 'system-default';
@@ -96,9 +97,7 @@ export const PlaybackTab: React.FC = () => {
 
     return (
         <div className="settings-section mb-8">
-            <div className="settings-section-header mb-4">
-                <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Playback & Discovery</h3>
-            </div>
+            <SettingsPageHeader eyebrow="Playback" title="Playback & Discovery" />
 
             {/* Sub-tabs */}
             <div className="flex flex-wrap gap-2 mb-6">
