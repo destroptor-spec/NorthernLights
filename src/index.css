@@ -197,7 +197,7 @@
   --color-secondary: #0ea5e9; /* Sky Blue */
   --color-text-primary: #d8d8e8;
   --color-text-secondary: #c6c6da;
-  --color-text-muted: #c6c6da;
+  --color-text-muted: #77778a; /* 4.7:1 on the void (AA) */
   --chart-context: #6c7182; /* ΔE 21 colour-blind, 26 normal vs emerald; 3:1 on the void */
   --color-border: rgba(34, 201, 131, 0.08);
   --color-accent: #f43f5e; /* Rose 500 */

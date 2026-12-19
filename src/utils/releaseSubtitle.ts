@@ -1,6 +1,6 @@
 // The line under a release card on an artist page: its year and type
 // ("2026 Album"), after the collaboration it belongs to when it is one
-// ("Macklemore & Ryan Lewis · 2012 Album").
+// ("Macklemore & Ryan Lewis 2012 Album").
 
 /** The year most of the release's tracks carry; null when none has one. */
 export function releaseYear(tracks: ReadonlyArray<{ year?: number | null }>): number | null {
@@ -17,7 +17,7 @@ export function releaseYear(tracks: ReadonlyArray<{ year?: number | null }>): nu
 
 export function releaseSubtitle(type: string, year: number | null | undefined, collab?: string | null): string {
   const kind = year ? `${year} ${type}` : type;
-  return collab ? `${collab} · ${kind}` : kind;
+  return collab ? `${collab} ${kind}` : kind;
 }
 
 /** "Also appears on": the year, then who the release is by ("2012 Macklemore"). */

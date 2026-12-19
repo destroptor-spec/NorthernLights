@@ -399,7 +399,7 @@ const PlaylistTrackRow = memo(({
         <span className="block truncate text-sm md:text-base font-medium text-[var(--color-text-primary)] group-hover:text-[var(--color-primary)] transition-colors">
           {track.title || track.path.split(/[\\/]/).pop()}
         </span>
-        <span className="block text-xs text-[var(--color-text-muted)] mt-0.5 truncate">
+        <span className="block text-[0.8rem] text-[var(--color-text-muted)] mt-0.5 truncate">
           {artistNames.length > 0 ? artistNames.map((artistName, artistIndex) => {
             const artistLink = getArtistLink(artistName, track);
             return (
