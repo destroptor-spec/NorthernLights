@@ -16,7 +16,7 @@ export const SETTINGS_SEARCH_TERMS: Record<string, string> = {
     delete pairing pair phone`,
   'Live Music': `live music concerts concert gigs tour tours tickets ticket cards hub events location city radius
     distance subscribed subscribe artists auto-add add an artist won't dismissed jambase`,
-  Appearance: `appearance theme light dark system mode colours colors reduced motion animation music video videos
+  Appearance: `appearance look feel theme light dark system mode colours colors reduced motion animation now playing music video videos
     backgrounds background genre style browse preview`,
   Library: `library sources mapped folders folder path paths map absolute music scan scanner rescan automatic walk
     watch audio analysis analyse analyze fallback simulated features ml models model essentia re-analyze all tracks

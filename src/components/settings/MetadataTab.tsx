@@ -6,6 +6,7 @@ import { Trash2, Info, CheckCircle2, Sparkles, Image as ImageIcon, BookOpen, Dis
 import { DependencyBadge, DependencyGroup, DependencyInfoBox } from '../DependencyBadge';
 import { ProviderOrderEditor } from './ProviderOrderEditor';
 import { isLastFmPlan, lastFmProFeaturesOn, type LastFmPlan } from '../../../shared/lastfmPlan';
+import { SettingsPageHeader } from './SettingsPageHeader';
 
 /** The Last.fm status line: which plan the API key is on and what it unlocks. */
 function lastFmPlanBadge(plan: LastFmPlan | null, configured: boolean): { status: 'available' | 'partial' | 'unavailable'; message: string; canCheck: boolean } {
@@ -347,12 +348,7 @@ export const MetadataTab: React.FC = () => {
 
     return (
         <div className="settings-section mb-8">
-            <div className="settings-section-header mb-4">
-                <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Metadata Providers</h3>
-            </div>
-            <p className="text-sm text-[var(--color-text-muted)] mb-6">
-                Configure external APIs to enrich your local library with imagery, biographies, tags, popularity signals, likes sync, and high-quality album art.
-            </p>
+            <SettingsPageHeader eyebrow="Metadata" title="Metadata Providers" description="Configure external APIs to enrich your local library with imagery, biographies, tags, popularity signals, likes sync, and high-quality album art." />
 
             {/* Sub-tabs */}
             <div className="flex gap-2 mb-6 flex-wrap">

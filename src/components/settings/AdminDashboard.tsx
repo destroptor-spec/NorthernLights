@@ -14,6 +14,7 @@ import {
     ContextMenuPortal,
 } from '../ContextMenu';
 import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
+import { SettingsPageHeader } from './SettingsPageHeader';
 
 interface UserType {
     id: string;
@@ -284,9 +285,7 @@ export const AdminDashboard: React.FC = () => {
 
     return (
         <div className="settings-section mb-8">
-            <div className="settings-section-header mb-6">
-                <h3 className="text-xl font-bold text-[var(--color-text-primary)]">User Management</h3>
-            </div>
+            <SettingsPageHeader eyebrow="Users" title="User Management" />
     
             <div className="flex gap-2 mb-6 pb-4">
                 <button 

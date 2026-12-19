@@ -7,6 +7,7 @@ import { ConfirmModal } from '../ConfirmModal';
 import { Dropdown } from '../Dropdown';
 import { auroraApiRequest } from '../../api/auroraApi';
 import type { PlaybackSyncMode } from '../../../shared/playbackSync';
+import { SettingsPageHeader } from './SettingsPageHeader';
 
 const PLAYBACK_SYNC_OPTIONS: Array<{ mode: PlaybackSyncMode; label: string }> = [
     { mode: 'off', label: 'Off' },
@@ -197,9 +198,7 @@ export const SystemTab: React.FC = () => {
 
     return (
         <div className="settings-section mb-8">
-            <div className="settings-section-header mb-4">
-                <h3 className="text-xl font-bold text-[var(--color-text-primary)]">System & Processing</h3>
-            </div>
+            <SettingsPageHeader eyebrow="System" title="System & Processing" />
 
             <div className="mb-6 flex flex-wrap gap-2">
                 <button

@@ -5,6 +5,7 @@ import { DatabaseControl } from '../DatabaseControl';
 import { DatabaseBackups } from './DatabaseBackups';
 import { ConfirmModal } from '../ConfirmModal';
 import { BarChart2, Wrench, HardDriveDownload, Trash2 } from 'lucide-react';
+import { SettingsPageHeader } from './SettingsPageHeader';
 
 export const DatabaseTab: React.FC = () => {
     const getAuthHeader = usePlayerStore(state => state.getAuthHeader);
@@ -44,9 +45,7 @@ export const DatabaseTab: React.FC = () => {
 
     return (
         <div className="settings-section mb-8">
-            <div className="settings-section-header mb-4">
-                <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Database Management</h3>
-            </div>
+            <SettingsPageHeader eyebrow="Database" title="Database Management" />
 
             <div className="flex gap-2 mb-6">
                 <button onClick={() => setDbTab('stats')} className={`btn-tab ${dbTab === 'stats' ? 'active' : ''}`}>

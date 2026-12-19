@@ -4764,6 +4764,41 @@ a.rays-chip:focus-visible {
   text-transform: uppercase;
 }
 
+/* A settings tab's header (SettingsPageHeader), the same as the account,
+   library and live music headers above and below. */
+.settings-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
+}
+
+.settings-page-header h3 {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.15;
+  font-weight: 750;
+  color: var(--color-text-primary);
+}
+
+.settings-page-header__eyebrow {
+  margin: 0 0 var(--spacing-xs);
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.settings-page-header__description {
+  max-width: 58ch;
+  margin: var(--spacing-xs) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 .account-settings__role {
   min-height: 32px;
   display: inline-flex;
@@ -5310,6 +5345,10 @@ a.rays-chip:focus-visible {
   font-size: 0.98rem;
   line-height: 1.25;
   font-weight: 750;
+}
+
+.appearance-toggle-row + .appearance-group-title {
+  margin-top: var(--spacing-lg);
 }
 
 .appearance-toggle-row h5 {

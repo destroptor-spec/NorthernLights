@@ -9,6 +9,7 @@ import {
     AI_PROVIDERS, aiProviderInfo, DEFAULT_AI_PROVIDER, isAiProviderId,
     type AiProviderField, type AiProviderId, type AiSettingsView,
 } from '../../../shared/aiProviders';
+import { SettingsPageHeader } from './SettingsPageHeader';
 
 const SAVE_DELAY_MS = 800;
 
@@ -205,12 +206,7 @@ export const GenAiTab: React.FC = () => {
 
     return (
         <div className="settings-section mb-8">
-            <div className="settings-section-header mb-4">
-                <h3>AI provider</h3>
-            </div>
-            <p className="text-sm text-[var(--color-text-muted)] mb-6">
-                Aurora asks the AI you choose here for Hub playlists, custom playlists and suggestions in Library entities. Only this provider is ever asked.
-            </p>
+            <SettingsPageHeader eyebrow="GenAI" title="AI Provider" description="Aurora asks the AI you choose here for Hub playlists, custom playlists and suggestions in Library entities. Only this provider is ever asked." />
 
             <div className="mb-6">
                 <DependencyGroup title="Connection Status">

@@ -30,6 +30,9 @@ const PATTERNS = [
   /<(?:h[1-6]|legend|summary|label)\b[^>]*>\s*([^<{]+?)\s*[<{]/g,
   /\b(?:title|label|heading):\s*'([^']+)'/g,
   /\bbtn-tab\b[\s\S]*?>\s*([^<{]+?)\s*</g,
+  // A tab's own header (SettingsPageHeader).
+  /<SettingsPageHeader\b[^>]*?\b(?:eyebrow|title)="([^"]+)"/g,
+  /<SettingsPageHeader\b[^>]*?\btitle="([^"]+)"/g,
 ];
 
 const STOPWORDS = new Set('the and for with your you its are not all any per this that from into only when what than then after each one off kept keep within never every same between enter loading shown once where may use'.split(' '));

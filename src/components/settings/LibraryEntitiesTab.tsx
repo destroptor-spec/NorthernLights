@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArtistEntitiesTab } from './ArtistEntitiesTab';
 import { GenreEntitiesTab } from './GenreEntitiesTab';
 import { LabelEntitiesTab } from './LabelEntitiesTab';
+import { SettingsPageHeader } from './SettingsPageHeader';
 
 type EntitySection = 'artists' | 'genres' | 'labels';
 
@@ -16,9 +17,7 @@ export const LibraryEntitiesTab: React.FC = () => {
 
   return (
     <div className="settings-section mb-8">
-      <div className="settings-section-header mb-4">
-        <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Library Entities</h3>
-      </div>
+      <SettingsPageHeader eyebrow="Library entities" title="Artists, Genres and Labels" />
 
       <div className="flex flex-wrap gap-2 mb-6" role="tablist" aria-label="Library entity type">
         {SECTIONS.map(({ id, label }) => (
