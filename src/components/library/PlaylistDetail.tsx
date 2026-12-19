@@ -385,7 +385,7 @@ const PlaylistTrackRow = memo(({
         )}
       </div>
 
-      <div className="w-11 h-11 md:w-13 md:h-13 shrink-0 overflow-hidden rounded-lg md:rounded-xl border border-black/10 dark:border-white/10 bg-black/10 dark:bg-white/10">
+      <div className="w-11 h-11 md:w-13 md:h-13 shrink-0 overflow-hidden rounded bg-black/10 dark:bg-white/10">
         {track.artUrl ? (
           <img src={track.artUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
         ) : (
