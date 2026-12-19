@@ -92,7 +92,7 @@ const UserRow: React.FC<{
                         ref={buttonRef}
                         type="button"
                         onClick={() => onOpenMenu(buttonRef.current)}
-                        className="btn btn-icon"
+                        className="settings-row-more"
                         aria-label={`Actions for ${u.username}`}
                         aria-haspopup="menu"
                         aria-expanded={menuOpen}

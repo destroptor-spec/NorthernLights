@@ -12602,6 +12602,31 @@ button.connect-line:disabled {
   font-weight: 700;
   letter-spacing: -0.01em;
 }
+/* A row's ⋯ in Settings (users, mapped folders): just the dots, as in the
+   queue; a faint tint only under the pointer or while its menu is open. */
+.settings-row-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+.settings-row-more:hover,
+.settings-row-more[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+  color: var(--color-text-primary);
+}
+.settings-row-more:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
 .queue-sidebar-more {
   display: inline-flex;
   align-items: center;
