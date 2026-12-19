@@ -8,9 +8,6 @@ export function folderNameFromPath(folderPath: string): string {
   return parts[parts.length - 1] ?? folderPath.trim();
 }
 
-// Fields a step darker than the dialog (--dialog-field-bg).
-const FIELD = 'w-full px-4 py-3 rounded-xl bg-[var(--dialog-field-bg)] text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] text-sm';
-
 /**
  * Map a folder: its name in Settings → Library and its path on the server.
  * The name follows the path's last part until it is typed in.
@@ -46,7 +43,7 @@ export const LibraryFolderModal: React.FC<{
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 w-full max-w-md bg-[var(--menu-bg)] backdrop-blur-3xl rounded-2xl p-6 shadow-2xl space-y-4 animate-slide-up"
+        className="relative z-10 w-full max-w-md dialog-panel p-6 space-y-4 animate-slide-up"
         onClick={event => event.stopPropagation()}
       >
         <h2 id={titleId} className="text-lg font-bold text-[var(--color-text-primary)]">Map a folder</h2>
@@ -60,7 +57,7 @@ export const LibraryFolderModal: React.FC<{
               onChange={event => { setName(event.target.value); setNameTyped(true); }}
               placeholder="Music"
               maxLength={80}
-              className={FIELD}
+              className="dialog-field"
             />
           </div>
           <div className="space-y-1.5">
@@ -73,7 +70,7 @@ export const LibraryFolderModal: React.FC<{
               aria-describedby={pathHintId}
               autoComplete="off"
               spellCheck={false}
-              className={`${FIELD} font-mono`}
+              className="dialog-field font-mono"
             />
             <p id={pathHintId} className="text-xs text-[var(--color-text-muted)]">The folder's path as the Aurora server sees it. In a container, that's where the folder is mounted.</p>
           </div>

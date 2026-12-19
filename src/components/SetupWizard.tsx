@@ -454,7 +454,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                                 <div>
                                     <p className="setup-wizard__eyebrow">Required</p>
                                     <h2 ref={headingRef} tabIndex={-1}>Add your music library</h2>
-                                    <p>Enter an absolute directory on the machine running Aurora. The first scan starts in the background after launch.</p>
+                                    <p>Enter the music folder's path as the Aurora server sees it. In a container, that's where the folder is mounted. The first scan starts in the background after launch.</p>
                                 </div>
                             </div>
 
@@ -472,8 +472,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                                     aria-invalid={operationError ? true : undefined}
                                     autoFocus
                                 />
-                                <p id="setup-library-help">The directory must already exist and be readable by the Aurora server.</p>
-                                <code id="setup-library-example" className="setup-wizard__path-example">Linux: /srv/music&nbsp;&nbsp; Windows: D:\Music</code>
+                                <p id="setup-library-help">The folder must already exist and be readable by the Aurora server.</p>
+                                <code id="setup-library-example" className="setup-wizard__path-example">Example: /srv/music</code>
                             </div>
 
                             <p className="setup-wizard__note">

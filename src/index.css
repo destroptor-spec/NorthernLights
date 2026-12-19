@@ -12746,6 +12746,35 @@ button.connect-line:disabled {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+/* A dialog (Prompt, Confirm, Map a folder): the menus' surface, which sits
+   on top, without a hairline; its fields a step darker (--dialog-field-bg). */
+.dialog-panel {
+  border-radius: 1rem;
+  background: var(--menu-bg);
+  -webkit-backdrop-filter: blur(64px);
+  backdrop-filter: blur(64px);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+}
+
+.dialog-field {
+  width: 100%;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--dialog-field-bg);
+  padding: 0.75rem 1rem;
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+}
+
+.dialog-field::placeholder {
+  color: var(--color-text-muted);
+}
+
+.dialog-field:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
 .queue-sidebar-more {
   display: inline-flex;
   align-items: center;
