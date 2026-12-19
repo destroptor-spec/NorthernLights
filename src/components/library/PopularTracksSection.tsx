@@ -65,7 +65,7 @@ export const PopularTracksSection: React.FC<{
             </div>
 
             {/* Column headers */}
-            <div className="track-list-heading grid-cols-[24px_44px_minmax(0,1fr)_32px] md:grid-cols-[34px_52px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px]">
+            <div className="track-list-heading grid-cols-[24px_44px_minmax(0,1fr)_32px] md:grid-cols-[34px_45px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px]">
                 <div className="text-center md:text-left">#</div>
                 <div aria-hidden="true" />
                 <div>Title</div>
@@ -83,7 +83,7 @@ export const PopularTracksSection: React.FC<{
                         key={track.id}
                         onOpenMenu={(x, y) => openContextMenu(track, x, y)}
                         onClick={() => onPlay(index)}
-                        className={`track-row grid-cols-[24px_44px_minmax(0,1fr)_32px] md:grid-cols-[34px_52px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px] group ${isCurrentPopular ? 'is-current' : ''}`}
+                        className={`track-row grid-cols-[24px_44px_minmax(0,1fr)_32px] md:grid-cols-[34px_45px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px] group ${isCurrentPopular ? 'is-current' : ''}`}
                     >
                         {/* Rank */}
                         <div className="track-row-number">

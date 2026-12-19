@@ -215,7 +215,7 @@ const InlineEditableText: React.FC<InlineEditableTextProps> = ({
 };
 
 const PlaylistTrackHeading = () => (
-  <div className="track-list-heading grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_52px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px]">
+  <div className="track-list-heading grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_45px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px]">
     <div className="text-center md:text-left">#</div>
     <div aria-hidden="true" />
     <div>Title</div>
@@ -297,10 +297,10 @@ const PlaylistDetailSkeleton: React.FC<{ onBack: () => void; hero?: PlaylistHero
           {Array.from({ length: Math.min(hero?.trackCount ?? 8, 8) }).map((_, i) => (
             <div
               key={i}
-              className="grid grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_52px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px] gap-2 md:gap-3 px-2 md:px-4 py-2 items-center animate-pulse motion-reduce:animate-none"
+              className="track-row grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_45px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px] cursor-default animate-pulse motion-reduce:animate-none"
             >
               <div className="h-4 w-4 rounded bg-[var(--color-surface-variant)]" />
-              <div className="h-11 w-11 md:h-13 md:w-13 rounded-lg md:rounded-xl bg-[var(--color-surface-variant)]" />
+              <div className="track-row-cover" />
               <div className="space-y-2">
                 <div className="h-4 w-3/4 rounded bg-[var(--color-surface-variant)]" />
                 <div className="h-3 w-1/2 rounded bg-[var(--color-surface-variant)]" />
@@ -372,7 +372,7 @@ const PlaylistTrackRow = memo(({
         opacity: isDragging ? 0.55 : 1,
         zIndex: isDragging ? 10 : 1,
       }}
-      className={`track-row grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_52px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px] group ${isCurrent ? 'is-current' : ''}`}
+      className={`track-row grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_45px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px] group ${isCurrent ? 'is-current' : ''}`}
     >
       <div
         className="track-row-number"
