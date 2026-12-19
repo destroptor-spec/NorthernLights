@@ -645,6 +645,15 @@ const collabArtistSchema = z.object({
   imageUrl: z.string().nullable(),
 }).meta({ id: 'CollabArtist' });
 
+export const artistCollaborationListSchema = z.object({
+  collaborations: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    members: z.array(z.object({ id: z.string(), name: z.string() })),
+  })).describe('Every collaboration ("Macklemore & Ryan Lewis") with its members in order.'),
+}).meta({ id: 'ArtistCollaborationList' });
+export type ArtistCollaborationList = z.infer<typeof artistCollaborationListSchema>;
+
 export const artistDetailSchema = z.object({
   artist: artistSummarySchema,
   details: z.object({

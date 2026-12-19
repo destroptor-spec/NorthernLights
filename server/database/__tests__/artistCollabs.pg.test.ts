@@ -87,6 +87,9 @@ describeDb('artist collaborations', () => {
     const lewis = (await idOf('Ryan Lewis'))!;
     expect(lewis).toBeDefined();
     expect(names(await collabs.getCollabMembers(pool, duo))).toEqual(['Macklemore', 'Ryan Lewis']);
+    expect(await collabs.listCollaborations(pool)).toEqual([
+      { id: duo, name: 'Macklemore & Ryan Lewis', members: [{ id: mack, name: 'Macklemore' }, { id: lewis, name: 'Ryan Lewis' }] },
+    ]);
     expect(await entryFor('Macklemore & Ryan Lewis')).toBeUndefined();
 
     // Ryan Lewis has no tracks of his own, yet stays: his page shows the collaboration.

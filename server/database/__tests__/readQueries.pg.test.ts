@@ -1002,6 +1002,7 @@ describeDb('database read queries', () => {
         getCollabMembers: [pool, seeded.artistId],
         getMemberCollabs: [pool, seeded.artistId],
         getCollabLinkedArtistIds: [pool, seeded.artistId],
+        listCollaborations: [pool],
       });
 
       const args = argsFor();

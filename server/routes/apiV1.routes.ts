@@ -45,6 +45,7 @@ import {
   getUncreditedTracksOnOwnedAlbums,
   getMemberCollabs,
   getCollabMembers,
+  listCollaborations,
   getAlbumsOwnedByArtistName,
   getTracksByGenre,
   getUserSetting,
@@ -668,6 +669,17 @@ router.get('/artists', async (req, res) => {
     creditRoles: libraryRoles.roles.get(String(row.id)) ?? [],
   }));
   res.json({ data, page: page.page, meta: { requestId: req.requestId } });
+});
+
+// Collaborations and their members, for menus that list a track's artists
+// ("Macklemore & Ryan Lewis", then Macklemore and Ryan Lewis).
+router.get('/artists/collaborations', async (req, res) => {
+  try {
+    dataResponse(req, res, { collaborations: await listCollaborations(await initDB()) });
+  } catch (err) {
+    console.error('[API v1] collaborations failed:', err);
+    sendApiV1Error(req, res, 500, 'COLLABORATIONS_FAILED', 'Could not list collaborations.');
+  }
 });
 
 router.get('/artists/:id', async (req, res) => {

@@ -26,7 +26,7 @@ import { accountProtection, type AccountProtection } from '../../shared/accountP
 export { splitArtistNames };
 export { getArtistVideoUploads, saveArtistVideoCatalog, noteArtistVideoFailure } from './musicVideos';
 export { getArtistReviewEntries, getArtistReviewPreview, decideArtistReview, getRecentArtistReviewDecisions, undoArtistReviewDecision } from './artistReviews';
-export { getCollabMembers, getMemberCollabs, getCollabLinkedArtistIds, linkCollabMembers, collabMemberNames, type ArtistCollab, type CollabArtist } from './artistCollabs';
+export { getCollabMembers, getMemberCollabs, getCollabLinkedArtistIds, listCollaborations, linkCollabMembers, collabMemberNames, type ArtistCollab, type CollabArtist } from './artistCollabs';
 import { moveCollabLinks } from './artistCollabs';
 export type { VideoUpload, VideoAssociation } from './musicVideos';
 export { getArtistHeroImageSource, storeArtistHeroImages, getAlbumArtworkImageSource, storeAlbumArtworkImages } from './providerImages';

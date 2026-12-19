@@ -93,6 +93,23 @@ export async function getMemberCollabs(db: Db, memberId: string): Promise<Artist
   }));
 }
 
+/** Every collaboration with its members in order (the track menu's Go to Artist lists them). */
+export async function listCollaborations(db: Db): Promise<Array<{ id: string; name: string; members: Array<{ id: string; name: string }> }>> {
+  const res = await db.query(`
+    SELECT c.id, c.name,
+           json_agg(json_build_object('id', a.id, 'name', a.name) ORDER BY m.position, a.name) AS members
+      FROM artist_collab_members m
+      JOIN artists c ON c.id = m.collab_id AND c.merged_into IS NULL
+      JOIN artists a ON a.id = m.member_id AND a.merged_into IS NULL
+     GROUP BY c.id, c.name
+     ORDER BY c.name`);
+  return res.rows.map((row: any) => ({
+    id: String(row.id),
+    name: String(row.name),
+    members: (row.members || []).map((member: any) => ({ id: String(member.id), name: String(member.name) })),
+  }));
+}
+
 /**
  * The artists a collaboration ties to this one: its collaborations, their
  * other members, and, for a collaboration, its members. Similar artists
