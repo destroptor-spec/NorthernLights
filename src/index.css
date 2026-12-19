@@ -11289,12 +11289,12 @@ a.rays-chip:focus-visible {
 
 .hub-resume-artist::before {
   content: "by ";
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .hub-resume-meta {
   margin-top: 0.35rem;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
