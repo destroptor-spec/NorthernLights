@@ -5396,33 +5396,47 @@ a.rays-chip:focus-visible {
   gap: var(--spacing-md);
 }
 
-.library-folder-row__path {
+.library-folder-row__title {
   min-width: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--spacing-sm);
-  color: var(--color-text-primary);
-  font-size: 0.9rem;
-  font-weight: 700;
 }
 
-.library-folder-row__path svg {
+.library-folder-row__title > svg {
   flex: 0 0 auto;
+  margin-top: 2px;
   color: var(--color-text-muted);
 }
 
-.library-folder-row__path span {
+.library-folder-row__title > div {
   min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+/* The folder's name, its path tucked underneath. */
+.library-folder-row__name,
+.library-folder-row__path {
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.library-folder-row__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--spacing-sm);
+.library-folder-row__name {
+  color: var(--color-text-primary);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.library-folder-row__path {
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+.library-folder-row__main > .btn-icon {
+  flex: 0 0 auto;
 }
 
 .library-folder-row__stats {
@@ -7534,7 +7548,6 @@ a.rays-chip:focus-visible {
 
   .library-settings__header,
   .library-panel__header,
-  .library-folder-row__main,
   .library-model-row__main,
   .library-simulated__head,
   .library-toggle-row {
@@ -7545,7 +7558,6 @@ a.rays-chip:focus-visible {
 
   .library-settings__header > .btn,
   .library-panel__actions,
-  .library-folder-row__actions,
   .library-simulated__head > .btn {
     justify-self: start;
     justify-content: flex-start;

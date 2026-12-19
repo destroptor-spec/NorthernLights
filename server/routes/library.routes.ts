@@ -8,7 +8,7 @@ import { libraryFolderProblem } from '../utils/folderAccess';
 import path from 'path';
 import { ChildProcessPool, workerScript } from '../workers/processPool';
 import { parseAudioFile } from '../utils/parseAudioFile';
-import { addDirectory, addTrack, addTrackFeatures, getTracksWithoutFeatures, getTracksWithSimulatedFeatures, getSimulatedFeatureTracks, getAllTracks, getDirectories, removeDirectory, removeTracksByDirectory, getOrCreateArtist, getOrCreateAlbum, getOrCreateGenre, getAllArtists, getAllAlbums, getAllGenres, getPathsWithMeta, countTracksByArtHash, deleteTracksByPaths, getTracksForMoveMatching, moveTrackPaths, purgeOrphanedEntities, recordUnparsedTrack, purgeOrphanedTracks, getSystemSetting, getPrimaryArtistName, setSystemSetting, setTrackCredits, alignArtistMbidsWithTracks, runArtistCreditSplitInBackground, setTrackLoudness, getTracksWithoutLoudness, getTracksWithFailedLoudness } from '../database';
+import { addDirectory, addTrack, addTrackFeatures, getTracksWithoutFeatures, getTracksWithSimulatedFeatures, getSimulatedFeatureTracks, getAllTracks, getDirectories, getDirectoryEntries, renameDirectory, removeDirectory, removeTracksByDirectory, getOrCreateArtist, getOrCreateAlbum, getOrCreateGenre, getAllArtists, getAllAlbums, getAllGenres, getPathsWithMeta, countTracksByArtHash, deleteTracksByPaths, getTracksForMoveMatching, moveTrackPaths, purgeOrphanedEntities, recordUnparsedTrack, purgeOrphanedTracks, getSystemSetting, getPrimaryArtistName, setSystemSetting, setTrackCredits, alignArtistMbidsWithTracks, runArtistCreditSplitInBackground, setTrackLoudness, getTracksWithoutLoudness, getTracksWithFailedLoudness } from '../database';
 import { measureLoudness } from '../services/loudness.service';
 import { cleanupOrphanArt } from '../services/artCache';
 import { scanStatus, scanClients, broadcastScanStatus } from '../state';
@@ -990,18 +990,36 @@ function resetScanStatus(libraryChanged = false) {
 
 // Add a mapped folder
 router.post('/add', requireAdmin, async (req, res) => {
-  const { path: dirPath } = req.body;
+  const { path: dirPath, name } = req.body;
   if (!dirPath || typeof dirPath !== 'string') {
     return res.status(400).json({ error: 'Missing absolute path parameter' });
   }
   const problem = await libraryFolderProblem(dirPath);
   if (problem) return res.status(400).json({ error: problem });
   try {
-    await addDirectory(dirPath);
-    res.json({ status: 'added' });
+    const added = await addDirectory(dirPath, typeof name === 'string' ? name : null);
+    res.json({ status: 'added', name: added.name });
   } catch (error) {
     console.error('Add mapping error:', error);
     res.status(500).json({ error: 'Failed to add directory mapping' });
+  }
+});
+
+// Name a mapped folder (a blank name goes back to the folder's own name).
+router.post('/rename', requireAdmin, async (req, res) => {
+  const { path: dirPath, name } = req.body;
+  if (!dirPath || typeof dirPath !== 'string') {
+    return res.status(400).json({ error: 'Missing absolute path parameter' });
+  }
+  if (name !== null && name !== undefined && typeof name !== 'string') {
+    return res.status(400).json({ error: 'The name must be text' });
+  }
+  try {
+    if (!(await renameDirectory(dirPath, name))) return res.status(404).json({ error: 'That folder isn\'t mapped' });
+    res.json({ status: 'renamed' });
+  } catch (error) {
+    console.error('Rename folder error:', error);
+    res.status(500).json({ error: 'Failed to rename the folder' });
   }
 });
 
@@ -1733,7 +1751,9 @@ router.post('/tracks/exists', async (req, res) => {
 // lists for the entity-first load path.
 router.get('/directories', async (_req, res) => {
   try {
-    res.json({ directories: await getDirectories() });
+    const folders = await getDirectoryEntries();
+    // directories: the paths alone, as older apps read them.
+    res.json({ directories: folders.map(folder => folder.path), folders });
   } catch (error) {
     console.error('DB directories fetch error:', error);
     res.status(500).json({ error: 'Failed to fetch directories' });
