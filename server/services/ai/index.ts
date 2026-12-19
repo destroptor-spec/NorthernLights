@@ -50,9 +50,16 @@ interface StoredToolSupport { config: string; tools: Exclude<AiToolSupport, 'unt
 
 const TOOL_SUPPORT_SETTING = 'llmToolSupport';
 
+/** The address without trailing slashes (a loop: a regex here is slow on many slashes). */
+function trimTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') end -= 1;
+  return url.slice(0, end);
+}
+
 /** Which settings a result belongs to; the key itself never goes in. */
 function configKey(config: Pick<LlmConfig, 'provider' | 'baseUrl' | 'modelName'>): string {
-  return createHash('sha256').update(`${config.provider}\n${config.baseUrl.replace(/\/+$/, '')}\n${config.modelName}`).digest('hex').slice(0, 16);
+  return createHash('sha256').update(`${config.provider}\n${trimTrailingSlashes(config.baseUrl)}\n${config.modelName}`).digest('hex').slice(0, 16);
 }
 
 /** Whether the configured model takes tools: 'untested' until the connection test found out for it. */
