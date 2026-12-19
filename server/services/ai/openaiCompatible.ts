@@ -1,15 +1,29 @@
 // The OpenAI-compatible adapter: OpenAI itself and every server that speaks
 // its Chat Completions protocol (LM Studio, Ollama's /v1, OpenRouter, vLLM,
 // Mistral, DeepSeek, xAI…). Whether a model takes tools is per model here.
-import OpenAI from 'openai';
+import OpenAI, { AzureOpenAI } from 'openai';
 import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources/chat/completions';
 import { AiError, redactSecrets } from './errors';
+import { trimSlashes, type FetchLike } from './http';
 import type { AiCapabilities, AiChatRequest, AiChatResult, AiMessage, AiProvider } from './types';
 
 export interface OpenAiCompatibleOptions {
   baseUrl: string;
   apiKey: string;
   model: string;
+  /** For tests. */
+  fetch?: FetchLike;
+}
+
+export interface AzureOpenAiOptions {
+  /** https://<resource>.openai.azure.com (or an Azure AI Foundry resource). */
+  endpoint: string;
+  apiKey: string;
+  /** The deployment's name: Azure calls the model by it. */
+  deployment: string;
+  apiVersion: string;
+  /** For tests. */
+  fetch?: FetchLike;
 }
 
 function toWire(message: AiMessage): ChatCompletionMessageParam {
@@ -51,16 +65,16 @@ export function toAiError(error: unknown, context: { apiKey: string; sentTools: 
 }
 
 export class OpenAiCompatibleProvider implements AiProvider {
-  readonly id = 'openai-compatible';
+  readonly id: string = 'openai-compatible';
   readonly capabilities: AiCapabilities = { modelDiscovery: true, tools: 'per-model' };
   readonly model: string;
-  private readonly client: OpenAI;
-  private readonly apiKey: string;
+  protected readonly client: OpenAI;
+  protected readonly apiKey: string;
 
-  constructor(options: OpenAiCompatibleOptions) {
+  constructor(options: OpenAiCompatibleOptions, client?: OpenAI) {
     this.model = options.model;
     this.apiKey = options.apiKey;
-    this.client = new OpenAI({ baseURL: options.baseUrl, apiKey: options.apiKey });
+    this.client = client ?? new OpenAI({ baseURL: options.baseUrl, apiKey: options.apiKey, ...(options.fetch ? { fetch: options.fetch as any } : {}) });
   }
 
   async chat(request: AiChatRequest): Promise<AiChatResult> {
@@ -78,7 +92,11 @@ export class OpenAiCompatibleProvider implements AiProvider {
         ...(request.timeoutMs !== undefined ? { timeout: request.timeoutMs } : {}),
         ...(request.maxRetries !== undefined ? { maxRetries: request.maxRetries } : {}),
       });
-      const choice = response.choices?.[0];
+      // A proxy's error page or a server that isn't OpenAI-compatible answers something else.
+      if (!Array.isArray((response as { choices?: unknown })?.choices)) {
+        throw new AiError('provider', redactSecrets(`The AI server sent an answer that isn't a chat completion: ${String(typeof response === 'string' ? response : JSON.stringify(response)).slice(0, 200)}`, [this.apiKey]));
+      }
+      const choice = response.choices[0];
       const message = choice?.message;
       return {
         text: message?.content ?? null,
@@ -102,5 +120,30 @@ export class OpenAiCompatibleProvider implements AiProvider {
     } catch (error) {
       throw toAiError(error, { apiKey: this.apiKey, sentTools: false, signal });
     }
+  }
+}
+
+/**
+ * Azure OpenAI and Azure AI Foundry deployments (#326): the same Chat
+ * Completions protocol, with Azure's api-key header, deployment address and
+ * api-version. Azure lists deployments only through its management API, so
+ * the deployment name is typed in.
+ */
+export class AzureOpenAiProvider extends OpenAiCompatibleProvider {
+  override readonly id = 'azure-openai';
+  override readonly capabilities: AiCapabilities = { modelDiscovery: false, tools: 'per-model' };
+
+  constructor(options: AzureOpenAiOptions) {
+    // "…azure.com/openai/" pasted from the portal: the SDK adds /openai itself.
+    let endpoint = trimSlashes(options.endpoint);
+    if (endpoint.toLowerCase().endsWith('/openai')) endpoint = trimSlashes(endpoint.slice(0, -'/openai'.length));
+    super(
+      { baseUrl: endpoint, apiKey: options.apiKey, model: options.deployment },
+      new AzureOpenAI({ endpoint, apiKey: options.apiKey, deployment: options.deployment, apiVersion: options.apiVersion, ...(options.fetch ? { fetch: options.fetch as any } : {}) }),
+    );
+  }
+
+  override async listModels(): Promise<string[] | null> {
+    return null;
   }
 }

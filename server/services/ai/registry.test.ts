@@ -63,7 +63,7 @@ describe('the AI tool registry', () => {
     await expect(getEnabledTools('reviewAnalysis')).resolves.toEqual([]);
 
     settings.delete('aiTools');
-    const config = { provider: 'openai-compatible' as const, baseUrl: 'http://localhost:1234/v1', modelName: 'm' };
+    const config = jest.requireActual('./config').makeLlmConfig('openai-compatible', { baseUrl: 'http://localhost:1234/v1', model: 'm', apiKey: 'k' });
     settings.set('llmBaseUrl', config.baseUrl);
     settings.set('llmModelName', config.modelName);
     settings.set('llmApiKey', 'k');

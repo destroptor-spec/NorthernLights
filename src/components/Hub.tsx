@@ -1074,9 +1074,7 @@ export const Hub: React.FC = () => {
   const addToast = usePlayerStore((s) => s.addToast);
   const playlists = usePlayerStore((s) => s.playlists);
   const playAtIndex = usePlayerStore((s) => s.playAtIndex);
-  const llmBaseUrl = usePlayerStore((s) => s.llmBaseUrl);
-  const llmModelName = usePlayerStore((s) => s.llmModelName);
-  const llmConfigured = Boolean(llmBaseUrl && llmModelName);
+  const llmConfigured = usePlayerStore((s) => s.aiConfigured);
   const resumeContext = useResumeContext();
   const lastOpenedAlbum = usePlayerStore((s) => s.lastOpenedAlbum);
   // The header's slides when nothing is queued: built only then, from the entity lists.

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { AiProviderId } from '../../shared/aiProviders';
 
 type ConnectionStatus = 'idle' | 'testing' | 'success' | 'error';
 export type ToolSupport = 'supported' | 'unsupported' | 'untested';
@@ -10,10 +11,18 @@ interface UseLlmConnectionTestOptions {
   onToolSupport?: (tools: ToolSupport) => void;
 }
 
+export interface ConnectionTestRequest {
+  provider: AiProviderId;
+  /** Fields as typed, by setting name; a secret left blank is the saved one. */
+  values: Record<string, string>;
+  /** Only list the models (no question asked). */
+  listOnly?: boolean;
+}
+
 /**
- * Settings → GenAI's connection test. Without a model it lists the models;
- * with one (Test Connection) it also asks one short question and tries one
- * tool call (POST /api/health/llm).
+ * Settings → GenAI's connection test (POST /api/health/llm). With listOnly
+ * it lists the models; otherwise, with a model, it also asks one short
+ * question and tries one tool call.
  */
 export const useLlmConnectionTest = ({ getAuthHeader, onModelsReceived, onToolSupport }: UseLlmConnectionTestOptions) => {
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('idle');
@@ -21,25 +30,22 @@ export const useLlmConnectionTest = ({ getAuthHeader, onModelsReceived, onToolSu
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [showModelDropdown, setShowModelDropdown] = useState(false);
 
-  const testLlmConnection = async (llmBaseUrl: string, llmApiKey: string, llmModelName?: string) => {
+  const testLlmConnection = async (request: ConnectionTestRequest) => {
     setConnectionStatus('testing');
     setConnectionMessage('');
-    setAvailableModels([]);
     try {
-      const authHeaders = getAuthHeader();
       const res = await fetch('/api/health/llm', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify({ llmBaseUrl, llmApiKey, ...(llmModelName ? { llmModelName } : {}) })
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify(request),
       });
       const data = await res.json();
       if (res.ok && data.status === 'ok') {
         setConnectionStatus('success');
-        setConnectionMessage('Connection OK');
-        if (data.models && data.models.length > 0) {
-          setAvailableModels(data.models);
-          onModelsReceived?.(data.models);
-        }
+        setConnectionMessage(data.generation === 'ok' ? 'Connection OK' : 'Reached the provider');
+        const models: string[] = Array.isArray(data.models) ? data.models : [];
+        setAvailableModels(models);
+        if (models.length > 0) onModelsReceived?.(models);
         if (data.tools === 'supported' || data.tools === 'unsupported') onToolSupport?.(data.tools);
       } else {
         setConnectionStatus('error');
@@ -51,6 +57,12 @@ export const useLlmConnectionTest = ({ getAuthHeader, onModelsReceived, onToolSu
     }
   };
 
+  const resetConnectionTest = () => {
+    setConnectionStatus('idle');
+    setConnectionMessage('');
+    setAvailableModels([]);
+  };
+
   return {
     connectionStatus,
     connectionMessage,
@@ -58,5 +70,6 @@ export const useLlmConnectionTest = ({ getAuthHeader, onModelsReceived, onToolSu
     showModelDropdown,
     setShowModelDropdown,
     testLlmConnection,
+    resetConnectionTest,
   };
 };

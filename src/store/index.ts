@@ -1,5 +1,6 @@
 import { loadCatalogSnapshot } from '../utils/catalogSnapshot';
 import type { AiToolCatalog, AiToolSelection } from '../../shared/aiTools';
+import type { AiSettingsView } from '../../shared/aiProviders';
 import { resolveLoggingPreferences } from '../utils/loggingPreferences';
 import { normalizeHubPlaylistCount } from '../../shared/hubPlaylists';
 import { DEFAULT_LOG_LEVEL, isLogLevel, type LogLevel, type ServerLoggingSetting } from '../../shared/logging';
@@ -215,8 +216,7 @@ const settingsFields = [
   'llmArtistSpread', 'llmRecoveryStrength', 'llmAdjacentReach', 'llmTracksPerPlaylist',
   'llmPlaylistCount', 'audioAnalysisCpu', 'scannerConcurrency', 'loudnessComputeMode',
   'hubGenerationSchedule', 'systemPlaylistConfig', 'openSubsonicEnabled', 'loudnessNormEnabled',
-  'loudnessTargetLufs', 'loudnessPreampDb', 'loudnessMode', 'llmBaseUrl',
-  'llmApiKey', 'llmModelName', 'lastFmApiKey', 'lastFmSharedSecret',
+  'loudnessTargetLufs', 'loudnessPreampDb', 'loudnessMode', 'lastFmApiKey', 'lastFmSharedSecret',
   'lastFmScrobbleEnabled', 'listenBrainzScrobbleEnabled', 'subsonicProviderScrobbleEnabled', 'subsonicProviderLoveSyncEnabled',
   'geniusApiKey', 'musicBrainzEnabled', 'musicBrainzClientId', 'musicBrainzClientSecret',
   'musicBrainzRedirectUri', 'metadataProviderPriority', 'aiTools', 'theAudioDbApiKey', 'fanartTvApiKey',
@@ -845,9 +845,10 @@ export interface PlayerState {
   loudnessTargetLufs: number;
   loudnessPreampDb: number;
   loudnessMode: 'track' | 'album';
-  llmBaseUrl: string;
-  llmApiKey: string;
-  llmModelName: string;
+  /** Whether an AI provider is set up, so AI features can run (everyone). */
+  aiConfigured: boolean;
+  /** Settings → GenAI's view of the AI providers (admins; null until loaded). Never holds a key. */
+  aiSettings: AiSettingsView | null;
   llmConnected: boolean; // Live connection status
   /** Whether the saved AI model takes tools, as the last full connection test found. Admins only. */
   llmToolSupport: 'supported' | 'unsupported' | 'untested';
@@ -1715,9 +1716,8 @@ export const usePlayerStore = create<PlayerState>()(
         loudnessTargetLufs: -18,
         loudnessPreampDb: 0,
         loudnessMode: 'track' as 'track' | 'album',
-        llmBaseUrl: '',
-        llmApiKey: '',
-        llmModelName: '',
+        aiConfigured: false,
+        aiSettings: null,
         llmConnected: false,
         llmToolSupport: 'untested',
         aiTools: null,
@@ -2179,9 +2179,9 @@ export const usePlayerStore = create<PlayerState>()(
                 loudnessTargetLufs: typeof data.loudnessTargetLufs === 'number' ? data.loudnessTargetLufs : -18,
                 loudnessPreampDb: typeof data.loudnessPreampDb === 'number' ? data.loudnessPreampDb : 0,
                 loudnessMode: data.loudnessMode === 'album' ? 'album' : 'track',
-                llmBaseUrl: data.llmBaseUrl || '',
-                llmApiKey: data.llmApiKey || '',
-                llmModelName: data.llmModelName || '',
+                // A server from before #326 says nothing of aiConfigured: its rule was a base URL and a model.
+                aiConfigured: typeof data.aiConfigured === 'boolean' ? data.aiConfigured : Boolean(data.llmBaseUrl && data.llmModelName),
+                aiSettings: data.aiSettings && typeof data.aiSettings === 'object' ? data.aiSettings : null,
                 llmToolSupport: data.llmToolSupport === 'supported' || data.llmToolSupport === 'unsupported' ? data.llmToolSupport : 'untested',
                 aiTools: data.aiTools && typeof data.aiTools === 'object' ? data.aiTools : null,
                 aiToolCatalog: data.aiToolCatalog && typeof data.aiToolCatalog === 'object' ? data.aiToolCatalog : null,
@@ -2242,13 +2242,13 @@ export const usePlayerStore = create<PlayerState>()(
               savedSettings = { token: initial.authToken, values };
               set(merged);
 
-              // Auto-validate LLM connection if credentials exist
-              if (data.llmBaseUrl && data.llmModelName) {
+              // Is the saved AI reachable? Lists its models only: no question is asked.
+              if (data.aiConfigured && data.aiSettings) {
                 try {
                   const healthRes = await fetch('/api/health/llm', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', ...authHeaders },
-                    body: JSON.stringify({ llmBaseUrl: data.llmBaseUrl, llmApiKey: data.llmApiKey || '' })
+                    body: JSON.stringify({ listOnly: true })
                   });
                   const healthData = await healthRes.json();
                   set({ llmConnected: healthRes.ok && healthData.status === 'ok' });

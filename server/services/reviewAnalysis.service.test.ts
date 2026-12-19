@@ -5,7 +5,7 @@ jest.mock('openai', () => jest.fn().mockImplementation(() => ({ chat: { completi
 const llmConfig = { provider: 'openai-compatible', apiKey: 'key', baseUrl: 'http://localhost:1234/v1', modelName: 'local-model' };
 jest.mock('./ai/config', () => ({
   ...jest.requireActual('./ai/config'),
-  getLlmConfig: jest.fn(async () => llmConfig),
+  getLlmConfig: jest.fn(async () => jest.requireActual('./ai/config').makeLlmConfig('openai-compatible', { apiKey: llmConfig.apiKey, baseUrl: llmConfig.baseUrl, model: llmConfig.modelName })),
 }));
 const mbFetch = jest.fn();
 jest.mock('./musicbrainz.service', () => ({ mbFetch: (...args: unknown[]) => mbFetch(...args) }));
@@ -187,7 +187,7 @@ describe('lookups the AI asks Aurora for', () => {
     forgetReviewAnalyses();
     systemSettings.delete('aiTools');
     const { configKey } = jest.requireActual('./ai/index') as typeof import('./ai/index');
-    systemSettings.set('llmToolSupport', { config: configKey(llmConfig as any), tools: 'unsupported', checkedAt: 'now' });
+    systemSettings.set('llmToolSupport', { config: configKey(jest.requireActual('./ai/config').makeLlmConfig('openai-compatible', { apiKey: llmConfig.apiKey, baseUrl: llmConfig.baseUrl, model: llmConfig.modelName })), tools: 'unsupported', checkedAt: 'now' });
     await analyzeArtistReview(spelling.key, 'sig-1');
     expect(create.mock.calls.at(-1)![0].tools).toBeUndefined();
   });

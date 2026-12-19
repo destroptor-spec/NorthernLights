@@ -7,6 +7,16 @@ import fs from 'fs';
 export const SECRET_FILE_VARS = [
   'DB_PASSWORD',
   'LLM_API_KEY',
+  // AI providers' own variables (shared/aiProviders.ts).
+  'ANTHROPIC_API_KEY',
+  'GEMINI_API_KEY',
+  'GOOGLE_API_KEY',
+  'LLM_VERTEX_SERVICE_ACCOUNT',
+  'OLLAMA_API_KEY',
+  'AZURE_OPENAI_API_KEY',
+  'AWS_BEARER_TOKEN_BEDROCK',
+  'AWS_SECRET_ACCESS_KEY',
+  'AWS_SESSION_TOKEN',
   'JAMBASE_API_KEY',
   'AURORA_DB_RECOVERY_TOKEN',
 ] as const;

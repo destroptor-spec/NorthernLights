@@ -1,3 +1,5 @@
+import { AI_SECRET_SETTINGS } from '../../shared/aiProviders';
+
 /**
  * Settings that hold a secret. The Settings API never sends their values to
  * the browser (routes/settings.routes.ts), and an export lists which of them
@@ -8,6 +10,8 @@
 export const SECRET_SERVER_SETTINGS: readonly string[] = [
   'theAudioDbApiKey', 'fanartTvApiKey', 'llmApiKey', 'geniusApiKey', 'lastFmApiKey', 'lastFmSharedSecret',
   'musicBrainzClientSecret', 'youtubeApiKey', 'turnstileSecretKey',
+  // Every AI provider's keys (shared/aiProviders.ts), llmApiKey among them.
+  ...AI_SECRET_SETTINGS.filter(key => key !== 'llmApiKey'),
 ];
 
 /** Credentials Aurora holds on its own: its signing key and tokens from connect flows. */

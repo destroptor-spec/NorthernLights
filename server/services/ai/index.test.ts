@@ -16,9 +16,10 @@ jest.mock('../../database', () => ({
   setSystemSetting: jest.fn(async (key: string, value: string) => { settings.set(key, value); }),
 }));
 
-import { AiError, askAiText, extractJson, getAiProvider, getToolSupport, testAiConnection } from './index';
+import { AiError, askAiText, extractJson, getAiProvider, getToolSupport, makeLlmConfig, testAiConnection, type LlmConfig } from './index';
 
-const saved = { provider: 'openai-compatible' as const, apiKey: 'key-123456', baseUrl: 'http://localhost:1234/v1', modelName: 'qwen' };
+const openAi = (modelName: string): LlmConfig => makeLlmConfig('openai-compatible', { apiKey: 'key-123456', baseUrl: 'http://localhost:1234/v1', model: modelName });
+const saved = openAi('qwen');
 const save = (config = saved) => {
   settings.set('llmApiKey', config.apiKey);
   settings.set('llmBaseUrl', config.baseUrl);
@@ -57,7 +58,7 @@ describe('the configured AI', () => {
 describe('the connection test', () => {
   it('without a model only lists the models', async () => {
     list.mockResolvedValue({ data: [{ id: 'qwen' }] });
-    await expect(testAiConnection({ ...saved, modelName: '' })).resolves.toEqual({ models: ['qwen'], generation: null, tools: null });
+    await expect(testAiConnection(openAi(''))).resolves.toEqual({ models: ['qwen'], generation: null, tools: null });
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -90,7 +91,7 @@ describe('the connection test', () => {
     save();
     list.mockResolvedValue({ data: [] });
     create.mockResolvedValueOnce(text('OK')).mockResolvedValueOnce(toolCall());
-    await testAiConnection({ ...saved, modelName: 'unsaved' });
+    await testAiConnection(openAi('unsaved'));
     expect(settings.has('llmToolSupport')).toBe(false);
   });
 

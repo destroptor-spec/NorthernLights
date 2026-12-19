@@ -74,10 +74,8 @@ export const versionDeps: VersionDeps = {
   python: toolCheck(() => paths.python, ['-c', ESSENTIA_CHECK], /^Python (\d+\.\d+\.\d+)/m),
   ffmpeg: toolCheck(() => 'ffmpeg', ['-version'], /ffmpeg version n?(\d+(?:\.\d+)*)/),
   llmConfigured: async () => {
-    const { getSystemSetting } = await import('../database');
-    // Without a base URL the AI falls back to OpenAI, which needs a key.
-    return isSet(await getSystemSetting('llmBaseUrl')) || isSet(process.env.LLM_BASE_URL)
-      || isSet(await getSystemSetting('llmApiKey')) || isSet(process.env.LLM_API_KEY);
+    const { isAiConfigured } = await import('../services/ai');
+    return isAiConfigured();
   },
   providersConfigured: async () => {
     const { getSystemSetting } = await import('../database');
