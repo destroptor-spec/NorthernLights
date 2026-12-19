@@ -1,6 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 /** The last part of a folder path ("/srv/music/Jazz/" → "Jazz"), for a name to start from. */
@@ -49,9 +48,6 @@ export const LibraryFolderModal: React.FC<{
         className="relative z-10 w-full max-w-md bg-[var(--color-background)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-2xl space-y-4 animate-slide-up"
         onClick={event => event.stopPropagation()}
       >
-        <button type="button" onClick={onCancel} aria-label="Close" className="btn btn-icon absolute top-3 right-3">
-          <X size={18} />
-        </button>
         <h2 id={titleId} className="text-lg font-bold text-[var(--color-text-primary)]">Map a folder</h2>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-1.5">
@@ -78,7 +74,7 @@ export const LibraryFolderModal: React.FC<{
               spellCheck={false}
               className={`${FIELD} font-mono`}
             />
-            <p id={pathHintId} className="text-xs text-[var(--color-text-muted)]">The absolute path to the folder on the server.</p>
+            <p id={pathHintId} className="text-xs text-[var(--color-text-muted)]">The folder's path as the Aurora server sees it. In a container, that's where the folder is mounted.</p>
           </div>
           <div className="flex gap-3">
             <button type="submit" disabled={!ready} className="btn btn-primary flex-1 disabled:opacity-50 disabled:cursor-not-allowed">
