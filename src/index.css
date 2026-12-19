@@ -5273,6 +5273,7 @@ a.rays-chip:focus-visible {
 }
 
 .library-panel__title h4,
+.library-panel__title h5,
 .library-toggle-row h5 {
   margin: 0;
   color: var(--color-text-primary);
@@ -5339,12 +5340,26 @@ a.rays-chip:focus-visible {
   padding: var(--spacing-md);
 }
 
-.appearance-group-title {
+.appearance-group-title,
+.settings-group-title {
   margin: 0 0 var(--spacing-sm);
   color: var(--color-text-primary);
   font-size: 0.98rem;
   line-height: 1.25;
   font-weight: 750;
+}
+
+/* A group title's line, between it and its cards. */
+.settings-group-title:has(+ .settings-group-description) {
+  margin-bottom: 4px;
+}
+
+.settings-group-description {
+  max-width: 60ch;
+  margin: 0 0 var(--spacing-md);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
 }
 
 .appearance-toggle-row + .appearance-group-title {
