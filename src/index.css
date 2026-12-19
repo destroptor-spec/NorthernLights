@@ -4769,8 +4769,7 @@ a.rays-chip:focus-visible {
   display: inline-flex;
   align-items: center;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--glass-border);
-  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  background: var(--color-surface-variant);
   padding: 0 var(--spacing-md);
   color: var(--color-text-secondary);
   font-size: 0.78rem;
@@ -4909,9 +4908,9 @@ a.rays-chip:focus-visible {
 .account-field input {
   width: 100%;
   min-height: 46px;
-  border: 1px solid var(--glass-border);
+  border: none;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-primary) 78%, transparent);
+  background: var(--color-surface-variant);
   color: var(--color-text-primary);
   padding: 0 14px;
   font-size: 0.9rem;
@@ -4924,8 +4923,7 @@ a.rays-chip:focus-visible {
 }
 
 .account-field input:focus-visible {
-  border-color: color-mix(in srgb, var(--color-primary) 58%, var(--glass-border));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+  box-shadow: 0 0 0 2px var(--color-primary);
 }
 
 .account-password-form__action {
@@ -4942,9 +4940,8 @@ a.rays-chip:focus-visible {
   display: grid;
   gap: var(--spacing-md);
   padding: var(--spacing-md);
-  border: 1px solid color-mix(in srgb, var(--glass-border) 76%, transparent);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-primary) 34%, transparent);
+  background: var(--color-surface);
 }
 
 .account-provider--empty,
@@ -4989,15 +4986,13 @@ a.rays-chip:focus-visible {
   min-height: 24px;
   border-radius: var(--radius-pill);
   padding: 0 10px;
-  border: 1px solid var(--glass-border);
   color: var(--color-text-muted);
-  background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+  background: var(--color-surface-variant);
   font-size: 0.72rem;
   font-weight: 750;
 }
 
 .account-status--connected {
-  border-color: color-mix(in srgb, var(--color-success) 28%, var(--glass-border));
   color: var(--color-success);
   background: color-mix(in srgb, var(--color-success) 10%, transparent);
 }
@@ -5008,7 +5003,6 @@ a.rays-chip:focus-visible {
   justify-content: space-between;
   gap: var(--spacing-md);
   padding: var(--spacing-md);
-  border: 1px solid color-mix(in srgb, var(--color-warning) 42%, var(--glass-border));
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-warning) 9%, var(--color-bg-primary));
 }
@@ -5042,7 +5036,6 @@ a.rays-chip:focus-visible {
   align-items: flex-start;
   gap: var(--spacing-sm);
   padding: var(--spacing-md);
-  border: 1px solid color-mix(in srgb, var(--color-warning) 36%, var(--glass-border));
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-warning) 8%, var(--color-bg-primary));
   color: var(--color-text-secondary);
@@ -5069,7 +5062,6 @@ a.rays-chip:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-md);
-  border-top: 1px solid var(--glass-border);
   padding-top: var(--spacing-md);
   color: var(--color-text-secondary);
   font-size: 0.84rem;
@@ -5289,9 +5281,14 @@ a.rays-chip:focus-visible {
 .library-model-row,
 .library-toggle-row,
 .appearance-toggle-row {
-  border: 1px solid color-mix(in srgb, var(--glass-border) 76%, transparent);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-primary) 34%, transparent);
+  background: var(--color-surface);
+}
+
+/* A row inside a card (a --color-surface box) takes the inner fill, so it still
+   reads as a row without a hairline (DESIGN.md). */
+.bg-\[var\(--color-surface\)\] :is(.library-folder-row, .library-model-row, .library-toggle-row, .appearance-toggle-row) {
+  background: var(--color-surface-variant);
 }
 
 .appearance-toggle-row {
@@ -5383,14 +5380,12 @@ a.rays-chip:focus-visible {
   align-items: center;
   min-height: 24px;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-surface) 78%, transparent);
-  border: 1px solid var(--glass-border);
+  background: var(--color-surface-variant);
   padding: 0 10px;
 }
 
 .library-folder-row__stats span[data-state="complete"] {
   color: var(--color-success);
-  border-color: color-mix(in srgb, var(--color-success) 28%, var(--glass-border));
   background: color-mix(in srgb, var(--color-success) 9%, transparent);
 }
 
@@ -5410,9 +5405,8 @@ a.rays-chip:focus-visible {
   align-items: center;
   justify-content: center;
   gap: var(--spacing-sm);
-  border: 1px dashed var(--glass-border);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--glass-bg) 74%, transparent);
+  background: var(--color-surface);
   color: var(--color-text-muted);
   font-size: 0.86rem;
   font-weight: 650;
@@ -5435,9 +5429,8 @@ a.rays-chip:focus-visible {
 .library-simulated {
   display: grid;
   gap: var(--spacing-sm);
-  border: 1px solid color-mix(in srgb, var(--glass-border) 76%, transparent);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-primary) 28%, transparent);
+  background: var(--color-surface);
   padding: var(--spacing-md);
 }
 
@@ -5609,9 +5602,8 @@ a.rays-chip:focus-visible {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+  background: var(--color-surface-variant);
   padding: 3px 8px;
   color: var(--color-text-muted);
   font-size: 0.72rem;
@@ -5671,26 +5663,25 @@ a.rays-chip:focus-visible {
 .artist-entities-manual__field input,
 .entity-review-input {
   width: 100%;
-  border: 1px solid var(--glass-border);
+  border: none;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-primary) 54%, transparent);
+  background: var(--color-surface-variant);
   padding: 9px 12px;
   color: var(--color-text-primary);
   font-size: 0.9rem;
   font-weight: 600;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  transition: box-shadow 120ms ease;
 }
 
 .artist-entities-manual__field input:focus-visible,
 .entity-review-input:focus-visible {
   outline: none;
-  border-color: color-mix(in srgb, var(--color-accent) 70%, var(--glass-border));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 25%, transparent);
+  box-shadow: 0 0 0 2px var(--color-primary);
 }
 
 .artist-entities-manual__field input[aria-invalid="true"],
 .entity-review-input[aria-invalid="true"] {
-  border-color: color-mix(in srgb, var(--color-error) 60%, var(--glass-border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-error) 70%, transparent);
 }
 
 /* Settings → GenAI's fields (#326): a filled field, no hairline (DESIGN.md). */
@@ -5859,18 +5850,17 @@ a.rays-chip:focus-visible {
   width: 36px;
   height: 36px;
   margin-bottom: 1px;
-  border: 1px solid var(--glass-border);
+  border: none;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  background: var(--color-surface-variant);
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+  transition: color 120ms ease, background 120ms ease;
 }
 
 .artist-entities-manual__swap:hover:not(:disabled) {
   color: var(--color-text-primary);
-  background: color-mix(in srgb, var(--color-surface) 95%, transparent);
-  border-color: color-mix(in srgb, var(--color-accent) 35%, var(--glass-border));
+  background: var(--color-surface-hover);
 }
 
 .artist-entities-manual__swap:disabled {
@@ -6015,7 +6005,7 @@ a.rays-chip:focus-visible {
 }
 
 .artist-merge-card__meta code {
-  border: 1px solid var(--glass-border);
+  background: var(--color-surface-variant);
   border-radius: var(--radius-pill);
   padding: 1px 7px;
   font-size: 0.7rem;
@@ -6097,15 +6087,13 @@ a.rays-chip:focus-visible {
 }
 
 .entity-review-entry {
-  border: 1px solid color-mix(in srgb, var(--glass-border) 76%, transparent);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-primary) 34%, transparent);
-  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  background: var(--color-surface);
+  transition: background-color var(--transition-fast);
 }
 
 .entity-review-entry[data-open="true"] {
-  border-color: var(--glass-border-hover);
-  background: color-mix(in srgb, var(--color-bg-primary) 52%, transparent);
+  background: var(--color-surface-hover);
 }
 
 .entity-review-entry__row {
@@ -6201,7 +6189,7 @@ a.rays-chip:focus-visible {
 }
 
 .entity-review-evidence__meta code {
-  border: 1px solid var(--glass-border);
+  background: var(--color-surface-variant);
   border-radius: var(--radius-pill);
   padding: 1px 7px;
   color: var(--color-text-secondary);
@@ -6378,7 +6366,7 @@ a.rays-chip:focus-visible {
 
 .entity-review-tag {
   flex: none;
-  border: 1px solid var(--glass-border);
+  background: var(--color-surface-variant);
   border-radius: var(--radius-pill);
   padding: 1px 7px;
   color: var(--color-text-muted);
@@ -6390,7 +6378,7 @@ a.rays-chip:focus-visible {
 .entity-review-page[data-status="changed"] .entity-review-page__head .entity-review-tag,
 .entity-review-page[data-status="new"] .entity-review-page__head .entity-review-tag,
 .entity-review-tag--added {
-  border-color: color-mix(in srgb, var(--color-primary) 40%, var(--glass-border));
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface-variant));
   color: var(--color-primary);
 }
 
@@ -6473,7 +6461,6 @@ a.rays-chip:focus-visible {
 }
 
 .entity-review-section {
-  border: 1px solid color-mix(in srgb, var(--glass-border) 76%, transparent);
   border-radius: var(--radius-sm);
 }
 
@@ -6634,7 +6621,6 @@ a.rays-chip:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-md) var(--spacing-lg);
-  border-top: 1px solid var(--glass-border);
   padding-top: var(--spacing-md);
 }
 
@@ -6808,9 +6794,8 @@ a.rays-chip:focus-visible {
   min-height: 28px;
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+  background: var(--color-surface-variant);
   padding: 0 11px;
   color: var(--color-text-muted);
   font-size: 0.74rem;
@@ -6820,7 +6805,6 @@ a.rays-chip:focus-visible {
 }
 
 .live-music-status[data-state="on"] {
-  border-color: color-mix(in srgb, var(--color-success) 28%, var(--glass-border));
   color: var(--color-success);
   background: color-mix(in srgb, var(--color-success) 9%, transparent);
 }
@@ -6863,7 +6847,6 @@ a.rays-chip:focus-visible {
   height: 52px;
   display: grid;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--glass-border));
   border-radius: 50%;
   background: color-mix(in srgb, var(--color-primary) 12%, transparent);
   color: var(--color-primary);
@@ -6969,9 +6952,8 @@ a.rays-chip:focus-visible {
 .live-music-field-row,
 .live-music-radius,
 .live-music-artist-row {
-  border: 1px solid color-mix(in srgb, var(--glass-border) 76%, transparent);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-primary) 34%, transparent);
+  background: var(--color-surface);
 }
 
 .live-music-location-card {
@@ -7047,9 +7029,9 @@ a.rays-chip:focus-visible {
 .live-music-search input {
   width: 100%;
   min-height: 46px;
-  border: 1px solid var(--glass-border);
+  border: none;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-primary) 78%, transparent);
+  background: var(--color-surface-variant);
   color: var(--color-text-primary);
   padding: 0 14px;
   font-size: 0.9rem;
@@ -7059,8 +7041,7 @@ a.rays-chip:focus-visible {
 
 .live-music-field input:focus-visible,
 .live-music-search input:focus-visible {
-  border-color: color-mix(in srgb, var(--color-primary) 58%, var(--glass-border));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+  box-shadow: 0 0 0 2px var(--color-primary);
 }
 
 .live-music-field-row__action {
@@ -7146,7 +7127,6 @@ a.rays-chip:focus-visible {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--spacing-md);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 20%, var(--glass-border));
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-primary) 7%, var(--color-bg-primary));
   padding: var(--spacing-md);
@@ -7207,9 +7187,8 @@ a.rays-chip:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-sm);
-  border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-bg-primary) 42%, transparent);
+  background: var(--color-surface-variant);
   padding: 4px 4px 4px 5px;
   color: var(--color-text-primary);
   font-size: 0.85rem;
@@ -7217,7 +7196,6 @@ a.rays-chip:focus-visible {
 }
 
 .live-music-artist-chip[data-source="auto"] {
-  border-color: color-mix(in srgb, var(--color-primary) 28%, var(--glass-border));
   background: color-mix(in srgb, var(--color-primary) 8%, transparent);
 }
 
@@ -7234,7 +7212,6 @@ a.rays-chip:focus-visible {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  border: 1px solid var(--glass-border);
   border-radius: 50%;
   background: color-mix(in srgb, var(--color-surface) 86%, transparent);
   color: var(--color-text-muted);
@@ -7281,7 +7258,6 @@ a.rays-chip:focus-visible {
 }
 
 .live-music-dismissed-chip:hover {
-  border-color: color-mix(in srgb, var(--color-primary) 42%, var(--glass-border));
   background: color-mix(in srgb, var(--color-primary) 7%, transparent);
   color: var(--color-text-primary);
 }
@@ -7333,15 +7309,14 @@ a.rays-chip:focus-visible {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--spacing-sm);
-  border: 1px solid color-mix(in srgb, var(--glass-border) 76%, transparent);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
-  background: color-mix(in srgb, var(--color-bg-primary) 34%, transparent);
+  background: var(--color-surface);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast), filter var(--transition-fast);
+  transition: background-color var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast), filter var(--transition-fast);
 }
 
 .live-music-artist-row:hover {
@@ -7350,20 +7325,17 @@ a.rays-chip:focus-visible {
 
 .live-music-artist-row:focus-visible {
   outline: none;
-  border-color: color-mix(in srgb, var(--color-primary) 58%, var(--glass-border));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+  box-shadow: 0 0 0 2px var(--color-primary);
 }
 
 .live-music-artist-row[data-state="subscribed"] {
-  border-color: color-mix(in srgb, var(--color-primary) 56%, var(--glass-border));
   background: color-mix(in srgb, var(--color-primary) 12%, var(--color-bg-primary));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 18%, transparent), 0 12px 34px color-mix(in srgb, var(--color-primary) 16%, transparent);
+  box-shadow: 0 12px 34px color-mix(in srgb, var(--color-primary) 16%, transparent);
 }
 
 .live-music-artist-row[data-state="disabled"] {
   cursor: not-allowed;
-  border-color: color-mix(in srgb, var(--glass-border) 54%, transparent);
-  background: color-mix(in srgb, var(--color-bg-primary) 24%, transparent);
+  background: color-mix(in srgb, var(--color-surface) 60%, transparent);
   filter: grayscale(0.32);
   opacity: 0.5;
 }
@@ -9583,7 +9555,7 @@ a.rays-chip:focus-visible {
     width: 100%;
     min-height: 48px;
     padding: 0.625rem 1rem 0.625rem 2.625rem;
-    border: 1px solid var(--glass-border);
+    border: none;
     border-radius: 0.875rem;
     background: var(--color-surface-variant);
     color: var(--color-text-primary);
@@ -9685,7 +9657,6 @@ a.rays-chip:focus-visible {
     flex-shrink: 0;
     padding: calc(1rem + var(--safe-area-top)) 5rem 1rem 1rem;
     background: var(--color-surface);
-    border-bottom: 1px solid var(--glass-border);
   }
 
   .settings-mobile-back.btn {

@@ -319,7 +319,7 @@ export const SystemTab: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="pt-5 border-t border-[var(--glass-border)]">
+                    <div className="pt-5">
                         <div className="mb-3">
                             <h4 className="text-lg font-semibold text-[var(--color-text-primary)]">System Playlists</h4>
                             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">Choose which engine-backed playlist families can appear on the Hub Discover rail.</p>
@@ -350,7 +350,7 @@ export const SystemTab: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="pt-5 border-t border-[var(--glass-border)]">
+                    <div className="pt-5">
                         <div className="mb-3">
                             <h4 className="text-lg font-semibold text-[var(--color-text-primary)]">Personalized Rails</h4>
                             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">Toggle the history-driven rails at the top of the Hub. These build from each user's own listening, so they stay empty until a user has played enough.</p>
@@ -456,7 +456,7 @@ export const SystemTab: React.FC = () => {
                                     onChange={e => setSettings({ turnstileSiteKey: e.target.value })}
                                     placeholder="0x4AAAAAAA..."
                                     autoComplete="off"
-                                    className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none font-mono text-sm"
+                                    className="w-full p-2 rounded-lg bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] font-mono text-sm focus:ring-2 focus:ring-[var(--color-primary)] focus:outline-none"
                                 />
                                 <p className="text-xs text-[var(--color-text-muted)] mt-1">Public — rendered into the sign-in page.</p>
                             </div>
@@ -470,7 +470,7 @@ export const SystemTab: React.FC = () => {
                                     onChange={e => setSettings({ turnstileSecretKey: e.target.value })}
                                     placeholder="0x4AAAAAAA..."
                                     autoComplete="off"
-                                    className="w-full p-2 rounded-lg border border-[var(--glass-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none font-mono text-sm"
+                                    className="w-full p-2 rounded-lg bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] font-mono text-sm focus:ring-2 focus:ring-[var(--color-primary)] focus:outline-none"
                                 />
                                 <p className="text-xs text-[var(--color-text-muted)] mt-1">Server-side only — never sent to visitors.</p>
                             </div>

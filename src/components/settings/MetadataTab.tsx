@@ -421,7 +421,7 @@ export const MetadataTab: React.FC = () => {
                     </div>
 
                     {/* Default Provider Configuration */}
-                    <div className="mt-8 pt-6 border-t border-[var(--glass-border)]">
+                    <div className="mt-8 pt-6">
                         <h4 className="text-lg font-semibold text-[var(--color-text-primary)] mb-1">Provider order</h4>
                         <p className="text-sm text-[var(--color-text-muted)] mb-4">
                             Aurora asks each item’s providers from the top and keeps the first one that has it. Drag to reorder. New order applies to new lookups; clear the cache below to look everything up again.
@@ -560,14 +560,14 @@ export const MetadataTab: React.FC = () => {
                     </div>
 
                     <div className="bg-[var(--color-surface)] rounded-2xl p-5 flex flex-col gap-3 shadow-sm">
-                        <input type="text" value={lastFmApiKey} onChange={e => setLastFmApiKey(e.target.value)} placeholder="API Key" className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors" />
-                        <input type="password" value={lastFmSharedSecret} onChange={e => setLastFmSharedSecret(e.target.value)} placeholder="Shared Secret" className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors" />
-                        <div className="flex flex-col gap-2 mt-2 pt-3 border-t border-[var(--glass-border)]">
+                        <input type="text" value={lastFmApiKey} onChange={e => setLastFmApiKey(e.target.value)} placeholder="API Key" className="w-full p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none" />
+                        <input type="password" value={lastFmSharedSecret} onChange={e => setLastFmSharedSecret(e.target.value)} placeholder="Shared Secret" className="w-full p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none" />
+                        <div className="flex flex-col gap-2 mt-2 pt-3">
                             <label className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">Callback URL</label>
                             <p className="text-xs text-[var(--color-text-muted)]">
                                 Register this exact URL as the callback URL in your Last.fm API account. Aurora appends one-time auth parameters automatically during connect.
                             </p>
-                            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-background border border-[var(--glass-border)]">
+                            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--color-surface-variant)]">
                                 <code className="flex-1 text-xs text-[var(--color-text-primary)] break-all font-mono">
                                     {lfmCallbackUri || 'Loading…'}
                                 </code>
@@ -650,7 +650,7 @@ export const MetadataTab: React.FC = () => {
 
                     <div className="bg-[var(--color-surface)] rounded-2xl p-5 flex flex-col gap-3 shadow-sm">
                         <div className="flex gap-2">
-                            <input type="text" value={geniusApiKey} onChange={e => setGeniusApiKey(e.target.value)} placeholder="Access Token" className="flex-1 p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors" />
+                            <input type="text" value={geniusApiKey} onChange={e => setGeniusApiKey(e.target.value)} placeholder="Access Token" className="flex-1 p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none" />
                             <button onClick={() => testGenius(geniusApiKey)} disabled={geniusStatus === 'testing' || !geniusApiKey} className="btn btn-ghost btn-sm whitespace-nowrap disabled:opacity-50">{geniusStatus === 'testing' ? 'Testing...' : 'Test Connection'}</button>
                         </div>
                         {geniusStatus === 'success' && <span className="text-green-500 font-semibold text-xs">✓ {geniusMessage}</span>}
@@ -724,7 +724,7 @@ export const MetadataTab: React.FC = () => {
                     <div className="bg-[var(--color-surface)] rounded-2xl p-5 flex flex-col shadow-sm">
 
                         {/* Clarification Alert */}
-                        <div className="bg-blue-500/5 dark:bg-blue-500/10 border border-blue-500/10 dark:border-blue-500/20 rounded-lg p-3 mb-4 text-xs text-blue-700 dark:text-blue-200">
+                        <div className="bg-blue-500/5 dark:bg-blue-500/10 rounded-lg p-3 mb-4 text-xs text-blue-700 dark:text-blue-200">
                             <strong>Note:</strong> This OAuth integration powers user-level MusicBrainz features such as ratings, private tag/genre access, and collection-capable authorization. It is separate from the imported <em>MusicBrainz Database</em> used by the Genre Matrix tool in the Database tab.
                         </div>
 
@@ -734,17 +734,17 @@ export const MetadataTab: React.FC = () => {
                         </div>
 
                         {musicBrainzEnabled && (
-                            <div className="flex flex-col gap-3 mt-1 border-t border-[var(--glass-border)] pt-4">
-                                <input type="text" value={musicBrainzClientId} onChange={e => setMusicBrainzClientId(e.target.value)} placeholder="Client ID" className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors" />
-                                <input type="password" value={musicBrainzClientSecret} onChange={e => setMusicBrainzClientSecret(e.target.value)} placeholder="Client Secret" className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors" />
-                                <div className="flex flex-col gap-2 mt-2 pt-3 border-t border-[var(--glass-border)]">
+                            <div className="flex flex-col gap-3 mt-1 pt-4">
+                                <input type="text" value={musicBrainzClientId} onChange={e => setMusicBrainzClientId(e.target.value)} placeholder="Client ID" className="w-full p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none" />
+                                <input type="password" value={musicBrainzClientSecret} onChange={e => setMusicBrainzClientSecret(e.target.value)} placeholder="Client Secret" className="w-full p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none" />
+                                <div className="flex flex-col gap-2 mt-2 pt-3">
                                     <label className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">Callback / Redirect URI</label>
                                     <p className="text-xs text-[var(--color-text-muted)]">
                                         Register this exact URL as the Callback URL in your{' '}
                                         <a href="https://musicbrainz.org/account/applications" target="_blank" rel="noreferrer" className="text-[var(--color-primary)] underline">MusicBrainz OAuth application</a>.
                                         Mismatches cause <code>invalid_request: Mismatched redirect URI</code>.
                                     </p>
-                                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-background border border-[var(--glass-border)]">
+                                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--color-surface-variant)]">
                                         <code className="flex-1 text-xs text-[var(--color-text-primary)] break-all font-mono">
                                             {musicBrainzRedirectUri.trim() || mbEffectiveRedirectUri || 'Loading…'}
                                         </code>
@@ -771,7 +771,7 @@ export const MetadataTab: React.FC = () => {
                                             onChange={e => setMusicBrainzRedirectUri(e.target.value)}
                                             placeholder="Override URL (leave blank to use server default)"
                                             autoFocus={mbShowOverride && !musicBrainzRedirectUri}
-                                            className="w-full p-2 text-xs rounded-lg border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors"
+                                            className="w-full p-2 text-xs rounded-lg bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none"
                                         />
                                     ) : (
                                         <button
@@ -866,7 +866,7 @@ export const MetadataTab: React.FC = () => {
 
                     <div className="bg-[var(--color-surface)] rounded-2xl p-5 flex flex-col gap-3 shadow-sm">
                         <div className="flex gap-2">
-                            <input type="text" value={theAudioDbApiKey} onChange={e => setSettings({ theAudioDbApiKey: e.target.value.trim() })} placeholder="API key" aria-label="TheAudioDB API key" className="flex-1 min-w-0 p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors" />
+                            <input type="text" value={theAudioDbApiKey} onChange={e => setSettings({ theAudioDbApiKey: e.target.value.trim() })} placeholder="API key" aria-label="TheAudioDB API key" className="flex-1 min-w-0 p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none" />
                             <button onClick={() => testTheAudioDb(theAudioDbApiKey)} disabled={theAudioDbStatus === 'testing' || !theAudioDbApiKey} className="btn btn-ghost btn-sm whitespace-nowrap disabled:opacity-50">{theAudioDbStatus === 'testing' ? 'Testing...' : 'Test Connection'}</button>
                         </div>
                         <p className="text-xs text-[var(--color-text-muted)]">
@@ -904,7 +904,7 @@ export const MetadataTab: React.FC = () => {
 
                     <div className="bg-[var(--color-surface)] rounded-2xl p-5 flex flex-col gap-3 shadow-sm">
                         <div className="flex flex-col sm:flex-row gap-2">
-                            <input type="text" value={fanartTvApiKey} onChange={e => setSettings({ fanartTvApiKey: e.target.value.trim() })} placeholder="Project API key" aria-label="fanart.tv project API key" className="flex-1 min-w-0 p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors" />
+                            <input type="text" value={fanartTvApiKey} onChange={e => setSettings({ fanartTvApiKey: e.target.value.trim() })} placeholder="Project API key" aria-label="fanart.tv project API key" className="flex-1 min-w-0 p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none" />
                             <button onClick={() => testFanartTv(fanartTvApiKey)} disabled={fanartTvStatus === 'testing' || !fanartTvApiKey} className="btn btn-ghost btn-sm whitespace-nowrap disabled:opacity-50">{fanartTvStatus === 'testing' ? 'Testing...' : 'Test Connection'}</button>
                         </div>
                         <p className="text-xs text-[var(--color-text-muted)]">
@@ -955,7 +955,7 @@ export const MetadataTab: React.FC = () => {
 
                     <div className="bg-[var(--color-surface)] rounded-2xl p-5 flex flex-col gap-4 shadow-sm">
                         {/* Note about API key location */}
-                        <div className="bg-blue-500/5 dark:bg-blue-500/10 border border-blue-500/10 dark:border-blue-500/20 rounded-lg p-3 text-xs text-blue-700 dark:text-blue-200">
+                        <div className="bg-blue-500/5 dark:bg-blue-500/10 rounded-lg p-3 text-xs text-blue-700 dark:text-blue-200">
                             <strong>Note:</strong> Jambase is metered (1000 free calls / month, then $0.05 per call). Set <code className="font-mono">JAMBASE_API_KEY</code> in the server&apos;s <code className="font-mono">.env</code> — never paste it here. The key is read at request time and is not persisted in settings.
                         </div>
 
@@ -977,9 +977,9 @@ export const MetadataTab: React.FC = () => {
                         {jambaseEnabled && (
                             <>
                                 {/* API key environment status + test */}
-                                <div className="flex flex-col gap-2 pt-3 border-t border-[var(--glass-border)]">
+                                <div className="flex flex-col gap-2 pt-3">
                                     <label className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">API Key</label>
-                                    <div className={`flex items-center gap-2 px-3 py-2 rounded-lg border ${jambaseStatus?.hasKey ? 'bg-green-500/5 border-green-500/20 text-green-700 dark:text-green-300' : 'bg-amber-500/5 border-amber-500/20 text-amber-700 dark:text-amber-300'}`}>
+                                    <div className={`flex items-center gap-2 px-3 py-2 rounded-lg ${jambaseStatus?.hasKey ? 'bg-green-500/10 text-green-700 dark:text-green-300' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>
                                         <span className="text-xs font-mono flex-1">
                                             {jambaseStatus?.hasKey ? '✓ JAMBASE_API_KEY detected in environment' : '✗ JAMBASE_API_KEY not set — restart server after editing .env'}
                                         </span>
@@ -1023,7 +1023,7 @@ export const MetadataTab: React.FC = () => {
                                 </div>
 
                                 {/* Monthly usage */}
-                                <div className="flex flex-col gap-2 pt-3 border-t border-[var(--glass-border)]">
+                                <div className="flex flex-col gap-2 pt-3">
                                     <div className="flex items-baseline justify-between">
                                         <label className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">Monthly Usage</label>
                                         <span className="text-xs text-[var(--color-text-muted)]">{jambaseStatus?.usage.yearMonth || '—'}</span>
@@ -1062,7 +1062,7 @@ export const MetadataTab: React.FC = () => {
                                 </div>
 
                                 {/* Hard stop & cap */}
-                                <div className="flex flex-col gap-3 pt-3 border-t border-[var(--glass-border)]">
+                                <div className="flex flex-col gap-3 pt-3">
                                     <div className="flex items-center justify-between gap-3">
                                         <div className="flex-1">
                                             <label className="text-sm font-medium text-[var(--color-text-primary)] block">Hard stop at limit</label>
@@ -1085,7 +1085,7 @@ export const MetadataTab: React.FC = () => {
                                                 min={1}
                                                 value={jambaseMonthlyCap}
                                                 onChange={e => setSettings({ jambaseMonthlyCap: Math.max(1, parseInt(e.target.value, 10) || 0) })}
-                                                className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] text-sm focus:outline-none focus:border-[var(--color-primary)] transition-colors"
+                                                className="w-full p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] text-sm focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none"
                                             />
                                         </div>
                                         <div>
@@ -1096,7 +1096,7 @@ export const MetadataTab: React.FC = () => {
                                                 max={100}
                                                 value={jambaseMaxSubscriptionsPerUser}
                                                 onChange={e => setSettings({ jambaseMaxSubscriptionsPerUser: Math.max(1, Math.min(100, parseInt(e.target.value, 10) || 0)) })}
-                                                className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] text-sm focus:outline-none focus:border-[var(--color-primary)] transition-colors"
+                                                className="w-full p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] text-sm focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none"
                                             />
                                         </div>
                                         <div>
@@ -1107,7 +1107,7 @@ export const MetadataTab: React.FC = () => {
                                                 max={90}
                                                 value={jambaseCacheTtlDays}
                                                 onChange={e => setSettings({ jambaseCacheTtlDays: Math.max(1, Math.min(90, parseInt(e.target.value, 10) || 0)) })}
-                                                className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] text-sm focus:outline-none focus:border-[var(--color-primary)] transition-colors"
+                                                className="w-full p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] text-sm focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none"
                                             />
                                         </div>
                                     </div>
@@ -1147,7 +1147,7 @@ export const MetadataTab: React.FC = () => {
 
                     <div className="bg-[var(--color-surface)] rounded-2xl p-5 flex flex-col gap-4 shadow-sm">
                         {/* Note about the key + quota */}
-                        <div className="bg-blue-500/5 dark:bg-blue-500/10 border border-blue-500/10 dark:border-blue-500/20 rounded-lg p-3 text-xs text-blue-700 dark:text-blue-200">
+                        <div className="bg-blue-500/5 dark:bg-blue-500/10 rounded-lg p-3 text-xs text-blue-700 dark:text-blue-200">
                             <strong>Note:</strong> Use a <strong>YouTube Data API v3</strong> key from the Google Cloud console. Matching checks up to 100 recent uploads from the artist&apos;s linked channel against your library. Missing channel links can be fetched through MusicBrainz when enabled and an artist ID is available. A matching video is not guaranteed for every song.
                         </div>
 
@@ -1169,7 +1169,7 @@ export const MetadataTab: React.FC = () => {
                         {youtubeEnabled && (
                             <>
                                 {/* API key input + test */}
-                                <div className="flex flex-col gap-2 pt-3 border-t border-[var(--glass-border)]">
+                                <div className="flex flex-col gap-2 pt-3">
                                     <label className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">API Key</label>
                                     <div className="flex gap-2">
                                         <input
@@ -1177,7 +1177,7 @@ export const MetadataTab: React.FC = () => {
                                             value={youtubeApiKey}
                                             onChange={e => setSettings({ youtubeApiKey: e.target.value })}
                                             placeholder="YouTube Data API v3 key"
-                                            className="flex-1 p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors"
+                                            className="flex-1 p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none"
                                         />
                                         <button
                                             type="button"
@@ -1218,7 +1218,7 @@ export const MetadataTab: React.FC = () => {
                                 </div>
 
                                 {/* Daily usage */}
-                                <div className="flex flex-col gap-2 pt-3 border-t border-[var(--glass-border)]">
+                                <div className="flex flex-col gap-2 pt-3">
                                     <div className="flex items-baseline justify-between">
                                         <label className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">Daily Quota Usage</label>
                                         <span className="text-xs text-[var(--color-text-muted)]">{youtubeStatusState === 'ready' ? youtubeStatus?.usage.day : '—'}</span>
@@ -1258,7 +1258,7 @@ export const MetadataTab: React.FC = () => {
                                 </div>
 
                                 {/* Hard stop & cap */}
-                                <div className="flex flex-col gap-3 pt-3 border-t border-[var(--glass-border)]">
+                                <div className="flex flex-col gap-3 pt-3">
                                     <div className="flex items-center justify-between gap-3">
                                         <div className="flex-1">
                                             <label className="text-sm font-medium text-[var(--color-text-primary)] block">Hard stop at limit</label>
@@ -1281,7 +1281,7 @@ export const MetadataTab: React.FC = () => {
                                                 min={1}
                                                 value={youtubeDailyQuotaCap}
                                                 onChange={e => setSettings({ youtubeDailyQuotaCap: Math.max(1, parseInt(e.target.value, 10) || 0) })}
-                                                className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] text-sm focus:outline-none focus:border-[var(--color-primary)] transition-colors"
+                                                className="w-full p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] text-sm focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none"
                                             />
                                         </div>
                                         <div>
@@ -1292,7 +1292,7 @@ export const MetadataTab: React.FC = () => {
                                                 max={90}
                                                 value={youtubeCacheTtlDays}
                                                 onChange={e => setSettings({ youtubeCacheTtlDays: Math.max(1, Math.min(90, parseInt(e.target.value, 10) || 0)) })}
-                                                className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] text-sm focus:outline-none focus:border-[var(--color-primary)] transition-colors"
+                                                className="w-full p-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] text-sm focus:ring-2 focus:ring-[var(--color-primary)] transition-colors focus:outline-none"
                                             />
                                         </div>
                                     </div>

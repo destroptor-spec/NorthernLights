@@ -35,7 +35,7 @@ export function MusicVideoDiagnostics() {
       <p className="text-[var(--color-text-muted)]">Open mobile Now Playing for the affected song, then return here. The report stays on this device unless you share it.</p>
       <button type="button" className="btn btn-ghost min-h-11" onClick={() => void copyReport()}>Copy video report</button>
       <p role="status">{copyStatus}</p>
-      {report && <textarea aria-label="Music video diagnostic report" readOnly value={report} rows={8} className="w-full p-2 font-mono text-xs bg-[var(--color-surface)] border border-[var(--glass-border)] rounded-lg" />}
+      {report && <textarea aria-label="Music video diagnostic report" readOnly value={report} rows={8} className="w-full p-2 font-mono text-xs bg-[var(--color-surface-variant)] rounded-lg focus:ring-2 focus:ring-[var(--color-primary)] focus:outline-none" />}
     </div>
   );
 }

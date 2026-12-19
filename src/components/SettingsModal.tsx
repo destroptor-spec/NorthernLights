@@ -212,12 +212,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                         type="button"
                         onClick={handleClose}
                         disabled={isClosing}
-                        className="w-10 h-10 rounded-full bg-[var(--color-surface)] border border-[var(--glass-border)] hover:bg-[var(--glass-bg-hover)] text-[var(--color-text-primary)] flex items-center justify-center backdrop-blur-md transition-ui active:scale-95 shadow-lg"
+                        className="w-10 h-10 rounded-full bg-[var(--color-surface)] hover:bg-[var(--glass-bg-hover)] text-[var(--color-text-primary)] flex items-center justify-center backdrop-blur-md transition-ui active:scale-95 shadow-lg"
                         aria-label="Close Settings"
                     >
                         <X size={20} />
                     </button>
-                    <span className="hidden md:block absolute right-14 px-2 py-1 bg-[var(--color-surface)] border border-[var(--glass-border)] text-[var(--color-text-primary)] text-xs rounded opacity-0 translate-x-[10px] group-hover:opacity-100 group-hover:translate-x-0 transition-ui pointer-events-none shadow-lg">ESC</span>
+                    <span className="hidden md:block absolute right-14 px-2 py-1 bg-[var(--color-surface)] text-[var(--color-text-primary)] text-xs rounded opacity-0 translate-x-[10px] group-hover:opacity-100 group-hover:translate-x-0 transition-ui pointer-events-none shadow-lg">ESC</span>
                 </div>
 
                 {/* Compact: phone and tablet navigation */}
@@ -289,7 +289,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
 
                 {/* Desktop: Sidebar */}
                 {!isCompactLayout && (
-                    <div className="w-72 shrink-0 bg-[var(--color-surface)] border-r border-[var(--glass-border)] flex flex-col pt-8 pb-4 z-10">
+                    <div className="w-72 shrink-0 bg-[var(--color-surface)] flex flex-col pt-8 pb-4 z-10">
                         <div className="px-6 mb-6">
                             <h2 id="settings-modal-title" className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">Settings</h2>
                         </div>
@@ -298,7 +298,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                             <input 
                                 type="text" 
                                 aria-label="Search settings"
-                                className="w-full bg-background border border-[var(--glass-border)] rounded-full pl-10 pr-4 py-2.5 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-primary/50 transition-ui placeholder:text-[var(--color-text-muted)]" 
+                                className="w-full bg-[var(--color-surface-variant)] rounded-full pl-10 pr-4 py-2.5 text-sm text-[var(--color-text-primary)] focus:ring-2 focus:ring-primary/50 transition-ui placeholder:text-[var(--color-text-muted)] focus:outline-none" 
                                 placeholder="Search settings" 
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -340,7 +340,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                                 );
                             })}
 
-                            <div className="mt-8 border-t border-[var(--glass-border)] pt-4">
+                            <div className="mt-8 pt-4">
                                 <button 
                                     type="button"
                                     className="w-full flex items-center px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--color-error)] hover:bg-error/10 transition-colors"

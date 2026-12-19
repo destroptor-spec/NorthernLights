@@ -75,7 +75,7 @@ const RestoreHelp: React.FC<{ latest: string | null; container: boolean }> = ({ 
         </p>
       )}
       <div className="flex items-center gap-2 mt-3">
-        <code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap font-mono text-xs bg-[var(--glass-bg)] border border-[var(--glass-border)] rounded-lg px-3 py-2 text-[var(--color-text-primary)] select-all">
+        <code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap font-mono text-xs bg-[var(--color-surface-variant)] rounded-lg px-3 py-2 text-[var(--color-text-primary)] select-all">
           {command}
         </code>
         <button onClick={() => void copy()} className="btn btn-ghost btn-sm flex-shrink-0" aria-label="Copy the restore command">
@@ -96,7 +96,7 @@ const RestoreHelp: React.FC<{ latest: string | null; container: boolean }> = ({ 
 
 /** The daily export: on or off, at which hour; text only for the last run and a failure. */
 const ExportScheduleControls: React.FC<{ schedule: ExportSchedule; saving: boolean; onChange: (next: { enabled: boolean; hour: number }) => void }> = ({ schedule, saving, onChange }) => (
-  <div className="border-t border-[var(--glass-border)] pt-3 mb-3">
+  <div className="pt-3 mb-3">
     <div className="library-toggle-row">
       <div>
         <h5 id="export-schedule-label">Export automatically</h5>
@@ -281,7 +281,7 @@ export const DatabaseBackups: React.FC<{ pollIntervalMs?: number }> = ({ pollInt
         )}
 
         {data && data.exports.length > 0 && (
-          <ul className="divide-y divide-[var(--glass-border)]">
+          <ul className="space-y-1">
             {data.exports.map((manifest) => (
               <li key={manifest.name} className="flex items-center justify-between gap-3 py-2">
                 <div className="min-w-0">
