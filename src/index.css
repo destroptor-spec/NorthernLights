@@ -8279,11 +8279,91 @@ a.rays-chip:focus-visible {
 /* A pill on the header row: the inactive tabs, Settings, the user menu (and
    the search pill at rest, which repeats these values). Same height, fill,
    border and hover everywhere on the row. */
-/* The artist line under a track's title in playlist, album and Popular
-   rows: one size, weight and colour everywhere. */
+/* Track lists (album, playlist, Popular in your library): one row, one
+   heading, one set of cells. A list chooses its columns (grid-cols-*) and
+   whether rows have a cover; everything else comes from here. */
+.track-list-heading,
+.track-row {
+  display: grid;
+  align-items: center;
+  column-gap: 0.5rem;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+.track-list-heading {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid rgb(0 0 0 / 0.05);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+}
+.dark .track-list-heading {
+  border-bottom-color: rgb(255 255 255 / 0.1);
+}
+.track-row {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  margin: 0.125rem 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background-color 200ms var(--ease-out);
+}
+.track-row:hover,
+.track-row:focus-visible {
+  background: rgb(0 0 0 / 0.05);
+}
+.dark .track-row:hover,
+.dark .track-row:focus-visible {
+  background: rgb(255 255 255 / 0.05);
+}
+.track-row.is-current {
+  background: color-mix(in srgb, var(--color-primary) 5%, transparent);
+}
+.track-row-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  transition: color 200ms var(--ease-out);
+}
+.track-row-cover {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.1);
+}
+.dark .track-row-cover {
+  background: rgb(255 255 255 / 0.1);
+}
+.track-row-title {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  transition: color 200ms var(--ease-out);
+}
+.track-row:hover .track-row-number,
+.track-row:hover .track-row-title {
+  color: var(--color-primary);
+}
+/* The artist line under the title. */
 .track-row-artist {
   display: block;
-  margin-top: 0.125rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -8292,9 +8372,40 @@ a.rays-chip:focus-visible {
   font-weight: 400;
   color: var(--color-text-muted);
 }
-/* Album rows: the title line is taller (explicit badge), so no extra gap. */
-.track-row-artist--flush {
-  margin-top: 0;
+.track-row-album {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--color-text-secondary);
+}
+.track-row-time {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--color-text-muted);
+}
+@media (min-width: 768px) {
+  .track-list-heading,
+  .track-row {
+    column-gap: 0.75rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .track-row-number {
+    justify-content: flex-start;
+  }
+  .track-row-cover {
+    width: 52px;
+    height: 52px;
+  }
+  .track-row-title {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
 }
 
 .header-pill {

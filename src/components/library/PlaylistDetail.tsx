@@ -215,7 +215,7 @@ const InlineEditableText: React.FC<InlineEditableTextProps> = ({
 };
 
 const PlaylistTrackHeading = () => (
-  <div className="grid grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_52px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px] gap-2 md:gap-3 px-2 md:px-4 py-3 border-b border-black/5 dark:border-white/10 font-semibold text-xs uppercase tracking-wider text-[var(--color-text-muted)] mb-1">
+  <div className="track-list-heading grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_52px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px]">
     <div className="text-center md:text-left">#</div>
     <div aria-hidden="true" />
     <div>Title</div>
@@ -372,10 +372,10 @@ const PlaylistTrackRow = memo(({
         opacity: isDragging ? 0.55 : 1,
         zIndex: isDragging ? 10 : 1,
       }}
-      className={`grid grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_52px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px] gap-2 md:gap-3 px-2 md:px-4 py-2 cursor-pointer items-center transition-ui duration-200 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg my-0.5 group ${isCurrent ? 'bg-primary/5' : ''}`}
+      className={`track-row grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_52px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px] group ${isCurrent ? 'is-current' : ''}`}
     >
       <div
-        className="flex items-center justify-center md:justify-start text-[var(--color-text-muted)] group-hover:text-[var(--color-primary)] transition-colors text-sm tabular-nums"
+        className="track-row-number"
         onClick={() => onPlay(index)}
       >
         {isCurrent && playbackState !== 'stopped' ? (
@@ -385,7 +385,7 @@ const PlaylistTrackRow = memo(({
         )}
       </div>
 
-      <div className="w-11 h-11 md:w-13 md:h-13 shrink-0 overflow-hidden rounded bg-black/10 dark:bg-white/10">
+      <div className="track-row-cover">
         {track.artUrl ? (
           <img src={track.artUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
         ) : (
@@ -396,7 +396,7 @@ const PlaylistTrackRow = memo(({
       </div>
 
       <div className="min-w-0" onClick={() => onPlay(index)}>
-        <span className="block truncate text-sm md:text-base font-medium text-[var(--color-text-primary)] group-hover:text-[var(--color-primary)] transition-colors">
+        <span className="track-row-title">
           {track.title || track.path.split(/[\\/]/).pop()}
         </span>
         <span className="track-row-artist">
@@ -424,7 +424,7 @@ const PlaylistTrackRow = memo(({
       </div>
 
       <div className="hidden md:block min-w-0">
-        <span className="block truncate text-sm text-[var(--color-text-secondary)]">
+        <span className="track-row-album">
           {track.album || '--'}
         </span>
       </div>
@@ -433,10 +433,8 @@ const PlaylistTrackRow = memo(({
         {formatPlaylistAddedDate(track.playlistAddedAt)}
       </div>
 
-      <div className="hidden text-[var(--color-text-muted)] md:flex md:flex-row md:items-center md:justify-end md:gap-2">
-        <span className="w-12 text-right hidden md:inline text-sm tabular-nums">
-          {formatTime(track.duration, '--:--')}
-        </span>
+      <div className="track-row-time hidden md:block">
+        {formatTime(track.duration, '--:--')}
       </div>
 
       <div className="text-[var(--color-text-muted)] flex flex-row items-center justify-end md:gap-2">

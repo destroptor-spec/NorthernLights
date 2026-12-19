@@ -69,7 +69,7 @@ function formatCount(raw: string | undefined): string | null {
 // ─── Skeleton ────────────────────────────────────────────────────────────────
 
 const TrackListHeading = () => (
-    <div className="grid grid-cols-[30px_1fr_40px] md:grid-cols-[20px_1fr_auto] gap-2 px-2 md:px-4 py-3 border-b border-black/5 dark:border-white/10 font-semibold text-xs uppercase tracking-wider text-[var(--color-text-muted)] mb-1">
+    <div className="track-list-heading grid-cols-[30px_1fr_40px] md:grid-cols-[20px_1fr_auto]">
         <div className="text-center md:text-left">#</div>
         <div>Title</div>
         {/* Over the duration: the row's last cell is Love · duration · More. */}
@@ -82,7 +82,7 @@ const TrackListHeading = () => (
 );
 
 const TrackRowSkeleton: React.FC = () => (
-    <div className="grid grid-cols-[30px_1fr_40px] md:grid-cols-[20px_1fr_auto] gap-2 px-2 md:px-4 py-2 animate-pulse motion-reduce:animate-none">
+    <div className="track-row grid-cols-[30px_1fr_40px] md:grid-cols-[20px_1fr_auto] cursor-default animate-pulse motion-reduce:animate-none">
         <div className="flex justify-center md:justify-start">
             <div className="h-4 w-4 rounded bg-[var(--color-surface-variant)]" />
         </div>
@@ -231,22 +231,22 @@ const AlbumTrackRow = memo(({
                     onPlay(index);
                 }
             }}
-            className={`grid grid-cols-[30px_1fr_40px] md:grid-cols-[20px_1fr_auto] gap-2 px-2 md:px-4 py-2 cursor-pointer items-center transition-ui duration-200 hover:bg-black/5 dark:hover:bg-white/5 focus-visible:bg-black/5 dark:focus-visible:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] rounded-lg my-0.5 group ${isCurrent ? 'bg-primary/5' : ''} ${isSearchTarget ? 'album-track-row--search-target' : ''}`}
+            className={`track-row grid-cols-[30px_1fr_40px] md:grid-cols-[20px_1fr_auto] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] group ${isCurrent ? 'is-current' : ''} ${isSearchTarget ? 'album-track-row--search-target' : ''}`}
         >
-            <div className="flex items-center justify-center md:justify-start text-[var(--color-text-muted)] group-hover:text-[var(--color-primary)] transition-colors text-sm tabular-nums">
+            <div className="track-row-number">
                 {isCurrent && playbackState !== 'stopped' ? (
                     <NowPlayingBars state={playbackState === 'playing' ? 'playing' : 'paused'} />
                 ) : (
                     displayNumber
                 )}
             </div>
-            <div className="font-medium truncate text-[var(--color-text-primary)] group-hover:text-[var(--color-primary)] transition-colors min-w-0">
+            <div className="min-w-0">
                 <span className="flex items-center gap-1.5 min-w-0">
-                    <span className="truncate text-sm md:text-base">{track.title || track.path.split(/[\/\\]/).pop()}</span>
+                    <span className="track-row-title">{track.title || track.path.split(/[\/\\]/).pop()}</span>
                     {track.explicit && <ExplicitBadge />}
                 </span>
                 {(artistNames.length > 0 || (inlineCredits && inlineCredits.length > 0)) && (
-                    <span className="track-row-artist track-row-artist--flush">
+                    <span className="track-row-artist">
                         {artistNames.map((a, j) => {
                             const link = getArtistLink(a);
                             return (
@@ -299,7 +299,7 @@ const AlbumTrackRow = memo(({
                     size={16}
                     className="p-1.5 opacity-50 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
                 />
-                <span className="w-12 text-right hidden md:inline text-sm tabular-nums">
+                <span className="track-row-time w-12 hidden md:inline">
                     {formatTime(track.duration, '--:--')}
                 </span>
                 <button

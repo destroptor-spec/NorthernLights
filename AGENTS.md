@@ -65,6 +65,7 @@ Example: `<button className="btn btn-primary btn-sm">Rescan</button>`
 | `.hub-discover-cover` | Responsive cover art size (100px mobile, 120px desktop) with right shadow |
 | `--safe-area-*` | CSS custom properties wrapping `env(safe-area-inset-*)` |
 | `.header-pill` | A pill on the header row (inactive tabs, Search at rest, the user menu, Settings): 38 px, the same fill, border and hover. Use it for anything new on that row |
+| `.track-list-heading` + `.track-row` | Every track list (album, playlist, Popular in your library): heading and row, with `.track-row-number`, `.track-row-cover`, `.track-row-title`, `.track-row-artist`, `.track-row-album`, `.track-row-time`; `.is-current` for the playing track. A list sets only its columns (`grid-cols-*`) and which cells it shows |
 | `.card-hover` + `.card-play` | The one card hover (the Hub's "Uniquely yours" cards): card rises 2px, Play (`btn-fab card-play`) rises in at the cover's bottom-left; title gets `group-hover:text-[var(--color-primary)]`. No cover zoom or dark overlay. Play is hidden on touch |
 
 Mobile-specific rules (in `@media (max-width: 767px)` block):
