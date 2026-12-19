@@ -6287,20 +6287,12 @@ a.rays-chip:focus-visible {
   outline: none;
 }
 
-/* The radio itself is visually hidden; this ring shows the choice. */
-.entity-review-outcome__label::before {
-  content: '';
-  width: 14px;
-  height: 14px;
+/* The chosen outcome: a check where its shortcut digit was (on touch screens too). */
+.entity-review-check {
   flex: none;
-  border: 1.5px solid var(--color-text-muted);
-  border-radius: 50%;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.entity-review-outcome[data-selected="true"] .entity-review-outcome__label::before {
-  border-color: var(--color-primary);
-  box-shadow: inset 0 0 0 3px var(--color-bg-primary), inset 0 0 0 7px var(--color-primary);
+  width: 22px;
+  height: 22px;
+  color: var(--color-primary);
 }
 
 .entity-review-outcome--skeleton {

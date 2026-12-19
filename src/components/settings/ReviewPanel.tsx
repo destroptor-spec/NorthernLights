@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 
 export interface ReviewPanelOutcome {
   id: string;
@@ -92,7 +92,9 @@ export const ReviewPanel: React.FC<{
                 />
                 <span className="entity-review-outcome__label">
                   <span className="entity-review-outcome__text" id={`${groupName}-${index}-label`}>{outcome.label}</span>
-                  {index < 9 && <kbd className="keyboard-hint-key entity-review-key" aria-hidden="true">{index + 1}</kbd>}
+                  {chosen === outcome.id
+                    ? <Check className="entity-review-check" strokeWidth={2.5} aria-hidden="true" />
+                    : index < 9 && <kbd className="keyboard-hint-key entity-review-key" aria-hidden="true">{index + 1}</kbd>}
                 </span>
                 {outcome.body && <div className="entity-review-outcome__body" id={`${groupName}-${index}-body`}>{outcome.body}</div>}
               </label>
