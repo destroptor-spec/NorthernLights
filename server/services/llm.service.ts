@@ -109,9 +109,9 @@ const PLAYLIST_TOOLS_TIMEOUT_MS = 300_000;
 
 /** What the AI is told when it has the playlist tools: ground the recipe, then answer with ids. */
 const playlistToolsNote = (tools: readonly AiTool[]) => tools.length === 0 ? '' : `You can look things up in the listener's library with the tools given (${tools.map(tool => tool.name).join(', ')}), at most ${PLAYLIST_MAX_LOOKUPS} lookups in all. Use them to ground the recipe in what the library really has:
-- When the request names artists, albums or songs, find them and put their ids in "seed_artists" (up to 5) or "seed_tracks" (up to 10): the playlist then aims at their measured sound and may include them. Put artists the listener wants left out in "exclude_artists".
-- When the theme is not a genre or style (Christmas, soundtracks, covers, live recordings, a word in titles), find its tags and put the keys that fit in "required_tags": every song must then carry one of them.
-- Before answering, dry-run the recipe if you can. When too few songs qualify, loosen it (fewer filters, broader styles) rather than giving up.
+- Look up every artist, album or song the request names ("like Radiohead", "without Metallica") and put their ids in "seed_artists" (up to 5) or "seed_tracks" (up to 10): the playlist then aims at their measured sound and may include them. Put artists the listener wants left out in "exclude_artists".
+- When the theme is not a genre or style (Christmas, soundtracks, covers, live recordings, a word in titles), search its tags and put the requiredTags the search gives you in "required_tags": every song must then carry one of them.
+- Before answering, run check_recipe on your recipe when you have it. When too few songs qualify, loosen it (fewer or broader styles, a lower focus, fewer filters) and check again.
 Use only ids and tag keys the tools returned. Aurora picks and orders the songs from your recipe; don't list songs yourself.
 Besides the fields below, you may then include "seed_tracks", "seed_artists", "exclude_artists" (ids) and "required_tags" (tag keys).
 

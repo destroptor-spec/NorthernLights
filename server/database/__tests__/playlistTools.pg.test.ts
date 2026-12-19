@@ -89,6 +89,7 @@ describeDb('Generate a Playlist tools', () => {
 
   it('search_tags finds file tags, artist tags and titles naming the word', async () => {
     const found = await run(tools.searchTagsTool, { word: 'Christmas' });
+    expect(found.requiredTags).toEqual(['christmas', 'christmas music']);
     expect(found.fileTags).toEqual([{ tag: 'christmas music', tracks: 1, artists: 1 }]);
     expect(found.titlesOrAlbumsNaming).toMatchObject({ word: 'christmas', tracks: 2 });
     // Tagged artists are seed ideas, not proof a song fits.

@@ -207,11 +207,16 @@ export const searchTagsTool: AiTool = {
       db.query(`SELECT COUNT(*)::int AS tracks, COUNT(DISTINCT artist_id)::int AS artists FROM tracks
         WHERE title ~* $1 OR COALESCE(album, '') ~* $1`, [`\\m${key.replace(/[^\p{L}\p{N} ]+/gu, ' ').trim().replace(/ +/g, '\\s+')}\\M`]),
     ]);
+    // Ready for required_tags: the word itself (titles and albums naming it)
+    // and the file tags containing it, so "christmas" isn't narrowed to the
+    // few files tagged "christmas music".
+    const requiredTags = [...new Set([key, ...fileTags.rows.map((r: any) => String(r.tag))])].slice(0, 5);
     return {
+      requiredTags,
       fileTags: fileTags.rows,
       titlesOrAlbumsNaming: { word: key, ...titles.rows[0] },
       artistsTagged: artistTags.rows,
-      note: 'A required tag matches a song that has it as a file tag, or whose title or album names it. Artists tagged with it are only examples for seed_artists.',
+      note: 'Put requiredTags (or the ones that fit) in required_tags: a song matches when it has one as a file tag, or its title or album names one. Artists tagged with the word are only ideas for seed_artists.',
     };
   },
 };
