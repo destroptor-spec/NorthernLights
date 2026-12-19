@@ -59,6 +59,7 @@ export const useLlmConnectionTest = ({ getAuthHeader, onModelsReceived, onToolSu
 
   // One list request at a time; a reset forgets a list still on its way.
   const listing = useRef<{ provider: AiProviderId } | null>(null);
+  const [modelsLoading, setModelsLoading] = useState(false);
 
   /**
    * Lists the saved provider's models (listOnly, the saved settings) without
@@ -68,6 +69,7 @@ export const useLlmConnectionTest = ({ getAuthHeader, onModelsReceived, onToolSu
     if (listing.current) return;
     const request = { provider };
     listing.current = request;
+    setModelsLoading(true);
     try {
       const res = await fetch('/api/health/llm', {
         method: 'POST',
@@ -89,12 +91,16 @@ export const useLlmConnectionTest = ({ getAuthHeader, onModelsReceived, onToolSu
       setConnectionStatus('error');
       setConnectionMessage(err.message || 'Network error');
     } finally {
-      if (listing.current === request) listing.current = null;
+      if (listing.current === request) {
+        listing.current = null;
+        setModelsLoading(false);
+      }
     }
   };
 
   const resetConnectionTest = () => {
     listing.current = null;
+    setModelsLoading(false);
     setConnectionStatus('idle');
     setConnectionMessage('');
     setAvailableModels([]);
@@ -108,6 +114,7 @@ export const useLlmConnectionTest = ({ getAuthHeader, onModelsReceived, onToolSu
     setShowModelDropdown,
     testLlmConnection,
     listModels,
+    modelsLoading,
     resetConnectionTest,
   };
 };

@@ -31,7 +31,10 @@ test('opening the model field lists the models, without Test Connection', async 
   render(<GenAiTab />);
   expect(modelCalls()).toHaveLength(0);
   fireEvent.focus(screen.getByLabelText('Model'));
+  // A spinner while the list is on its way, gone once it's here.
+  expect(screen.getByLabelText('Model').getAttribute('aria-busy')).toBe('true');
   expect(await screen.findByRole('option', { name: 'gpt-4.1-mini' })).toBeTruthy();
+  expect(screen.getByLabelText('Model').getAttribute('aria-busy')).toBeNull();
   expect(modelCalls()).toEqual([{ url: '/api/health/llm', body: { provider: 'openai-compatible', values: {}, listOnly: true } }]);
   // The connection line doesn't claim a test was run.
   expect(screen.queryByText(/Reached the provider|Connection OK/)).toBeNull();

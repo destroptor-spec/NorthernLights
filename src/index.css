@@ -5765,6 +5765,20 @@ a.rays-chip:focus-visible {
 }
 
 .dropdown-trigger,
+/* ComboboxInput busy: the suggestions are on their way. */
+.dropdown .dropdown-input--busy {
+  padding-right: 40px;
+}
+
+.dropdown-input-spinner {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  margin-top: -8px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
 .dropdown-input {
   width: 100%;
   min-height: 44px;

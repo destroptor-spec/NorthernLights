@@ -55,6 +55,7 @@ export const GenAiTab: React.FC = () => {
         availableModels,
         testLlmConnection,
         listModels,
+        modelsLoading,
         resetConnectionTest,
     } = useLlmConnectionTest({
         getAuthHeader,
@@ -185,6 +186,7 @@ export const GenAiTab: React.FC = () => {
                         onChange={(value) => changeText(field, value)}
                         suggestions={availableModels}
                         onFocus={loadModels}
+                        busy={modelsLoading}
                         placeholder={placeholderFor(field)}
                     />
                     {!info.modelDiscovery && <p className="text-xs text-[var(--color-text-muted)] mt-1">{info.label} doesn't list its models here: type the {field.label.toLowerCase()}.</p>}
