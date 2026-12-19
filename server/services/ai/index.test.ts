@@ -69,7 +69,7 @@ describe('the connection test', () => {
     await expect(testAiConnection(saved)).resolves.toEqual({ models: ['qwen'], generation: 'ok', tools: 'supported' });
     expect(create.mock.calls[1][0].tools[0].function.name).toBe('aurora_ping');
     expect(await getToolSupport()).toBe('supported');
-    expect(settings.get('llmToolSupport')).not.toContain(saved.apiKey);
+    expect(JSON.stringify(settings.get('llmToolSupport'))).not.toContain(saved.apiKey);
 
     // Another model: unknown until tested.
     settings.set('llmModelName', 'other');

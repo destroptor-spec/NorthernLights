@@ -54,8 +54,8 @@ export const ArtistEntitiesTab: React.FC = () => {
   const queue = useReviewQueue<Entry, ArtistReviewDecision, ArtistReviewPreview>('/api/library/artist-reviews');
   const { decide, loadPreview, refresh, post } = queue;
   const aiConfigured = useAiConfigured();
-  const analyze = useCallback((entry: Entry, signal: AbortSignal) =>
-    post<ReviewAnalysis>('/analyze', { key: entry.key, signature: entry.signature }, { signal }), [post]);
+  const analyze = useCallback((entry: Entry, signal: AbortSignal, fresh: boolean) =>
+    post<ReviewAnalysis>('/analyze', { key: entry.key, signature: entry.signature, ...(fresh ? { fresh: true } : {}) }, { signal }), [post]);
 
   const apply = useCallback(async (entry: Entry, outcomeId: string) => {
     const decisionId = await decide(entry, { outcomeId });

@@ -12,7 +12,10 @@ jest.mock('./musicbrainz.service', () => ({ mbFetch: (...args: unknown[]) => mbF
 const query = jest.fn();
 let entries: ArtistReviewEntry[] = [];
 let preview: ArtistReviewPreview | null = null;
+const systemSettings = new Map<string, unknown>();
 jest.mock('../database', () => ({
+  getSystemSetting: jest.fn(async (key: string) => systemSettings.get(key) ?? null),
+  setSystemSetting: jest.fn(async (key: string, value: unknown) => { systemSettings.set(key, value); }),
   initDB: jest.fn(async () => ({ query })),
   getArtistReviewEntries: jest.fn(async () => entries),
   getArtistReviewPreview: jest.fn(async () => preview),
@@ -121,6 +124,13 @@ describe('analyzeArtistReview', () => {
     const prompt = create.mock.calls[0][0].messages[0].content as string;
     expect(prompt).toContain('"merge:a1", "merge:a2", "keep-apart" or null');
     expect(prompt).toContain('members: X');
+
+    // "Analyze again": asked afresh, and the new answer is the one remembered.
+    create.mockResolvedValue({ choices: [{ message: { content: '{"outcome":"keep-apart","confidence":"low","reasons":["Two people."]}' } }] });
+    await expect(analyzeArtistReview(spelling.key, 'sig-1', undefined, { fresh: true })).resolves.toMatchObject({ outcomeId: 'keep-apart' });
+    expect(create).toHaveBeenCalledTimes(2);
+    await expect(analyzeArtistReview(spelling.key, 'sig-1')).resolves.toMatchObject({ outcomeId: 'keep-apart' });
+    expect(create).toHaveBeenCalledTimes(2);
   });
 
   it('refuses a question that changed or is gone, and says when no AI is set up', async () => {
@@ -157,6 +167,29 @@ describe('lookups the AI asks Aurora for', () => {
     preview = spellingPreview;
     llmConfig.apiKey = 'key';
     llmConfig.baseUrl = 'http://localhost:1234/v1';
+    systemSettings.clear();
+  });
+
+  it('offers only the tools the admin left on, and none to a model known not to call tools', async () => {
+    const offered = () => (create.mock.calls.at(-1)![0].tools ?? []).map((tool: any) => tool.function.name);
+    create.mockResolvedValue(answer('{"outcome":null,"confidence":"low","reasons":["Unsure."]}'));
+
+    systemSettings.set('aiTools', { reviewAnalysis: ['get_musicbrainz_artist'] });
+    await analyzeArtistReview(spelling.key, 'sig-1');
+    expect(offered()).toEqual(['get_musicbrainz_artist']);
+
+    forgetReviewAnalyses();
+    systemSettings.set('aiTools', { reviewAnalysis: [] });
+    await analyzeArtistReview(spelling.key, 'sig-1');
+    expect(create.mock.calls.at(-1)![0].tools).toBeUndefined();
+    expect(create.mock.calls.at(-1)![0].messages[0].content).not.toContain('lookups');
+
+    forgetReviewAnalyses();
+    systemSettings.delete('aiTools');
+    const { configKey } = jest.requireActual('./ai/index') as typeof import('./ai/index');
+    systemSettings.set('llmToolSupport', { config: configKey(llmConfig as any), tools: 'unsupported', checkedAt: 'now' });
+    await analyzeArtistReview(spelling.key, 'sig-1');
+    expect(create.mock.calls.at(-1)![0].tools).toBeUndefined();
   });
 
   it('offers the MusicBrainz tools, runs the one asked for, and hands its result back', async () => {

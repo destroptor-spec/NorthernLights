@@ -1,0 +1,104 @@
+// One question to the AI with tools it may ask Aurora to run (#324), for
+// every feature: a cap on lookups, a deadline, the last round asking for the
+// answer, and a plain question again when the server or model takes no tools.
+import { AiError } from './errors';
+import type { AiMessage, AiProvider, AiToolSpec } from './types';
+import type { AiTool } from './tools';
+
+export interface ToolConversation {
+  provider: AiProvider;
+  /** The opening messages for the tools offered (empty when none or refused). */
+  opening: (offered: readonly AiTool[]) => AiMessage[];
+  tools: readonly AiTool[];
+  maxLookups: number;
+  maxRounds: number;
+  /** Epoch ms: no request starts after it. */
+  deadline: number;
+  signal?: AbortSignal;
+  /** For log lines: "[ReviewAnalysis]". */
+  logTag: string;
+}
+
+export interface ToolConversationResult {
+  text: string | null;
+  lookups: number;
+  /** The tools were offered and taken (false when none, or the server refused them). */
+  usedTools: boolean;
+}
+
+const spec = (tool: AiTool): AiToolSpec => ({ name: tool.name, description: tool.description, parameters: tool.parameters });
+const refusedTools = (error: unknown) => error instanceof AiError && error.code === 'unsupported' && error.capability === 'tools';
+
+async function runTool(tools: readonly AiTool[], name: string, rawArgs: string, logTag: string, signal?: AbortSignal): Promise<{ result: unknown; stop: boolean }> {
+  const tool = tools.find(candidate => candidate.name === name);
+  if (!tool) return { result: { error: `No tool named ${name}` }, stop: false };
+  let args: Record<string, unknown> = {};
+  try {
+    const parsed = rawArgs ? JSON.parse(rawArgs) : {};
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) args = parsed;
+  } catch {
+    return { result: { error: 'The arguments were not valid JSON' }, stop: false };
+  }
+  try {
+    const result = await tool.run(args, signal);
+    console.log(`${logTag} lookup ${name} ${JSON.stringify(args).slice(0, 200)}`);
+    return { result, stop: false };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    console.warn(`${logTag} lookup ${name} failed:`, (error as Error).message);
+    const failure = tool.describeFailure?.(error) ?? { message: 'The lookup failed; answer from what you have.' };
+    return { result: { error: failure.message, ...(failure.stopLookups ? { busy: true } : {}) }, stop: Boolean(failure.stopLookups) };
+  }
+}
+
+/**
+ * Asks until the AI answers in text. Throws AiError: 'cancelled', 'timeout'
+ * past the deadline, or what the provider said.
+ */
+export async function runToolConversation(conversation: ToolConversation): Promise<ToolConversationResult> {
+  const { provider, maxLookups, maxRounds, deadline, signal, logTag } = conversation;
+  let offered = [...conversation.tools];
+  let messages = conversation.opening(offered);
+  let lookups = 0;
+
+  for (let round = 0; round < maxRounds; round += 1) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new AiError('timeout', 'The AI took too long to answer');
+    const lastRound = round === maxRounds - 1 || lookups >= maxLookups;
+    let message;
+    try {
+      message = await provider.chat({
+        messages,
+        ...(offered.length > 0 ? { tools: offered.map(spec), toolChoice: lastRound ? 'none' as const : 'auto' as const } : {}),
+        signal,
+        timeoutMs: remaining,
+        maxRetries: 0,
+      });
+    } catch (error) {
+      if (offered.length > 0 && round === 0 && refusedTools(error)) {
+        // This server or model takes no tools: the question alone, as before.
+        console.warn(`${logTag} the AI took no tools, asking without them:`, (error as Error).message);
+        offered = [];
+        messages = conversation.opening(offered);
+        round = -1;
+        continue;
+      }
+      throw error;
+    }
+    if (message.toolCalls.length === 0 || offered.length === 0) {
+      return { text: message.text, lookups, usedTools: offered.length > 0 };
+    }
+    messages = [...messages, { role: 'assistant', content: message.text, toolCalls: message.toolCalls }];
+    for (const call of message.toolCalls) {
+      let result: unknown = { error: 'No lookups left: answer now with what you have.' };
+      if (lookups < maxLookups) {
+        const ran = await runTool(offered, call.name, call.arguments, logTag, signal);
+        result = ran.result;
+        if (ran.stop) lookups = maxLookups;
+      }
+      lookups += 1;
+      messages = [...messages, { role: 'tool', toolCallId: call.id, content: JSON.stringify(result).slice(0, 8000) }];
+    }
+  }
+  return { text: null, lookups, usedTools: offered.length > 0 };
+}

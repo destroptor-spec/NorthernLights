@@ -1,4 +1,5 @@
 import { loadCatalogSnapshot } from '../utils/catalogSnapshot';
+import type { AiToolCatalog, AiToolSelection } from '../../shared/aiTools';
 import { resolveLoggingPreferences } from '../utils/loggingPreferences';
 import { normalizeHubPlaylistCount } from '../../shared/hubPlaylists';
 import { DEFAULT_LOG_LEVEL, isLogLevel, type LogLevel, type ServerLoggingSetting } from '../../shared/logging';
@@ -218,7 +219,7 @@ const settingsFields = [
   'llmApiKey', 'llmModelName', 'lastFmApiKey', 'lastFmSharedSecret',
   'lastFmScrobbleEnabled', 'listenBrainzScrobbleEnabled', 'subsonicProviderScrobbleEnabled', 'subsonicProviderLoveSyncEnabled',
   'geniusApiKey', 'musicBrainzEnabled', 'musicBrainzClientId', 'musicBrainzClientSecret',
-  'musicBrainzRedirectUri', 'metadataProviderPriority', 'theAudioDbApiKey', 'fanartTvApiKey',
+  'musicBrainzRedirectUri', 'metadataProviderPriority', 'aiTools', 'theAudioDbApiKey', 'fanartTvApiKey',
   'autoFolderWalk', 'turnstileEnabled', 'turnstileSiteKey', 'turnstileSecretKey',
   'jambaseEnabled', 'jambaseMaxSubscriptionsPerUser', 'jambaseCacheTtlDays', 'jambaseMonthlyCap',
   'jambaseHardStop', 'youtubeEnabled', 'youtubeApiKey', 'youtubeCacheTtlDays',
@@ -850,6 +851,9 @@ export interface PlayerState {
   llmConnected: boolean; // Live connection status
   /** Whether the saved AI model takes tools, as the last full connection test found. Admins only. */
   llmToolSupport: 'supported' | 'unsupported' | 'untested';
+  /** Tools each AI feature may use (admins; null until loaded) and what Settings shows about them. */
+  aiTools: AiToolSelection | null;
+  aiToolCatalog: AiToolCatalog | null;
   autoFolderWalk: boolean;
 
   // Sign-in captcha (Cloudflare Turnstile, system-level, admin)
@@ -1716,6 +1720,8 @@ export const usePlayerStore = create<PlayerState>()(
         llmModelName: '',
         llmConnected: false,
         llmToolSupport: 'untested',
+        aiTools: null,
+        aiToolCatalog: null,
         turnstileEnabled: false as boolean,
         turnstileSiteKey: '',
         turnstileSecretKey: '',
@@ -2177,6 +2183,8 @@ export const usePlayerStore = create<PlayerState>()(
                 llmApiKey: data.llmApiKey || '',
                 llmModelName: data.llmModelName || '',
                 llmToolSupport: data.llmToolSupport === 'supported' || data.llmToolSupport === 'unsupported' ? data.llmToolSupport : 'untested',
+                aiTools: data.aiTools && typeof data.aiTools === 'object' ? data.aiTools : null,
+                aiToolCatalog: data.aiToolCatalog && typeof data.aiToolCatalog === 'object' ? data.aiToolCatalog : null,
                 lastFmApiKey: data.lastFmApiKey || '',
                 lastFmSharedSecret: data.lastFmSharedSecret || '',
                 lastFmScrobbleEnabled: data.lastFmScrobbleEnabled ?? false,

@@ -7,7 +7,7 @@ import type { ReviewAnalysis } from '../../../shared/reviewAnalysis';
  * "Analyze with AI" on a review question (Settings → Library entities): the AI
  * set up in Settings → GenAI suggests one of the outcomes. Answers stay for
  * this visit, per question and signature, so reopening a question shows the
- * answer again without asking.
+ * answer again without asking; "Analyze again" asks the AI afresh.
  */
 
 const remembered = new Map<string, ReviewAnalysis>();
@@ -22,7 +22,8 @@ export function useAiConfigured(): boolean {
 export function useReviewAnalysis(
   entry: { key: string; signature: string },
   scope: string,
-  analyze: (signal: AbortSignal) => Promise<ReviewAnalysis>,
+  /** `fresh`: an answer is shown already, so the server's remembered one won't do. */
+  analyze: (signal: AbortSignal, fresh: boolean) => Promise<ReviewAnalysis>,
 ) {
   const cacheKey = `${scope}\u0000${entry.key}\u0000${entry.signature}`;
   const [analysis, setAnalysis] = useState<ReviewAnalysis | null>(() => remembered.get(cacheKey) ?? null);
@@ -45,7 +46,7 @@ export function useReviewAnalysis(
     setLoading(true);
     setError(null);
     try {
-      const result = await analyze(current.signal);
+      const result = await analyze(current.signal, remembered.has(cacheKey));
       if (current.signal.aborted) return;
       remembered.set(cacheKey, result);
       setAnalysis(result);
@@ -63,12 +64,12 @@ export function useReviewAnalysis(
   return { analysis, loading, error, run };
 }
 
-export const AnalyzeButton: React.FC<{ loading: boolean; disabled?: boolean; onClick: () => void }> = ({ loading, disabled, onClick }) => (
+export const AnalyzeButton: React.FC<{ loading: boolean; again?: boolean; disabled?: boolean; onClick: () => void }> = ({ loading, again, disabled, onClick }) => (
   <button type="button" className="btn btn-ghost btn-sm entity-review-analyze" onClick={onClick} disabled={disabled || loading}>
     {loading
       ? <Loader2 size={13} className="animate-spin" aria-hidden="true" />
       : <Sparkles size={13} aria-hidden="true" />}
-    Analyze with AI
+    {again ? 'Analyze again' : 'Analyze with AI'}
   </button>
 );
 
