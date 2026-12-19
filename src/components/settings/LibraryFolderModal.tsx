@@ -8,7 +8,8 @@ export function folderNameFromPath(folderPath: string): string {
   return parts[parts.length - 1] ?? folderPath.trim();
 }
 
-const FIELD = 'w-full px-4 py-3 rounded-xl bg-[var(--color-surface-variant)] text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] text-sm';
+// Fields sit into the raised dialog: the page's own background.
+const FIELD = 'w-full px-4 py-3 rounded-xl bg-[var(--color-background)] text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] text-sm';
 
 /**
  * Map a folder: its name in Settings → Library and its path on the server.
