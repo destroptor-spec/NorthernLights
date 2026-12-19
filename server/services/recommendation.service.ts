@@ -1,4 +1,6 @@
 import { initDB, createPlaylist, addTracksToPlaylist, getPlaylists, getPlaylistTracks, getUserRecentTracks, getUserTopTracks, deleteSystemPlaylistsForUser, getSystemSetting } from '../database';
+import { addSeedStyles } from './aiPlaylistScore.service';
+import { describeTags, groundingFilters, groundingOf, resolveGrounding, seasonalFilterFor, seedSound, type RecipeGrounding } from './playlistRecipe';
 import { getLibraryProfile } from './libraryProfile.service';
 // One definition of song identity and loose keys, shared with the pools engine.
 import { getSongDedupKey, normalizeLooseKey, normalizeTitle } from './candidatePool.service';
@@ -297,6 +299,9 @@ export interface OriginFilter {
   moods: string[];
 }
 
+/** With seed songs or artists (#325), the target styles' share of the sound target: mostly the seeds' own. */
+const SEED_STYLE_SHARE = 0.25;
+
 /** How much closer a track by an artist tagged with a requested mood ranks (distances run about 0.3–1.5). */
 const MOOD_BOOST = 0.1;
 
@@ -321,6 +326,23 @@ export function originFilterOf(concept: { countries?: unknown; languages?: unkno
   const moods = [...new Set(list(concept.moods).map(m => moodOf(m)).filter((m): m is Mood => !!m))];
   if (!countries.length && !languages.length && yearFrom == null && yearTo == null && !vocals && !moods.length) return null;
   return { countries, languages, yearFrom, yearTo, vocals, moods };
+}
+
+/**
+ * The hard filters as one SQL condition on a track `t` (track_origin), values
+ * bound through `bind`; null when there are none. Shared by the engine and
+ * the playlist tools (find_tracks, check_recipe).
+ */
+export function originFilterSql(origin: OriginFilter | null | undefined, bind: (value: unknown) => string): string | null {
+  if (!origin) return null;
+  const narrow: string[] = [];
+  if (origin.countries.length > 0 || origin.languages.length > 0) {
+    narrow.push(`(o.country = ANY(${bind(origin.countries)}::text[]) OR o.language = ANY(${bind(origin.languages)}::text[]))`);
+  }
+  if (origin.yearFrom != null) narrow.push(`COALESCE(o.year, o.decade + 9) >= ${bind(origin.yearFrom)}`);
+  if (origin.yearTo != null) narrow.push(`COALESCE(o.year, o.decade) <= ${bind(origin.yearTo)}`);
+  if (origin.vocals) narrow.push(`${bind(origin.vocals)} = ANY(o.vocals)`);
+  return narrow.length ? `EXISTS (SELECT 1 FROM track_origin o WHERE o.track_id = t.id AND ${narrow.join(' AND ')})` : null;
 }
 
 /** Which kinds of track_origin data the library has at all. */
@@ -380,6 +402,8 @@ export async function getHubCollections(
     sound_moods?: Record<string, number>,
     /** A special list: built only from this theme's tracks, and only when enough of them fit (specialLists.service). */
     special?: Theme,
+    /** Found with the playlist tools (#325, playlistRecipe.ts): track ids, artist ids, tag keys. */
+    seed_tracks?: string[], seed_artists?: string[], exclude_artists?: string[], required_tags?: string[],
   }[],
   userId: string | null = null,
   settings: {
@@ -665,6 +689,7 @@ export async function getHubCollections(
     members,
     moodOrder,
     activitySql,
+    grounding,
   }: {
     poolName: 'core' | 'adjacent' | 'root' | 'acoustic' | 'discovery' | 'bridge' | 'score';
     vectorStr: string;
@@ -688,6 +713,8 @@ export async function getHubCollections(
     moodOrder?: MoodTarget | null;
     /** An activity theme's condition on the sound (specialLists.ACTIVITIES; `mo` = track_moods, `tf`, `t`). */
     activitySql?: string;
+    /** The recipe's excluded artists and required tags (playlistRecipe.ts): hard filters. */
+    grounding?: RecipeGrounding | null;
   }): Promise<any[]> => {
     if (limit <= 0) return [];
     if (restrictIds && restrictIds.length === 0) return [];
@@ -784,6 +811,16 @@ export async function getHubCollections(
       whereClauses.push(`EXISTS (SELECT 1 FROM track_moods mo WHERE mo.track_id = t.id AND ${activitySql})`);
     }
 
+    // The recipe's hard filters, and the out-of-season Christmas filter
+    // (lifted only for a Christmas tag; a Christmas seed song lets in itself).
+    const bind = (value: unknown) => {
+      params.push(value);
+      return `$${nextParam++}`;
+    };
+    whereClauses.push(...groundingFilters(grounding, bind));
+    const seasonal = seasonalFilterFor(grounding, bind);
+    if (seasonal) whereClauses.push(seasonal);
+
     if (members) {
       params.push(members.styleIds, members.genres, members.minStrength);
       whereClauses.push(`EXISTS (SELECT 1 FROM track_styles ms WHERE ms.track_id = t.id
@@ -797,30 +834,8 @@ export async function getHubCollections(
     // known only by its artist's era tag counts when that decade overlaps),
     // and the vocals. Hard filters, through every relaxation step: a Danish
     // playlist never backfills with other music.
-    const narrow: string[] = [];
-    if (origin && (origin.countries.length > 0 || origin.languages.length > 0)) {
-      params.push(origin.countries, origin.languages);
-      narrow.push(`(o.country = ANY($${nextParam}::text[]) OR o.language = ANY($${nextParam + 1}::text[]))`);
-      nextParam += 2;
-    }
-    if (origin?.yearFrom != null) {
-      params.push(origin.yearFrom);
-      narrow.push(`COALESCE(o.year, o.decade + 9) >= $${nextParam}`);
-      nextParam++;
-    }
-    if (origin?.yearTo != null) {
-      params.push(origin.yearTo);
-      narrow.push(`COALESCE(o.year, o.decade) <= $${nextParam}`);
-      nextParam++;
-    }
-    if (origin?.vocals) {
-      params.push(origin.vocals);
-      narrow.push(`$${nextParam} = ANY(o.vocals)`);
-      nextParam++;
-    }
-    if (narrow.length > 0) {
-      whereClauses.push(`EXISTS (SELECT 1 FROM track_origin o WHERE o.track_id = t.id AND ${narrow.join(' AND ')})`);
-    }
+    const originSql = originFilterSql(origin, bind);
+    if (originSql) whereClauses.push(originSql);
     // Moods only lean: an artist tagged with one ranks a little closer; the
     // target sound still decides.
     let moodBoostSql = '0';
@@ -871,7 +886,7 @@ export async function getHubCollections(
         FROM tracks t
         JOIN track_features tf ON t.id = tf.track_id
         ${joinSql}
-        WHERE ${whereClauses.join('\n          AND ')}${christmasExclusionSql('t')}
+        WHERE ${whereClauses.join('\n          AND ')}
       ) pool
       ORDER BY ${orderSql} ASC
       LIMIT $${limitParam}
@@ -916,10 +931,22 @@ export async function getHubCollections(
         }
         if (originFilter) console.log(`[LLM Hub] "${concept.title}" → ${describeOriginFilter(originFilter)}`);
       }
-      const vectorStr = `[${compiled.adaptedTargetVector.join(',')}]`;
-      const targetAcousticness = compiled.adaptedTargetVector[5];
+      // A recipe grounded with the playlist tools (#325): seed songs and
+      // artists aim the list at their measured sound instead of the AI's 8
+      // numbers; excluded artists and required tags are hard filters.
+      const grounding = await resolveGrounding(await initDB(), groundingOf(concept));
+      const seeds = await seedSound(await initDB(), grounding);
+      if (grounding) {
+        console.log(`[LLM Hub] "${concept.title}" → grounded: ${[
+          seeds ? `${seeds.trackIds.length} seed tracks` : null,
+          grounding.excludeArtistIds.length ? `${grounding.excludeArtistIds.length} artists left out` : null,
+          describeTags(grounding.requiredTags),
+        ].filter(Boolean).join(', ')}`);
+      }
+      const vectorStr = seeds?.vectorStr ?? `[${compiled.adaptedTargetVector.join(',')}]`;
+      const targetAcousticness = seeds ? Number(JSON.parse(seeds.vectorStr)[5]) : compiled.adaptedTargetVector[5];
       const effnetWeight = targetAcousticness < 0.3 ? 3.0 : 1.0;
-      const embeddingCentroidStr = await imputeEffNetCentroid(vectorStr);
+      const embeddingCentroidStr = seeds?.embeddingStr ?? await imputeEffNetCentroid(vectorStr);
 
       const assignedIds = Array.from(assignedTrackIds);
 
@@ -949,15 +976,16 @@ export async function getHubCollections(
         // How the music should sound (moods from the sound: sad = tender or
         // wistful, whatever the lyrics). It weighs most in a mood request.
         const moodTarget = moodLed ? moodTargetOf(concept.sound_moods) : null;
-        const styles = await conceptStyles(db, compiled.corePaths, adjacentReach, moodLed ? focus : 1);
+        const styles = await addSeedStyles(db, await conceptStyles(db, compiled.corePaths, adjacentReach, moodLed ? focus : 1), seeds?.trackIds ?? []);
         const hasTargets = styles.styleIds.length + styles.genres.length > 0;
         // The sound to aim at: the AI's 8 numbers, and an embedding between
         // the target styles' own sound (centroids) and the one imputed from
         // the AI's numbers. Styles alone lost the mood ("melancholic indie
         // rock" came out upbeat, "music for code" with vocals); the imputed
         // embedding alone pointed a trance concept at R&B.
-        const embeddingTarget = blendEmbeddings(styles.centroid, embeddingCentroidStr, moodLed ? styleSoundShare(focus) : 0.5);
-        const base = { origin: originFilter, poolName: 'score' as const, vectorStr, embeddingCentroidStr: embeddingTarget, effnetWeight, excludeIds: assignedIds };
+        // With seeds, mostly their measured sound: a quarter of the styles' own.
+        const embeddingTarget = blendEmbeddings(styles.centroid, embeddingCentroidStr, seeds ? SEED_STYLE_SHARE : moodLed ? styleSoundShare(focus) : 0.5);
+        const base = { origin: originFilter, poolName: 'score' as const, vectorStr, embeddingCentroidStr: embeddingTarget, effnetWeight, excludeIds: assignedIds, grounding };
         const small = libraryProfile.analyzedTracks < 2000;
         let soundLimit = small ? libraryProfile.analyzedTracks + 1 : Math.max(10 * L, 300);
         let memberLimit = Math.max(8 * L, 200);
@@ -972,16 +1000,22 @@ export async function getHubCollections(
         // or a request that names a style (focus ≥ 0.5, the AI's own rule:
         // the style's strong members count). A mood request ("music for
         // code") may still reach anything close in sound.
+        // Required tags (#325) count as a hard filter: "Christmas music" is
+        // made only when the library has enough tracks carrying the tag.
         const hardFilter = hasHardFilter(originFilter) ? originFilter : null;
-        if (!concept.special && (settings.llmGenerationSource ?? 'hub') === 'custom' && hasTargets
-          && (hardFilter || focus >= STYLE_REQUEST_FOCUS)) {
-          const minStrength = hardFilter ? 0 : STRONG_MEMBER;
-          const found = await fetchLlmPool({ ...base, limit: 4 * L, withPaths: false, members: { styleIds: styles.styleIds, genres: styles.genres, minStrength } });
+        const requiredTags = grounding?.requiredTags ?? [];
+        const styleChecked = hasTargets && (hardFilter || requiredTags.length > 0 || focus >= STYLE_REQUEST_FOCUS);
+        if (!concept.special && (settings.llmGenerationSource ?? 'hub') === 'custom' && (styleChecked || requiredTags.length > 0)) {
+          const minStrength = hardFilter || requiredTags.length ? 0 : STRONG_MEMBER;
+          const found = await fetchLlmPool({
+            ...base, limit: 4 * L, withPaths: false,
+            ...(styleChecked ? { members: { styleIds: styles.styleIds, genres: styles.genres, minStrength } } : {}),
+          });
           const songs = new Set(found.map(getSongDedupKey)).size;
           if (songs < L) {
-            const named = (await db.query('SELECT id, name FROM style WHERE id = ANY($1::int[])', [styles.styleIds])).rows as Array<{ id: number; name: string }>;
-            const names = [...styles.styleIds.map(id => named.find(r => r.id === id)?.name).filter((n): n is string => !!n), ...styles.genres];
-            const support = thinRequest(names, hardFilter ?? NO_HARD_FILTER, { songs, artists: new Set(found.map((r: any) => spreadArtistKey(r.artist || ''))).size }, L);
+            const named = styleChecked ? (await db.query('SELECT id, name FROM style WHERE id = ANY($1::int[])', [styles.styleIds])).rows as Array<{ id: number; name: string }> : [];
+            const names = styleChecked ? [...styles.styleIds.map(id => named.find(r => r.id === id)?.name).filter((n): n is string => !!n), ...styles.genres] : [];
+            const support = thinRequest(names, hardFilter ?? NO_HARD_FILTER, { songs, artists: new Set(found.map((r: any) => spreadArtistKey(r.artist || ''))).size }, L, describeTags(requiredTags));
             console.warn(`[LLM Hub] Custom request "${concept.title}" not made: ${support.message}`);
             (concept as any).dropped = true;
             (concept as any).dropReason = 'too-thin';
@@ -1007,12 +1041,15 @@ export async function getHubCollections(
         }
         for (let attempt = 0; !special && attempt <= widenings; attempt++) {
           const members = { styleIds: styles.styleIds, genres: styles.genres };
-          const [sound, strong, byMood] = await Promise.all([
+          const [sound, strong, byMood, seeded] = await Promise.all([
             fetchLlmPool({ ...base, limit: soundLimit, withPaths: false }),
             hasTargets ? fetchLlmPool({ ...base, limit: memberLimit, withPaths: false, members: { ...members, minStrength: STRONG_MEMBER } }) : Promise.resolve([]),
             // The tracks whose moods fit best, from anywhere: a mood request
             // ("music for code") can find them outside the target styles.
             moodTarget ? fetchLlmPool({ ...base, limit: memberLimit, withPaths: false, moodOrder: moodTarget }) : Promise.resolve([]),
+            // The seed songs and seed artists' tracks are candidates too (as
+            // artist radio plays the artist), within the recipe's filters.
+            seeds ? fetchLlmPool({ ...base, limit: seeds.trackIds.length, withPaths: false, restrictIds: seeds.trackIds }) : Promise.resolve([]),
           ]);
           // Relative floor: too few strong members, so the weaker ones count too.
           const weak = hasTargets && new Set(strong.map(getSongDedupKey)).size < 2 * L
@@ -1021,7 +1058,7 @@ export async function getHubCollections(
           // Support: the strong members, or (relative floor) the weaker ones too.
           strongIds = new Set([...strong, ...weak].map((r: any) => String(r.id)));
           counts = { sound: sound.length, strong: strong.length, weak: weak.length, mood: byMood.length };
-          const ids = [...new Set([...sound, ...strong, ...weak, ...byMood].map((r: any) => String(r.id)))];
+          const ids = [...new Set([...sound, ...strong, ...weak, ...byMood, ...seeded].map((r: any) => String(r.id)))];
           rows = (await fetchLlmPool({ ...base, limit: ids.length, restrictIds: ids, includeNovelty: true }))
             .filter((r: any) => !assignedSongKeys.has(getSongDedupKey(r)));
           const allowed = rows.filter((r: any) => !isRowBanned(r, compiled.bannedGenres));

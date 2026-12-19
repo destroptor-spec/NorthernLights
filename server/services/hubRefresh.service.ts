@@ -263,7 +263,10 @@ export async function generateCustomHubPlaylist(
   const existingIds = new Set((await getPlaylists(userId)).map((playlist: any) => playlist.id));
 
   for (let attempt = 1; attempt <= CUSTOM_PLAYLIST_ATTEMPTS; attempt++) {
-    const concept = await generateCustomPlaylist(prompt);
+    const concept = await generateCustomPlaylist(prompt, {
+      userId,
+      playlistLength: opts.tracksPerPlaylist ?? hubSettings.llmTracksPerPlaylist,
+    });
     if (concept) {
       const saved = await getHubCollections([concept], userId, {
         ...hubSettings,

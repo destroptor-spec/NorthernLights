@@ -31,3 +31,12 @@ test('a plain style request reads as the style alone', () => {
   expect(thin(['Jazz'], none2, { songs: 3, artists: 2 }, 20).message).toBe('Your library has 3 Jazz tracks, too few for a 20-track playlist.');
   expect(thin(['Jazz', 'Bossa Nova'], none2, { songs: 0, artists: 0 }, 20).message).toBe('Your library has no Jazz or Bossa Nova tracks.');
 });
+
+describe('required tags in the answer (#325)', () => {
+  it('names the tag in the theme', () => {
+    const answer = thinRequest(['Jazz'], { countries: [], languages: [], yearFrom: null, yearTo: null, vocals: null }, { songs: 3, artists: 2 }, 20, 'tagged christmas');
+    expect(answer.message).toBe('Your library has 3 Jazz tracks tagged christmas, too few for a 20-track playlist.');
+    expect(thinRequest([], { countries: [], languages: [], yearFrom: null, yearTo: null, vocals: null }, { songs: 0, artists: 0 }, 20, 'tagged zzz').message)
+      .toBe('Your library has no tracks tagged zzz.');
+  });
+});

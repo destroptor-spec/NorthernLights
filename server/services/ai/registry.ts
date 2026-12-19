@@ -2,12 +2,13 @@
 // (Settings → GenAI, system setting `aiTools`, #324).
 import { getSystemSetting } from '../../database';
 import { getMusicBrainzArtist, searchMusicBrainzArtists } from '../reviewTools';
+import { PLAYLIST_TOOLS } from './playlistTools';
 import { getToolSupport } from './index';
 import type { AiToolCatalog } from '../../../shared/aiTools';
 import { AI_TOOL_FEATURES, type AiTool, type AiToolFeature } from './tools';
 
-/** All tools, in the order Settings lists them. Generate a Playlist's come with #325. */
-export const AI_TOOLS: readonly AiTool[] = [searchMusicBrainzArtists, getMusicBrainzArtist];
+/** All tools, in the order Settings lists them. */
+export const AI_TOOLS: readonly AiTool[] = [searchMusicBrainzArtists, getMusicBrainzArtist, ...PLAYLIST_TOOLS];
 
 export const AI_TOOLS_SETTING = 'aiTools';
 

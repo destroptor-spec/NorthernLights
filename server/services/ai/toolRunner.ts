@@ -3,7 +3,7 @@
 // answer, and a plain question again when the server or model takes no tools.
 import { AiError } from './errors';
 import type { AiMessage, AiProvider, AiToolSpec } from './types';
-import type { AiTool } from './tools';
+import type { AiTool, AiToolContext } from './tools';
 
 export interface ToolConversation {
   provider: AiProvider;
@@ -17,6 +17,8 @@ export interface ToolConversation {
   signal?: AbortSignal;
   /** For log lines: "[ReviewAnalysis]". */
   logTag: string;
+  /** Handed to every tool. */
+  context?: AiToolContext;
 }
 
 export interface ToolConversationResult {
@@ -29,7 +31,9 @@ export interface ToolConversationResult {
 const spec = (tool: AiTool): AiToolSpec => ({ name: tool.name, description: tool.description, parameters: tool.parameters });
 const refusedTools = (error: unknown) => error instanceof AiError && error.code === 'unsupported' && error.capability === 'tools';
 
-async function runTool(tools: readonly AiTool[], name: string, rawArgs: string, logTag: string, signal?: AbortSignal): Promise<{ result: unknown; stop: boolean }> {
+async function runTool(
+  tools: readonly AiTool[], name: string, rawArgs: string, logTag: string, signal?: AbortSignal, context?: AiToolContext,
+): Promise<{ result: unknown; stop: boolean }> {
   const tool = tools.find(candidate => candidate.name === name);
   if (!tool) return { result: { error: `No tool named ${name}` }, stop: false };
   let args: Record<string, unknown> = {};
@@ -40,7 +44,7 @@ async function runTool(tools: readonly AiTool[], name: string, rawArgs: string, 
     return { result: { error: 'The arguments were not valid JSON' }, stop: false };
   }
   try {
-    const result = await tool.run(args, signal);
+    const result = await tool.run(args, signal, context);
     console.log(`${logTag} lookup ${name} ${JSON.stringify(args).slice(0, 200)}`);
     return { result, stop: false };
   } catch (error) {
@@ -92,7 +96,7 @@ export async function runToolConversation(conversation: ToolConversation): Promi
     for (const call of message.toolCalls) {
       let result: unknown = { error: 'No lookups left: answer now with what you have.' };
       if (lookups < maxLookups) {
-        const ran = await runTool(offered, call.name, call.arguments, logTag, signal);
+        const ran = await runTool(offered, call.name, call.arguments, logTag, signal, conversation.context);
         result = ran.result;
         if (ran.stop) lookups = maxLookups;
       }
