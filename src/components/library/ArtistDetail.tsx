@@ -888,6 +888,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                         countLabel={topTracksSource === 'listenbrainz' ? 'ListenBrainz' : 'Last.fm plays'}
                         playsWord={topTracksSource === 'listenbrainz' ? 'listens' : 'plays'}
                         onPlay={handlePlayPopularTracks}
+                        subtitle="album"
                     />
                 )}
 

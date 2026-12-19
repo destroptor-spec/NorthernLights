@@ -38,6 +38,11 @@ export const PopularTracksLoading = () => (
   </section>
 );
 
+// Columns: with an Album column (label pages), or without one when the
+// album is the line under the title (artist pages).
+const COLUMNS_WITH_ALBUM = 'grid-cols-[24px_44px_minmax(0,1fr)_32px] md:grid-cols-[34px_45px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px]';
+const COLUMNS_ALBUM_BELOW = 'grid-cols-[24px_44px_minmax(0,1fr)_32px] md:grid-cols-[34px_45px_minmax(0,1fr)_120px_56px_40px]';
+
 /**
  * "Popular in your library" on artist and label pages: the most played songs
  * the library has, five at first and up to ten, with their plays or listens.
@@ -50,7 +55,11 @@ export const PopularTracksSection: React.FC<{
   /** The word after a count: "plays", "listens". */
   playsWord: string;
   onPlay: (startIndex: number) => void;
-}> = ({ entries, countLabel, playsWord, onPlay }) => {
+  /** The line under the title: the artist (default), or the album on the artist's own page. */
+  subtitle?: 'artist' | 'album';
+}> = ({ entries, countLabel, playsWord, onPlay, subtitle = 'artist' }) => {
+  const albumBelow = subtitle === 'album';
+  const columns = albumBelow ? COLUMNS_ALBUM_BELOW : COLUMNS_WITH_ALBUM;
   const [popularExpanded, setPopularExpanded] = useState(false);
   const openContextMenu = usePlayerStore((s) => s.openContextMenu);
   const playbackState = useNowPlayingState();
@@ -65,11 +74,11 @@ export const PopularTracksSection: React.FC<{
             </div>
 
             {/* Column headers */}
-            <div className="track-list-heading grid-cols-[24px_44px_minmax(0,1fr)_32px] md:grid-cols-[34px_45px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px]">
+            <div className={`track-list-heading ${columns}`}>
                 <div className="text-center md:text-left">#</div>
                 <div aria-hidden="true" />
                 <div>Title</div>
-                <div className="hidden md:block">Album</div>
+                {!albumBelow && <div className="hidden md:block">Album</div>}
                 <div className="hidden md:block">{countLabel}</div>
                 <div className="hidden md:block text-right">Time</div>
                 <div aria-hidden="true" />
@@ -83,7 +92,7 @@ export const PopularTracksSection: React.FC<{
                         key={track.id}
                         onOpenMenu={(x, y) => openContextMenu(track, x, y)}
                         onClick={() => onPlay(index)}
-                        className={`track-row grid-cols-[24px_44px_minmax(0,1fr)_32px] md:grid-cols-[34px_45px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px] group ${isCurrentPopular ? 'is-current' : ''}`}
+                        className={`track-row ${columns} group ${isCurrentPopular ? 'is-current' : ''}`}
                     >
                         {/* Rank */}
                         <div className="track-row-number">
@@ -111,16 +120,20 @@ export const PopularTracksSection: React.FC<{
                                 {track.title || track.path.split(/[\\/]/).pop()}
                             </span>
                             <span className="track-row-artist">
-                                {track.artist || track.albumArtist || 'Unknown Artist'}
+                                {albumBelow
+                                    ? (track.album || '--')
+                                    : (track.artist || track.albumArtist || 'Unknown Artist')}
                             </span>
                         </div>
 
                         {/* Album */}
-                        <div className="hidden md:block min-w-0">
-                            <span className="track-row-album">
-                                {track.album || '--'}
-                            </span>
-                        </div>
+                        {!albumBelow && (
+                            <div className="hidden md:block min-w-0">
+                                <span className="track-row-album">
+                                    {track.album || '--'}
+                                </span>
+                            </div>
+                        )}
 
                         {/* Last.fm plays or ListenBrainz listens */}
                         <div className="hidden md:flex items-center gap-1 text-sm text-[var(--color-text-muted)] tabular-nums">
