@@ -5724,7 +5724,10 @@ a.rays-chip:focus-visible {
   overflow-y: auto;
   padding: 4px 0;
   border-radius: var(--radius-sm);
+  /* The menus' glass: their see-through fill only works over a blur (ContextMenu's backdrop-blur-3xl). */
   background: var(--menu-bg, var(--color-surface));
+  -webkit-backdrop-filter: blur(64px);
+  backdrop-filter: blur(64px);
   box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 0.35));
 }
 
