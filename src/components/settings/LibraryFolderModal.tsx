@@ -45,7 +45,7 @@ export const LibraryFolderModal: React.FC<{
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 w-full max-w-md bg-[var(--dialog-bg)] rounded-2xl p-6 shadow-2xl space-y-4 animate-slide-up"
+        className="relative z-10 w-full max-w-md bg-[var(--menu-bg)] backdrop-blur-3xl rounded-2xl p-6 shadow-2xl space-y-4 animate-slide-up"
         onClick={event => event.stopPropagation()}
       >
         <h2 id={titleId} className="text-lg font-bold text-[var(--color-text-primary)]">Map a folder</h2>
