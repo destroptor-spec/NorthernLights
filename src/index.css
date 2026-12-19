@@ -125,6 +125,8 @@
   --glass-bg: rgba(255, 255, 255, 0.65);
   /* Menus (ContextMenuFrame and its panels): the glass, in light mode as it is. */
   --menu-bg: var(--glass-bg);
+  /* A field in a dialog (which paints --menu-bg): a step darker than it. */
+  --dialog-field-bg: color-mix(in srgb, var(--menu-bg), black 6%);
   --glass-bg-hover: rgba(255, 255, 255, 0.8);
   --glass-border: rgba(0, 0, 0, 0.1);
   --glass-border-hover: rgba(0, 0, 0, 0.18);
@@ -219,6 +221,7 @@
   /* Menus: the glass 10% brighter (mixed 10% toward white), so a menu stands
      out from the dark page behind it. */
   --menu-bg: rgba(29, 27, 38, 0.78);
+  --dialog-field-bg: #121018;
   --glass-bg-hover: rgba(10, 8, 28, 0.85);
   --glass-border: rgba(255, 255, 255, 0.07);
   --glass-border-hover: rgba(34, 201, 131, 0.15);
