@@ -5,7 +5,12 @@ import { applyLoggingSettings, getLoggingSettings } from '../services/loggingCon
 import { Router } from 'express';
 import { getSystemSetting, saveSettingsBatch, setSystemSetting, getUserSetting, setUserSetting } from '../database';
 import { requireAdmin } from '../middleware/auth';
-import { AiError, getToolSupport, redactSecrets, testAiConnection } from '../services/ai';
+import { AiError, getAiProviderId, getLlmConfig, getToolSupport, isAiConfigured, redactSecrets, testAiConnection } from '../services/ai';
+import { environmentFields } from '../services/ai/config';
+import {
+  AI_PROVIDERS, AI_PROVIDER_SETTINGS, AI_SECRET_SETTINGS, aiProviderInfo, isAiProviderId, missingAiFields,
+  type AiProviderId, type AiSettingsView,
+} from '../../shared/aiProviders';
 import { aiToolCatalog, getAiToolsSetting, normaliseAiToolsSetting } from '../services/ai/registry';
 import { publishPlaybackSyncChanged } from '../services/playbackSync.service';
 import { PLAYBACK_SYNC_MODES } from '../../shared/playbackSync';
@@ -18,8 +23,30 @@ import { lastFmProFeaturesOn } from '../../shared/lastfmPlan';
 const router = Router();
 
 const userKeys = new Set(['discoveryLevel', 'genreStrictness', 'artistAmnesiaLimit', 'playedThresholdPercent', 'llmPlaylistDiversity', 'llmVetoMode', 'llmGenreCohesion', 'llmDiscoveryBias', 'llmArtistSpread', 'llmRecoveryStrength', 'llmAdjacentReach', 'llmTracksPerPlaylist', 'llmPlaylistCount', 'lastFmScrobbleEnabled', 'listenBrainzScrobbleEnabled', 'subsonicProviderScrobbleEnabled', 'subsonicProviderLoveSyncEnabled', 'concertsEnabled', 'concertsLat', 'concertsLng', 'concertsLocationLabel', 'concertsRadiusKm', 'concertsAutoAddEnabled', 'loudnessNormEnabled', 'loudnessTargetLufs', 'loudnessPreampDb', 'loudnessMode', 'playbackSyncEnabled', 'newBrowseEnabled']);
-const serverKeys = new Set(['metadataProviderPriority', 'aiTools', 'theAudioDbApiKey', 'fanartTvApiKey', 'llmBaseUrl', 'llmApiKey', 'llmModelName', 'hubGenerationSchedule', 'systemPlaylistConfig', 'audioAnalysisCpu', 'scannerConcurrency', 'loudnessComputeMode', 'geniusApiKey', 'lastFmApiKey', 'lastFmSharedSecret', 'musicBrainzEnabled', 'musicBrainzClientId', 'musicBrainzClientSecret', 'musicBrainzRedirectUri', 'providerArtistImage', 'providerArtistArtwork', 'providerArtistBio', 'providerAlbumArt', 'autoFolderWalk', 'jambaseEnabled', 'jambaseMaxSubscriptionsPerUser', 'jambaseCacheTtlDays', 'jambaseMonthlyCap', 'jambaseHardStop', 'youtubeEnabled', 'youtubeApiKey', 'youtubeCacheTtlDays', 'youtubeDailyQuotaCap', 'youtubeHardStop', ...Object.keys(SERVER_LOGGING_SETTINGS), 'logLevel', 'openSubsonicEnabled', 'turnstileEnabled', 'turnstileSiteKey', 'turnstileSecretKey', 'playbackSyncMode']);
+const serverKeys = new Set(['llmProvider', ...AI_PROVIDER_SETTINGS, 'metadataProviderPriority', 'aiTools', 'theAudioDbApiKey', 'fanartTvApiKey', 'llmBaseUrl', 'llmApiKey', 'llmModelName', 'hubGenerationSchedule', 'systemPlaylistConfig', 'audioAnalysisCpu', 'scannerConcurrency', 'loudnessComputeMode', 'geniusApiKey', 'lastFmApiKey', 'lastFmSharedSecret', 'musicBrainzEnabled', 'musicBrainzClientId', 'musicBrainzClientSecret', 'musicBrainzRedirectUri', 'providerArtistImage', 'providerArtistArtwork', 'providerArtistBio', 'providerAlbumArt', 'autoFolderWalk', 'jambaseEnabled', 'jambaseMaxSubscriptionsPerUser', 'jambaseCacheTtlDays', 'jambaseMonthlyCap', 'jambaseHardStop', 'youtubeEnabled', 'youtubeApiKey', 'youtubeCacheTtlDays', 'youtubeDailyQuotaCap', 'youtubeHardStop', ...Object.keys(SERVER_LOGGING_SETTINGS), 'logLevel', 'openSubsonicEnabled', 'turnstileEnabled', 'turnstileSiteKey', 'turnstileSecretKey', 'playbackSyncMode']);
 const secretServerKeys = new Set(SECRET_SERVER_SETTINGS);
+const aiSecretKeys = new Set(AI_SECRET_SETTINGS);
+
+/**
+ * Settings → GenAI's view (#326): the provider chosen, every provider's
+ * non-secret values, which secrets are saved (never their values), and
+ * which fields the server's environment fills.
+ */
+async function aiSettingsView(): Promise<AiSettingsView> {
+  const values: Record<string, string> = {};
+  const secretsSet: string[] = [];
+  const fromEnvironment: string[] = [];
+  for (const provider of AI_PROVIDERS) {
+    for (const field of provider.fields) {
+      const stored = await getSystemSetting(field.setting);
+      const text = typeof stored === 'string' ? stored.trim() : stored == null ? '' : String(stored);
+      if (field.kind === 'text') values[field.setting] = text;
+      else if (text) secretsSet.push(field.setting);
+    }
+    fromEnvironment.push(...await environmentFields(provider.id));
+  }
+  return { provider: await getAiProviderId(), values, secretsSet, fromEnvironment };
+}
 const nonAdminReadableServerKeys = new Set(['hubGenerationSchedule', 'systemPlaylistConfig', 'musicBrainzEnabled', 'musicBrainzConnected', 'openSubsonicEnabled', 'jambaseEnabled', 'youtubeEnabled', 'playbackSyncMode']);
 // Keys that are written by OAuth2/connect flows server-side, not exposed to frontend
 const protectedKeys = new Set(['musicBrainzAccessToken', 'musicBrainzRefreshToken', 'musicBrainzTokenExpiresAt', 'musicBrainzConnected', 'musicBrainzUsername', 'lastFmSessionKey', 'lastFmUsername', 'lastFmConnected', 'listenBrainzUserToken', 'listenBrainzUsername', 'listenBrainzConnected', 'jwtSecret']);
@@ -31,7 +58,7 @@ router.get('/settings', async (req, res) => {
     const isAdmin = req.user?.role === 'admin';
 
     // System-level (server-wide) settings
-    const serverKeys = ['theAudioDbApiKey', 'fanartTvApiKey', 'audioAnalysisCpu', 'scannerConcurrency', 'loudnessComputeMode', 'hubGenerationSchedule', 'systemPlaylistConfig', 'llmBaseUrl', 'llmApiKey', 'llmModelName', 'geniusApiKey', 'lastFmApiKey', 'lastFmSharedSecret', 'musicBrainzEnabled', 'musicBrainzClientId', 'musicBrainzClientSecret', 'musicBrainzConnected', 'musicBrainzRedirectUri', 'metadataProviderPriority', 'autoFolderWalk', 'jambaseEnabled', 'jambaseMaxSubscriptionsPerUser', 'jambaseCacheTtlDays', 'jambaseMonthlyCap', 'jambaseHardStop', 'youtubeEnabled', 'youtubeApiKey', 'youtubeCacheTtlDays', 'youtubeDailyQuotaCap', 'youtubeHardStop', ...Object.keys(SERVER_LOGGING_SETTINGS), 'logLevel', 'openSubsonicEnabled', 'turnstileEnabled', 'turnstileSiteKey', 'turnstileSecretKey', 'playbackSyncMode'];
+    const serverKeys = ['theAudioDbApiKey', 'fanartTvApiKey', 'audioAnalysisCpu', 'scannerConcurrency', 'loudnessComputeMode', 'hubGenerationSchedule', 'systemPlaylistConfig', 'llmBaseUrl', 'llmModelName', 'geniusApiKey', 'lastFmApiKey', 'lastFmSharedSecret', 'musicBrainzEnabled', 'musicBrainzClientId', 'musicBrainzClientSecret', 'musicBrainzConnected', 'musicBrainzRedirectUri', 'metadataProviderPriority', 'autoFolderWalk', 'jambaseEnabled', 'jambaseMaxSubscriptionsPerUser', 'jambaseCacheTtlDays', 'jambaseMonthlyCap', 'jambaseHardStop', 'youtubeEnabled', 'youtubeApiKey', 'youtubeCacheTtlDays', 'youtubeDailyQuotaCap', 'youtubeHardStop', ...Object.keys(SERVER_LOGGING_SETTINGS), 'logLevel', 'openSubsonicEnabled', 'turnstileEnabled', 'turnstileSiteKey', 'turnstileSecretKey', 'playbackSyncMode'];
     const settings: Record<string, any> = {};
     const loggingSettings: Record<string, boolean> = getLoggingSettings();
     for (const k of serverKeys) {
@@ -52,6 +79,9 @@ router.get('/settings', async (req, res) => {
     if (isAdmin) settings.metadataProviderPriority = await getMetadataProviderPriority();
     // Whether the saved model takes tools, as the last connection test found ('untested' until then).
     if (isAdmin) settings.llmToolSupport = await getToolSupport().catch(() => 'untested');
+    // Whether AI features can run, for everyone; the AI settings themselves only for admins.
+    settings.aiConfigured = await isAiConfigured().catch(() => false);
+    if (isAdmin) settings.aiSettings = await aiSettingsView();
     // The tools each AI feature may use (Settings → GenAI), and the ones on.
     if (isAdmin) {
       settings.aiToolCatalog = aiToolCatalog();
@@ -155,6 +185,22 @@ router.post('/settings', async (req, res) => {
       if (!value) return res.status(400).json({ error: 'aiTools must be an object of tool name lists', keys: ['aiTools'] });
       settings.aiTools = value;
     }
+    // AI providers (#326): one chosen explicitly; text values are strings.
+    // A secret left blank keeps the saved one (browsers never get it back to
+    // send); null removes it.
+    if (Object.hasOwn(settings, 'llmProvider') && !isAiProviderId(settings.llmProvider)) {
+      return res.status(400).json({ error: 'llmProvider is not a known AI provider', keys: ['llmProvider'] });
+    }
+    const badAiKeys = AI_PROVIDER_SETTINGS.filter(key => Object.hasOwn(settings, key)
+      && !(typeof settings[key] === 'string' || (settings[key] === null && aiSecretKeys.has(key))));
+    if (badAiKeys.length) return res.status(400).json({ error: 'AI settings must be text', keys: badAiKeys });
+    for (const key of AI_SECRET_SETTINGS) {
+      if (!Object.hasOwn(settings, key)) continue;
+      if (settings[key] === null) settings[key] = '';
+      else if (!settings[key].trim()) delete settings[key];
+      else settings[key] = settings[key].trim();
+    }
+    if (!Object.keys(settings).length) return res.json({ status: 'updated' });
     if (Object.hasOwn(settings, 'logLevel') && !isLogLevel(settings.logLevel)) {
       return res.status(400).json({ error: `logLevel must be one of ${LOG_LEVELS.join(', ')}`, keys: ['logLevel'] });
     }
@@ -193,16 +239,44 @@ router.post('/settings', async (req, res) => {
 
 // AI connection test (Settings → GenAI): the models, and with a model chosen,
 // one real question and one tool call (services/ai testAiConnection).
+// Body: { provider, values: { <setting>: value } } with the fields as typed;
+// a secret left blank is the saved one. Without a provider: the saved
+// settings, or (an app from before #326) llmBaseUrl/llmApiKey/llmModelName.
 router.post('/health/llm', requireAdmin, async (req, res) => {
-  const llmApiKey = typeof req.body?.llmApiKey === 'string' && req.body.llmApiKey ? req.body.llmApiKey : 'dummy-key';
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const typedSecrets: string[] = [];
   try {
-    const llmBaseUrl = typeof req.body?.llmBaseUrl === 'string' && req.body.llmBaseUrl ? req.body.llmBaseUrl : 'https://api.openai.com/v1';
-    const llmModelName = typeof req.body?.llmModelName === 'string' ? req.body.llmModelName.trim() : '';
-    const result = await testAiConnection({ provider: 'openai-compatible', baseUrl: llmBaseUrl, apiKey: llmApiKey, modelName: llmModelName });
+    const legacy = ['llmBaseUrl', 'llmApiKey', 'llmModelName'].some(key => Object.hasOwn(body, key));
+    const provider: AiProviderId = isAiProviderId(body.provider) ? body.provider : legacy ? 'openai-compatible' : await getAiProviderId();
+    const raw = body.values && typeof body.values === 'object' && !Array.isArray(body.values) ? body.values : legacy ? body : {};
+    const allowed = new Set(aiProviderInfo(provider).fields.map(field => field.setting));
+    const overrides: Record<string, string> = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (!allowed.has(key) || typeof value !== 'string') continue;
+      overrides[key] = value;
+      if (aiSecretKeys.has(key) && value.trim()) typedSecrets.push(value.trim());
+    }
+    const config = await getLlmConfig(provider, overrides);
+    // listOnly (the app's check at start): the models, no question asked.
+    if (body.listOnly === true) { config.modelName = ''; delete config.values.model; }
+    const missing = missingAiFields(provider, field => Boolean(config.values[field.role])).filter(field => field.role !== 'model');
+    if (missing.length) {
+      return res.status(400).json({ error: `Fill in ${missing.map(field => field.label).join(', ')}`, code: 'not-configured' });
+    }
+    const result = await testAiConnection(config);
     res.json({ status: 'ok', models: result.models ?? [], generation: result.generation, tools: result.tools });
   } catch (err) {
-    const message = err instanceof AiError ? err.message : redactSecrets(String((err as Error)?.message || 'Connection failed'), [llmApiKey]);
+    const message = err instanceof AiError ? err.message : redactSecrets(String((err as Error)?.message || 'Connection failed'), typedSecrets);
     res.status(400).json({ error: message, code: err instanceof AiError ? err.code : 'provider' });
+  }
+});
+
+// Settings → GenAI after a save: the view again, and whether AI features can run.
+router.get('/settings/ai', requireAdmin, async (_req, res) => {
+  try {
+    res.json({ aiSettings: await aiSettingsView(), aiConfigured: await isAiConfigured(), llmToolSupport: await getToolSupport().catch(() => 'untested') });
+  } catch {
+    res.status(500).json({ error: 'Failed to read the AI settings' });
   }
 });
 

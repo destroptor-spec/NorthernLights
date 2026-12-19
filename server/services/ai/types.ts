@@ -19,6 +19,11 @@ export interface AiToolCall {
   id: string;
   name: string;
   arguments: string;
+  /**
+   * What the adapter needs to send the call back as it came (Gemini's
+   * thought signature); kept as is by the tool loop, read only by the adapter.
+   */
+  providerData?: Record<string, unknown>;
 }
 
 export interface AiChatRequest {
@@ -56,7 +61,7 @@ export interface AiCapabilities {
 }
 
 export interface AiProvider {
-  /** The adapter: 'openai-compatible' for now. */
+  /** The adapter (shared/aiProviders.ts AI_PROVIDER_IDS). */
   readonly id: string;
   readonly model: string;
   readonly capabilities: AiCapabilities;

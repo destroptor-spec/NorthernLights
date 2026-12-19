@@ -49,7 +49,7 @@ beforeEach(() => {
   usePlayerStore.setState({
     library: [], artists: [], albums: [{ id: 'al1', title: 'Album' }], playlists: [], isLibraryLoading: false,
     authToken: 'jwt', mediaAccessToken: 'media', streamingQuality: 'auto',
-    llmBaseUrl: 'http://llm', llmModelName: 'model', toasts: [],
+    aiConfigured: true, toasts: [],
     setPlaylist, fetchPlaylistsFromServer: jest.fn(async () => {}),
   } as never);
 });

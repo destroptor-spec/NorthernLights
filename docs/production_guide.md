@@ -221,7 +221,7 @@ Notes:
 - `ALLOWED_ORIGINS` must include the browser origin that loads the app.
 - `SERVER_URL` should be the public HTTPS base URL when using Last.fm or MusicBrainz OAuth.
 - Keep `DB_DATA_DIR` and `AURORA_DATA_DIR` on a disk with enough free space.
-- Secrets can come from files instead: `DB_PASSWORD_FILE`, `LLM_API_KEY_FILE`, `JAMBASE_API_KEY_FILE`, `AURORA_DB_RECOVERY_TOKEN_FILE` (Docker/Podman secrets). A value set directly wins; a file that can't be read stops the server at start.
+- Secrets can come from files instead: `DB_PASSWORD_FILE`, `LLM_API_KEY_FILE`, `JAMBASE_API_KEY_FILE`, `AURORA_DB_RECOVERY_TOKEN_FILE`, and the AI providers' keys listed in [AI providers](ai-providers.md) (Docker/Podman secrets). A value set directly wins; a file that can't be read stops the server at start.
 
 ### Who runs the database
 

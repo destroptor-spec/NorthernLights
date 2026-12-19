@@ -12,11 +12,9 @@ import type { ReviewAnalysis } from '../../../shared/reviewAnalysis';
 
 const remembered = new Map<string, ReviewAnalysis>();
 
-/** Whether an AI is set up (the Hub's rule): the button shows only then. */
+/** Whether an AI is set up (the server says): the button shows only then. */
 export function useAiConfigured(): boolean {
-  const baseUrl = usePlayerStore(state => state.llmBaseUrl);
-  const model = usePlayerStore(state => state.llmModelName);
-  return Boolean(baseUrl && model);
+  return usePlayerStore(state => state.aiConfigured);
 }
 
 export function useReviewAnalysis(

@@ -2,30 +2,60 @@
 // question in and text out, the connection test, and what the model can do.
 import { createHash } from 'crypto';
 import { getSystemSetting, setSystemSetting } from '../../database';
-import { getLlmConfig, isPlaceholderOpenAi, type LlmConfig } from './config';
+import { aiProviderInfo } from '../../../shared/aiProviders';
+import { AnthropicProvider } from './anthropic';
+import { BedrockProvider } from './bedrock';
+import { getLlmConfig, isLlmConfigured, NO_KEY, type LlmConfig } from './config';
 import { AiError } from './errors';
-import { OpenAiCompatibleProvider } from './openaiCompatible';
+import { GeminiProvider, VertexProvider } from './gemini';
+import type { FetchLike } from './http';
+import { OllamaProvider } from './ollama';
+import { AzureOpenAiProvider, OpenAiCompatibleProvider } from './openaiCompatible';
 import type { AiChatRequest, AiProvider, AiToolSupport } from './types';
 
 export * from './types';
 export { AiError, redactSecrets, type AiErrorCode } from './errors';
-export { getLlmConfig, isPlaceholderOpenAi, type LlmConfig } from './config';
+export { getAiProviderId, getLlmConfig, isLlmConfigured, isPlaceholderOpenAi, makeLlmConfig, type LlmConfig } from './config';
 export { extractJson } from './json';
 
-/** A provider for these settings (the connection test uses unsaved ones). */
-export function createAiProvider(config: Pick<LlmConfig, 'provider' | 'apiKey' | 'baseUrl' | 'modelName'>): AiProvider {
+/** A provider for these settings (the connection test uses unsaved ones). Only adapters know a wire format. */
+export function createAiProvider(config: LlmConfig, options: { fetch?: FetchLike } = {}): AiProvider {
+  const v = config.values;
   switch (config.provider) {
+    case 'anthropic':
+      return new AnthropicProvider({ apiKey: config.apiKey, model: config.modelName, baseUrl: config.baseUrl, fetch: options.fetch });
+    case 'gemini':
+      return new GeminiProvider({ apiKey: config.apiKey, model: config.modelName, fetch: options.fetch });
+    case 'vertex':
+      return new VertexProvider({ project: v.project ?? '', location: v.region ?? 'global', serviceAccount: v.serviceAccount ?? '', model: config.modelName, fetch: options.fetch });
+    case 'ollama':
+      return new OllamaProvider({ baseUrl: config.baseUrl, model: config.modelName, apiKey: config.apiKey || undefined, fetch: options.fetch });
+    case 'azure-openai':
+      return new AzureOpenAiProvider({ endpoint: config.baseUrl, apiKey: config.apiKey, deployment: config.modelName, apiVersion: v.apiVersion ?? '2024-10-21', fetch: options.fetch });
+    case 'bedrock':
+      return new BedrockProvider({
+        region: v.region ?? '',
+        model: config.modelName,
+        apiKey: config.apiKey || undefined,
+        credentials: v.accessKeyId && v.secretAccessKey ? { accessKeyId: v.accessKeyId, secretAccessKey: v.secretAccessKey, sessionToken: v.sessionToken } : undefined,
+        fetch: options.fetch,
+      });
     case 'openai-compatible':
     default:
-      return new OpenAiCompatibleProvider({ baseUrl: config.baseUrl, apiKey: config.apiKey, model: config.modelName });
+      return new OpenAiCompatibleProvider({ baseUrl: config.baseUrl || 'https://api.openai.com/v1', apiKey: config.apiKey || NO_KEY, model: config.modelName, fetch: options.fetch });
   }
 }
 
 /** The provider set up in Settings → GenAI, or null when none is. */
 export async function getAiProvider(): Promise<AiProvider | null> {
   const config = await getLlmConfig();
-  if (isPlaceholderOpenAi(config.baseUrl, config.apiKey)) return null;
+  if (!isLlmConfigured(config)) return null;
   return createAiProvider(config);
+}
+
+/** Whether an AI is set up: every AI feature shows only then. */
+export async function isAiConfigured(): Promise<boolean> {
+  return isLlmConfigured(await getLlmConfig());
 }
 
 /**
@@ -57,9 +87,19 @@ function trimTrailingSlashes(url: string): string {
   return url.slice(0, end);
 }
 
-/** Which settings a result belongs to; the key itself never goes in. */
-export function configKey(config: Pick<LlmConfig, 'provider' | 'baseUrl' | 'modelName'>): string {
-  return createHash('sha256').update(`${config.provider}\n${trimTrailingSlashes(config.baseUrl)}\n${config.modelName}`).digest('hex').slice(0, 16);
+/**
+ * Which settings a result belongs to: the provider and its non-secret
+ * fields; no key or secret ever goes in. For OpenAI-compatible servers it is
+ * the address and model, as before #326, so earlier test results still count.
+ */
+export function configKey(config: LlmConfig): string {
+  if (config.provider === 'openai-compatible') {
+    return createHash('sha256').update(`${config.provider}\n${trimTrailingSlashes(config.baseUrl)}\n${config.modelName}`).digest('hex').slice(0, 16);
+  }
+  const identity = aiProviderInfo(config.provider).fields
+    .filter(field => field.kind === 'text')
+    .map(field => `${field.role}=${field.role === 'baseUrl' ? trimTrailingSlashes(config.values[field.role] ?? '') : config.values[field.role] ?? ''}`);
+  return createHash('sha256').update([config.provider, ...identity].join('\n')).digest('hex').slice(0, 16);
 }
 
 /** Whether the configured model takes tools: 'untested' until the connection test found out for it. */

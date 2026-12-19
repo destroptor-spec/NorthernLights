@@ -1,30 +1,51 @@
-import React, { useEffect, useCallback, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { usePlayerStore } from '../../store/index';
 import { useLlmConnectionTest } from '../../hooks/useLlmConnectionTest';
 import { DependencyBadge, DependencyGroup, DependencyInfoBox } from '../DependencyBadge';
 import { AiToolSettings } from './AiToolSettings';
-import { Sparkles, Palette, ListMusic, Info, Users } from 'lucide-react';
+import { Sparkles, Palette, ListMusic, Users, Loader2 } from 'lucide-react';
+import {
+    AI_PROVIDERS, aiProviderInfo, DEFAULT_AI_PROVIDER, isAiProviderId,
+    type AiProviderField, type AiProviderId, type AiSettingsView,
+} from '../../../shared/aiProviders';
 
-// Simple debounce helper
-function debounce<T extends (...args: any[]) => any>(fn: T, delay: number) {
-    let timeoutId: ReturnType<typeof setTimeout>;
-    return (...args: Parameters<T>) => {
-        clearTimeout(timeoutId);
-        timeoutId = setTimeout(() => fn(...args), delay);
-    };
-}
+const SAVE_DELAY_MS = 800;
+
+const PRIVACY: Record<'local' | 'cloud' | 'either', string> = {
+    local: 'Runs on your own hardware: prompts stay on your network.',
+    cloud: "Prompts, and what Aurora's lookups return, go to this provider's servers.",
+    either: 'Local or cloud, by the address: a cloud address sends prompts to that service.',
+};
 
 export const GenAiTab: React.FC = () => {
-    const llmBaseUrl = usePlayerStore(state => state.llmBaseUrl);
-    const llmApiKey = usePlayerStore(state => state.llmApiKey);
-    const llmModelName = usePlayerStore(state => state.llmModelName);
+    const aiSettings = usePlayerStore(state => state.aiSettings);
     const llmConnected = usePlayerStore(state => state.llmConnected);
     const llmToolSupport = usePlayerStore(state => state.llmToolSupport);
-    const setSettings = usePlayerStore(state => state.setSettings);
-    const saveSettings = usePlayerStore(state => state.saveSettings);
-    const reportSaveError = (error: unknown) => usePlayerStore.getState().addToast(error instanceof Error ? error.message : 'Could not save settings', 'error');
     const setLlmConnected = usePlayerStore(state => state.setLlmConnected);
     const getAuthHeader = usePlayerStore(state => state.getAuthHeader);
+    const addToast = usePlayerStore(state => state.addToast);
+
+    const [provider, setProvider] = useState<AiProviderId>(aiSettings?.provider ?? DEFAULT_AI_PROVIDER);
+    // Text fields as shown; secrets only as typed (the server never sends them back).
+    const [values, setValues] = useState<Record<string, string>>(aiSettings?.values ?? {});
+    const [secrets, setSecrets] = useState<Record<string, string>>({});
+    const loaded = useRef(Boolean(aiSettings));
+    const pending = useRef<Record<string, string | null>>({});
+    const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    // The view arrives with the settings: take it once, then the form leads.
+    useEffect(() => {
+        if (loaded.current || !aiSettings) return;
+        loaded.current = true;
+        setProvider(aiSettings.provider);
+        setValues(aiSettings.values);
+    }, [aiSettings]);
+
+    const info = aiProviderInfo(provider);
+    const modelField = info.fields.find(field => field.role === 'model')!;
+    const modelName = values[modelField.setting] || '';
+    const saved = new Set(aiSettings?.secretsSet ?? []);
+    const fromEnvironment = new Set(aiSettings?.fromEnvironment ?? []);
 
     const {
         connectionStatus,
@@ -32,102 +53,219 @@ export const GenAiTab: React.FC = () => {
         availableModels,
         showModelDropdown,
         setShowModelDropdown,
-        testLlmConnection: runConnectionTest,
+        testLlmConnection,
+        resetConnectionTest,
     } = useLlmConnectionTest({
         getAuthHeader,
         onToolSupport: (tools) => usePlayerStore.setState({ llmToolSupport: tools }),
-        onModelsReceived: (models) => {
-            if (!llmModelName && models.length > 0) {
-                setSettings({ llmModelName: models[0] });
-                void saveSettings().catch(reportSaveError);
-            }
-        },
     });
 
-    // Auto-save when inputs change (debounced) and re-test connection
-    const debouncedSaveAndTest = useRef(debounce(async () => {
-        try { await saveSettings(); } catch (error) { reportSaveError(error); return; }
-        const state = usePlayerStore.getState();
-        if (state.llmBaseUrl && state.llmModelName) {
-            runConnectionTest(state.llmBaseUrl, state.llmApiKey || '');
-        }
-    }, 800)).current;
-
-    const handleInputChange = (updates: Partial<{ llmBaseUrl: string; llmApiKey: string; llmModelName: string }>) => {
-        setSettings(updates);
-        setLlmConnected(false);
-        // Another server or model: what it can do is unknown until tested.
-        if (updates.llmBaseUrl !== undefined || updates.llmModelName !== undefined) usePlayerStore.setState({ llmToolSupport: 'untested' });
-        debouncedSaveAndTest();
+    /** The server's view after a save: which secrets are saved, whether AI features can run. */
+    const refreshView = async () => {
+        const res = await fetch('/api/settings/ai', { headers: getAuthHeader() });
+        if (!res.ok) return;
+        const data = await res.json() as { aiSettings: AiSettingsView; aiConfigured: boolean; llmToolSupport: 'supported' | 'unsupported' | 'untested' };
+        usePlayerStore.setState({ aiSettings: data.aiSettings, aiConfigured: data.aiConfigured, llmToolSupport: data.llmToolSupport });
     };
 
-    // Sync connection status to global store
-    useEffect(() => {
-        if (connectionStatus === 'success') {
-            setLlmConnected(true);
-        } else if (connectionStatus === 'error') {
-            setLlmConnected(false);
+    const save = async (patch: Record<string, string | null>, then?: () => void) => {
+        try {
+            const res = await fetch('/api/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+                body: JSON.stringify(patch),
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.error || 'Could not save the AI settings');
+            }
+            // Saved secrets leave the form: the field now says they are saved.
+            setSecrets(current => Object.fromEntries(Object.entries(current).filter(([key]) => !Object.hasOwn(patch, key))));
+            await refreshView();
+            then?.();
+        } catch (error) {
+            addToast(error instanceof Error ? error.message : 'Could not save the AI settings', 'error');
         }
-    }, [connectionStatus, setLlmConnected]);
+    };
 
-    // Only show as connected if: store says connected AND we have valid credentials
-    const hasValidUrl = llmBaseUrl && llmBaseUrl.trim() !== '';
-    const hasValidModel = llmModelName && llmModelName.trim() !== '' && llmModelName !== 'gpt-4';
-    const hasCredentials = hasValidUrl || hasValidModel;
-    const isConnected = connectionStatus === 'success' || (llmConnected && hasCredentials);
+    /** Saves what changed a moment after typing stops, then lists the models of what is saved. */
+    const queueSave = (patch: Record<string, string | null>) => {
+        Object.assign(pending.current, patch);
+        setLlmConnected(false);
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        saveTimer.current = setTimeout(() => {
+            const toSave = pending.current;
+            pending.current = {};
+            void save(toSave, () => { void testLlmConnection({ provider, values: {}, listOnly: true }); });
+        }, SAVE_DELAY_MS);
+    };
 
-    // Connection message based on actual state
-    const getConnectionMessage = () => {
-        if (connectionStatus === 'testing') return 'Testing connection...';
-        if (isConnected) return `${llmModelName || 'Model'} connected and ready`;
-        if (!hasCredentials) return 'Configure LLM credentials below';
-        return 'Not connected - click Test Connection';
+    useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
+
+    const chooseProvider = (next: string) => {
+        if (!isAiProviderId(next) || next === provider) return;
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        const unsaved = pending.current;
+        pending.current = {};
+        setProvider(next);
+        setSecrets({});
+        resetConnectionTest();
+        setLlmConnected(false);
+        void save({ ...unsaved, llmProvider: next }, () => { void testLlmConnection({ provider: next, values: {}, listOnly: true }); });
+    };
+
+    const changeText = (field: AiProviderField, value: string) => {
+        setValues(current => ({ ...current, [field.setting]: value }));
+        queueSave({ [field.setting]: value });
+    };
+
+    const changeSecret = (field: AiProviderField, value: string) => {
+        setSecrets(current => ({ ...current, [field.setting]: value }));
+        if (value.trim()) queueSave({ [field.setting]: value });
+    };
+
+    const removeSecret = (field: AiProviderField) => {
+        setSecrets(current => ({ ...current, [field.setting]: '' }));
+        void save({ [field.setting]: null });
+    };
+
+    const runFullTest = () => {
+        const typed: Record<string, string> = {};
+        for (const field of info.fields) typed[field.setting] = field.kind === 'text' ? values[field.setting] ?? '' : secrets[field.setting] ?? '';
+        void testLlmConnection({ provider, values: typed });
+    };
+
+    const isConnected = connectionStatus === 'success' || llmConnected;
+    const connectionText = () => {
+        if (connectionStatus === 'error') return connectionMessage || 'Not connected';
+        if (isConnected) return `${info.label}${modelName ? `: ${modelName}` : ''} connected`;
+        return 'Not connected: fill in the fields below and Test Connection';
+    };
+
+    const placeholderFor = (field: AiProviderField) => {
+        if (field.kind !== 'text') {
+            if (saved.has(field.setting)) return 'Saved. Type a new one to replace it';
+            if (fromEnvironment.has(field.setting)) return "Set in the server's environment";
+        } else if (fromEnvironment.has(field.setting)) {
+            return "Set in the server's environment";
+        }
+        return field.placeholder ?? '';
+    };
+
+    const renderField = (field: AiProviderField) => {
+        const id = `ai-field-${field.setting}`;
+        const help = field.help ? <p className="text-xs text-[var(--color-text-muted)] mt-1">{field.help}</p> : null;
+        const label = (
+            <label htmlFor={id} className="block text-sm font-medium text-[var(--color-text-primary)] mb-1">
+                {field.label}{!field.required && field.kind !== 'text' && <span className="text-[var(--color-text-muted)] font-normal"> (optional)</span>}
+            </label>
+        );
+        if (field.role === 'model') {
+            return (
+                <div key={field.setting} className="relative">
+                    {label}
+                    <input
+                        id={id}
+                        type="text"
+                        className="ai-field-input"
+                        value={values[field.setting] ?? ''}
+                        onChange={(e) => changeText(field, e.target.value)}
+                        onFocus={() => setShowModelDropdown(true)}
+                        onBlur={() => setTimeout(() => setShowModelDropdown(false), 200)}
+                        placeholder={placeholderFor(field)}
+                        autoComplete="off"
+                    />
+                    {availableModels.length > 0 && showModelDropdown && (
+                        <ul className="ai-model-list">
+                            {availableModels.map(m => (
+                                <li
+                                    key={m}
+                                    onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        changeText(field, m);
+                                        setShowModelDropdown(false);
+                                    }}
+                                >
+                                    {m}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {!info.modelDiscovery && <p className="text-xs text-[var(--color-text-muted)] mt-1">{info.label} doesn't list its models here: type the {field.label.toLowerCase()}.</p>}
+                    {help}
+                </div>
+            );
+        }
+        if (field.kind === 'text') {
+            return (
+                <div key={field.setting}>
+                    {label}
+                    <input id={id} type="text" className="ai-field-input" value={values[field.setting] ?? ''} onChange={(e) => changeText(field, e.target.value)} placeholder={placeholderFor(field)} autoComplete="off" />
+                    {help}
+                </div>
+            );
+        }
+        const remove = saved.has(field.setting) && (
+            <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={() => removeSecret(field)}>Remove</button>
+        );
+        return (
+            <div key={field.setting}>
+                {label}
+                <div className="flex items-start gap-2">
+                    {field.kind === 'secret-multiline' ? (
+                        <textarea id={id} className="ai-field-input font-mono text-xs" rows={4} value={secrets[field.setting] ?? ''} onChange={(e) => changeSecret(field, e.target.value)} placeholder={placeholderFor(field)} spellCheck={false} autoComplete="off" />
+                    ) : (
+                        <input id={id} type="password" className="ai-field-input" value={secrets[field.setting] ?? ''} onChange={(e) => changeSecret(field, e.target.value)} placeholder={placeholderFor(field)} autoComplete="new-password" />
+                    )}
+                    {remove}
+                </div>
+                {help}
+            </div>
+        );
     };
 
     return (
         <div className="settings-section mb-8">
             <div className="settings-section-header mb-4">
-                <h3>LLM / Engine Configurations</h3>
+                <h3>AI provider</h3>
             </div>
             <p className="text-sm text-[var(--color-text-muted)] mb-6">
-                Bring your own LLM to generate Hub playlists securely on your own hardware.
+                Aurora asks the AI you choose here for Hub playlists, custom playlists and suggestions in Library entities. Only this provider is ever asked.
             </p>
 
-            {/* LLM Status */}
             <div className="mb-6">
                 <DependencyGroup title="Connection Status">
                     <DependencyBadge
-                        label="LLM Provider"
+                        label="AI provider"
                         status={isConnected ? 'available' : connectionStatus === 'testing' ? 'partial' : 'unavailable'}
-                        message={getConnectionMessage()}
+                        message={connectionText()}
                     />
                     <DependencyBadge
                         label="Tool calling"
                         status={llmToolSupport === 'supported' ? 'available' : llmToolSupport === 'unsupported' ? 'unavailable' : 'partial'}
                         message={llmToolSupport === 'supported'
-                            ? `${llmModelName || 'The model'} can look things up for Aurora`
+                            ? `${modelName || 'The model'} can look things up for Aurora`
                             : llmToolSupport === 'unsupported'
-                                ? `${llmModelName || 'This model'} doesn't call tools: AI features ask it without lookups`
+                                ? `${modelName || 'This model'} doesn't call tools: AI features ask it without lookups`
                                 : 'Test Connection to find out whether this model can call tools'}
                     />
                 </DependencyGroup>
             </div>
 
-            {/* Features that depend on LLM */}
             <div className="mb-6">
                 <div className="flex items-center gap-2 mb-3">
                     <Sparkles className="w-4 h-4 text-[var(--color-primary)]" />
-                    <span className="text-sm font-medium text-[var(--color-text-primary)]">Features requiring LLM</span>
+                    <span className="text-sm font-medium text-[var(--color-text-primary)]">Features that use the AI</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <DependencyInfoBox
                         title="Hub Playlist Generation"
-                        description="AI-generated contextual playlists based on time of day and listening history"
+                        description="Contextual playlists based on time of day and listening history"
                         icon={<Palette size={16} />}
                     />
                     <DependencyInfoBox
                         title="Custom Playlists"
-                        description="Create playlists from natural language prompts like 'moody acoustic songs for studying'"
+                        description="Playlists from a request like 'moody acoustic songs for studying'"
                         icon={<ListMusic size={16} />}
                     />
                     <DependencyInfoBox
@@ -138,93 +276,38 @@ export const GenAiTab: React.FC = () => {
                 </div>
             </div>
 
-            {/* Configuration Form */}
             <div className="bg-[var(--color-surface)] rounded-2xl p-5 mb-8">
                 <div className="flex flex-col gap-4">
                     <div>
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-1">API Base URL</label>
-                        <input 
-                            type="text" 
-                            value={llmBaseUrl} 
-                            onChange={(e) => handleInputChange({ llmBaseUrl: e.target.value })}
-                            placeholder="https://api.openai.com/v1"
-                            className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors"
-                        />
+                        <label htmlFor="ai-provider" className="block text-sm font-medium text-[var(--color-text-primary)] mb-1">Provider</label>
+                        <select id="ai-provider" className="ai-field-input" value={provider} onChange={(e) => chooseProvider(e.target.value)}>
+                            {AI_PROVIDERS.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                        </select>
+                        <p className="text-xs text-[var(--color-text-muted)] mt-1">{info.description} {PRIVACY[info.privacy]}</p>
                     </div>
-                    <div>
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-1">API Key</label>
-                        <input 
-                            type="password" 
-                            value={llmApiKey} 
-                            onChange={(e) => handleInputChange({ llmApiKey: e.target.value })}
-                            placeholder="Leave blank if using local unrestricted provider"
-                            className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors"
-                        />
-                    </div>
-                    <div className="relative">
-                        <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-1">Model Name</label>
-                        <input 
-                            type="text" 
-                            value={llmModelName} 
-                            onChange={(e) => handleInputChange({ llmModelName: e.target.value })}
-                            onFocus={() => setShowModelDropdown(true)}
-                            onBlur={() => setTimeout(() => setShowModelDropdown(false), 200)}
-                            placeholder="gpt-4o / llama-3"
-                            className="w-full p-3 rounded-xl border border-[var(--glass-border)] bg-background text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] transition-colors"
-                        />
-                        {availableModels.length > 0 && showModelDropdown && (
-                            <ul className="absolute left-0 right-0 z-50 w-full mt-2 max-h-48 overflow-y-auto bg-[var(--color-surface)] border border-[var(--glass-border)] rounded-xl shadow-xl py-1">
-                                {availableModels.map(m => (
-                                    <li 
-                                        key={m} 
-                                        className="px-4 py-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--glass-bg-hover)] cursor-pointer transition-colors"
-                                        onMouseDown={(e) => {
-                                            e.preventDefault();
-                                            handleInputChange({ llmModelName: m });
-                                            setShowModelDropdown(false);
-                                        }}
-                                    >
-                                        {m}
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
+                    {info.fields.map(renderField)}
                     <div className="flex items-center gap-4 mt-2">
-                        <button 
-                            onClick={() => runConnectionTest(llmBaseUrl, llmApiKey, llmModelName)}
+                        <button
+                            type="button"
+                            onClick={runFullTest}
                             disabled={connectionStatus === 'testing'}
+                            aria-busy={connectionStatus === 'testing'}
                             className="btn btn-ghost disabled:opacity-50"
                         >
-                            {connectionStatus === 'testing' ? 'Testing...' : 'Test Connection'}
+                            {connectionStatus === 'testing' && <Loader2 size={16} className="animate-spin" aria-hidden />}
+                            Test Connection
                         </button>
                         {connectionStatus === 'success' && (
                             <span className="text-green-500 font-semibold text-sm">✓ {connectionMessage}</span>
                         )}
                         {connectionStatus === 'error' && (
-                            <span className="text-red-500 font-semibold text-sm truncate max-w-xs">✗ {connectionMessage}</span>
+                            <span className="text-red-500 font-semibold text-sm">✗ {connectionMessage}</span>
                         )}
                     </div>
                 </div>
             </div>
 
             <AiToolSettings />
-
-            {/* Provider Recommendations */}
-            <div className="p-4 rounded-xl bg-surface/50 border border-[var(--glass-border)]">
-                <div className="flex items-start gap-3">
-                    <Info className="w-5 h-5 text-[var(--color-text-muted)] flex-shrink-0 mt-0.5" />
-                    <div className="text-xs text-[var(--color-text-muted)] space-y-2">
-                        <p className="font-medium text-[var(--color-text-secondary)]">Recommended Providers</p>
-                        <ul className="space-y-1">
-                            <li>• <strong>Local (Private):</strong> LM Studio, Ollama, local LLM server</li>
-                            <li>• <strong>Cloud:</strong> OpenAI, or a service with an OpenAI-compatible API (OpenRouter, Mistral, DeepSeek…)</li>
-                            <li>• For LM Studio: use <code className="bg-black/10 dark:bg-white/10 px-1 rounded">http://localhost:1234/v1</code></li>
-                            <li>• For Ollama: use <code className="bg-black/10 dark:bg-white/10 px-1 rounded">http://localhost:11434/v1</code></li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
         </div>
     );
 };

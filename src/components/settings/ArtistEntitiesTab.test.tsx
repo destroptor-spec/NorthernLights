@@ -79,8 +79,7 @@ beforeEach(() => {
     addToast,
     artists: [],
     library: [],
-    llmBaseUrl: '',
-    llmModelName: '',
+    aiConfigured: false,
   } as never);
   global.fetch = fetchMock as unknown as typeof fetch;
 });
@@ -136,7 +135,7 @@ test('shows Analyze with AI only when an AI is set up', async () => {
 });
 
 test("Analyze with AI shows the AI's suggestion, chooses it, and leaves Apply to the owner", async () => {
-  usePlayerStore.setState({ llmBaseUrl: 'http://localhost:1234/v1', llmModelName: 'local-model' } as never);
+  usePlayerStore.setState({ aiConfigured: true } as never);
   render(<ArtistEntitiesTab />);
   fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
 

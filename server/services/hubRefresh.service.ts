@@ -7,6 +7,7 @@ import {
   initDB,
 } from '../database';
 import { generateCustomPlaylist, generateHubConcepts, generateSpecialPicks, HubCollection } from './llm.service';
+import { isAiConfigured } from './ai';
 import { buildThemeMenu, conceptForTheme, menuForAi, recentSpecialThemes, rememberSpecialThemes } from './specialLists.service';
 import { normalizeHubPlaylistCount, specialListCount } from '../../shared/hubPlaylists';
 import { getHubCollections } from './recommendation.service';
@@ -98,9 +99,8 @@ export async function runLlmHubRegeneration(
 
   runningRefreshes.add(userId);
   try {
-    const llmBaseUrl = (await getSystemSetting('llmBaseUrl')) || process.env.LLM_BASE_URL || '';
-    if (!llmBaseUrl) {
-      return { skipped: true, reason: 'No LLM base URL configured' };
+    if (!(await isAiConfigured())) {
+      return { skipped: true, reason: 'No AI provider configured' };
     }
 
     const schedule = (await getSystemSetting('hubGenerationSchedule')) || 'Daily';

@@ -5693,6 +5693,55 @@ a.rays-chip:focus-visible {
   border-color: color-mix(in srgb, var(--color-error) 60%, var(--glass-border));
 }
 
+/* Settings → GenAI's fields (#326): a filled field, no hairline (DESIGN.md). */
+.ai-field-input {
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-variant);
+  padding: 12px;
+  color: var(--color-text-primary);
+  font-size: 0.9rem;
+  transition: box-shadow 120ms ease;
+}
+
+.ai-field-input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+.ai-field-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.ai-model-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  margin-top: 8px;
+  max-height: 12rem;
+  overflow-y: auto;
+  padding: 4px 0;
+  border-radius: var(--radius-sm);
+  /* The menus' glass: their see-through fill only works over a blur (ContextMenu's backdrop-blur-3xl). */
+  background: var(--menu-bg, var(--color-surface));
+  -webkit-backdrop-filter: blur(64px);
+  backdrop-filter: blur(64px);
+  box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 0.35));
+}
+
+.ai-model-list li {
+  padding: 10px 16px;
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.ai-model-list li:hover {
+  background: var(--color-surface-hover);
+}
+
 .artist-entities-manual__field input:disabled,
 .entity-review-input:disabled {
   opacity: 0.6;

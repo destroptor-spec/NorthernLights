@@ -12,7 +12,7 @@ const create = jest.fn();
 jest.mock('openai', () => jest.fn().mockImplementation(() => ({ chat: { completions: { create } } })));
 jest.mock('./ai/config', () => ({
   ...jest.requireActual('./ai/config'),
-  getLlmConfig: jest.fn(async () => ({ provider: 'openai-compatible', apiKey: 'k', baseUrl: 'http://localhost:1234/v1', modelName: 'm' })),
+  getLlmConfig: jest.fn(async () => jest.requireActual('./ai/config').makeLlmConfig('openai-compatible', { apiKey: 'k', baseUrl: 'http://localhost:1234/v1', model: 'm' })),
 }));
 jest.mock('../database', () => ({ initDB: jest.fn(async () => ({})) }));
 jest.mock('./genreTaxonomy/paths', () => ({ getStyleVocabulary: jest.fn(async () => ['Jazz', 'Vocal Jazz']) }));

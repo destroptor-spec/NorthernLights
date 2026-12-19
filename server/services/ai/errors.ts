@@ -30,6 +30,8 @@ const SECRET_PATTERNS = [
   /\b(sk|pk|rk|xai|gsk|key)-[A-Za-z0-9_-]{6,}/g,
   /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi,
   /\bAIza[0-9A-Za-z_-]{20,}/g,
+  // Google OAuth access tokens (Vertex AI).
+  /\bya29\.[0-9A-Za-z._-]+/g,
 ];
 
 /** Takes the key, and anything shaped like a key or token, out of a message. */
