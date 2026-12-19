@@ -145,13 +145,13 @@ router.post('/artist-reviews/decide', requireAdmin, async (req, res) => {
 // "Analyze with AI": the AI set up in Settings → GenAI suggests an outcome.
 // Nothing is applied. Closing the question in the browser cancels the request.
 router.post('/artist-reviews/analyze', requireAdmin, async (req, res) => {
-  const { key, signature } = req.body || {};
+  const { key, signature, fresh } = req.body || {};
   if (!key || !signature) return res.status(400).json({ error: 'key and signature are required' });
   const controller = new AbortController();
   res.on('close', () => { if (!res.writableEnded) controller.abort(); });
   const { analyzeArtistReview, ReviewAnalysisError } = await import('../services/reviewAnalysis.service');
   try {
-    res.json(await analyzeArtistReview(String(key), String(signature), controller.signal));
+    res.json(await analyzeArtistReview(String(key), String(signature), controller.signal, { fresh: fresh === true }));
   } catch (error: any) {
     if (controller.signal.aborted) return;
     const known = error instanceof ReviewAnalysisError;

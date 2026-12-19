@@ -151,6 +151,13 @@ test("Analyze with AI shows the AI's suggestion, chooses it, and leaves Apply to
   expect(within(split.closest('label')!).getByText('Suggested')).toBeTruthy();
   expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/decide'))).toBe(false);
 
+  // Once answered, the button asks the AI afresh.
+  fireEvent.click(screen.getByRole('button', { name: 'Analyze again' }));
+  await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/analyze'))).toHaveLength(2));
+  const again = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/analyze'))[1];
+  expect(JSON.parse(String(again[1]!.body))).toEqual({ key: joined.key, signature: joined.signature, fresh: true });
+  expect(await screen.findByText('Suggestion: Split into Raffaella Carrà and Bob Sinclar')).toBeTruthy();
+
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
   await waitFor(() => expect(addToast).toHaveBeenCalled());
   const decide = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/decide'))!;

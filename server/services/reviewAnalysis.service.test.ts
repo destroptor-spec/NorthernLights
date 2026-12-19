@@ -124,6 +124,13 @@ describe('analyzeArtistReview', () => {
     const prompt = create.mock.calls[0][0].messages[0].content as string;
     expect(prompt).toContain('"merge:a1", "merge:a2", "keep-apart" or null');
     expect(prompt).toContain('members: X');
+
+    // "Analyze again": asked afresh, and the new answer is the one remembered.
+    create.mockResolvedValue({ choices: [{ message: { content: '{"outcome":"keep-apart","confidence":"low","reasons":["Two people."]}' } }] });
+    await expect(analyzeArtistReview(spelling.key, 'sig-1', undefined, { fresh: true })).resolves.toMatchObject({ outcomeId: 'keep-apart' });
+    expect(create).toHaveBeenCalledTimes(2);
+    await expect(analyzeArtistReview(spelling.key, 'sig-1')).resolves.toMatchObject({ outcomeId: 'keep-apart' });
+    expect(create).toHaveBeenCalledTimes(2);
   });
 
   it('refuses a question that changed or is gone, and says when no AI is set up', async () => {

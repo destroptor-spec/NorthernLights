@@ -269,9 +269,12 @@ async function loadArtistFacts(ids: string[]): Promise<ArtistFacts[]> {
  * when it changed since the page loaded it (or no AI is set up), 502 when the
  * AI fails.
  */
-export async function analyzeArtistReview(key: string, signature: string, signal?: AbortSignal): Promise<ReviewAnalysis> {
+export async function analyzeArtistReview(
+  key: string, signature: string, signal?: AbortSignal, options: { fresh?: boolean } = {},
+): Promise<ReviewAnalysis> {
   const cacheKey = `artist\u0000${key}\u0000${signature}`;
-  const known = answers.get(cacheKey);
+  // "Analyze again" skips the remembered answer (lookups stay cached for an hour).
+  const known = options.fresh ? undefined : answers.get(cacheKey);
   if (known) return known;
 
   const { getArtistReviewEntries, getArtistReviewPreview } = await import('../database');

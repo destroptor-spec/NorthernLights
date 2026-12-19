@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ReviewPanel } from './ReviewPanel';
 import { AnalysisCard, AnalyzeButton, useReviewAnalysis } from './ReviewAnalysis';
 import type { ReviewAnalysis } from '../../../shared/reviewAnalysis';
@@ -86,12 +86,12 @@ export const ArtistReviewEntry: React.FC<{
   canSkip: boolean;
   autoFocus?: boolean;
   /** Asks the AI about this question; absent when no AI is set up. */
-  analyze?: (entry: Entry, signal: AbortSignal) => Promise<ReviewAnalysis>;
+  analyze?: (entry: Entry, signal: AbortSignal, fresh: boolean) => Promise<ReviewAnalysis>;
 }> = ({ entry, loadPreview, busy, onApply, onSkip, canSkip, autoFocus, analyze }) => {
   const [preview, setPreview] = useState<ArtistReviewPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
-  const ask = useCallback((signal: AbortSignal) => analyze!(entry, signal), [analyze, entry]);
+  const ask = useCallback((signal: AbortSignal, fresh: boolean) => analyze!(entry, signal, fresh), [analyze, entry]);
   const ai = useReviewAnalysis(entry, 'artist', ask);
   const suggested = ai.analysis?.outcomeId ?? null;
 
@@ -106,9 +106,15 @@ export const ArtistReviewEntry: React.FC<{
     return () => { live = false; };
   }, [entry, loadPreview]);
 
-  // The AI's suggestion is chosen when nothing is yet; Apply stays the owner's.
+  // The AI's suggestion is chosen when nothing is yet, or when the owner kept
+  // the previous suggestion and asked again; Apply stays the owner's.
+  const previousSuggestion = useRef<string | null>(null);
   useEffect(() => {
-    if (suggested && entry.outcomes.some(outcome => outcome.id === suggested)) setChosen(current => current ?? suggested);
+    const before = previousSuggestion.current;
+    previousSuggestion.current = suggested;
+    if (suggested && entry.outcomes.some(outcome => outcome.id === suggested)) {
+      setChosen(current => (current === null || current === before ? suggested : current));
+    }
   }, [suggested, entry]);
   const outcomeLabel = (id: string) => entry.outcomes.find(outcome => outcome.id === id)?.label || id;
 
@@ -132,7 +138,7 @@ export const ArtistReviewEntry: React.FC<{
         </div>
       )}
       analysis={analyze ? <AnalysisCard analysis={ai.analysis} error={ai.error} outcomeLabel={outcomeLabel} /> : undefined}
-      extraActions={analyze ? <AnalyzeButton loading={ai.loading} disabled={busy} onClick={() => void ai.run()} /> : undefined}
+      extraActions={analyze ? <AnalyzeButton loading={ai.loading} again={ai.analysis !== null} disabled={busy} onClick={() => void ai.run()} /> : undefined}
       outcomes={entry.outcomes.map(outcome => ({
         id: outcome.id,
         label: suggested === outcome.id
