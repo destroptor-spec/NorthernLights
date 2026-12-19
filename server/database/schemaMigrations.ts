@@ -199,6 +199,15 @@ export const NUMBERED_MIGRATIONS: Migration[] = [
         CHECK (decision IN ('dismissed', 'merged', 'kept', 'split', 'collab'));
     `,
   },
+  {
+    id: 8,
+    name: 'library folder names',
+    sql: `
+      -- The name the admin gives a mapped folder (Settings → Library). NULL
+      -- shows the folder's own name, the path's last part.
+      ALTER TABLE directories ADD COLUMN IF NOT EXISTS name TEXT;
+    `,
+  },
 ];
 
 /** The baseline's number (database/index.ts runs it as migration 1). */

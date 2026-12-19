@@ -2525,17 +2525,44 @@ export async function getSimulatedFeatureTracks(limit = 50): Promise<Array<{
   });
 }
 
-export async function addDirectory(dirPath: string) {
+/** A mapped folder's name: trimmed, at most 80 characters, null for none. */
+export function cleanDirectoryName(name: unknown): string | null {
+  if (typeof name !== 'string') return null;
+  const trimmed = name.trim().slice(0, 80).trim();
+  return trimmed || null;
+}
+
+export async function addDirectory(dirPath: string, name?: string | null) {
   const db = await initDB();
   const id = Buffer.from(dirPath).toString('base64');
-  await db.query('INSERT INTO directories (id, path) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING', [id, dirPath]);
-  return { id, path: dirPath };
+  const clean = cleanDirectoryName(name);
+  // Mapping a folder again keeps its name unless a new one is given.
+  await db.query(
+    `INSERT INTO directories (id, path, name) VALUES ($1, $2, $3)
+     ON CONFLICT (id) DO UPDATE SET name = COALESCE(EXCLUDED.name, directories.name)`,
+    [id, dirPath, clean],
+  );
+  return { id, path: dirPath, name: clean };
 }
 
 export async function getDirectories() {
   const db = await initDB();
-  const res = await db.query('SELECT * FROM directories');
-  return res.rows.map((d: any) => d.path);
+  const res = await db.query('SELECT path FROM directories');
+  return res.rows.map((d: { path: string }) => d.path);
+}
+
+/** The mapped folders with their names (null: none given). */
+export async function getDirectoryEntries(): Promise<Array<{ path: string; name: string | null }>> {
+  const db = await initDB();
+  const res = await db.query('SELECT path, name FROM directories ORDER BY lower(COALESCE(name, path))');
+  return res.rows.map((d: { path: string; name: string | null }) => ({ path: d.path, name: d.name ?? null }));
+}
+
+/** Names a mapped folder (null or blank: back to the folder's own name). False when it isn't mapped. */
+export async function renameDirectory(dirPath: string, name: unknown): Promise<boolean> {
+  const db = await initDB();
+  const res = await db.query('UPDATE directories SET name = $2 WHERE path = $1', [dirPath, cleanDirectoryName(name)]);
+  return (res.rowCount ?? 0) > 0;
 }
 
 export async function removeDirectory(dirPath: string) {

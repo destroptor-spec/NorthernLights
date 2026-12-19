@@ -88,7 +88,7 @@ export const MainContent: React.FC = () => {
                     NorthernLights
                   </h1>
                   <p className="text-lg text-[var(--color-text-secondary)] mb-8 max-w-md text-center">
-                    Provide the absolute path to your local music directory to let the host scan and stream it.
+                    Enter the music folder's path as the Aurora server sees it. In a container, that's where the folder is mounted.
                   </p>
                   <div className="flex flex-col md:flex-row gap-4 w-full max-w-lg">
                     <input

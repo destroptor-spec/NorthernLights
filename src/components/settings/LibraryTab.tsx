@@ -1,9 +1,12 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { usePlayerStore } from '../../store/index';
 import { useToast } from '../../hooks/useToast';
-import { Activity, AlertCircle, BarChart3, BrainCircuit, CheckCircle2, Download, Folder, FolderPlus, Loader2, RefreshCw, Trash2 } from 'lucide-react';
+import { Activity, AlertCircle, BarChart3, BrainCircuit, CheckCircle2, Download, FileText, Folder, FolderPlus, Loader2, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { PromptModal } from '../PromptModal';
 import { ConfirmModal } from '../ConfirmModal';
+import { ContextMenuButton, ContextMenuDivider, ContextMenuFrame, ContextMenuHeader, ContextMenuList, ContextMenuPortal } from '../ContextMenu';
+import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
+import { LibraryFolderModal, folderNameFromPath } from './LibraryFolderModal';
 import type { LibraryDirectoryStats } from '../../../shared/libraryStats';
 import { ServerEventStream } from '../../utils/serverEvents';
 
@@ -37,10 +40,49 @@ function formatBytes(bytes: number): string {
     return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
 }
 
+/** A mapped folder: its name, the path underneath, and a ⋯ menu (also right-click or a long press). */
+const FolderRow: React.FC<{
+    name: string;
+    path: string;
+    menuOpen: boolean;
+    onOpenMenu: (anchor: HTMLElement | null, position?: { x: number; y: number }) => void;
+    children?: React.ReactNode;
+}> = ({ name, path, menuOpen, onOpenMenu, children }) => {
+    const buttonRef = useRef<HTMLButtonElement>(null);
+    const trigger = useContextMenuTrigger((x, y) => onOpenMenu(buttonRef.current, { x, y }));
+    return (
+        <li className="library-folder-row" {...trigger}>
+            <div className="library-folder-row__main">
+                <div className="library-folder-row__title">
+                    <Folder size={16} aria-hidden="true" />
+                    <div>
+                        <h5 className="library-folder-row__name">{name}</h5>
+                        <p className="library-folder-row__path" title={path}>{path}</p>
+                    </div>
+                </div>
+                <button
+                    ref={buttonRef}
+                    type="button"
+                    className="settings-row-more"
+                    onClick={() => onOpenMenu(buttonRef.current)}
+                    aria-label={`Actions for ${name}`}
+                    aria-haspopup="menu"
+                    aria-expanded={menuOpen}
+                >
+                    <MoreHorizontal size={18} />
+                </button>
+            </div>
+            {children}
+        </li>
+    );
+};
+
 export const LibraryTab: React.FC = () => {
     const libraryFolders = usePlayerStore(state => state.libraryFolders);
     const addLibraryFolder = usePlayerStore(state => state.addLibraryFolder);
     const removeLibraryFolder = usePlayerStore(state => state.removeLibraryFolder);
+    const renameLibraryFolder = usePlayerStore(state => state.renameLibraryFolder);
+    const libraryFolderNames = usePlayerStore(state => state.libraryFolderNames);
     const getAuthHeader = usePlayerStore(state => state.getAuthHeader);
     const fetchLibraryFromServer = usePlayerStore(state => state.fetchLibraryFromServer);
     const isScanning = usePlayerStore(state => state.isScanning);
@@ -59,8 +101,13 @@ export const LibraryTab: React.FC = () => {
     const [isModelDownloading, setIsModelDownloading] = useState(false);
     const modelSseRef = useRef<ServerEventStream | null>(null);
 
-    const [promptDialog, setPromptDialog] = useState<{ title: string; label?: string; placeholder?: string; onSubmit: (value: string) => void } | null>(null);
-    const [confirmDialog, setConfirmDialog] = useState<{ title: string; message: string; confirmLabel?: string; onConfirm: () => void } | null>(null);
+    const [promptDialog, setPromptDialog] = useState<{ title: string; label?: string; placeholder?: string; defaultValue?: string; confirmLabel?: string; onSubmit: (value: string) => void } | null>(null);
+    const [confirmDialog, setConfirmDialog] = useState<{ title: string; message: string; confirmLabel?: string; confirmTone?: 'danger' | 'primary'; onConfirm: () => void } | null>(null);
+    const [addingFolder, setAddingFolder] = useState(false);
+    const [folderMenu, setFolderMenu] = useState<{ path: string; position?: { x: number; y: number } } | null>(null);
+    const folderMenuAnchor = useRef<HTMLElement | null>(null);
+    const closeFolderMenu = useCallback(() => setFolderMenu(null), []);
+    const folderName = (folderPath: string) => libraryFolderNames[folderPath] || folderNameFromPath(folderPath);
     
     const { addToast } = useToast();
     const showToast = useCallback((msg: string, type: 'success' | 'error' | 'info') => addToast(msg, type), [addToast]);
@@ -170,15 +217,25 @@ export const LibraryTab: React.FC = () => {
 
 
 
-    const handleAddFolder = async () => {
+    const handleAddFolder = () => setAddingFolder(true);
+
+    const handleMapFolder = async ({ name, path }: { name: string; path: string }) => {
+        setAddingFolder(false);
+        const result = await addLibraryFolder(path, { name });
+        if (!result.success) showToast(result.error, 'error');
+        fetchDirStats();
+    };
+
+    const handleRenameFolder = (folderPath: string) => {
         setPromptDialog({
-            title: 'Map Folder Path',
-            label: 'Enter the absolute path to your music folder on the server.',
-            placeholder: '/srv/music',
-            onSubmit: async (path) => {
+            title: 'Rename folder',
+            label: folderPath,
+            defaultValue: folderName(folderPath),
+            confirmLabel: 'Rename',
+            onSubmit: async (name) => {
                 setPromptDialog(null);
-                await addLibraryFolder(path);
-                fetchDirStats();
+                const result = await renameLibraryFolder(folderPath, name);
+                if (!result.success) showToast(result.error, 'error');
             },
         });
     };
@@ -258,9 +315,19 @@ export const LibraryTab: React.FC = () => {
         }
     }, [getAuthHeader, showToast, fetchLibraryFromServer, fetchDirStats]);
 
-    const handleRemoveFolder = async (folderPath: string) => {
-        await removeLibraryFolder(folderPath);
-        fetchDirStats();
+    const handleRemoveFolder = (folderPath: string) => {
+        const tracks = dirStats[folderPath]?.totalTracks ?? 0;
+        setConfirmDialog({
+            title: `Remove ${folderName(folderPath)}?`,
+            message: `${tracks > 0 ? `Its ${tracks.toLocaleString()} ${tracks === 1 ? 'track leaves' : 'tracks leave'} the library, and with them their place in playlists, likes and play history.` : 'It leaves the library.'} The files stay on the server.`,
+            confirmLabel: 'Remove',
+            confirmTone: 'danger',
+            onConfirm: async () => {
+                setConfirmDialog(null);
+                await removeLibraryFolder(folderPath);
+                fetchDirStats();
+            },
+        });
     };
 
     const handleAnalyze = async () => {
@@ -370,10 +437,6 @@ export const LibraryTab: React.FC = () => {
                     <h3>Library Sources</h3>
                     <p>Map server folders, scan tracks, and prepare audio analysis models.</p>
                 </div>
-                <button type="button" className="btn btn-primary btn-sm" onClick={handleAddFolder}>
-                    <FolderPlus size={15} aria-hidden="true" />
-                    Map Folder
-                </button>
             </header>
 
             <section className="library-overview" aria-label="Library coverage">
@@ -401,7 +464,10 @@ export const LibraryTab: React.FC = () => {
                         <Folder size={17} aria-hidden="true" />
                         <h4>Mapped Folders</h4>
                     </div>
-                    <p>Folders here are scanned from the server filesystem.</p>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={handleAddFolder}>
+                        <FolderPlus size={15} aria-hidden="true" />
+                        Map Folder
+                    </button>
                 </div>
 
                 <ul className="library-folder-list">
@@ -415,26 +481,16 @@ export const LibraryTab: React.FC = () => {
                             const stats = dirStats[folderPath];
                             const analysisState = stats && stats.totalTracks > 0 && stats.analyzed === stats.totalTracks ? 'complete' : 'partial';
                             return (
-                                <li key={folderPath} className="library-folder-row">
-                                    <div className="library-folder-row__main">
-                                        <div className="library-folder-row__path">
-                                            <Folder size={16} aria-hidden="true" />
-                                            <span title={folderPath}>{folderPath}</span>
-                                        </div>
-                                        <div className="library-folder-row__actions">
-                                            <button type="button" className="btn btn-primary btn-sm" onClick={() => handleRescanFolder(folderPath)}>
-                                                <RefreshCw size={14} aria-hidden="true" />
-                                                Rescan
-                                            </button>
-                                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleRefreshMetadata(folderPath)} disabled={isScanning}>
-                                                Refresh Metadata
-                                            </button>
-                                            <button type="button" className="btn btn-danger-fill btn-sm" onClick={() => handleRemoveFolder(folderPath)}>
-                                                <Trash2 size={14} aria-hidden="true" />
-                                                Remove
-                                            </button>
-                                        </div>
-                                    </div>
+                                <FolderRow
+                                    key={folderPath}
+                                    name={folderName(folderPath)}
+                                    path={folderPath}
+                                    menuOpen={folderMenu?.path === folderPath}
+                                    onOpenMenu={(anchor, position) => {
+                                        folderMenuAnchor.current = anchor;
+                                        setFolderMenu(open => (open?.path === folderPath && !position ? null : { path: folderPath, position }));
+                                    }}
+                                >
 
                                     {stats && stats.totalTracks > 0 && (
                                         <div className="library-folder-row__stats">
@@ -448,7 +504,7 @@ export const LibraryTab: React.FC = () => {
                                     {stats && stats.totalTracks === 0 && (
                                         <div className="library-folder-row__empty">No tracks found. Rescan to index this folder.</div>
                                     )}
-                                </li>
+                                </FolderRow>
                             );
                         })
                     )}
@@ -627,11 +683,55 @@ export const LibraryTab: React.FC = () => {
                 </ul>
             </section>
 
+            <ContextMenuPortal
+                open={!!folderMenu}
+                onClose={closeFolderMenu}
+                anchorRef={folderMenuAnchor}
+                position={folderMenu?.position}
+                desktopWidth={232}
+                desktopHeight={230}
+                zIndex={10001}
+            >
+                {({ isMobile }) => folderMenu && (
+                    <ContextMenuFrame isMobile={isMobile} widthClassName="w-[232px]">
+                        <ContextMenuHeader title={folderName(folderMenu.path)} subtitle={folderMenu.path} />
+                        <ContextMenuList>
+                            <ContextMenuButton
+                                icon={<RefreshCw size={15} />}
+                                label="Rescan"
+                                onClick={() => { closeFolderMenu(); void handleRescanFolder(folderMenu.path); }}
+                            />
+                            <ContextMenuButton
+                                icon={<FileText size={15} />}
+                                label="Refresh metadata"
+                                onClick={() => { closeFolderMenu(); void handleRefreshMetadata(folderMenu.path); }}
+                            />
+                            <ContextMenuButton
+                                icon={<Pencil size={15} />}
+                                label="Rename"
+                                onClick={() => { closeFolderMenu(); handleRenameFolder(folderMenu.path); }}
+                            />
+                            <ContextMenuDivider />
+                            <ContextMenuButton
+                                icon={<Trash2 size={15} />}
+                                label="Remove"
+                                danger
+                                onClick={() => { closeFolderMenu(); handleRemoveFolder(folderMenu.path); }}
+                            />
+                        </ContextMenuList>
+                    </ContextMenuFrame>
+                )}
+            </ContextMenuPortal>
+
+            {addingFolder && <LibraryFolderModal onSubmit={folder => void handleMapFolder(folder)} onCancel={() => setAddingFolder(false)} />}
+
             {promptDialog && (
                 <PromptModal
                     title={promptDialog.title}
                     label={promptDialog.label}
                     placeholder={promptDialog.placeholder}
+                    defaultValue={promptDialog.defaultValue}
+                    confirmLabel={promptDialog.confirmLabel}
                     onSubmit={promptDialog.onSubmit}
                     onCancel={() => setPromptDialog(null)}
                 />
@@ -641,6 +741,7 @@ export const LibraryTab: React.FC = () => {
                     title={confirmDialog.title}
                     message={confirmDialog.message}
                     confirmLabel={confirmDialog.confirmLabel}
+                    confirmTone={confirmDialog.confirmTone}
                     onConfirm={confirmDialog.onConfirm}
                     onCancel={() => setConfirmDialog(null)}
                 />

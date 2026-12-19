@@ -81,6 +81,8 @@ export type AuthAttemptResult =
 
 export interface AddLibraryFolderOptions {
   scan?: boolean;
+  /** The folder's name in Settings → Library (default: the path's last part). */
+  name?: string;
 }
 
 // Re-entrancy guard: incremented on each playAtIndex call to discard stale callbacks
@@ -627,6 +629,8 @@ export interface PlayerState {
   // Library State
   library: TrackInfo[];
   libraryFolders: string[];
+  /** Names the admin gave mapped folders, by path (a folder without one shows its own name). */
+  libraryFolderNames: Record<string, string>;
   isLibraryLoading: boolean;
   /**
    * Optimistic loved-state overrides keyed by track id. Tracks rendered from
@@ -935,6 +939,8 @@ export interface PlayerState {
   hydrateTracks: (tracks: TrackInfo[]) => TrackInfo[];
   addLibraryFolder: (folderPath: string, options?: AddLibraryFolderOptions) => Promise<StoreActionResult>;
   removeLibraryFolder: (folderName: string) => Promise<void>;
+  /** Names a mapped folder; a blank name goes back to the folder's own name. */
+  renameLibraryFolder: (folderPath: string, name: string) => Promise<StoreActionResult>;
   rescanLibrary: (specificFolder?: string) => Promise<void>;
   addTracksToLibrary: (newTracks: TrackInfo[]) => void;
   setIsScanning: (
@@ -1489,6 +1495,7 @@ export const usePlayerStore = create<PlayerState>()(
         // Initial State
         library: [] as TrackInfo[],
         libraryFolders: [] as string[],
+        libraryFolderNames: {} as Record<string, string>,
         isLibraryLoading: false as boolean,
         lovedOverlay: {} as Record<string, boolean>,
         libraryError: null as string | null,
@@ -2563,7 +2570,13 @@ export const usePlayerStore = create<PlayerState>()(
               (async () => {
                 const res = await fetch('/api/library/directories', { headers: authHeaders, signal: ac.signal });
                 const data = res.ok ? await res.json() : { directories: [] };
-                if (!ac.signal.aborted) set({ libraryFolders: data.directories || [] });
+                if (!ac.signal.aborted) {
+                  const folders: Array<{ path: string; name: string | null }> = Array.isArray(data.folders) ? data.folders : [];
+                  set({
+                    libraryFolders: data.directories || [],
+                    libraryFolderNames: Object.fromEntries(folders.filter(f => f.name).map(f => [f.path, f.name as string])),
+                  });
+                }
               })(),
             ]);
             if (ac.signal.aborted) return;
@@ -2910,7 +2923,7 @@ export const usePlayerStore = create<PlayerState>()(
             const response = await fetch('/api/library/add', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', ...authHeaders },
-              body: JSON.stringify({ path: normalizedPath })
+              body: JSON.stringify({ path: normalizedPath, ...(options.name?.trim() ? { name: options.name.trim() } : {}) })
             });
             if (!response.ok) {
               return {
@@ -2918,11 +2931,15 @@ export const usePlayerStore = create<PlayerState>()(
                 error: await getResponseError(response, 'Failed to add the directory.'),
               };
             }
+            const added = await response.json().catch(() => ({})) as { name?: string | null };
 
             set((state: PlayerState) => ({
               libraryFolders: state.libraryFolders.includes(normalizedPath)
                 ? state.libraryFolders
                 : [...state.libraryFolders, normalizedPath],
+              libraryFolderNames: added.name
+                ? { ...state.libraryFolderNames, [normalizedPath]: added.name }
+                : state.libraryFolderNames,
             }));
 
             if (options.scan !== false) await get().rescanLibrary(normalizedPath);
@@ -2951,6 +2968,29 @@ export const usePlayerStore = create<PlayerState>()(
             await get().fetchLibraryFromServer();
           } catch (e) {
             console.error('Failed to remove folder from backend', e);
+          }
+        },
+
+        renameLibraryFolder: async (folderPath: string, name: string) => {
+          try {
+            const response = await fetch('/api/library/rename', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...get().getAuthHeader() },
+              body: JSON.stringify({ path: folderPath, name: name.trim() || null }),
+            });
+            if (!response.ok) {
+              return { success: false, error: await getResponseError(response, 'Couldn\'t rename the folder.') };
+            }
+            const trimmed = name.trim().slice(0, 80).trim();
+            set((state: PlayerState) => {
+              const names = { ...state.libraryFolderNames };
+              if (trimmed) names[folderPath] = trimmed;
+              else delete names[folderPath];
+              return { libraryFolderNames: names };
+            });
+            return { success: true };
+          } catch (error) {
+            return { success: false, error: error instanceof Error ? error.message : 'Network error while renaming the folder.' };
           }
         },
 

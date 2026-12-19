@@ -835,6 +835,29 @@ describeDb('database read queries', () => {
     });
   });
 
+  it('keeps a mapped folder\'s name, and its own name when none is given', async () => {
+    const named = "/folders/Blå — O'Brien";
+    const plain = '/folders/plain';
+    try {
+      expect(await db.addDirectory(named, '  Vinyl rips  ')).toMatchObject({ name: 'Vinyl rips' });
+      await db.addDirectory(plain);
+      // Mapping again without a name keeps the name it has.
+      await db.addDirectory(named);
+      let entries = (await db.getDirectoryEntries()).filter(entry => entry.path.startsWith('/folders/'));
+      expect(entries).toEqual([{ path: plain, name: null }, { path: named, name: 'Vinyl rips' }]);
+      expect(await db.getDirectories()).toEqual(expect.arrayContaining([named, plain]));
+
+      expect(await db.renameDirectory(plain, 'Main library')).toBe(true);
+      expect(await db.renameDirectory(named, '   ')).toBe(true);
+      expect(await db.renameDirectory('/folders/not-mapped', 'x')).toBe(false);
+      entries = (await db.getDirectoryEntries()).filter(entry => entry.path.startsWith('/folders/'));
+      expect(entries).toEqual([{ path: named, name: null }, { path: plain, name: 'Main library' }]);
+    } finally {
+      await db.removeDirectory(named);
+      await db.removeDirectory(plain);
+    }
+  });
+
   it('reports the same missing and outdated backlog that incremental analysis selects', async () => {
     const directory = "/coverage/Blå — O'Brien";
     const ids = ['missing', 'loudness', 'embedding-only', 'legacy', 'current', 'future', 'simulated']

@@ -1,6 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
 
 interface PromptModalProps {
   title: string;
@@ -90,17 +89,9 @@ export const PromptModal: React.FC<PromptModalProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={label ? descriptionId : undefined}
-        className="relative z-10 w-full max-w-md bg-[var(--color-background)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-2xl space-y-4 animate-slide-up"
+        className="relative z-10 w-full max-w-md dialog-panel p-6 space-y-4 animate-slide-up"
         onClick={e => e.stopPropagation()}
       >
-        <button
-          type="button"
-          onClick={onCancel}
-          aria-label="Close prompt"
-          className="absolute top-4 right-4 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors"
-        >
-          <X size={18} />
-        </button>
 
         <div>
           <h2 id={titleId} className="text-lg font-bold text-[var(--color-text-primary)]">{title}</h2>
@@ -116,7 +107,7 @@ export const PromptModal: React.FC<PromptModalProps> = ({
             placeholder={placeholder}
             aria-label={label || title}
             autoComplete={autoComplete}
-            className="w-full px-4 py-3 rounded-xl bg-[var(--color-surface)] border border-[var(--glass-border)] text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-primary)] transition-colors text-sm"
+            className="dialog-field"
           />
 
           <div className="flex gap-3">
@@ -130,7 +121,7 @@ export const PromptModal: React.FC<PromptModalProps> = ({
             <button
               type="button"
               onClick={onCancel}
-              className="flex-1 py-2.5 rounded-xl bg-[var(--color-surface)] border border-[var(--glass-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
+              className="btn btn-ghost flex-1"
             >
               Cancel
             </button>

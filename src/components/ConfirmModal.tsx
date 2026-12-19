@@ -1,7 +1,7 @@
 import React, { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
 import { useDialogFocus } from '../hooks/useDialogFocus';
+import { X } from 'lucide-react';
 
 interface ConfirmModalProps {
   title: string;
@@ -52,20 +52,23 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className={`relative z-10 w-full ${wide ? 'max-w-2xl' : 'max-w-md'} bg-[var(--color-background)] border border-[var(--glass-border)] rounded-2xl p-6 shadow-2xl space-y-4 animate-slide-up`}
+        className={`relative z-10 w-full ${wide ? 'max-w-2xl' : 'max-w-md'} dialog-panel p-6 space-y-4 animate-slide-up`}
         onClick={e => e.stopPropagation()}
       >
-        <button
-          type="button"
-          onClick={onCancel}
-          aria-label="Close confirmation"
-          className="absolute top-4 right-4 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors"
-        >
-          <X size={18} />
-        </button>
+        {/* Only when both buttons are choices: then this is the way out that does neither. */}
+        {onCancelButton && (
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close confirmation"
+            className="settings-row-more absolute top-3 right-3"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        )}
 
         <div>
-          <h2 id={titleId} className="text-lg font-bold text-[var(--color-text-primary)]">{title}</h2>
+          <h2 id={titleId} className={`text-lg font-bold text-[var(--color-text-primary)] ${onCancelButton ? 'pr-10' : ''}`}>{title}</h2>
           {message && (
             <p id={descriptionId} className="text-sm text-[var(--color-text-secondary)] mt-2">{message}</p>
           )}

@@ -18,7 +18,7 @@ export const SETTINGS_SEARCH_TERMS: Record<string, string> = {
     distance subscribed subscribe artists auto-add add an artist won't dismissed jambase`,
   Appearance: `appearance look feel theme light dark system mode colours colors reduced motion animation now playing music video videos
     backgrounds background genre style browse preview`,
-  Library: `library sources mapped folders folder path paths map absolute music scan scanner rescan automatic walk
+  Library: `library sources mapped folders folder name rename path paths map absolute music scan scanner rescan automatic walk
     watch audio analysis analyse analyze fallback simulated features ml models model essentia re-analyze all tracks
     stats coverage remove server`,
   'Library Entities': `library entities artists artist genres genre styles style labels label record merge merges

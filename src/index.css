@@ -125,6 +125,8 @@
   --glass-bg: rgba(255, 255, 255, 0.65);
   /* Menus (ContextMenuFrame and its panels): the glass, in light mode as it is. */
   --menu-bg: var(--glass-bg);
+  /* A field in a dialog (which paints --menu-bg): a step darker than it. */
+  --dialog-field-bg: color-mix(in srgb, var(--menu-bg), black 6%);
   --glass-bg-hover: rgba(255, 255, 255, 0.8);
   --glass-border: rgba(0, 0, 0, 0.1);
   --glass-border-hover: rgba(0, 0, 0, 0.18);
@@ -219,6 +221,7 @@
   /* Menus: the glass 10% brighter (mixed 10% toward white), so a menu stands
      out from the dark page behind it. */
   --menu-bg: rgba(29, 27, 38, 0.78);
+  --dialog-field-bg: #121018;
   --glass-bg-hover: rgba(10, 8, 28, 0.85);
   --glass-border: rgba(255, 255, 255, 0.07);
   --glass-border-hover: rgba(34, 201, 131, 0.15);
@@ -5396,34 +5399,45 @@ a.rays-chip:focus-visible {
   gap: var(--spacing-md);
 }
 
-.library-folder-row__path {
+.library-folder-row__title {
   min-width: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--spacing-sm);
-  color: var(--color-text-primary);
-  font-size: 0.9rem;
-  font-weight: 700;
 }
 
-.library-folder-row__path svg {
+.library-folder-row__title > svg {
   flex: 0 0 auto;
+  margin-top: 2px;
   color: var(--color-text-muted);
 }
 
-.library-folder-row__path span {
+.library-folder-row__title > div {
   min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+/* The folder's name, its path tucked underneath. */
+.library-folder-row__name,
+.library-folder-row__path {
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.library-folder-row__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--spacing-sm);
+.library-folder-row__name {
+  color: var(--color-text-primary);
+  font-size: 0.9rem;
+  font-weight: 700;
 }
+
+.library-folder-row__path {
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
 
 .library-folder-row__stats {
   display: flex;
@@ -7534,7 +7548,6 @@ a.rays-chip:focus-visible {
 
   .library-settings__header,
   .library-panel__header,
-  .library-folder-row__main,
   .library-model-row__main,
   .library-simulated__head,
   .library-toggle-row {
@@ -7545,7 +7558,6 @@ a.rays-chip:focus-visible {
 
   .library-settings__header > .btn,
   .library-panel__actions,
-  .library-folder-row__actions,
   .library-simulated__head > .btn {
     justify-self: start;
     justify-content: flex-start;
@@ -12734,6 +12746,35 @@ button.connect-line:disabled {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+/* A dialog (Prompt, Confirm, Map a folder): the menus' surface, which sits
+   on top, without a hairline; its fields a step darker (--dialog-field-bg). */
+.dialog-panel {
+  border-radius: 1rem;
+  background: var(--menu-bg);
+  -webkit-backdrop-filter: blur(64px);
+  backdrop-filter: blur(64px);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+}
+
+.dialog-field {
+  width: 100%;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--dialog-field-bg);
+  padding: 0.75rem 1rem;
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+}
+
+.dialog-field::placeholder {
+  color: var(--color-text-muted);
+}
+
+.dialog-field:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
 .queue-sidebar-more {
   display: inline-flex;
   align-items: center;
