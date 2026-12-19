@@ -17,6 +17,8 @@
 :root {
   /* LIGHT THEME: Frosted Glass / iOS Air */
   --color-background: #F2F5F8; /* Soft blue-grey white */
+  /* A dialog sits on top: the background, 10 lightness points up. */
+  --dialog-bg: hsl(from var(--color-background) h s calc(l + 10));
   --color-surface: rgba(255, 255, 255, 0.6);
   --color-surface-variant: rgba(255, 255, 255, 0.8);
   /* A card under the pointer: a step brighter than --color-surface. */
@@ -185,6 +187,7 @@
 .dark {
   /* Void palette — near-black with cool undertones */
   --color-background: #030208;
+  --dialog-bg: hsl(from var(--color-background) h s calc(l + 10));
   /* Cards: lifted off the void (mixed about 6% toward white; the variant used
      inside them about 8%) so a card reads as a surface, not a hole. */
   --color-surface: rgba(21, 19, 32, 0.72);
