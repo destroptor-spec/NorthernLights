@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayerStore } from '../../store/index';
 import { useProviderConnectionTest } from '../../hooks/useProviderConnectionTest';
 import { useToast } from '../../hooks/useToast';
-import { Trash2, Sparkles, Image as ImageIcon, BookOpen, Disc3, FileText, User, Heart, Tags, Headphones, Star, Ticket, MapPin, Calendar, AlertTriangle, Users, Video, Radio, History } from 'lucide-react';
+import { Trash2, Info, CheckCircle2, Sparkles, Image as ImageIcon, BookOpen, Disc3, FileText, User, Heart, Tags, Headphones, Star, Ticket, MapPin, Calendar, AlertTriangle, Users, Video, Radio, History } from 'lucide-react';
 import { DependencyBadge, DependencyGroup, DependencyInfoBox } from '../DependencyBadge';
 import { ProviderOrderEditor } from './ProviderOrderEditor';
 import { isLastFmPlan, lastFmProFeaturesOn, type LastFmPlan } from '../../../shared/lastfmPlan';
@@ -724,9 +724,10 @@ export const MetadataTab: React.FC = () => {
                     <div className="bg-[var(--color-surface)] rounded-2xl p-5 flex flex-col shadow-sm">
 
                         {/* Clarification Alert */}
-                        <div className="bg-blue-500/5 dark:bg-blue-500/10 rounded-lg p-3 mb-4 text-xs text-blue-700 dark:text-blue-200">
-                            <strong>Note:</strong> This OAuth integration powers user-level MusicBrainz features such as ratings, private tag/genre access, and collection-capable authorization. It is separate from the imported <em>MusicBrainz Database</em> used by the Genre Matrix tool in the Database tab.
-                        </div>
+                        <p className="flex items-start gap-2 text-xs leading-relaxed text-[var(--color-text-muted)] mb-4">
+                            <Info size={14} className="mt-px shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
+                            <span>This OAuth integration powers user-level MusicBrainz features such as ratings, private tag and genre access, and collection-capable authorization.</span>
+                        </p>
 
                         <div className="flex items-center justify-between mb-4">
                             <label className="text-sm font-medium text-[var(--color-text-primary)]">{musicBrainzEnabled ? 'Integration Enabled' : 'Integration Disabled'}</label>
@@ -955,9 +956,10 @@ export const MetadataTab: React.FC = () => {
 
                     <div className="bg-[var(--color-surface)] rounded-2xl p-5 flex flex-col gap-4 shadow-sm">
                         {/* Note about API key location */}
-                        <div className="bg-blue-500/5 dark:bg-blue-500/10 rounded-lg p-3 text-xs text-blue-700 dark:text-blue-200">
-                            <strong>Note:</strong> Jambase is metered (1000 free calls / month, then $0.05 per call). Set <code className="font-mono">JAMBASE_API_KEY</code> in the server&apos;s <code className="font-mono">.env</code> — never paste it here. The key is read at request time and is not persisted in settings.
-                        </div>
+                        <p className="flex items-start gap-2 text-xs leading-relaxed text-[var(--color-text-muted)]">
+                            <Info size={14} className="mt-px shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
+                            <span>Jambase is metered (1000 free calls / month, then $0.05 per call). Set <code className="font-mono">JAMBASE_API_KEY</code> in the server&apos;s <code className="font-mono">.env</code> — never paste it here. The key is read at request time and is not persisted in settings.</span>
+                        </p>
 
                         {/* Enable toggle */}
                         <div className="flex items-center justify-between">
@@ -979,11 +981,15 @@ export const MetadataTab: React.FC = () => {
                                 {/* API key environment status + test */}
                                 <div className="flex flex-col gap-2 pt-3">
                                     <label className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">API Key</label>
-                                    <div className={`flex items-center gap-2 px-3 py-2 rounded-lg ${jambaseStatus?.hasKey ? 'bg-green-500/10 text-green-700 dark:text-green-300' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>
-                                        <span className="text-xs font-mono flex-1">
-                                            {jambaseStatus?.hasKey ? '✓ JAMBASE_API_KEY detected in environment' : '✗ JAMBASE_API_KEY not set — restart server after editing .env'}
+                                    <p className={`flex items-center gap-2 text-xs ${jambaseStatus?.hasKey ? 'text-green-700 dark:text-green-300' : 'text-amber-700 dark:text-amber-300'}`}>
+                                        {jambaseStatus?.hasKey
+                                            ? <CheckCircle2 size={14} className="shrink-0" aria-hidden="true" />
+                                            : <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />}
+                                        <span>
+                                            <code className="font-mono">JAMBASE_API_KEY</code>
+                                            {jambaseStatus?.hasKey ? ' found in the server\'s environment.' : ' isn\'t set. Add it to .env and restart the server.'}
                                         </span>
-                                    </div>
+                                    </p>
                                     <div className="flex gap-2 items-center mt-1">
                                         <button
                                             type="button"
@@ -1147,9 +1153,10 @@ export const MetadataTab: React.FC = () => {
 
                     <div className="bg-[var(--color-surface)] rounded-2xl p-5 flex flex-col gap-4 shadow-sm">
                         {/* Note about the key + quota */}
-                        <div className="bg-blue-500/5 dark:bg-blue-500/10 rounded-lg p-3 text-xs text-blue-700 dark:text-blue-200">
-                            <strong>Note:</strong> Use a <strong>YouTube Data API v3</strong> key from the Google Cloud console. Matching checks up to 100 recent uploads from the artist&apos;s linked channel against your library. Missing channel links can be fetched through MusicBrainz when enabled and an artist ID is available. A matching video is not guaranteed for every song.
-                        </div>
+                        <p className="flex items-start gap-2 text-xs leading-relaxed text-[var(--color-text-muted)]">
+                            <Info size={14} className="mt-px shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
+                            <span>Use a <strong>YouTube Data API v3</strong> key from the Google Cloud console. Matching checks up to 100 recent uploads from the artist&apos;s linked channel against your library. Missing channel links can be fetched through MusicBrainz when enabled and an artist ID is available. A matching video is not guaranteed for every song.</span>
+                        </p>
 
                         {/* Enable toggle */}
                         <div className="flex items-center justify-between">
