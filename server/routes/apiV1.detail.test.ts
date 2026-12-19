@@ -9,6 +9,9 @@ jest.mock('../database', () => ({
   getTracksByAlbum: jest.fn(),
   getAlbumReleaseFacts: jest.fn(),
   getAlbumLabels: jest.fn(),
+  getMemberCollabs: jest.fn(),
+  getCollabMembers: jest.fn(),
+  initDB: jest.fn(async () => ({})),
 }));
 jest.mock('../services/apiV1Dto.service', () => ({
   ...jest.requireActual('../services/apiV1Dto.service'),
@@ -17,7 +20,7 @@ jest.mock('../services/apiV1Dto.service', () => ({
 import type { Request, Response } from 'express';
 import router from './apiV1.routes';
 import {
-  getAlbumById, getAlbumLabels, getAlbumReleaseFacts, getAlbumsOwnedByArtistName, getArtistById, getTracksByAlbum, getTracksByArtist, getUncreditedTracksOnOwnedAlbums,
+  getAlbumById, getAlbumLabels, getAlbumReleaseFacts, getAlbumsOwnedByArtistName, getArtistById, getCollabMembers, getMemberCollabs, getTracksByAlbum, getTracksByArtist, getUncreditedTracksOnOwnedAlbums,
 } from '../database';
 import { getApiV1TracksByIds, mapTrackV1 } from '../services/apiV1Dto.service';
 import { albumDetailSchema, artistDetailSchema, trackSchema } from '../../shared/api/v1';
@@ -40,6 +43,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getApiV1TracksByIds).mockImplementation(async (_u, ids) => ids.map((id) => mapTrackV1({ id, title: `Track ${id}`, path: 'secret' })) as never);
   jest.mocked(getTracksByArtist).mockResolvedValue(rows('c1', 'c2') as never);
+  jest.mocked(getMemberCollabs).mockResolvedValue([]);
+  jest.mocked(getCollabMembers).mockResolvedValue([]);
   jest.mocked(getUncreditedTracksOnOwnedAlbums).mockResolvedValue(rows('u1') as never);
   jest.mocked(getAlbumsOwnedByArtistName).mockResolvedValue([
     { id: 'al1', title: 'Hits 2003', artist_name: 'Various Artists', track_count: 40, art_hash: 'h1', edition_label: 'Deluxe', path: 'secret' },
@@ -56,6 +61,22 @@ describe('GET /artists/:id', () => {
     const body = data(res);
     expect(body.tracks.map((t: { id: string }) => t.id)).toEqual(['c1', 'c2', 'u1']);
     expect(body.ownedAlbums).toEqual([]);
+    expect(artistDetailSchema.safeParse(body).success).toBe(true);
+  });
+
+  it("puts a collaboration's tracks after the member's own, and says which collaborations and members", async () => {
+    const lewis = { id: 'rl', name: 'Ryan Lewis', imageUrl: null };
+    const mack = { id: 'a1', name: 'Macklemore', imageUrl: 'https://img/m.jpg' };
+    jest.mocked(getArtistById).mockResolvedValue({ id: 'a1', name: 'Macklemore', is_va_pseudo: false } as never);
+    jest.mocked(getMemberCollabs).mockResolvedValue([{ id: 'mrl', name: 'Macklemore & Ryan Lewis', imageUrl: null, members: [mack, lewis] }]);
+    jest.mocked(getTracksByArtist).mockImplementation(async (id: string) => rows(...(id === 'mrl' ? ['k1', 'k2'] : ['c1'])) as never);
+    jest.mocked(getUncreditedTracksOnOwnedAlbums).mockResolvedValue([] as never);
+    const body = data(await get('/artists/:id', 'a1'));
+    expect(getTracksByArtist).toHaveBeenCalledWith('mrl', 'listener');
+    expect(getUncreditedTracksOnOwnedAlbums).toHaveBeenCalledWith('mrl', 'Macklemore & Ryan Lewis', 'listener');
+    expect(body.tracks.map((t: { id: string }) => t.id)).toEqual(['c1', 'k1', 'k2']);
+    expect(body.collaborations).toEqual([{ id: 'mrl', name: 'Macklemore & Ryan Lewis', imageUrl: null, members: [mack, lewis] }]);
+    expect(body.collaborationMembers).toEqual([]);
     expect(artistDetailSchema.safeParse(body).success).toBe(true);
   });
 

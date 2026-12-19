@@ -8,6 +8,8 @@ import { AboutCarousel, type CarouselImage } from './AboutCarousel';
 import type { ArtistLabel } from '../../hooks/useArtistLabels';
 import { labelRelationNote, linkLabelsInText } from '../../utils/labelLinks';
 import { labelPath } from '../../api/labels';
+import { PersonCard } from './PersonCard';
+import type { CollabArtist } from '../../utils/artistCollabs';
 
 // The artist page's "About {artist}" section, above Similar artists. (Its
 // "Genres and styles", below them, is browse/StyleProfileSection.) The header
@@ -54,7 +56,9 @@ export const ArtistAboutSection: React.FC<{
     heroImages?: CarouselImage[] | null;
     /** Its record labels (GET /artists/:id/labels): the Labels block, and the only labels the bio links. */
     labels?: ArtistLabel[];
-}> = ({ artistName, imageUrl, bio, loading, members, roles, type, disambiguation, area, lifeSpan, stats, listeners, tags, heroImages, labels = [] }) => {
+    /** For a collaboration, its members: cards in place of the MusicBrainz names. */
+    collaborationMembers?: CollabArtist[];
+}> = ({ artistName, imageUrl, bio, loading, members, roles, type, disambiguation, area, lifeSpan, stats, listeners, tags, heroImages, labels = [], collaborationMembers = [] }) => {
     const bioParts = useMemo(() => (bio ? linkLabelsInText(bio, labels) : []), [bio, labels]);
     // "At a glance": a short summary written from the facts (utils/artistSummary).
     const glance = artistSummary({
@@ -68,8 +72,10 @@ export const ArtistAboutSection: React.FC<{
         duration: stats.totalDuration > 60 ? formatDuration(stats.totalDuration) : undefined,
         listeners: listeners ? formatListeners(listeners) : undefined,
     });
-    const hasMembers = !!members && members.length > 0;
-    if (!bio && !loading && !type && !disambiguation && glance.length === 0 && !hasMembers && tags.length === 0 && labels.length === 0) return null;
+    const hasMemberCards = collaborationMembers.length > 0;
+    const hasMembers = !hasMemberCards && !!members && members.length > 0;
+    if (!bio && !loading && !type && !disambiguation && glance.length === 0 && !hasMembers && !hasMemberCards
+        && tags.length === 0 && labels.length === 0) return null;
 
     return (
         <AboutCard
@@ -111,6 +117,16 @@ export const ArtistAboutSection: React.FC<{
                     <div className="h-4 w-full rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
                     <div className="h-4 w-2/3 rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
                 </div>
+            )}
+
+            {hasMemberCards && (
+                <AboutBlock heading="Members">
+                    <div className="about-card__people" aria-label={`${artistName}'s members`}>
+                        {collaborationMembers.map(member => (
+                            <PersonCard key={member.id} name={member.name} imageUrl={member.imageUrl} to={`/library/artist/${member.id}`} size="compact" />
+                        ))}
+                    </div>
+                </AboutBlock>
             )}
 
             {hasMembers && (

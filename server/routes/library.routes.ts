@@ -125,12 +125,38 @@ router.post('/artist-reviews/decide', requireAdmin, async (req, res) => {
       return res.status(400).json({ error: 'key, signature and outcomeId are required' });
     }
     const { decideArtistReview } = await import('../database');
-    const { decisionId } = await decideArtistReview({ key: String(key), signature: String(signature), outcomeId: String(outcomeId), userId: req.user?.userId || null });
-    await publishApiV1LibraryRevision({ source: 'artistReview' });
-    res.json({ status: 'decided', decisionId });
+    if (outcomeId === 'collab' && scanStatus.isScanning) {
+      // A collaboration merged away earlier gets its tracks back by re-reading their files.
+      return res.status(409).json({ error: 'A scan is running; try again when it is done' });
+    }
+    const { decisionId, trackIdsToReread } = await decideArtistReview({ key: String(key), signature: String(signature), outcomeId: String(outcomeId), userId: req.user?.userId || null });
+    if (trackIdsToReread.length > 0) {
+      void refreshTrackFiles(trackIdsToReread).catch(e => console.error('[ArtistReviews] re-read after a collaboration failed:', e));
+    } else {
+      await publishApiV1LibraryRevision({ source: 'artistReview' });
+    }
+    res.json({ status: 'decided', decisionId, rereading: trackIdsToReread.length });
   } catch (error: any) {
     console.error('[ArtistReviews] decide error:', error);
     res.status(409).json({ error: error.message || 'Failed to apply the decision' });
+  }
+});
+
+// "Analyze with AI": the AI set up in Settings → GenAI suggests an outcome.
+// Nothing is applied. Closing the question in the browser cancels the request.
+router.post('/artist-reviews/analyze', requireAdmin, async (req, res) => {
+  const { key, signature } = req.body || {};
+  if (!key || !signature) return res.status(400).json({ error: 'key and signature are required' });
+  const controller = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+  const { analyzeArtistReview, ReviewAnalysisError } = await import('../services/reviewAnalysis.service');
+  try {
+    res.json(await analyzeArtistReview(String(key), String(signature), controller.signal));
+  } catch (error: any) {
+    if (controller.signal.aborted) return;
+    const known = error instanceof ReviewAnalysisError;
+    if (!known) console.error('[ArtistReviews] analyze error:', error);
+    res.status(known ? error.status : 500).json({ error: known ? error.message : 'Failed to analyze the question', code: error?.code });
   }
 });
 
@@ -1292,6 +1318,7 @@ async function syncWalk(dirPath: string, options: { unattended?: boolean }): Pro
     await alignArtistMbidsWithTracks();
     // Pictures after the split, so joined credits it removes aren't looked up.
     void runArtistCreditSplitInBackground().then(enrichArtistImagesInBackground);
+    void import('../services/artistCollabEnrichment.service').then(m => m.scheduleCollabBackfill());
   }
 
   const totalDuration = ((Date.now() - totalStartTime) / 1000).toFixed(1);

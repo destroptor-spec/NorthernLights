@@ -18,6 +18,7 @@ import { NowPlayingBadge } from '../now-playing/NowPlayingBadge';
 import { AlbumArt } from '../AlbumArt';
 import { BackButton } from '../library/BackButton';
 import { ArtistInitial } from '../library/ArtistInitial';
+import { PersonCard } from '../library/PersonCard';
 import { FadedHeroImage } from '../library/FadedHeroImage';
 import { StylePicker, type GenreTaxonomy } from '../settings/StylePicker';
 import { BrowseError, CoverThumb, NearStyleCards, coverUrlFor, useBrowsePlayer } from './browseParts';
@@ -92,38 +93,20 @@ function contextLine(rays: Rays): string | null {
  * every role and instrument below.
  */
 const CreditCard: React.FC<{ person: ReturnType<typeof creditsByPerson>[number] }> = ({ person }) => {
-  const [failed, setFailed] = useState(false);
   const roles = person.roles.map(roleLabel).join(' · ');
-  const label = `${person.name}: ${roles}${person.details.length ? `, ${person.details.join(', ')}` : ''}`;
-  const className = 'group relative flex w-[min(52vw,200px)] shrink-0 snap-start flex-col gap-2.5 no-underline transition-ui duration-200 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 sm:w-[190px] sm:gap-3';
-  const body = (
-    <>
-      <div className="relative w-full aspect-square rounded-[var(--radius)] overflow-hidden shadow-md ring-1 ring-black/10" aria-hidden="true">
-        {person.imageUrl && !failed ? (
-          <img src={person.imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="absolute inset-0 w-full h-full object-cover" />
-        ) : (
-          <>
-            <div className="absolute inset-0" style={{ background: 'var(--gradient-cover-artist-radio)' }} />
-            <User2 className="absolute right-4 bottom-4 w-12 h-12 text-white/70 drop-shadow" strokeWidth={1.5} />
-          </>
-        )}
-        <span className="absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-[0.15em] text-white/95 bg-black/35 backdrop-blur-sm px-2 py-0.5 rounded-full">
-          {roleLabel(person.roles[0]).toLowerCase()}
-        </span>
-      </div>
-      <div className="px-0.5">
-        <p className="font-semibold text-sm text-[var(--color-text-primary)] line-clamp-2 leading-tight group-hover:text-[var(--color-primary)] transition-colors">
-          {person.name}
-        </p>
-        <p className="mt-1 line-clamp-3 text-xs leading-snug text-[var(--color-text-muted)]" title={roles}>
-          {roles}{person.details.length > 0 && <span className="block">{person.details.join(', ')}</span>}
-        </p>
-      </div>
-    </>
+  return (
+    <PersonCard
+      name={person.name}
+      imageUrl={person.imageUrl}
+      to={person.artistId ? `/library/artist/${person.artistId}` : null}
+      badge={roleLabel(person.roles[0]).toLowerCase()}
+      label={`${person.name}: ${roles}${person.details.length ? `, ${person.details.join(', ')}` : ''}`}
+    >
+      <p className="mt-1 line-clamp-3 text-xs leading-snug text-[var(--color-text-muted)]" title={roles}>
+        {roles}{person.details.length > 0 && <span className="block">{person.details.join(', ')}</span>}
+      </p>
+    </PersonCard>
   );
-  return person.artistId
-    ? <Link to={`/library/artist/${person.artistId}`} className={className} aria-label={label}>{body}</Link>
-    : <div className={className} role="group" aria-label={label}>{body}</div>;
 };
 
 /** A round artist image, or the initial when there is none or it fails to load. */

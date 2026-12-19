@@ -639,6 +639,21 @@ export const artistRadioEligibilitySchema = z.object({
   targetLength: z.number().int().nonnegative().nullable(),
 }).meta({ id: 'ArtistRadioEligibility' });
 
+const collabArtistSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+}).meta({ id: 'CollabArtist' });
+
+export const artistCollaborationListSchema = z.object({
+  collaborations: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    members: z.array(z.object({ id: z.string(), name: z.string() })),
+  })).describe('Every collaboration ("Macklemore & Ryan Lewis") with its members in order.'),
+}).meta({ id: 'ArtistCollaborationList' });
+export type ArtistCollaborationList = z.infer<typeof artistCollaborationListSchema>;
+
 export const artistDetailSchema = z.object({
   artist: artistSummarySchema,
   details: z.object({
@@ -652,6 +667,10 @@ export const artistDetailSchema = z.object({
     .describe('Credited tracks first, then tracks on albums the artist owns as album artist without a performer credit.'),
   ownedAlbums: z.array(albumSummarySchema)
     .describe('Albums owned by the Various Artists pseudo-artist. Always empty for real artists.'),
+  collaborations: z.array(collabArtistSchema.extend({ members: z.array(collabArtistSchema) }).meta({ id: 'ArtistCollaboration' }))
+    .describe('Collaborations the artist is a member of ("Macklemore & Ryan Lewis" for Macklemore), each with its members in order. Their tracks are in `tracks` after the artist\'s own: a collaboration\'s releases are its members\' releases too.'),
+  collaborationMembers: z.array(collabArtistSchema)
+    .describe('For a collaboration, its members in order; empty otherwise.'),
 }).meta({ id: 'ArtistDetail' });
 
 export const labelRefSchema = z.object({

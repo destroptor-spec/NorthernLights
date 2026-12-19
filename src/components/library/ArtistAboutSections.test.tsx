@@ -125,3 +125,25 @@ describe('About {artist}', () => {
     ]);
   });
 });
+
+describe('collaborations in About', () => {
+  const mack = { id: 'm', name: 'Macklemore', imageUrl: '/m.jpg' };
+  const lewis = { id: 'r', name: 'Ryan Lewis', imageUrl: null };
+
+  it("shows a collaboration's members as cards linking to their pages, in place of the MusicBrainz names", () => {
+    render(<MemoryRouter>{about({ artistName: 'Macklemore & Ryan Lewis', members: ['Macklemore', 'Ryan Lewis'], collaborationMembers: [mack, lewis] })}</MemoryRouter>);
+    const section = screen.getByRole('region', { name: 'About Macklemore & Ryan Lewis' });
+    expect(within(section).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Members']);
+    const cards = within(section).getAllByRole('link');
+    expect(cards.map(card => [card.getAttribute('aria-label'), card.getAttribute('href')]))
+      .toEqual([['Macklemore', '/library/artist/m'], ['Ryan Lewis', '/library/artist/r']]);
+    expect(within(section).queryAllByRole('listitem')).toHaveLength(0);
+  });
+
+  it("doesn't mention collaborations on a member's page", () => {
+    render(<MemoryRouter>{about({ artistName: 'Macklemore', bio: 'A rapper from Seattle.' })}</MemoryRouter>);
+    const section = screen.getByRole('region', { name: 'About Macklemore' });
+    expect(within(section).queryByText(/Collaboration/)).toBeNull();
+    expect(within(section).queryAllByRole('link')).toHaveLength(0);
+  });
+});

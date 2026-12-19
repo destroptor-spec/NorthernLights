@@ -4,6 +4,8 @@ import { useReviewQueue } from '../../hooks/useReviewQueue';
 import { ArtistReviewEntry, REVIEW_QUESTION } from './ArtistReviewEntry';
 import { ManualArtistMerge } from './ManualArtistMerge';
 import { ReviewQueue, ReviewSection } from './ReviewQueue';
+import { useAiConfigured } from './ReviewAnalysis';
+import type { ReviewAnalysis } from '../../../shared/reviewAnalysis';
 import type { ArtistReviewDecision, ArtistReviewEntry as Entry, ArtistReviewKind, ArtistReviewPreview } from '../../../shared/artistReview';
 
 const KIND_LABEL: Record<ArtistReviewKind, string> = {
@@ -12,8 +14,9 @@ const KIND_LABEL: Record<ArtistReviewKind, string> = {
   'same-identity': 'Spellings',
   'same-musicbrainz': 'Same MusicBrainz artist',
   'compound-credit': 'Credit rows',
+  'merged-collab': 'Merged earlier',
 };
-const KIND_ORDER: ArtistReviewKind[] = ['joined-credit', 'people-credit', 'same-musicbrainz', 'same-identity', 'compound-credit'];
+const KIND_ORDER: ArtistReviewKind[] = ['joined-credit', 'people-credit', 'merged-collab', 'same-musicbrainz', 'same-identity', 'compound-credit'];
 
 const list = (names: string[]) => names.length <= 1 ? names.join('')
   : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
@@ -26,11 +29,14 @@ export function describeDecision(decision: Pick<ArtistReviewDecision, 'decision'
     case 'dismissed': return `Kept ${list(decision.names)} apart`;
     case 'kept': return `Kept ${first} together`;
     case 'split': return `Split ${first} into ${list(rest)}`;
+    case 'collab': return `${first} is a collaboration of ${list(rest)}`;
   }
 }
 
 // The decision an outcome records, for the toast after applying it.
 function decisionFor(entry: Entry, outcomeId: string): Pick<ArtistReviewDecision, 'decision' | 'names'> {
+  if (outcomeId === 'collab') return { decision: 'collab', names: [entry.subject, ...(entry.collabMembers || [])] };
+  if (outcomeId === 'keep-merged') return { decision: 'merged', names: entry.artists.slice(1, 2).map(a => a.name).concat(entry.subject) };
   if (outcomeId === 'split') return { decision: 'split', names: [entry.subject, ...(entry.splitInto || [])] };
   if (outcomeId === 'keep-together') return { decision: 'kept', names: [entry.subject] };
   if (outcomeId === 'keep-apart') return { decision: 'dismissed', names: entry.artists.map(a => a.name) };
@@ -46,7 +52,10 @@ const totalTracks = (entry: Entry) => entry.totalTracks;
 export const ArtistEntitiesTab: React.FC = () => {
   const fetchLibraryFromServer = usePlayerStore(state => state.fetchLibraryFromServer);
   const queue = useReviewQueue<Entry, ArtistReviewDecision, ArtistReviewPreview>('/api/library/artist-reviews');
-  const { decide, loadPreview, refresh } = queue;
+  const { decide, loadPreview, refresh, post } = queue;
+  const aiConfigured = useAiConfigured();
+  const analyze = useCallback((entry: Entry, signal: AbortSignal) =>
+    post<ReviewAnalysis>('/analyze', { key: entry.key, signature: entry.signature }, { signal }), [post]);
 
   const apply = useCallback(async (entry: Entry, outcomeId: string) => {
     const decisionId = await decide(entry, { outcomeId });
@@ -81,6 +90,7 @@ export const ArtistEntitiesTab: React.FC = () => {
           onSkip={context.onSkip}
           canSkip={context.canSkip}
           autoFocus={context.autoFocus}
+          analyze={aiConfigured ? analyze : undefined}
         />
       )}
     >

@@ -38,7 +38,11 @@ export const ReviewPanel: React.FC<{
   canSkip: boolean;
   /** Focus the panel when it opens, so the keys work right after the previous decision. */
   autoFocus?: boolean;
-}> = ({ evidence, outcomes, ready, error, chosen, onChoose, canApply, busy, onApply, onSkip, canSkip, autoFocus }) => {
+  /** Between the evidence and the outcomes (the AI's suggestion). */
+  analysis?: React.ReactNode;
+  /** Before Skip (Analyze with AI). */
+  extraActions?: React.ReactNode;
+}> = ({ evidence, outcomes, ready, error, chosen, onChoose, canApply, busy, onApply, onSkip, canSkip, autoFocus, analysis, extraActions }) => {
   const groupName = useId();
   const ref = useRef<HTMLDivElement>(null);
   const applyEnabled = !busy && chosen !== null && (canApply ?? true);
@@ -65,6 +69,7 @@ export const ReviewPanel: React.FC<{
   return (
     <div className="entity-review-entry__panel" ref={ref} tabIndex={-1} onKeyDown={onKeyDown}>
       {evidence}
+      {analysis}
 
       {error ? (
         <p className="entity-review-error" role="alert">{error}</p>
@@ -97,6 +102,7 @@ export const ReviewPanel: React.FC<{
       )}
 
       <div className="entity-review-entry__actions">
+        {extraActions}
         <button type="button" className="btn btn-ghost btn-sm" onClick={onSkip} disabled={busy || !canSkip}>
           Skip
         </button>

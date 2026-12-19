@@ -26,6 +26,8 @@ import { accountProtection, type AccountProtection } from '../../shared/accountP
 export { splitArtistNames };
 export { getArtistVideoUploads, saveArtistVideoCatalog, noteArtistVideoFailure } from './musicVideos';
 export { getArtistReviewEntries, getArtistReviewPreview, decideArtistReview, getRecentArtistReviewDecisions, undoArtistReviewDecision } from './artistReviews';
+export { getCollabMembers, getMemberCollabs, getCollabLinkedArtistIds, listCollaborations, linkCollabMembers, collabMemberNames, type ArtistCollab, type CollabArtist } from './artistCollabs';
+import { moveCollabLinks } from './artistCollabs';
 export type { VideoUpload, VideoAssociation } from './musicVideos';
 export { getArtistHeroImageSource, storeArtistHeroImages, getAlbumArtworkImageSource, storeAlbumArtworkImages } from './providerImages';
 export { getSoundMapState, getSoundMapPoints, getSoundMapLabels, getSoundMapPositions, getEmbeddingSample, replaceSoundMap, getLibraryAxisValues, getGenreAverageRanks } from './soundMap';
@@ -2667,6 +2669,14 @@ export async function purgeOrphanedEntities(): Promise<{ albums: number; artists
         FROM artists redirect
         WHERE redirect.merged_into = a.id
       )
+      -- A collaboration's member with no tracks of their own ("Ryan Lewis"):
+      -- their page shows the collaboration's releases.
+      AND NOT EXISTS (
+        SELECT 1
+        FROM artist_collab_members collab
+        JOIN tracks ct ON ct.artist_id = collab.collab_id
+        WHERE collab.member_id = a.id
+      )
       RETURNING id
     `),
     db.query(`
@@ -3553,7 +3563,12 @@ async function loadArtistLibraryRoles(): Promise<ArtistLibraryRoles> {
       UNION
       SELECT a.id::text
         FROM artists a JOIN others o ON o.name = lower(btrim(a.name)) AND o.album_artist
-       WHERE a.merged_into IS NULL`),
+       WHERE a.merged_into IS NULL
+      UNION
+      -- A collaboration's member: its releases are theirs (artistCollabs.ts).
+      SELECT m.member_id::text
+        FROM artist_collab_members m JOIN artists c ON c.id = m.collab_id
+       WHERE c.merged_into IS NULL AND EXISTS (SELECT 1 FROM tracks t WHERE t.artist_id = c.id)`),
     db.query(`
       WITH others AS (${otherPerformers})
       SELECT a.id::text AS id, 'featured' AS role
@@ -3642,14 +3657,15 @@ export function parseJoinedCreditSignature(signature: string): JoinedCreditSigna
   }
 }
 
-export async function getJoinedCreditDecisions(db: Pool): Promise<Map<string, { decision: 'kept' | 'split'; names: string[] }>> {
+/** 'collab': kept whole as an artist of its own, and linked to its members (artistCollabs.ts). */
+export async function getJoinedCreditDecisions(db: Pool): Promise<Map<string, { decision: 'kept' | 'split' | 'collab'; names: string[] }>> {
   const res = await db.query(`
     SELECT DISTINCT ON (candidate_key) candidate_key, decision, signature
     FROM artist_duplicate_reviews
-    WHERE candidate_key LIKE $1 AND decision IN ('kept', 'split')
+    WHERE candidate_key LIKE $1 AND decision IN ('kept', 'split', 'collab')
     ORDER BY candidate_key, created_at DESC
   `, [`${JOINED_CREDIT_KEY_PREFIX}%`]);
-  const decisions = new Map<string, { decision: 'kept' | 'split'; names: string[] }>();
+  const decisions = new Map<string, { decision: 'kept' | 'split' | 'collab'; names: string[] }>();
   for (const row of res.rows) {
     const { names } = parseJoinedCreditSignature(row.signature);
     decisions.set(String(row.candidate_key).slice(JOINED_CREDIT_KEY_PREFIX.length), { decision: row.decision, names });
@@ -3684,13 +3700,14 @@ export async function wholeActNames(db: Pool, names: string[]): Promise<Set<stri
     WHERE (lower(a.name) = ANY($1::text[]) OR a.normalized_key = ANY($2::text[])) AND a.merged_into IS NULL
       AND (a.mbid IS NOT NULL
         OR EXISTS (SELECT 1 FROM artists r WHERE r.merged_into = a.id)
-        OR EXISTS (SELECT 1 FROM tracks t WHERE t.artist_id = a.id))
+        OR EXISTS (SELECT 1 FROM tracks t WHERE t.artist_id = a.id)
+        OR EXISTS (SELECT 1 FROM artist_collab_members m WHERE m.collab_id = a.id))
   `, [names, names.map(keyOf)]);
   const whole = new Set(res.rows.flatMap((row: any) => [String(row.name), String(row.key)]));
   const decisions = await getJoinedCreditDecisions(db);
   return new Set(names.filter(name => {
     const decision = decisions.get(keyOf(name))?.decision;
-    if (decision) return decision === 'kept';
+    if (decision) return decision === 'kept' || decision === 'collab';
     return whole.has(name) || whole.has(keyOf(name));
   }));
 }
@@ -4258,6 +4275,15 @@ export async function getSimilarArtistsByAudioProfile(artistId: string, limit: n
       CROSS JOIN target
       WHERE p.artist_id <> $1
         AND target.analyzed_tracks > 0
+        -- A collaboration and its members are linked in About, not similar
+        -- artists (artistCollabs.ts getCollabLinkedArtistIds).
+        AND NOT EXISTS (SELECT 1 FROM artist_collab_members m WHERE m.collab_id = $1 AND m.member_id = p.artist_id)
+        AND NOT EXISTS (SELECT 1 FROM artist_collab_members m WHERE m.member_id = $1 AND m.collab_id = p.artist_id)
+        AND NOT EXISTS (
+          SELECT 1 FROM artist_collab_members mine
+          JOIN artist_collab_members other ON other.collab_id = mine.collab_id
+          WHERE mine.member_id = $1 AND other.member_id = p.artist_id
+        )
     )
     SELECT
       id,
@@ -4520,6 +4546,8 @@ async function mergeArtistRows(db: Pool, canonical: ArtistCanonicalRow, duplicat
     // pointed at this duplicate so chains stay flat.
     await client.query('UPDATE artists SET merged_into = $1 WHERE merged_into = $2', [canonical.id, duplicate.id]);
     await client.query('UPDATE artists SET merged_into = $1 WHERE id = $2', [canonical.id, duplicate.id]);
+    // A collaboration link follows the row, as tracks do (artistCollabs.ts).
+    await moveCollabLinks(client, duplicate.id, canonical.id);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');
@@ -4807,14 +4835,17 @@ export async function getArtistDuplicateCandidates(): Promise<ArtistDuplicateCan
   // already exists as its own artist row. Genuine duos ("Nik & Jay",
   // "Chase & Status") aren't surfaced because their first half doesn't exist
   // as a separate artist row in the library.
+  // A credit already linked as a collaboration of its people
+  // (artistCollabs.ts) is answered.
   const COLLAB_SEPARATOR_RE = /\s+[&+]\s+/;
+  const collabIds = new Set((await db.query('SELECT DISTINCT collab_id FROM artist_collab_members')).rows.map((row: any) => String(row.collab_id)));
   const baseByKey = new Map<string, any>();
   for (const row of allArtists) {
     if (!baseByKey.has(row.normalized_key)) baseByKey.set(row.normalized_key, row);
   }
   for (const row of allArtists) {
     const name: string = row.name;
-    if (!COLLAB_SEPARATOR_RE.test(name) || name.includes(',')) continue;
+    if (!COLLAB_SEPARATOR_RE.test(name) || name.includes(',') || collabIds.has(String(row.id))) continue;
     const firstHalf = name.split(COLLAB_SEPARATOR_RE)[0].trim();
     if (!firstHalf) continue;
     const firstHalfKey = normalizeArtistIdentityKey(firstHalf);

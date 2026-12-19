@@ -197,7 +197,7 @@
   --color-secondary: #0ea5e9; /* Sky Blue */
   --color-text-primary: #d8d8e8;
   --color-text-secondary: #c6c6da;
-  --color-text-muted: #c6c6da;
+  --color-text-muted: #77778a; /* 4.7:1 on the void (AA) */
   --chart-context: #6c7182; /* ΔE 21 colour-blind, 26 normal vs emerald; 3:1 on the void */
   --color-border: rgba(34, 201, 131, 0.08);
   --color-accent: #f43f5e; /* Rose 500 */
@@ -2358,6 +2358,64 @@ a:focus-visible > .genre-card .genre-card__label {
   text-wrap: pretty;
 }
 /* One wrapping line of names, a middle dot between them. */
+/* A person or act as a card (library/PersonCard): the Rays credits rail and
+   a collaboration's members in About. Rises like .card-hover. */
+.person-card {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 0.625rem;
+  text-decoration: none;
+  transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+a.person-card:hover { transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) {
+  a.person-card:hover { transform: none; }
+}
+.person-card__cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  overflow: hidden;
+  /* Tailwind's shadow-md with ring-1 ring-black/10, as the Rays cards had. */
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+.person-card__badge {
+  position: absolute;
+  top: 0.625rem;
+  left: 0.625rem;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: rgb(255 255 255 / 0.95);
+  background: rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+}
+.person-card__name {
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  color: var(--color-text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color 150ms;
+}
+a.person-card:hover .person-card__name { color: var(--color-primary); }
+.about-card__people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-top: 0.25rem;
+}
+
 .about-card__members {
   display: flex;
   flex-wrap: wrap;
@@ -8221,6 +8279,135 @@ a.rays-chip:focus-visible {
 /* A pill on the header row: the inactive tabs, Settings, the user menu (and
    the search pill at rest, which repeats these values). Same height, fill,
    border and hover everywhere on the row. */
+/* Track lists (album, playlist, Popular in your library): one row, one
+   heading, one set of cells. A list chooses its columns (grid-cols-*) and
+   whether rows have a cover; everything else comes from here. */
+.track-list-heading,
+.track-row {
+  display: grid;
+  align-items: center;
+  column-gap: 0.5rem;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+.track-list-heading {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid rgb(0 0 0 / 0.05);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+}
+.dark .track-list-heading {
+  border-bottom-color: rgb(255 255 255 / 0.1);
+}
+.track-row {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  margin: 0.125rem 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background-color 200ms var(--ease-out);
+}
+.track-row:hover,
+.track-row:focus-visible {
+  background: rgb(0 0 0 / 0.05);
+}
+.dark .track-row:hover,
+.dark .track-row:focus-visible {
+  background: rgb(255 255 255 / 0.05);
+}
+.track-row.is-current {
+  background: color-mix(in srgb, var(--color-primary) 5%, transparent);
+}
+.track-row-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  transition: color 200ms var(--ease-out);
+}
+.track-row-cover {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.1);
+}
+.dark .track-row-cover {
+  background: rgb(255 255 255 / 0.1);
+}
+.track-row-title {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  transition: color 200ms var(--ease-out);
+}
+.track-row:hover .track-row-number,
+.track-row:hover .track-row-title {
+  color: var(--color-primary);
+}
+/* The artist line under the title. */
+.track-row-artist {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  line-height: 1.2rem;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+.track-row-album {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--color-text-secondary);
+}
+.track-row-time {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--color-text-muted);
+}
+@media (min-width: 768px) {
+  .track-list-heading,
+  .track-row {
+    column-gap: 0.75rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .track-row-number {
+    justify-content: flex-start;
+  }
+  .track-row-cover {
+    width: 45px;
+    height: 45px;
+  }
+  .track-row-title {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+}
+
 .header-pill {
   display: inline-flex;
   align-items: center;
@@ -11102,12 +11289,12 @@ a.rays-chip:focus-visible {
 
 .hub-resume-artist::before {
   content: "by ";
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .hub-resume-meta {
   margin-top: 0.35rem;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
@@ -13245,4 +13432,48 @@ button.connect-line:disabled {
     from { transform: translateX(-38%); opacity: 0; }
     to { transform: translateX(0); opacity: 1; }
   }
+}
+
+/* "Analyze with AI" on a review question: the AI's suggestion above the outcomes. */
+.entity-review-entry__actions .entity-review-analyze {
+  margin-right: auto;
+}
+
+.entity-review-analysis {
+  display: grid;
+  gap: 6px;
+  /* A card inside a panel: a fill, no hairline (DESIGN.md), tinted as the AI's. */
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-variant));
+  padding: 12px 14px;
+  font-size: 0.82rem;
+}
+
+.entity-review-analysis__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--color-primary);
+}
+
+.entity-review-analysis__title {
+  color: var(--color-text-primary);
+  font-weight: 650;
+}
+
+.entity-review-analysis__reasons {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--color-text-secondary);
+  list-style: disc;
+}
+
+.entity-review-analysis__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
 }

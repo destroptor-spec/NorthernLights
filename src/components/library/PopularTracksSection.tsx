@@ -38,6 +38,11 @@ export const PopularTracksLoading = () => (
   </section>
 );
 
+// Columns: with an Album column (label pages), or without one when the
+// album is the line under the title (artist pages).
+const COLUMNS_WITH_ALBUM = 'grid-cols-[24px_44px_minmax(0,1fr)_32px] md:grid-cols-[34px_45px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px]';
+const COLUMNS_ALBUM_BELOW = 'grid-cols-[24px_44px_minmax(0,1fr)_32px] md:grid-cols-[34px_45px_minmax(0,1fr)_120px_56px_40px]';
+
 /**
  * "Popular in your library" on artist and label pages: the most played songs
  * the library has, five at first and up to ten, with their plays or listens.
@@ -50,7 +55,11 @@ export const PopularTracksSection: React.FC<{
   /** The word after a count: "plays", "listens". */
   playsWord: string;
   onPlay: (startIndex: number) => void;
-}> = ({ entries, countLabel, playsWord, onPlay }) => {
+  /** The line under the title: the artist (default), or the album on the artist's own page. */
+  subtitle?: 'artist' | 'album';
+}> = ({ entries, countLabel, playsWord, onPlay, subtitle = 'artist' }) => {
+  const albumBelow = subtitle === 'album';
+  const columns = albumBelow ? COLUMNS_ALBUM_BELOW : COLUMNS_WITH_ALBUM;
   const [popularExpanded, setPopularExpanded] = useState(false);
   const openContextMenu = usePlayerStore((s) => s.openContextMenu);
   const playbackState = useNowPlayingState();
@@ -65,11 +74,11 @@ export const PopularTracksSection: React.FC<{
             </div>
 
             {/* Column headers */}
-            <div className="grid grid-cols-[24px_40px_minmax(0,1fr)_32px] md:grid-cols-[34px_52px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px] gap-2 md:gap-3 px-1.5 md:px-4 py-3 border-b border-black/5 dark:border-white/10 font-semibold text-xs uppercase tracking-wider text-[var(--color-text-muted)] mb-1">
+            <div className={`track-list-heading ${columns}`}>
                 <div className="text-center md:text-left">#</div>
                 <div aria-hidden="true" />
                 <div>Title</div>
-                <div className="hidden md:block">Album</div>
+                {!albumBelow && <div className="hidden md:block">Album</div>}
                 <div className="hidden md:block">{countLabel}</div>
                 <div className="hidden md:block text-right">Time</div>
                 <div aria-hidden="true" />
@@ -83,10 +92,10 @@ export const PopularTracksSection: React.FC<{
                         key={track.id}
                         onOpenMenu={(x, y) => openContextMenu(track, x, y)}
                         onClick={() => onPlay(index)}
-                        className={`grid grid-cols-[24px_40px_minmax(0,1fr)_32px] md:grid-cols-[34px_52px_minmax(0,1.7fr)_minmax(160px,1fr)_120px_56px_40px] gap-2 md:gap-3 px-1.5 md:px-4 py-2 border-b border-black/5 dark:border-white/5 cursor-pointer items-center transition-ui duration-200 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg my-0.5 group ${isCurrentPopular ? 'bg-primary/5' : ''}`}
+                        className={`track-row ${columns} group ${isCurrentPopular ? 'is-current' : ''}`}
                     >
                         {/* Rank */}
-                        <div className="flex items-center justify-center md:justify-start text-[var(--color-text-muted)] group-hover:text-[var(--color-primary)] transition-colors text-sm tabular-nums">
+                        <div className="track-row-number">
                             {isCurrentPopular && playbackState !== 'stopped' ? (
                                 <NowPlayingBars state={playbackState === 'playing' ? 'playing' : 'paused'} />
                             ) : (
@@ -95,7 +104,7 @@ export const PopularTracksSection: React.FC<{
                         </div>
 
                         {/* Art */}
-                        <div className="h-10 w-10 md:h-11 md:w-11 shrink-0 overflow-hidden rounded-lg border border-black/10 dark:border-white/10 bg-black/10 dark:bg-white/10">
+                        <div className="track-row-cover">
                             {track.artUrl ? (
                                 <img src={track.artUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                             ) : (
@@ -107,20 +116,24 @@ export const PopularTracksSection: React.FC<{
 
                         {/* Title + artist */}
                         <div className="min-w-0">
-                            <span className="block truncate text-sm md:text-base font-medium text-[var(--color-text-primary)] group-hover:text-[var(--color-primary)] transition-colors">
+                            <span className="track-row-title">
                                 {track.title || track.path.split(/[\\/]/).pop()}
                             </span>
-                            <span className="block text-xs text-[var(--color-text-muted)] mt-0.5 truncate">
-                                {track.artist || track.albumArtist || 'Unknown Artist'}
+                            <span className="track-row-artist">
+                                {albumBelow
+                                    ? (track.album || '--')
+                                    : (track.artist || track.albumArtist || 'Unknown Artist')}
                             </span>
                         </div>
 
                         {/* Album */}
-                        <div className="hidden md:block min-w-0">
-                            <span className="block truncate text-sm text-[var(--color-text-secondary)]">
-                                {track.album || '--'}
-                            </span>
-                        </div>
+                        {!albumBelow && (
+                            <div className="hidden md:block min-w-0">
+                                <span className="track-row-album">
+                                    {track.album || '--'}
+                                </span>
+                            </div>
+                        )}
 
                         {/* Last.fm plays or ListenBrainz listens */}
                         <div className="hidden md:flex items-center gap-1 text-sm text-[var(--color-text-muted)] tabular-nums">
@@ -134,7 +147,7 @@ export const PopularTracksSection: React.FC<{
                         </div>
 
                         {/* Duration */}
-                        <div className="hidden md:block text-[var(--color-text-muted)] text-sm tabular-nums text-right">
+                        <div className="track-row-time hidden md:block">
                             {formatTime(track.duration, '--:--')}
                         </div>
 

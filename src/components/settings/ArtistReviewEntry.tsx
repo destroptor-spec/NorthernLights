@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ReviewPanel } from './ReviewPanel';
+import { AnalysisCard, AnalyzeButton, useReviewAnalysis } from './ReviewAnalysis';
+import type { ReviewAnalysis } from '../../../shared/reviewAnalysis';
 import type {
   ArtistPagePreview,
   ArtistReviewEntry as Entry,
@@ -14,6 +16,7 @@ export const REVIEW_QUESTION: Record<ArtistReviewKind, string> = {
   'same-identity': 'One artist, two spellings?',
   'same-musicbrainz': 'One artist under two names?',
   'compound-credit': 'A credit or an artist?',
+  'merged-collab': 'Merged earlier: a collaboration?',
 };
 
 const RELEASES_SHOWN = 3;
@@ -82,10 +85,15 @@ export const ArtistReviewEntry: React.FC<{
   onSkip: () => void;
   canSkip: boolean;
   autoFocus?: boolean;
-}> = ({ entry, loadPreview, busy, onApply, onSkip, canSkip, autoFocus }) => {
+  /** Asks the AI about this question; absent when no AI is set up. */
+  analyze?: (entry: Entry, signal: AbortSignal) => Promise<ReviewAnalysis>;
+}> = ({ entry, loadPreview, busy, onApply, onSkip, canSkip, autoFocus, analyze }) => {
   const [preview, setPreview] = useState<ArtistReviewPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
+  const ask = useCallback((signal: AbortSignal) => analyze!(entry, signal), [analyze, entry]);
+  const ai = useReviewAnalysis(entry, 'artist', ask);
+  const suggested = ai.analysis?.outcomeId ?? null;
 
   useEffect(() => {
     let live = true;
@@ -97,6 +105,12 @@ export const ArtistReviewEntry: React.FC<{
       .catch((e: Error) => { if (live) setPreviewError(e.message); });
     return () => { live = false; };
   }, [entry, loadPreview]);
+
+  // The AI's suggestion is chosen when nothing is yet; Apply stays the owner's.
+  useEffect(() => {
+    if (suggested && entry.outcomes.some(outcome => outcome.id === suggested)) setChosen(current => current ?? suggested);
+  }, [suggested, entry]);
+  const outcomeLabel = (id: string) => entry.outcomes.find(outcome => outcome.id === id)?.label || id;
 
   const pagesFor = (outcomeId: string) => preview?.outcomes.find(o => o.id === outcomeId)?.pages || [];
   const lead = entry.artists[0];
@@ -117,9 +131,13 @@ export const ArtistReviewEntry: React.FC<{
           ))}
         </div>
       )}
+      analysis={analyze ? <AnalysisCard analysis={ai.analysis} error={ai.error} outcomeLabel={outcomeLabel} /> : undefined}
+      extraActions={analyze ? <AnalyzeButton loading={ai.loading} disabled={busy} onClick={() => void ai.run()} /> : undefined}
       outcomes={entry.outcomes.map(outcome => ({
         id: outcome.id,
-        label: outcome.label,
+        label: suggested === outcome.id
+          ? <>{outcome.label} <span className="entity-review-tag entity-review-tag--added">Suggested</span></>
+          : outcome.label,
         body: (
           <ul className="entity-review-pages">
             {pagesFor(outcome.id).map(page => <PagePreview key={`${page.artistId}:${page.name}`} page={page} />)}

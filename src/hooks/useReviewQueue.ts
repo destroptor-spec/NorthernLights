@@ -87,11 +87,12 @@ export function useReviewQueue<
   }, [base, getAuthHeader]);
 
   /** POST to another endpoint under `base`; resolves to the JSON body. */
-  const post = useCallback(async <T = Record<string, unknown>>(path: string, body: Record<string, unknown>): Promise<T> => {
+  const post = useCallback(async <T = Record<string, unknown>>(path: string, body: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<T> => {
     const res = await fetch(`${base}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
       body: JSON.stringify(body),
+      signal: options?.signal,
     });
     if (!res.ok) throw await readError(res, 'The request failed');
     return res.json() as Promise<T>;

@@ -1,0 +1,107 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Loader2, Sparkles } from 'lucide-react';
+import { usePlayerStore } from '../../store/index';
+import type { ReviewAnalysis } from '../../../shared/reviewAnalysis';
+
+/**
+ * "Analyze with AI" on a review question (Settings → Library entities): the AI
+ * set up in Settings → GenAI suggests one of the outcomes. Answers stay for
+ * this visit, per question and signature, so reopening a question shows the
+ * answer again without asking.
+ */
+
+const remembered = new Map<string, ReviewAnalysis>();
+
+/** Whether an AI is set up (the Hub's rule): the button shows only then. */
+export function useAiConfigured(): boolean {
+  const baseUrl = usePlayerStore(state => state.llmBaseUrl);
+  const model = usePlayerStore(state => state.llmModelName);
+  return Boolean(baseUrl && model);
+}
+
+export function useReviewAnalysis(
+  entry: { key: string; signature: string },
+  scope: string,
+  analyze: (signal: AbortSignal) => Promise<ReviewAnalysis>,
+) {
+  const cacheKey = `${scope}\u0000${entry.key}\u0000${entry.signature}`;
+  const [analysis, setAnalysis] = useState<ReviewAnalysis | null>(() => remembered.get(cacheKey) ?? null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const controller = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setAnalysis(remembered.get(cacheKey) ?? null);
+    setError(null);
+    setLoading(false);
+    // Another question, or the panel closed: the request is no longer wanted.
+    return () => { controller.current?.abort(); controller.current = null; };
+  }, [cacheKey]);
+
+  const run = useCallback(async () => {
+    controller.current?.abort();
+    const current = new AbortController();
+    controller.current = current;
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await analyze(current.signal);
+      if (current.signal.aborted) return;
+      remembered.set(cacheKey, result);
+      setAnalysis(result);
+    } catch (e) {
+      if (current.signal.aborted) return;
+      setError((e as Error).message || 'The AI did not answer. Try again.');
+    } finally {
+      if (controller.current === current) {
+        controller.current = null;
+        setLoading(false);
+      }
+    }
+  }, [analyze, cacheKey]);
+
+  return { analysis, loading, error, run };
+}
+
+export const AnalyzeButton: React.FC<{ loading: boolean; disabled?: boolean; onClick: () => void }> = ({ loading, disabled, onClick }) => (
+  <button type="button" className="btn btn-ghost btn-sm entity-review-analyze" onClick={onClick} disabled={disabled || loading}>
+    {loading
+      ? <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+      : <Sparkles size={13} aria-hidden="true" />}
+    Analyze with AI
+  </button>
+);
+
+const CONFIDENCE_LABEL: Record<ReviewAnalysis['confidence'], string> = {
+  high: 'High confidence',
+  medium: 'Medium confidence',
+  low: 'Low confidence',
+};
+
+/** The AI's answer above the outcomes, or why there is none. */
+export const AnalysisCard: React.FC<{
+  analysis: ReviewAnalysis | null;
+  error: string | null;
+  /** The suggested outcome's label. */
+  outcomeLabel: (outcomeId: string) => string;
+}> = ({ analysis, error, outcomeLabel }) => {
+  if (error) return <p className="entity-review-error" role="alert">{error}</p>;
+  if (!analysis) return null;
+  return (
+    <section className="entity-review-analysis" aria-label="AI suggestion">
+      <p className="entity-review-analysis__head">
+        <Sparkles size={13} aria-hidden="true" />
+        <span className="entity-review-analysis__title">
+          {analysis.outcomeId ? `Suggestion: ${outcomeLabel(analysis.outcomeId)}` : 'Not enough to go on'}
+        </span>
+        {analysis.outcomeId && <span className="entity-review-tag">{CONFIDENCE_LABEL[analysis.confidence]}</span>}
+      </p>
+      {analysis.reasons.length > 0 && (
+        <ul className="entity-review-analysis__reasons">
+          {analysis.reasons.map((reason, index) => <li key={index}>{reason}</li>)}
+        </ul>
+      )}
+      <p className="entity-review-analysis__note">AI can be wrong. Check before applying.</p>
+    </section>
+  );
+};

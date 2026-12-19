@@ -63,6 +63,9 @@ const fetchMock = jest.fn(async (url: RequestInfo | URL, init?: RequestInit) => 
     return response({ status: 'decided', decisionId: 'd2' });
   }
   if (path.endsWith('/undo')) return response({ status: 'undone', rereading: 0 });
+  if (path === '/api/library/artist-reviews/analyze' && init?.method === 'POST') {
+    return response({ outcomeId: 'split', confidence: 'high', reasons: ['Raffaella Carrà and Bob Sinclar are two artists who made one single together.'] });
+  }
   return response({});
 });
 
@@ -76,6 +79,8 @@ beforeEach(() => {
     addToast,
     artists: [],
     library: [],
+    llmBaseUrl: '',
+    llmModelName: '',
   } as never);
   global.fetch = fetchMock as unknown as typeof fetch;
 });
@@ -122,4 +127,32 @@ test('lists recent decisions in words and undoes one', async () => {
 test('describes every kind of decision', () => {
   expect(describeDecision({ decision: 'dismissed', names: ['Tiësto', 'Tiesto', 'DJ Tiësto'] })).toBe('Kept Tiësto, Tiesto and DJ Tiësto apart');
   expect(describeDecision({ decision: 'kept', names: ['Grandmaster Flash & The Furious Five'] })).toBe('Kept Grandmaster Flash & The Furious Five together');
+});
+
+test('shows Analyze with AI only when an AI is set up', async () => {
+  render(<ArtistEntitiesTab />);
+  await screen.findByRole('button', { name: 'Apply' });
+  expect(screen.queryByRole('button', { name: 'Analyze with AI' })).toBeNull();
+});
+
+test("Analyze with AI shows the AI's suggestion, chooses it, and leaves Apply to the owner", async () => {
+  usePlayerStore.setState({ llmBaseUrl: 'http://localhost:1234/v1', llmModelName: 'local-model' } as never);
+  render(<ArtistEntitiesTab />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
+
+  expect(await screen.findByText('Suggestion: Split into Raffaella Carrà and Bob Sinclar')).toBeTruthy();
+  expect(screen.getByText('High confidence')).toBeTruthy();
+  expect(screen.getByText('Raffaella Carrà and Bob Sinclar are two artists who made one single together.')).toBeTruthy();
+  const analyze = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/analyze'))!;
+  expect(JSON.parse(String(analyze[1]!.body))).toEqual({ key: joined.key, signature: joined.signature });
+
+  const split = screen.getByRole('radio', { name: /Split into/ }) as HTMLInputElement;
+  await waitFor(() => expect(split.checked).toBe(true));
+  expect(within(split.closest('label')!).getByText('Suggested')).toBeTruthy();
+  expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/decide'))).toBe(false);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  await waitFor(() => expect(addToast).toHaveBeenCalled());
+  const decide = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/decide'))!;
+  expect(JSON.parse(String(decide[1]!.body)).outcomeId).toBe('split');
 });

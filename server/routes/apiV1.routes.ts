@@ -43,6 +43,9 @@ import {
   listLabelReleaseRows,
   getTracksByArtist,
   getUncreditedTracksOnOwnedAlbums,
+  getMemberCollabs,
+  getCollabMembers,
+  listCollaborations,
   getAlbumsOwnedByArtistName,
   getTracksByGenre,
   getUserSetting,
@@ -668,6 +671,17 @@ router.get('/artists', async (req, res) => {
   res.json({ data, page: page.page, meta: { requestId: req.requestId } });
 });
 
+// Collaborations and their members, for menus that list a track's artists
+// ("Macklemore & Ryan Lewis", then Macklemore and Ryan Lewis).
+router.get('/artists/collaborations', async (req, res) => {
+  try {
+    dataResponse(req, res, { collaborations: await listCollaborations(await initDB()) });
+  } catch (err) {
+    console.error('[API v1] collaborations failed:', err);
+    sendApiV1Error(req, res, 500, 'COLLABORATIONS_FAILED', 'Could not list collaborations.');
+  }
+});
+
 router.get('/artists/:id', async (req, res) => {
   const artist = await getArtistById(req.params.id);
   if (!artist) return sendApiV1Error(req, res, 404, 'ARTIST_NOT_FOUND', 'Artist not found.');
@@ -677,12 +691,23 @@ router.get('/artists/:id', async (req, res) => {
   // the credited tracks; the Various Artists pseudo-artist owns hundreds of
   // comps, so it gets album rows instead of their tracks.
   const isVaPseudo = Boolean(artist.is_va_pseudo);
-  const [creditedTracks, ownedAlbumTracks, ownedAlbumRows] = await Promise.all([
-    getTracksByArtist(req.params.id, userId),
-    isVaPseudo ? Promise.resolve([]) : getUncreditedTracksOnOwnedAlbums(req.params.id, artist.name, userId),
+  const db = await initDB();
+  const artistId = String(artist.id);
+  const [creditedTracks, ownedAlbumTracks, ownedAlbumRows, collaborations, collabMembers] = await Promise.all([
+    getTracksByArtist(artistId, userId),
+    isVaPseudo ? Promise.resolve([]) : getUncreditedTracksOnOwnedAlbums(artistId, artist.name, userId),
     isVaPseudo ? getAlbumsOwnedByArtistName(artist.name) : Promise.resolve([]),
+    getMemberCollabs(db, artistId),
+    getCollabMembers(db, artistId),
   ]);
-  const trackIds = [...new Set([...creditedTracks, ...ownedAlbumTracks].map((track: any) => String(track.id)))];
+  // A collaboration's releases are its members' own too ("Macklemore &
+  // Ryan Lewis" on Macklemore's page): its tracks come after the artist's,
+  // and `collaborations` says which artist ids they belong to.
+  const collabTracks = (await Promise.all(collaborations.flatMap(collab => [
+    getTracksByArtist(collab.id, userId),
+    getUncreditedTracksOnOwnedAlbums(collab.id, collab.name, userId),
+  ]))).flat();
+  const trackIds = [...new Set([...creditedTracks, ...ownedAlbumTracks, ...collabTracks].map((track: any) => String(track.id)))];
   const tracks = await getApiV1TracksByIds(userId, trackIds);
   dataResponse(req, res, {
     artist: mapArtistSummaryV1(artist),
@@ -695,6 +720,9 @@ router.get('/artists/:id', async (req, res) => {
     }),
     tracks,
     ownedAlbums: ownedAlbumRows.map(mapAlbumSummaryV1),
+    // The collaborations it is in, with their members; for a collaboration, its members.
+    collaborations,
+    collaborationMembers: collabMembers,
   });
 });
 

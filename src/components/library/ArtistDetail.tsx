@@ -31,6 +31,8 @@ import { prefetchArtistDetail } from '../../utils/routePrefetch';
 import { readArtistHeroState, type ArtistHeroState } from '../../utils/heroState';
 import { getLinkLabel, isArtistLevelUrl } from '../../utils/linkLabels';
 import { normalizePopularTitle, normalizePopularTitleLoose } from '../../../shared/popularTitle';
+import { collabCredits, releaseCollab, type ArtistCollaboration, type CollabArtist } from '../../utils/artistCollabs';
+import { appearsOnSubtitle, releaseSubtitle, releaseYear } from '../../utils/releaseSubtitle';
 
 
 type SimilarArtist = {
@@ -45,9 +47,14 @@ type SimilarArtist = {
 
 // `ownedAlbums` on API v1 /artists/:id — albums a VA pseudo-artist owns by
 // album-artist name, shipped without their tracks.
+// `collaborations`: the ones this artist is in (their tracks are in the
+// track list, and their releases sit with the artist's own); for a
+// collaboration, `collaborationMembers`.
 type ArtistDetailMeta = {
     artist: ArtistSummary;
     ownedAlbums: AlbumSummary[];
+    collaborations?: ArtistCollaboration[];
+    collaborationMembers?: CollabArtist[];
 };
 
 const SimilarArtistRow: React.FC<{ artist: SimilarArtist }> = ({ artist }) => {
@@ -434,7 +441,9 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
     const otherCreditedTracks = useMemo(() => {
         // Prefer the server-computed appears-on list; fall back to the
         // library-derived (canonical-key) computation when it's empty.
-        if (appearsOnTracks.length > 0) return appearsOnTracks;
+        // A track already among the page's own (a collaboration's) isn't listed twice.
+        const own = new Set(primaryTracks.map(t => t.id));
+        if (appearsOnTracks.length > 0) return appearsOnTracks.filter(t => !own.has(t.id));
         if (!artistName) return [];
         const artistKey = normalizeArtistIdentityKey(artistName);
         if (!artistKey) return [];
@@ -451,8 +460,8 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                 });
             }
             return trackMatchesArtist(t.artist, artistName) || splitMatches(t.artist);
-        });
-    }, [appearsOnTracks, library, artistId, artistName, knownArtistKeys]);
+        }).filter(t => !own.has(t.id));
+    }, [appearsOnTracks, library, artistId, artistName, knownArtistKeys, primaryTracks]);
 
     // Among the credited-but-not-owner tracks, identify whole albums where
     // this artist is a co-primary collaborator rather than a guest feature.
@@ -566,10 +575,13 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
         return { totalTracks, totalAlbums: albumSet.size, totalDuration };
     }, [primaryTracks, artistMeta]);
 
+    const partners = useMemo(() => collabCredits(artistMeta?.collaborations || []), [artistMeta]);
+
     const buildReleaseGroups = (tracks: TrackInfo[]) => {
         // trackCount overrides tracks.length for card subtitles when the album
         // arrived as a track-less owned-album row (VA pseudo-artists).
-        const albumMap = new Map<string, { title: string, artist: string, artUrl?: string, albumId?: string, editionLabel?: string, type: 'Album' | 'EP' | 'Single' | 'Compilation', tracks: TrackInfo[], trackCount?: number }>();
+        // collab: a collaboration's release, credited to it.
+        const albumMap = new Map<string, { title: string, artist: string, artUrl?: string, albumId?: string, editionLabel?: string, type: 'Album' | 'EP' | 'Single' | 'Compilation', tracks: TrackInfo[], trackCount?: number, collab?: string | null, year?: number | null }>();
 
         tracks.forEach(track => {
             const albumTitle = track.album || 'Unknown Album';
@@ -601,6 +613,8 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
         for (const entry of albumMap.values()) {
             entry.tracks.sort((a, b) =>
                 ((a.discNumber || 1) - (b.discNumber || 1)) || ((a.trackNumber || 0) - (b.trackNumber || 0)));
+            entry.collab = releaseCollab(partners, entry.tracks, entry.artist);
+            entry.year = releaseYear(entry.tracks);
         }
 
         const all = Array.from(albumMap.values()).sort((a, b) => a.title.localeCompare(b.title));
@@ -640,10 +654,10 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
         () => [...ownReleaseTracks, ...collaborationTracks],
         [ownReleaseTracks, collaborationTracks]
     );
-    const releaseGroups = useMemo(() => buildReleaseGroups(primaryReleaseTracks), [primaryReleaseTracks]);
+    const releaseGroups = useMemo(() => buildReleaseGroups(primaryReleaseTracks), [primaryReleaseTracks, partners]);
     const featuredGroups = useMemo(
         () => buildReleaseGroups([...featuredTracks, ...guestCompilationTracks]),
-        [featuredTracks, guestCompilationTracks]
+        [featuredTracks, guestCompilationTracks, partners]
     );
 
     // VA pseudo-artists own their comps by album-artist name only — the
@@ -670,6 +684,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
             type: 'Compilation' as const,
             tracks: tracksByAlbumId.get(al.id) || [],
             trackCount: al.trackCount,
+            year: al.year,
         }));
         return [...releaseGroups.compilations, ...extra]
             .sort((a, b) => a.title.localeCompare(b.title));
@@ -873,6 +888,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                         countLabel={topTracksSource === 'listenbrainz' ? 'ListenBrainz' : 'Last.fm plays'}
                         playsWord={topTracksSource === 'listenbrainz' ? 'listens' : 'plays'}
                         onPlay={handlePlayPopularTracks}
+                        subtitle="album"
                     />
                 )}
 
@@ -922,14 +938,14 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                             <h2 className="font-semibold text-xl tracking-wide text-[var(--color-text-secondary)] mb-4 md:mb-6 border-b border-[var(--glass-border)] pb-2">{section.title}</h2>
                             <div className="album-grid">
                                 {section.data.map(album => {
-                                    const trackCount = album.trackCount ?? album.tracks.length;
+                                    const collab = 'collab' in album ? album.collab : null;
                                     return (
                                         <AlbumCard
                                             key={album.albumId || `${album.title}-${album.artist}`}
                                             title={album.title}
                                             artist={album.artist}
                                             artUrl={album.artUrl}
-                                            subtitle={`${trackCount} track${trackCount !== 1 ? 's' : ''}`}
+                                            subtitle={releaseSubtitle(album.type, album.year, collab)}
                                             editionLabel={album.editionLabel}
                                             linkTo={album.albumId ? `/library/album/${album.albumId}` : undefined}
                                             albumId={album.albumId || undefined}
@@ -1005,7 +1021,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                                 title={album.title}
                                 artist={album.artist}
                                 artUrl={album.artUrl}
-                                subtitle={album.artist}
+                                subtitle={appearsOnSubtitle(album.artist, ('year' in album && album.year) || releaseYear(album.tracks))}
                                 editionLabel={album.editionLabel}
                                 linkTo={album.albumId ? `/library/album/${album.albumId}` : undefined}
                                 albumId={album.albumId || undefined}
@@ -1033,6 +1049,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                 tags={mergedTags}
                 heroImages={heroImages}
                 labels={artistLabels}
+                collaborationMembers={artistMeta?.collaborationMembers}
             />
 
             <SimilarArtistsSection artists={similarArtists} loading={similarArtistsLoading} />

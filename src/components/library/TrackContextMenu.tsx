@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useCollabMemberIndex, withCollabMembers } from '../../utils/artistCollabs';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { usePlayerStore } from '../../store';
@@ -289,6 +290,8 @@ export const TrackContextMenu: React.FC = () => {
     const [trackCredits, setTrackCredits] = useState<TrackCredit[]>([]);
     const [creditsLoading, setCreditsLoading] = useState(false);
     const getAuthHeader = usePlayerStore(state => state.getAuthHeader);
+    // Collaborations' members, so Go to Artist lists them with the act.
+    const collabMembers = useCollabMemberIndex(getAuthHeader, Boolean(contextMenu));
     const removeFromQueue = useRemoveFromQueueWithUndo();
     // The track that plays is skipped, not removed, so its menu has no Remove.
     const playingEntryId = usePlayerStore(state => state.currentIndex !== null ? state.playlist[state.currentIndex]?.queueEntryId : undefined);
@@ -360,11 +363,13 @@ export const TrackContextMenu: React.FC = () => {
     });
 
     // ── derived data ──────────────────────────────────────────────────────────
-    const artistNames    = getArtistNames(track);
-    const multiArtist    = artistNames.length > 1;
-
     const resolveArtistId = (name: string) =>
         artistEntities.find((a: any) => a.name?.toLowerCase() === name.toLowerCase())?.id ?? null;
+
+    // The track's artists, and after a collaboration its members.
+    const artistNames    = getArtistNames(track);
+    const goToArtists    = withCollabMembers(artistNames.map(name => ({ id: resolveArtistId(name), name })), collabMembers);
+    const multiArtist    = goToArtists.length > 1;
 
     // ── actions ───────────────────────────────────────────────────────────────
     const done = (msg: string) => {
@@ -414,8 +419,8 @@ export const TrackContextMenu: React.FC = () => {
         closeContextMenu();
     };
 
-    const handleGoToArtist = (name: string) => {
-        const id = resolveArtistId(name);
+    const handleGoToArtist = (artist: { id: string | null; name: string }) => {
+        const id = artist.id ?? resolveArtistId(artist.name);
         if (id) navigate(`/library/artist/${id}`);
         closeContextMenu();
     };
@@ -423,9 +428,9 @@ export const TrackContextMenu: React.FC = () => {
     // ── panel item lists ──────────────────────────────────────────────────────
     const playlistItems = addablePlaylistItems(playlists);
 
-    const artistItems = artistNames.map(name => ({
-        id: name,
-        label: name,
+    const artistItems = goToArtists.map((artist, i) => ({
+        id: String(i),
+        label: artist.name,
         icon: <Mic2 size={14} />,
     }));
 
@@ -476,11 +481,11 @@ export const TrackContextMenu: React.FC = () => {
                         )}
 
                         {/* Go to Artist — direct if single, sub-panel if multiple */}
-                        {artistNames.length === 1 && (
+                        {goToArtists.length === 1 && (
                             <ContextMenuButton
                                 icon={<Mic2 size={15} />}
                                 label="Go to Artist"
-                                onClick={() => handleGoToArtist(artistNames[0])}
+                                onClick={() => handleGoToArtist(goToArtists[0])}
                             />
                         )}
                         {multiArtist && (
@@ -570,7 +575,7 @@ export const TrackContextMenu: React.FC = () => {
                 title="Go to Artist"
                 placeholder="Filter artists…"
                 items={artistItems}
-                onSelect={(_id, label) => handleGoToArtist(label)}
+                onSelect={(id) => { const artist = goToArtists[Number(id)]; if (artist) handleGoToArtist(artist); }}
                 onBack={nav.pop}
                 isActive={nav.current === 'artists'}
                 emptyText="No artists found"

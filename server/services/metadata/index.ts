@@ -231,6 +231,10 @@ export async function getArtistData(
             void import('../artistLabels.service')
               .then(m => m.noteArtistLabelRelations(String(cached.id), mbArtist.relations))
               .catch((error: unknown) => console.warn('[Labels] Keeping artist label relations failed:', error instanceof Error ? error.message : error));
+            // A collaboration whose people are all in the library is linked to them.
+            void import('../artistCollabEnrichment.service')
+              .then(m => m.noteArtistCollaborations(String(cached.id), mbArtist.relations))
+              .catch((error: unknown) => console.warn('[Artists] Linking a collaboration failed:', error instanceof Error ? error.message : error));
           }
         }
       } catch (e) {

@@ -278,6 +278,16 @@ describeDb('database read queries', () => {
       const match = similar.find(a => a.id === real);
       // Without the stand-in in the target, the two profiles are identical.
       expect(match?.matchScore).toBe(100);
+
+      // A collaboration and its members are linked in About instead, both ways.
+      const duo = (await pool.query("INSERT INTO artists (name) VALUES ('Test Artist & Real Neighbour') RETURNING id")).rows[0].id;
+      try {
+        await db.linkCollabMembers(pool, duo, [seeded.artistId, real], 'review');
+        expect((await db.getSimilarArtistsByAudioProfile(seeded.artistId)).map(a => a.id)).not.toContain(real);
+        expect((await db.getSimilarArtistsByAudioProfile(real)).map(a => a.id)).not.toContain(seeded.artistId);
+      } finally {
+        await pool.query('DELETE FROM artists WHERE id = $1', [duo]);
+      }
       const profiled = await pool.query('SELECT artist_id FROM artist_audio_profiles WHERE artist_id = $1', [standIn]);
       expect(profiled.rowCount).toBe(0);
     } finally {
@@ -673,7 +683,7 @@ describeDb('database read queries', () => {
       expect(key).toBeDefined();
       const asked = (await entry(key!))!;
       expect(asked).toMatchObject({ kind: 'joined-credit', splitInto: ['YY Flash', 'YY Five'], totalTracks: 2 });
-      expect(asked.outcomes.map(o => o.id)).toEqual(['keep-together', 'split']);
+      expect(asked.outcomes.map(o => o.id)).toEqual(['keep-together', 'collab', 'split']);
 
       const preview = (await db.getArtistReviewPreview(key!))!;
       const pages = (id: string) => Object.fromEntries(preview.outcomes.find(o => o.id === id)!.pages.map(p => [p.name, p]));
@@ -735,7 +745,7 @@ describeDb('database read queries', () => {
 
       const asked = (await db.getArtistReviewEntries()).find(e => e.subject === 'YY Morten, YY Brown')!;
       expect(asked).toMatchObject({ kind: 'people-credit', splitInto: ['YY Morten', 'YY Brown'], totalTracks: 1 });
-      expect(asked.outcomes.map(o => o.label)).toEqual(['Keep as one artist', 'Split into YY Morten and YY Brown']);
+      expect(asked.outcomes.map(o => o.label)).toEqual(['Keep as one artist', 'Collaboration of YY Morten and YY Brown', 'Split into YY Morten and YY Brown']);
       // Asked once, not also as a spelling of the artist whose id it carries.
       expect(await entry(`artist-mbid:${DUO}`)).toBeUndefined();
       // Left whole until answered.
@@ -989,6 +999,10 @@ describeDb('database read queries', () => {
         getTrackLabels: [[TRACK_ID]],
         getArtistReviewPreview: ['artist-joined:none'],
         getArtistImageStates: [['Test Artist']],
+        getCollabMembers: [pool, seeded.artistId],
+        getMemberCollabs: [pool, seeded.artistId],
+        getCollabLinkedArtistIds: [pool, seeded.artistId],
+        listCollaborations: [pool],
       });
 
       const args = argsFor();
