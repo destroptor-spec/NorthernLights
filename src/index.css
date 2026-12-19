@@ -4888,8 +4888,7 @@ a.rays-chip:focus-visible {
 }
 
 .account-panel__header > p {
-  max-width: 28ch;
-  text-align: right;
+  max-width: 60ch;
 }
 
 .account-password-form {
@@ -5257,8 +5256,14 @@ a.rays-chip:focus-visible {
 }
 
 .library-panel__header > p {
-  max-width: 31ch;
-  text-align: right;
+  max-width: 60ch;
+}
+
+/* A panel's description sits under its title, never right-aligned beside it. */
+:is(.account-panel__header, .library-panel__header, .live-music-panel__header):has(> p) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 
 .library-panel__actions {
@@ -6929,8 +6934,7 @@ a.rays-chip:focus-visible {
 }
 
 .live-music-panel__header > p {
-  max-width: 29ch;
-  text-align: right;
+  max-width: 60ch;
 }
 
 /* No cards in cards (DESIGN.md): inside a .live-music-panel the content is plain;
