@@ -5435,9 +5435,6 @@ a.rays-chip:focus-visible {
   font-size: 0.8rem;
 }
 
-.library-folder-row__main > .btn-icon {
-  flex: 0 0 auto;
-}
 
 .library-folder-row__stats {
   display: flex;

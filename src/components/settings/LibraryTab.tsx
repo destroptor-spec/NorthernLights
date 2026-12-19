@@ -63,7 +63,7 @@ const FolderRow: React.FC<{
                 <button
                     ref={buttonRef}
                     type="button"
-                    className="btn btn-icon"
+                    className="settings-row-more"
                     onClick={() => onOpenMenu(buttonRef.current)}
                     aria-label={`Actions for ${name}`}
                     aria-haspopup="menu"
