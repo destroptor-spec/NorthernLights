@@ -6,15 +6,10 @@
 // asked as little as possible.
 
 import { mbFetch } from './musicbrainz.service';
+import type { AiTool, AiToolFailure } from './ai/tools';
 
-export interface ReviewTool {
-  name: string;
-  description: string;
-  /** JSON Schema of the arguments. */
-  parameters: Record<string, unknown>;
-  /** Runs the lookup; the result goes back to the AI as JSON. */
-  run: (args: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
-}
+/** A tool from the registry (services/ai/registry.ts). */
+export type ReviewTool = AiTool;
 
 const MB_API = 'https://musicbrainz.org/ws/2';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,6 +55,18 @@ export function musicBrainzBusy(error: unknown): boolean {
   return status === 503 || status === 429;
 }
 
+/** MusicBrainz busy even after waiting: the AI is told, and gets no more lookups this time. */
+const musicBrainzFailure = (error: unknown): AiToolFailure => musicBrainzBusy(error)
+  ? { message: 'MusicBrainz is busy right now; do not look anything else up, answer from what you have.', stopLookups: true }
+  : { message: 'The lookup failed; answer from what you have.' };
+
+const musicBrainzTool = {
+  touches: 'musicbrainz' as const,
+  features: ['reviewAnalysis'] as const,
+  defaultOn: true,
+  describeFailure: musicBrainzFailure,
+};
+
 const results = new Map<string, { at: number; value: unknown }>();
 
 async function remembered(key: string, load: () => Promise<unknown>): Promise<unknown> {
@@ -90,7 +97,10 @@ function luceneQuoted(name: string): string {
 }
 
 export const searchMusicBrainzArtists: ReviewTool = {
+  ...musicBrainzTool,
   name: 'search_musicbrainz_artists',
+  label: 'Search MusicBrainz artists',
+  summary: 'Finds artists by name on MusicBrainz: type, country, years active, aliases.',
   description: 'Search MusicBrainz for artists by name. Returns the best matches with their MusicBrainz id, type (Person, Group …), disambiguation, country, years active and aliases.',
   parameters: {
     type: 'object',
@@ -120,7 +130,10 @@ export const searchMusicBrainzArtists: ReviewTool = {
 };
 
 export const getMusicBrainzArtist: ReviewTool = {
+  ...musicBrainzTool,
   name: 'get_musicbrainz_artist',
+  label: 'MusicBrainz artist details',
+  summary: 'Reads one MusicBrainz artist: aliases, members, groups, collaborations.',
   description: "Get one MusicBrainz artist by id: type, disambiguation, country, years active, aliases (other names and spellings), and relations to other artists (members of a group, groups a person is in, collaborations, real names).",
   parameters: {
     type: 'object',
@@ -157,5 +170,3 @@ export const getMusicBrainzArtist: ReviewTool = {
   },
 };
 
-/** The lookups offered for artist questions. */
-export const ARTIST_REVIEW_TOOLS: ReviewTool[] = [searchMusicBrainzArtists, getMusicBrainzArtist];

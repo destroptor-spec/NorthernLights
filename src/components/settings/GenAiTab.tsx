@@ -2,6 +2,7 @@ import React, { useEffect, useCallback, useRef } from 'react';
 import { usePlayerStore } from '../../store/index';
 import { useLlmConnectionTest } from '../../hooks/useLlmConnectionTest';
 import { DependencyBadge, DependencyGroup, DependencyInfoBox } from '../DependencyBadge';
+import { AiToolSettings } from './AiToolSettings';
 import { Sparkles, Palette, ListMusic, Info, Users } from 'lucide-react';
 
 // Simple debounce helper
@@ -206,6 +207,8 @@ export const GenAiTab: React.FC = () => {
                     </div>
                 </div>
             </div>
+
+            <AiToolSettings />
 
             {/* Provider Recommendations */}
             <div className="p-4 rounded-xl bg-surface/50 border border-[var(--glass-border)]">

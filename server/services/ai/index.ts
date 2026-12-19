@@ -51,7 +51,7 @@ interface StoredToolSupport { config: string; tools: Exclude<AiToolSupport, 'unt
 const TOOL_SUPPORT_SETTING = 'llmToolSupport';
 
 /** Which settings a result belongs to; the key itself never goes in. */
-function configKey(config: Pick<LlmConfig, 'provider' | 'baseUrl' | 'modelName'>): string {
+export function configKey(config: Pick<LlmConfig, 'provider' | 'baseUrl' | 'modelName'>): string {
   return createHash('sha256').update(`${config.provider}\n${config.baseUrl.replace(/\/+$/, '')}\n${config.modelName}`).digest('hex').slice(0, 16);
 }
 
@@ -63,7 +63,7 @@ export async function getToolSupport(config?: LlmConfig): Promise<AiToolSupport>
   if (provider.capabilities.tools === 'none') return 'unsupported';
   const raw = await getSystemSetting(TOOL_SUPPORT_SETTING);
   try {
-    const stored = raw ? JSON.parse(raw) as StoredToolSupport : null;
+    const stored = (typeof raw === 'string' ? JSON.parse(raw) : raw) as StoredToolSupport | null;
     if (stored && stored.config === configKey(current) && (stored.tools === 'supported' || stored.tools === 'unsupported')) return stored.tools;
   } catch { /* an old or broken value: untested */ }
   return 'untested';
@@ -71,7 +71,7 @@ export async function getToolSupport(config?: LlmConfig): Promise<AiToolSupport>
 
 async function rememberToolSupport(config: LlmConfig, tools: Exclude<AiToolSupport, 'untested'>) {
   const value: StoredToolSupport = { config: configKey(config), tools, checkedAt: new Date().toISOString() };
-  await setSystemSetting(TOOL_SUPPORT_SETTING, JSON.stringify(value));
+  await setSystemSetting(TOOL_SUPPORT_SETTING, value);
 }
 
 const PROBE_TOOL = {
