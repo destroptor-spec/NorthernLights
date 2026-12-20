@@ -264,7 +264,7 @@ router.post('/health/llm', requireAdmin, async (req, res) => {
       return res.status(400).json({ error: `Fill in ${missing.map(field => field.label).join(', ')}`, code: 'not-configured' });
     }
     const result = await testAiConnection(config);
-    res.json({ status: 'ok', models: result.models ?? [], generation: result.generation, tools: result.tools });
+    res.json({ status: 'ok', models: result.models ?? [], generation: result.generation, tools: result.tools, toolsReason: result.toolsReason });
   } catch (err) {
     const message = err instanceof AiError ? err.message : redactSecrets(String((err as Error)?.message || 'Connection failed'), typedSecrets);
     res.status(400).json({ error: message, code: err instanceof AiError ? err.code : 'provider' });

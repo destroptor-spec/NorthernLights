@@ -4,7 +4,7 @@
 import fs from 'fs';
 import { getSystemSetting } from '../../database';
 import {
-  aiProviderInfo, DEFAULT_AI_PROVIDER, isAiProviderId, missingAiFields,
+  aiProviderInfo, isAiProviderId, isOpenAiAddress, missingAiFields,
   type AiFieldRole, type AiProviderField, type AiProviderId,
 } from '../../../shared/aiProviders';
 
@@ -43,11 +43,18 @@ export async function settingText(setting: string): Promise<string> {
   return typeof value === 'string' ? value.trim() : value == null ? '' : String(value).trim();
 }
 
+/**
+ * The provider chosen in Settings, else LLM_PROVIDER. With neither: a server
+ * set up before OpenAI had an entry of its own, so the compatible entry's
+ * address decides: another server's address is that server, else OpenAI.
+ */
 export async function getAiProviderId(env: NodeJS.ProcessEnv = process.env): Promise<AiProviderId> {
   const saved = await settingText('llmProvider');
   if (isAiProviderId(saved)) return saved;
   const fromEnv = env.LLM_PROVIDER?.trim();
-  return isAiProviderId(fromEnv) ? fromEnv : DEFAULT_AI_PROVIDER;
+  if (isAiProviderId(fromEnv)) return fromEnv;
+  const address = (await settingText('llmBaseUrl')) || env.LLM_BASE_URL?.trim() || '';
+  return address && !isOpenAiAddress(address) ? 'openai-compatible' : 'openai';
 }
 
 /** Builds a config from values by role, as the adapters want them. */
@@ -106,6 +113,7 @@ export function isPlaceholderOpenAi(baseUrl: string, apiKey: string): boolean {
 
 /** Whether the config is complete enough to ask: every required field, and not the OpenAI placeholder. */
 export function isLlmConfigured(config: LlmConfig): boolean {
-  if (config.provider === 'openai-compatible' && isPlaceholderOpenAi(config.baseUrl || 'https://api.openai.com/v1', config.apiKey)) return false;
+  if (config.provider === 'openai' && config.apiKey === NO_KEY) return false;
+  if (config.provider === 'openai-compatible' && isPlaceholderOpenAi(config.baseUrl, config.apiKey)) return false;
   return missingAiFields(config.provider, field => Boolean(config.values[field.role])).length === 0;
 }

@@ -36,7 +36,7 @@ beforeEach(() => {
   jest.mocked(getUserSetting).mockResolvedValue(null);
   jest.mocked(setSystemSetting).mockImplementation(async (key, value) => { persisted.set(key, value); });
   jest.mocked(saveSettingsBatch).mockImplementation(async (_user, server: Record<string, unknown>) => { for (const [key, value] of Object.entries(server)) persisted.set(key, value); });
-  jest.mocked(testAiConnection).mockResolvedValue({ models: ['m'], generation: 'ok', tools: 'supported' });
+  jest.mocked(testAiConnection).mockResolvedValue({ models: ['m'], generation: 'ok', tools: 'supported', toolsReason: null });
 });
 
 describe('GET /settings', () => {

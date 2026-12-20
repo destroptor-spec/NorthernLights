@@ -8,15 +8,16 @@ import fs from 'fs';
 import path from 'path';
 
 const create = jest.fn();
+const respond = jest.fn();
 const list = jest.fn();
-jest.mock('openai', () => jest.fn().mockImplementation(() => ({ chat: { completions: { create } }, models: { list } })));
+jest.mock('openai', () => jest.fn().mockImplementation(() => ({ chat: { completions: { create } }, responses: { create: respond }, models: { list } })));
 const settings = new Map<string, string>();
 jest.mock('../../database', () => ({
   getSystemSetting: jest.fn(async (key: string) => settings.get(key) ?? null),
   setSystemSetting: jest.fn(async (key: string, value: string) => { settings.set(key, value); }),
 }));
 
-import { AiError, askAiText, extractJson, getAiProvider, getToolSupport, makeLlmConfig, testAiConnection, type LlmConfig } from './index';
+import { AiError, askAiText, createAiProvider, extractJson, getAiProvider, getToolSupport, makeLlmConfig, testAiConnection, type LlmConfig } from './index';
 
 const openAi = (modelName: string): LlmConfig => makeLlmConfig('openai-compatible', { apiKey: 'key-123456', baseUrl: 'http://localhost:1234/v1', model: modelName });
 const saved = openAi('qwen');
@@ -31,6 +32,7 @@ const toolCall = () => ({ choices: [{ finish_reason: 'tool_calls', message: { co
 beforeEach(() => {
   settings.clear();
   create.mockReset();
+  respond.mockReset();
   list.mockReset();
   delete process.env.LLM_API_KEY;
   delete process.env.LLM_BASE_URL;
@@ -58,7 +60,7 @@ describe('the configured AI', () => {
 describe('the connection test', () => {
   it('without a model only lists the models', async () => {
     list.mockResolvedValue({ data: [{ id: 'qwen' }] });
-    await expect(testAiConnection(openAi(''))).resolves.toEqual({ models: ['qwen'], generation: null, tools: null });
+    await expect(testAiConnection(openAi(''))).resolves.toEqual({ models: ['qwen'], generation: null, tools: null, toolsReason: null });
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -67,7 +69,7 @@ describe('the connection test', () => {
     list.mockResolvedValue({ data: [{ id: 'qwen' }] });
     create.mockResolvedValueOnce(text('OK')).mockResolvedValueOnce(toolCall());
     expect(await getToolSupport()).toBe('untested');
-    await expect(testAiConnection(saved)).resolves.toEqual({ models: ['qwen'], generation: 'ok', tools: 'supported' });
+    await expect(testAiConnection(saved)).resolves.toEqual({ models: ['qwen'], generation: 'ok', tools: 'supported', toolsReason: null });
     expect(create.mock.calls[1][0].tools[0].function.name).toBe('aurora_ping');
     expect(await getToolSupport()).toBe('supported');
     expect(JSON.stringify(settings.get('llmToolSupport'))).not.toContain(saved.apiKey);
@@ -80,10 +82,14 @@ describe('the connection test', () => {
   it('a model that answers in text, or a server that refuses tools, takes none', async () => {
     save();
     list.mockResolvedValue({ data: [] });
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     create.mockResolvedValueOnce(text('OK')).mockResolvedValueOnce(text('pong'));
-    await expect(testAiConnection(saved)).resolves.toMatchObject({ tools: 'unsupported' });
+    await expect(testAiConnection(saved)).resolves.toMatchObject({ tools: 'unsupported', toolsReason: 'It answered in text instead of calling the test tool.' });
     create.mockResolvedValueOnce(text('OK')).mockRejectedValueOnce(Object.assign(new Error('tools not supported'), { status: 400 }));
-    await expect(testAiConnection(saved)).resolves.toMatchObject({ tools: 'unsupported' });
+    // The reason is the server's own message, on screen and in the log.
+    await expect(testAiConnection(saved)).resolves.toMatchObject({ tools: 'unsupported', toolsReason: expect.stringContaining('tools not supported') });
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[AI\] qwen takes no tools: .*tools not supported/));
+    warn.mockRestore();
     expect(await getToolSupport()).toBe('unsupported');
   });
 
@@ -101,6 +107,48 @@ describe('the connection test', () => {
     const thrown = await testAiConnection(saved).catch((error) => error);
     expect(thrown).toBeInstanceOf(AiError);
     expect(thrown.code).toBe('model-unavailable');
+  });
+});
+
+describe("OpenAI's own entry", () => {
+  const official = makeLlmConfig('openai', { apiKey: 'sk-123456', model: 'gpt-6.1-terra', baseUrl: 'https://api.openai.com/v1' });
+  const saveOfficial = () => {
+    settings.set('llmProvider', 'openai');
+    settings.set('llmOpenAiApiKey', official.apiKey);
+    settings.set('llmOpenAiModel', official.modelName);
+  };
+
+  it('is asked through Responses; other servers stay on Chat Completions', async () => {
+    saveOfficial();
+    respond.mockResolvedValue({ status: 'completed', output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Hello' }] }] });
+    await expect(askAiText('Hi')).resolves.toBe('Hello');
+    expect(respond).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+    expect(respond.mock.calls[0][0]).toMatchObject({ model: 'gpt-6.1-terra', store: false, input: [{ role: 'user', content: 'Hi' }] });
+    await expect(getAiProvider()).resolves.toMatchObject({ id: 'openai' });
+
+    const ask = (baseUrl: string) => createAiProvider(makeLlmConfig('openai-compatible', { apiKey: 'sk-1', baseUrl, model: 'm' })).chat({ messages: [{ role: 'user', content: 'Hi' }] });
+    // OpenAI's address typed into the other entry, regional hosts too, still goes through Responses.
+    await ask('https://eu.api.openai.com/v1');
+    expect(respond).toHaveBeenCalledTimes(2);
+    // A host that only starts with OpenAI's name, and local servers, speak Chat Completions.
+    create.mockResolvedValue(text('OK'));
+    await ask('https://api.openai.com.example.test/v1');
+    await ask('http://localhost:1234/v1');
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(respond).toHaveBeenCalledTimes(2);
+  });
+
+  it('a model is tested for tools through Responses', async () => {
+    saveOfficial();
+    list.mockResolvedValue({ data: [{ id: 'gpt-6.1-terra' }] });
+    respond
+      .mockResolvedValueOnce({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'OK' }] }] })
+      .mockResolvedValueOnce({ status: 'completed', output: [{ type: 'function_call', call_id: 'c1', name: 'aurora_ping', arguments: '{"word":"aurora"}' }] });
+    expect(await getToolSupport()).toBe('untested');
+    await expect(testAiConnection(official)).resolves.toMatchObject({ generation: 'ok', tools: 'supported', toolsReason: null });
+    expect(respond.mock.calls[1][0].tools[0]).toMatchObject({ type: 'function', name: 'aurora_ping' });
+    expect(await getToolSupport()).toBe('supported');
   });
 });
 

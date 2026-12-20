@@ -23,6 +23,8 @@ export const GenAiTab: React.FC = () => {
     const aiSettings = usePlayerStore(state => state.aiSettings);
     const llmConnected = usePlayerStore(state => state.llmConnected);
     const llmToolSupport = usePlayerStore(state => state.llmToolSupport);
+    /** Why the model took no tools in this visit's Test Connection (the AI server's message, or that it answered in text). */
+    const [toolsReason, setToolsReason] = useState<string | null>(null);
     const setLlmConnected = usePlayerStore(state => state.setLlmConnected);
     const getAuthHeader = usePlayerStore(state => state.getAuthHeader);
     const addToast = usePlayerStore(state => state.addToast);
@@ -59,7 +61,10 @@ export const GenAiTab: React.FC = () => {
         resetConnectionTest,
     } = useLlmConnectionTest({
         getAuthHeader,
-        onToolSupport: (tools) => usePlayerStore.setState({ llmToolSupport: tools }),
+        onToolSupport: (tools, reason) => {
+            setToolsReason(reason);
+            usePlayerStore.setState({ llmToolSupport: tools });
+        },
     });
 
     /** The server's view after a save: which secrets are saved, whether AI features can run. */
@@ -240,7 +245,7 @@ export const GenAiTab: React.FC = () => {
                         message={llmToolSupport === 'supported'
                             ? `${modelName || 'The model'} can look things up for Aurora`
                             : llmToolSupport === 'unsupported'
-                                ? `${modelName || 'This model'} doesn't call tools: AI features ask it without lookups`
+                                ? `${modelName || 'This model'} doesn't call tools: AI features ask it without lookups${toolsReason ? `. ${toolsReason}` : ''}`
                                 : 'Test Connection to find out whether this model can call tools'}
                     />
                 </DependencyGroup>

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Updating
+- **OpenAI has its own entry** in Settings → GenAI's provider list; the compatible one is now "Other OpenAI-compatible server", for LM Studio, OpenRouter, Mistral and the like. A server that used OpenAI through the compatible entry is moved to the OpenAI entry at its first start, key and model included, and the compatible entry no longer holds the OpenAI key. Nothing needs entering again. Going back to rc.11 afterwards: choose the AI provider again in Settings → GenAI, and enter the key again.
+
+### Fixes
+- **OpenAI's models can look things up again:** with OpenAI's own API, Settings → GenAI said models such as gpt-6.1-terra "don't call tools", so Analyze with AI asked them without MusicBrainz lookups. OpenAI refuses tools on its older Chat Completions interface while those models reason. Aurora now talks to OpenAI through its Responses interface, where they take tools. Nothing is stored at OpenAI. Run Test Connection once after updating: tool calling shows "not tested yet" until then.
+- **"Doesn't call tools" says why:** after Test Connection, the line gives the AI server's own message (or that the model answered in text instead), and the server log records it.
+
 ## [v1.0.0-rc.11] - 2026-12-20
 
 ### Updating

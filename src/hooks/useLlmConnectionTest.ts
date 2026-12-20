@@ -7,8 +7,8 @@ export type ToolSupport = 'supported' | 'unsupported' | 'untested';
 interface UseLlmConnectionTestOptions {
   getAuthHeader: () => Record<string, string>;
   onModelsReceived?: (models: string[]) => void;
-  /** After a full test (with a model): whether the model takes tools. */
-  onToolSupport?: (tools: ToolSupport) => void;
+  /** After a full test (with a model): whether the model takes tools, and why not when it doesn't. */
+  onToolSupport?: (tools: ToolSupport, reason: string | null) => void;
 }
 
 export interface ConnectionTestRequest {
@@ -46,7 +46,7 @@ export const useLlmConnectionTest = ({ getAuthHeader, onModelsReceived, onToolSu
         const models: string[] = Array.isArray(data.models) ? data.models : [];
         setAvailableModels(models);
         if (models.length > 0) onModelsReceived?.(models);
-        if (data.tools === 'supported' || data.tools === 'unsupported') onToolSupport?.(data.tools);
+        if (data.tools === 'supported' || data.tools === 'unsupported') onToolSupport?.(data.tools, typeof data.toolsReason === 'string' ? data.toolsReason : null);
       } else {
         setConnectionStatus('error');
         setConnectionMessage(data.error || 'Connection failed');
