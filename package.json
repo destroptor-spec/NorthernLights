@@ -1,6 +1,6 @@
 {
   "name": "modern-web-music-player",
-  "version": "1.0.0-rc.10",
+  "version": "1.0.0-rc.11",
   "private": true,
   "scripts": {
     "dev": "concurrently \"VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite\" \"tsx watch server/index.ts\"",
