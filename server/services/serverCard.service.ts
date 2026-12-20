@@ -5,6 +5,7 @@
  * host: everything comes from the app and its database.
  */
 import type { VersionInfo } from './serverStatus.service';
+import type { UpdateCheckState } from './updateCheck.service';
 import type { BuildRef, VersionRecord } from './versionHistory.service';
 
 export interface ServerCardBackups {
@@ -26,6 +27,8 @@ export interface ServerCard extends VersionInfo {
   /** The build that ran before this one, and when this one took over. */
   updatedFrom: (BuildRef & { at: string }) | null;
   backups: ServerCardBackups;
+  /** Whether a newer release is published (null when the database couldn't say). */
+  update: UpdateCheckState | null;
 }
 
 export interface ServerCardDeps {
@@ -34,14 +37,16 @@ export interface ServerCardDeps {
   versionRecord: () => Promise<VersionRecord | null>;
   exports: () => Array<{ name: string; label: string | null; createdAt: string }>;
   schedule: () => Promise<ServerCardBackups['schedule']>;
+  update: () => Promise<UpdateCheckState>;
 }
 
 export async function collectServerCard(deps: ServerCardDeps): Promise<ServerCard> {
   // The card still shows what it can when the database is down.
-  const [version, record, schedule] = await Promise.all([
+  const [version, record, schedule, update] = await Promise.all([
     deps.version(),
     deps.versionRecord().catch(() => null),
     deps.schedule().catch(() => null),
+    deps.update().catch(() => null),
   ]);
   let last: ServerCardBackups['last'] = null;
   try {
@@ -66,5 +71,6 @@ export async function collectServerCard(deps: ServerCardDeps): Promise<ServerCar
         lastFailureAt: schedule.lastFailureAt,
       },
     },
+    update,
   };
 }

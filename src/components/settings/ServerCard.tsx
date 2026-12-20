@@ -1,13 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Loader2 } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
 import { sourceCodeUrl } from '../../utils/sourceCode';
 
 /**
  * Settings → System → Service: what this server runs (M3-5). Read-only, from
  * GET /api/admin/server; nothing here reaches the host. Updates go through
- * aurora-update in the Compose bundle, so the card only says how.
+ * aurora-update in the Compose bundle, so the card says when a newer release
+ * is published (the daily update check) and what to run.
  */
+export interface UpdateCheckData {
+    enabled: boolean;
+    disabledByEnvironment: boolean;
+    checkedAt: string | null;
+    available: { version: string; url: string; publishedAt: string | null; preview: boolean } | null;
+    failed: boolean;
+}
+
 export interface ServerCardData {
     version: string;
     commit: string | null;
@@ -25,6 +34,7 @@ export interface ServerCardData {
         last: { name: string; label: string | null; createdAt: string } | null;
         schedule: { enabled: boolean; hour: number; failing: boolean; lastError: string | null; lastFailureAt: string | null } | null;
     };
+    update?: UpdateCheckData | null;
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -96,6 +106,30 @@ function backupLines(data: ServerCardData): { text: string; problem: string | nu
     return { text: parts.join(' · '), problem };
 }
 
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** The Updates row: what the last check found. */
+const UpdateLine: React.FC<{ update: UpdateCheckData; container: boolean }> = ({ update, container }) => {
+    if (!update.enabled) return <>{update.disabledByEnvironment ? 'Not checked: AURORA_UPDATE_CHECK is off' : 'Not checked'}</>;
+    if (update.available) {
+        const { version, url, preview } = update.available;
+        return (
+            <>
+                <a href={url} target="_blank" rel="noreferrer" className="text-[var(--color-primary)] underline inline-flex items-center gap-1">
+                    {preview ? `Preview ${version}` : version} is available <ExternalLink size={12} aria-hidden="true" />
+                </a>
+                {container && (
+                    <span className="mt-1 block text-[var(--color-text-secondary)]">
+                        Run <code className="font-mono">./aurora-update {version}</code> in the folder with <code className="font-mono">compose.yaml</code>.
+                    </span>
+                )}
+            </>
+        );
+    }
+    if (!update.checkedAt) return <>Not checked yet</>;
+    return <>{update.failed ? `Couldn't reach GitHub (${when(update.checkedAt)})` : `You have the newest release (checked ${when(update.checkedAt)})`}</>;
+};
+
 const Row: React.FC<{ label: string; problem?: boolean; children: React.ReactNode }> = ({ label, problem, children }) => (
     <>
         <dt className="text-[var(--color-text-muted)]">{label}</dt>
@@ -107,6 +141,25 @@ export const ServerCard: React.FC = () => {
     const getAuthHeader = usePlayerStore(state => state.getAuthHeader);
     const [data, setData] = useState<ServerCardData | null>(null);
     const [failed, setFailed] = useState(false);
+    const [checking, setChecking] = useState(false);
+
+    /** The update check's switch (PUT) and Check now (POST); both answer its new state. */
+    const changeUpdateCheck = async (method: 'PUT' | 'POST', enabled?: boolean) => {
+        setChecking(true);
+        try {
+            const res = await fetch('/api/admin/server/update-check', {
+                method,
+                headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+                ...(method === 'PUT' ? { body: JSON.stringify({ enabled }) } : {}),
+            });
+            if (res.ok) {
+                const update = await res.json() as UpdateCheckData;
+                setData(current => (current ? { ...current, update } : current));
+            }
+        } finally {
+            setChecking(false);
+        }
+    };
 
     useEffect(() => {
         let cancelled = false;
@@ -134,6 +187,11 @@ export const ServerCard: React.FC = () => {
                 <>
                     <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
                         <Row label="Version">{versionLine(data)}</Row>
+                        {data.update && (
+                            <Row label="Updates" problem={data.update.failed && !data.update.available}>
+                                <UpdateLine update={data.update} container={data.container} />
+                            </Row>
+                        )}
                         {updatedLine(data) && <Row label="Updated">{updatedLine(data)}</Row>}
                         {data.details && <Row label="Running for">{formatUptime(data.details.runtime.uptimeSeconds)}</Row>}
                         {(() => { const db = databaseLine(data); return <Row label="Database" problem={db.problem}>{db.text}</Row>; })()}
@@ -154,6 +212,36 @@ export const ServerCard: React.FC = () => {
                             <span className="text-[var(--color-text-muted)]"> · AGPL-3.0</span>
                         </Row>
                     </dl>
+                    {data.update && (
+                        <div className="library-toggle-row mt-4">
+                            <div>
+                                <h5 id="update-check-label">Check for new releases</h5>
+                                <p id="update-check-description">
+                                    {data.update.disabledByEnvironment
+                                        ? 'Turned off on the server with AURORA_UPDATE_CHECK.'
+                                        : 'Once a day, Aurora asks GitHub which releases are out. It sends nothing about this server.'}
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                {data.update.enabled && (
+                                    <button type="button" className="btn btn-ghost btn-sm" disabled={checking} aria-busy={checking || undefined} onClick={() => void changeUpdateCheck('POST')}>
+                                        {checking && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+                                        Check now
+                                    </button>
+                                )}
+                                <button
+                                    type="button" role="switch" aria-checked={data.update.enabled}
+                                    aria-labelledby="update-check-label" aria-describedby="update-check-description"
+                                    disabled={checking || data.update.disabledByEnvironment}
+                                    className="account-switch after:absolute after:-inset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                    data-state={data.update.enabled ? 'on' : 'off'}
+                                    onClick={() => void changeUpdateCheck('PUT', !data.update!.enabled)}
+                                >
+                                    <span aria-hidden="true" className="account-switch__thumb" />
+                                </button>
+                            </div>
+                        </div>
+                    )}
                     <p className="mt-4 text-xs leading-relaxed text-[var(--color-text-muted)]">
                         {data.container ? (
                             <>

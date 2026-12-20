@@ -21,6 +21,15 @@ From the folder with `compose.yaml` (with `sudo` if your containers need it):
 
 Releases are listed on [GitHub](https://github.com/destroptor-spec/NorthernLights/releases). Image tags never move across major versions: there is no `latest`. `1.2.3` is also tagged `1.2` and `1`; previews (`1.2.3-rc.4`) are also tagged `rc`.
 
+## Knowing when to update
+
+Once a day Aurora asks GitHub which releases are out. When there is a newer one, **Settings → System → Service** shows it with a link to its release notes and the command to run, for example `./aurora-update 1.0.1`. Nothing is installed for you.
+
+- A server on a stable release is offered stable releases only. A server on a preview (`-rc`) is offered newer previews and stable releases.
+- The request is anonymous and sends nothing about your server. GitHub sees the address it comes from, as with any request.
+- **Check now** asks straight away. The switch beside it turns the check off; `AURORA_UPDATE_CHECK=off` in `aurora.env` turns it off for the server, for one that must not reach the internet.
+- Every release runs on the maintainer's own server before it is published, so a release is offered only once it has.
+
 <Note>
   `aurora-update` changes the image only. When a release changes `compose.yaml`, its notes say so: replace `compose.yaml` from the new bundle first, and keep `.env`, `aurora.env`, `secrets/` and any `compose.override.yaml`.
 </Note>

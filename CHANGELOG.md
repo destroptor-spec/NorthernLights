@@ -5,6 +5,12 @@
 ### Updating
 - **OpenAI has its own entry** in Settings → GenAI's provider list; the compatible one is now "Other OpenAI-compatible server", for LM Studio, OpenRouter, Mistral and the like. A server that used OpenAI through the compatible entry is moved to the OpenAI entry at its first start, key and model included, and the compatible entry no longer holds the OpenAI key. Nothing needs entering again. Going back to rc.11 afterwards: choose the AI provider again in Settings → GenAI, and enter the key again.
 
+### Features
+- **"Update available" on the Server card:** once a day Aurora asks GitHub which releases are published, and Settings → System → Service shows a newer one with its release notes and the `./aurora-update` command to run. Stable servers are offered stable releases; preview servers newer previews too. The request is anonymous and sends nothing about the server. Check now and an off switch are beside it; `AURORA_UPDATE_CHECK=off` turns it off for the server.
+
+### Releases
+- **Every release runs on the maintainer's server before anyone else gets it:** a tag now pushes the image under its exact version only and makes a draft release. The new Promote release workflow then moves the channel tags (`1.2`, `1`, `rc`) to that same image and publishes the release, never moving a channel back. The image also carries its version as the `org.opencontainers.image.version` label. Steps in docs/releasing.md.
+
 ### Fixes
 - **OpenAI's models can look things up again:** with OpenAI's own API, Settings → GenAI said models such as gpt-6.1-terra "don't call tools", so Analyze with AI asked them without MusicBrainz lookups. OpenAI refuses tools on its older Chat Completions interface while those models reason. Aurora now talks to OpenAI through its Responses interface, where they take tools. Nothing is stored at OpenAI. Run Test Connection once after updating: tool calling shows "not tested yet" until then.
 - **"Doesn't call tools" says why:** after Test Connection, the line gives the AI server's own message (or that the model answered in text instead), and the server log records it.

@@ -1,0 +1,160 @@
+name: Promote release
+
+# The second half of a release (docs/releasing.md). A v* tag makes the Image
+# workflow push the image under its exact version and a DRAFT GitHub release;
+# the maintainer runs that version on their own server first. This workflow,
+# started by hand, then gives it to everyone:
+#
+#   1. checks the draft's digest is still what the exact version tag points
+#      at, and that GitHub attested its build (the tested image, not a rebuild);
+#   2. points the channel tags at that same image, byte for byte (stable
+#      1.2.3: 1.2 and 1; preview 1.2.3-rc.4: rc; alpha and beta: none), and
+#      never moves a channel back: a tag a newer published release holds is
+#      left alone (scripts/release/channels.cjs);
+#   3. publishes the release (Latest when it is the newest stable one).
+#      Servers' update check (Settings → System → Service) offers it from
+#      then on.
+#
+# "Dry run" does every check and prints the plan, changing nothing.
+#
+# No third-party code: GitHub's checkout, the registry's own HTTP API
+# through curl, and gh.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to promote, as in package.json (1.0.1 or 1.0.1-rc.2)
+        required: true
+        type: string
+      dry_run:
+        description: Dry run (check everything, change nothing)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/destroptor-spec/aurora
+  REPOSITORY: destroptor-spec/aurora
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write       # publish the release
+      packages: write       # move the channel tags
+      attestations: read    # verify the image's provenance
+    env:
+      VERSION: ${{ inputs.version }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: The release
+        id: release
+        run: |
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "::error::'$VERSION' isn't a version (1.0.1, 1.0.1-rc.2)."; exit 1
+          fi
+          if ! gh release view "v$VERSION" --json isDraft,isPrerelease,body > release.json; then
+            echo "::error::There is no release v$VERSION. Tag it first: the Image workflow makes the draft."; exit 1
+          fi
+          digest=$(jq -r .body release.json | grep -oE 'Digest: `sha256:[0-9a-f]{64}`' | grep -oE 'sha256:[0-9a-f]{64}' | head -1)
+          [ -n "$digest" ] || { echo "::error::The notes of v$VERSION name no image digest: did the Image workflow finish?"; exit 1; }
+          case "$VERSION" in
+            *-rc.*) channels="rc" ;;
+            *-*) channels="" ;;
+            *) channels="${VERSION%.*} ${VERSION%%.*}" ;;
+          esac
+          {
+            echo "digest=$digest"
+            echo "draft=$(jq -r .isDraft release.json)"
+            echo "channels=$channels"
+          } >> "$GITHUB_OUTPUT"
+          echo "v$VERSION: draft=$(jq -r .isDraft release.json), image $digest, channel tags: ${channels:-none}"
+
+      - name: The tested image
+        env:
+          DIGEST: ${{ steps.release.outputs.digest }}
+        run: |
+          token=$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" "https://ghcr.io/token?service=ghcr.io&scope=repository:$REPOSITORY:pull" | jq -r .token)
+          echo "::add-mask::$token"
+          current=$(curl -fsSI -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+            "https://ghcr.io/v2/$REPOSITORY/manifests/$VERSION" | tr -d '\r' | awk -F': ' 'tolower($1) == "docker-content-digest" {print $2}')
+          if [ "$current" != "$DIGEST" ]; then
+            echo "::error::$IMAGE:$VERSION is ${current:-missing}, but the release names $DIGEST. Promote only the image that was tested."; exit 1
+          fi
+          gh attestation verify "oci://$IMAGE@$DIGEST" --owner destroptor-spec >/dev/null
+          echo "$IMAGE:$VERSION is $DIGEST, with GitHub's build attestation"
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Channel plan
+        id: plan
+        run: |
+          gh release list --limit 200 --json tagName,isDraft,isPrerelease > releases.json
+          node scripts/release/channels.cjs "$VERSION" releases.json > plan.json
+          jq -r '.channels[] | if .move then "\(.tag): → \(env.VERSION)" else "\(.tag): left alone, \(.reason)" end' plan.json
+          [ "$(jq '.channels | length' plan.json)" -gt 0 ] || echo "An alpha or beta has no channel tag."
+          {
+            echo "move=$(jq -r '[.channels[] | select(.move) | .tag] | join(" ")' plan.json)"
+            echo "latest=$(jq -r .latest plan.json)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Channel tags
+        if: ${{ !inputs.dry_run && steps.plan.outputs.move != '' }}
+        env:
+          DIGEST: ${{ steps.release.outputs.digest }}
+          MOVE: ${{ steps.plan.outputs.move }}
+        run: |
+          token=$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" "https://ghcr.io/token?service=ghcr.io&scope=repository:$REPOSITORY:pull,push" | jq -r .token)
+          echo "::add-mask::$token"
+          accept='application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+          registry="https://ghcr.io/v2/$REPOSITORY"
+          # The tested image's manifest, byte for byte, so every tag has the same digest.
+          curl -fsS -D headers.txt -o manifest.bin -H "Authorization: Bearer $token" -H "Accept: $accept" "$registry/manifests/$DIGEST"
+          content_type=$(tr -d '\r' < headers.txt | awk -F': ' 'tolower($1) == "content-type" {print $2}')
+          [ "$(sha256sum manifest.bin | cut -d' ' -f1)" = "${DIGEST#sha256:}" ] || { echo "::error::The manifest read back isn't $DIGEST"; exit 1; }
+          for tag in $MOVE; do
+            # A refused push (the package's Actions access) fails on the first tag, before anything moved.
+            put=$(curl -fsS -X PUT -D - -o /dev/null -H "Authorization: Bearer $token" -H "Content-Type: $content_type" \
+              --data-binary @manifest.bin "$registry/manifests/$tag" | tr -d '\r' | awk -F': ' 'tolower($1) == "docker-content-digest" {print $2}')
+            [ "$put" = "$DIGEST" ] || { echo "::error::$tag came out as ${put:-nothing}, expected $DIGEST"; exit 1; }
+            echo "$IMAGE:$tag is now $VERSION ($DIGEST)"
+          done
+
+      - name: Publish the release
+        if: ${{ !inputs.dry_run }}
+        env:
+          MOVE: ${{ steps.plan.outputs.move }}
+          LATEST: ${{ steps.plan.outputs.latest }}
+        run: |
+          gh release view "v$VERSION" --json body --jq .body > body.md
+          if [ -n "$MOVE" ]; then
+            line="Channel tags: $(for tag in $MOVE; do printf '`%s` ' "$tag"; done | sed 's/ $//; s/` `/`, `/g')"
+          else
+            line="Channel tags: none."
+          fi
+          LINE="$line" node -e "
+            const fs = require('fs');
+            const body = fs.readFileSync('body.md', 'utf8').replace(/<!-- aurora-channels -->[\s\S]*?<!-- \/aurora-channels -->/, '<!-- aurora-channels -->' + process.env.LINE + '<!-- /aurora-channels -->');
+            fs.writeFileSync('body.md', body);
+          "
+          flags=(--draft=false "--latest=$LATEST")
+          [[ "$VERSION" == *-* ]] && flags+=(--prerelease)
+          gh release edit "v$VERSION" --notes-file body.md "${flags[@]}"
+          echo "Published v$VERSION: $(gh release view "v$VERSION" --json url --jq .url)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Dry run
+        if: ${{ inputs.dry_run }}
+        run: |
+          echo "Dry run: nothing changed. Run again without it to promote v$VERSION." | tee -a "$GITHUB_STEP_SUMMARY"

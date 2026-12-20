@@ -400,6 +400,15 @@ Use Certbot, Caddy, or your platform's TLS tooling to provide HTTPS.
 
 ## Updates
 
+**Knowing when there is one.** Once a day Aurora asks GitHub which releases
+are published, and **Settings → System → Service** shows the new version with
+its release notes and the exact command to run. A server on a stable release
+is offered stable releases; one on a preview (`-rc`) is offered newer previews
+too. The request is anonymous and sends nothing about the server. Turn it off
+there, or for the whole server with `AURORA_UPDATE_CHECK=off` in `aurora.env`.
+A release shows up once the maintainer has run it on their own server and
+promoted it ([releasing.md](releasing.md)).
+
 ### With the Compose bundle
 
 From the folder with `compose.yaml` (with `sudo` if your containers need it):

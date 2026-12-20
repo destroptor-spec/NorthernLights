@@ -1,9 +1,6 @@
-/**
- * Where Aurora's source code lives. Aurora is AGPL-3.0: anyone who runs a
- * modified Aurora for other people over a network must offer them its source
- * (section 13), so a fork that does should point this at its own repository.
- */
-export const SOURCE_REPOSITORY_URL = 'https://github.com/destroptor-spec/NorthernLights';
+import { SOURCE_REPOSITORY_URL } from '../../shared/sourceRepository';
+
+export { SOURCE_REPOSITORY_URL };
 
 /**
  * The source of the code this server runs: the exact commit for a container

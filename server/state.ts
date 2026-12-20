@@ -85,6 +85,10 @@ export async function initDatabaseConnection(retries = 15, initialDelay = 1000) 
       Promise.all([import('./services/versionHistory.service'), import('./services/buildInfo')])
         .then(([history, build]) => history.recordRunningVersion(build.buildInfo()))
         .catch((e: any) => console.error('[Version] Failed to record the running version (non-fatal):', e?.message || e));
+      // "Update available" on the Server card: GitHub's published releases, once a day.
+      import('./services/updateCheck.service')
+        .then(m => m.startUpdateChecks())
+        .catch((e: any) => console.error('[Update check] Failed to start (non-fatal):', e?.message || e));
       // Scheduled database exports (daily by default; Settings → Database).
       import('./services/backupSchedule.service')
         .then(m => m.startBackupSchedule())
