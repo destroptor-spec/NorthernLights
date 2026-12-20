@@ -157,7 +157,7 @@ describeDb('artist collaborations', () => {
     expect(merged.map(e => e.subject)).toEqual(['Zed & Bo']);
     const asked = merged[0];
     expect(asked).toMatchObject({ totalTracks: 2, collabMembers: ['Zed', 'Bo'] });
-    expect(asked.outcomes.map(o => o.label)).toEqual(['Collaboration of Zed and Bo', 'Keep it merged into "Zed"']);
+    expect(asked.outcomes.map(o => o.label)).toEqual(['Collaboration of Zed and Bo', 'Split into Zed and Bo', 'Keep it merged into "Zed"']);
 
     const preview = (await db.getArtistReviewPreview(asked.key))!;
     const pages = Object.fromEntries(preview.outcomes.find(o => o.id === 'collab')!.pages.map(p => [p.name, p]));
@@ -186,6 +186,54 @@ describeDb('artist collaborations', () => {
     expect(await entryFor('Zed & Bo')).toBeUndefined();
     expect((await db.getRecentArtistReviewDecisions()).find(d => d.key === again.key))
       .toMatchObject({ decision: 'merged', names: ['Zed', 'Zed & Bo'] });
+  });
+
+  it('splits a credit merged away before: both artists credited on its tracks, undone by re-reading', async () => {
+    // "Martin Garrix & Dua Lipa": the files gave the joined credit Garrix's id, so it went into his row.
+    const mg = await artist('Mag Garr', 'aaaaaaaa-0000-4000-8000-000000000001');
+    await track(mg, 'Mag Garr', await album('Animals', 'Mag Garr'), 'Animals');
+    const dua = await artist('Dua Lee');
+    await track(dua, 'Dua Lee', await album('Future', 'Dua Lee'), 'Future');
+    const joint = await artist('Mag Garr & Dua Lee');
+    const single = await album('Scared', 'Mag Garr & Dua Lee');
+    const lead = [await track(mg, 'Mag Garr & Dua Lee', single, 'Scared'), await track(mg, 'Mag Garr & Dua Lee', single, 'Scared')];
+    await pool.query('UPDATE artists SET merged_into = $2 WHERE id = $1', [joint, mg]);
+    db.clearEntityCaches();
+
+    const asked = (await entryFor('Mag Garr & Dua Lee'))!;
+    expect(asked.kind).toBe('merged-collab');
+    // Dua Lee is in the library, so she has a card.
+    expect(names(asked.artists)).toEqual(['Mag Garr & Dua Lee', 'Mag Garr', 'Dua Lee']);
+    expect(asked.outcomes.map(o => o.id)).toEqual(['collab', 'split', 'keep-merged']);
+
+    // The preview: the tracks stay on Mag Garr's page, and Dua Lee gains the single.
+    const preview = (await db.getArtistReviewPreview(asked.key))!;
+    const pages = Object.fromEntries(preview.outcomes.find(o => o.id === 'split')!.pages.map(p => [p.name, p]));
+    expect(pages['Mag Garr']).toMatchObject({ ownTracks: 3, ownTracksBefore: 3 });
+    expect(pages['Dua Lee'].releases.concat(pages['Dua Lee'].appearances).map(r => r.title)).toContain('Scared');
+    expect(pages['Mag Garr & Dua Lee']).toMatchObject({ ownTracks: 0 });
+
+    const { trackIdsToReread } = await db.decideArtistReview({ key: asked.key, signature: asked.signature, outcomeId: 'split' });
+    expect(trackIdsToReread).toEqual([]);
+    await db.splitJoinedArtistCredits();
+    for (const id of lead) {
+      const row = (await pool.query('SELECT artists, artist_id FROM tracks WHERE id = $1', [id])).rows[0];
+      expect(JSON.parse(row.artists)).toEqual(['Mag Garr', 'Dua Lee']);
+      expect(row.artist_id).toBe(mg);
+    }
+    expect(await entryFor('Mag Garr & Dua Lee')).toBeUndefined();
+    const decision = (await db.getRecentArtistReviewDecisions()).find(d => d.key === asked.key)!;
+    expect(decision).toMatchObject({ decision: 'split', names: ['Mag Garr & Dua Lee', 'Mag Garr', 'Dua Lee'] });
+
+    // A rescan writes the file's credit again; the answer splits it again.
+    await pool.query('UPDATE tracks SET artists = $2 WHERE id = ANY($1::text[])', [lead, JSON.stringify(['Mag Garr & Dua Lee'])]);
+    await db.splitJoinedArtistCredits();
+    expect(JSON.parse((await pool.query('SELECT artists FROM tracks WHERE id = $1', [lead[0]])).rows[0].artists)).toEqual(['Mag Garr', 'Dua Lee']);
+
+    // Undone: the tracks are re-read, and the question is asked again.
+    const undone = await db.undoArtistReviewDecision(decision.id);
+    expect([...undone.trackIdsToReread].sort()).toEqual([...lead].sort());
+    expect((await entryFor('Mag Garr & Dua Lee'))?.kind).toBe('merged-collab');
   });
 
   it("links a collaboration MusicBrainz names when all its people are in the library, unless it was answered", async () => {
