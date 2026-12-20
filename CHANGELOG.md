@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixes
+- **OpenAI's models can look things up again:** with OpenAI's own API, Settings → GenAI said models such as gpt-6.1-terra "don't call tools", so Analyze with AI asked them without MusicBrainz lookups. OpenAI refuses tools on its older Chat Completions interface while those models reason. Aurora now talks to OpenAI through its Responses interface, where they take tools; servers that copy OpenAI's protocol (LM Studio, OpenRouter…) are unchanged. Nothing is stored at OpenAI. Run Test Connection once after updating: tool calling shows "not tested yet" until then.
+- **"Doesn't call tools" says why:** after Test Connection, the line gives the AI server's own message (or that the model answered in text instead), and the server log records it.
+
 ## [v1.0.0-rc.11] - 2026-12-20
 
 ### Updating

@@ -11,6 +11,7 @@ import { GeminiProvider, VertexProvider } from './gemini';
 import type { FetchLike } from './http';
 import { OllamaProvider } from './ollama';
 import { AzureOpenAiProvider, OpenAiCompatibleProvider } from './openaiCompatible';
+import { isOpenAiApi, OpenAiResponsesProvider } from './openaiResponses';
 import type { AiChatRequest, AiProvider, AiToolSupport } from './types';
 
 export * from './types';
@@ -41,8 +42,12 @@ export function createAiProvider(config: LlmConfig, options: { fetch?: FetchLike
         fetch: options.fetch,
       });
     case 'openai-compatible':
-    default:
-      return new OpenAiCompatibleProvider({ baseUrl: config.baseUrl || 'https://api.openai.com/v1', apiKey: config.apiKey || NO_KEY, model: config.modelName, fetch: options.fetch });
+    default: {
+      const baseUrl = config.baseUrl || 'https://api.openai.com/v1';
+      const settings = { baseUrl, apiKey: config.apiKey || NO_KEY, model: config.modelName, fetch: options.fetch };
+      // OpenAI itself: its Responses interface, where its models take tools.
+      return isOpenAiApi(baseUrl) ? new OpenAiResponsesProvider(settings) : new OpenAiCompatibleProvider(settings);
+    }
   }
 }
 
@@ -94,7 +99,9 @@ function trimTrailingSlashes(url: string): string {
  */
 export function configKey(config: LlmConfig): string {
   if (config.provider === 'openai-compatible') {
-    return createHash('sha256').update(`${config.provider}\n${trimTrailingSlashes(config.baseUrl)}\n${config.modelName}`).digest('hex').slice(0, 16);
+    // OpenAI's own server moved to the Responses interface: results from Chat Completions no longer count there.
+    const via = isOpenAiApi(config.baseUrl || 'https://api.openai.com/v1') ? '\nresponses' : '';
+    return createHash('sha256').update(`${config.provider}\n${trimTrailingSlashes(config.baseUrl)}\n${config.modelName}${via}`).digest('hex').slice(0, 16);
   }
   const identity = aiProviderInfo(config.provider).fields
     .filter(field => field.kind === 'text')
@@ -129,8 +136,13 @@ const PROBE_TOOL = {
 
 /** One tiny tool call: does this model ask for a tool when told to? */
 export async function probeToolSupport(provider: AiProvider, signal?: AbortSignal): Promise<Exclude<AiToolSupport, 'untested'>> {
-  if (provider.capabilities.tools === 'declared') return 'supported';
-  if (provider.capabilities.tools === 'none') return 'unsupported';
+  return (await probeTools(provider, signal)).tools;
+}
+
+/** The probe with its reason when the model takes no tools, as the server said it or as the model answered. */
+async function probeTools(provider: AiProvider, signal?: AbortSignal): Promise<{ tools: Exclude<AiToolSupport, 'untested'>; reason: string | null }> {
+  if (provider.capabilities.tools === 'declared') return { tools: 'supported', reason: null };
+  if (provider.capabilities.tools === 'none') return { tools: 'unsupported', reason: 'This provider takes no tools.' };
   try {
     const result = await provider.chat({
       messages: [{ role: 'user', content: 'Call the aurora_ping tool with the word "aurora". Do not answer in text.' }],
@@ -140,9 +152,10 @@ export async function probeToolSupport(provider: AiProvider, signal?: AbortSigna
       timeoutMs: 60_000,
       maxRetries: 0,
     });
-    return result.toolCalls.some(call => call.name === PROBE_TOOL.name) ? 'supported' : 'unsupported';
+    if (result.toolCalls.some(call => call.name === PROBE_TOOL.name)) return { tools: 'supported', reason: null };
+    return { tools: 'unsupported', reason: 'It answered in text instead of calling the test tool.' };
   } catch (error) {
-    if (error instanceof AiError && error.code === 'unsupported') return 'unsupported';
+    if (error instanceof AiError && error.code === 'unsupported') return { tools: 'unsupported', reason: error.message };
     throw error;
   }
 }
@@ -154,6 +167,8 @@ export interface AiConnectionTest {
   generation: 'ok' | null;
   /** null when no model was given. */
   tools: Exclude<AiToolSupport, 'untested'> | null;
+  /** Why the model takes no tools, when it doesn't. */
+  toolsReason: string | null;
 }
 
 /**
@@ -164,7 +179,7 @@ export interface AiConnectionTest {
 export async function testAiConnection(config: LlmConfig, signal?: AbortSignal): Promise<AiConnectionTest> {
   const provider = createAiProvider(config);
   const models = provider.capabilities.modelDiscovery ? await provider.listModels(signal) : null;
-  if (!config.modelName.trim()) return { models, generation: null, tools: null };
+  if (!config.modelName.trim()) return { models, generation: null, tools: null, toolsReason: null };
   const answer = await provider.chat({
     messages: [{ role: 'user', content: 'Reply with the single word OK.' }],
     signal,
@@ -172,8 +187,9 @@ export async function testAiConnection(config: LlmConfig, signal?: AbortSignal):
     maxRetries: 0,
   });
   if (!answer.text?.trim() && answer.toolCalls.length === 0) throw new AiError('provider', 'The model gave an empty answer');
-  const tools = await probeToolSupport(provider, signal);
+  const { tools, reason } = await probeTools(provider, signal);
+  if (reason) console.warn(`[AI] ${config.modelName} takes no tools: ${reason}`);
   const saved = await getLlmConfig();
   if (configKey(saved) === configKey(config)) await rememberToolSupport(config, tools);
-  return { models, generation: 'ok', tools };
+  return { models, generation: 'ok', tools, toolsReason: reason };
 }

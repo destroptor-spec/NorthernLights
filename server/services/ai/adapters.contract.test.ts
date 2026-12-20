@@ -73,6 +73,37 @@ const SPECS: Spec[] = [
     models: { body: { object: 'list', data: [{ id: 'qwen', object: 'model' }] }, expected: ['qwen'] },
   },
   {
+    name: 'openai (Responses)',
+    config: makeLlmConfig('openai-compatible', { baseUrl: 'https://api.openai.com/v1', apiKey: SECRET, model: 'gpt-6.1-terra' }),
+    secret: SECRET,
+    chatUrl: /^https:\/\/api\.openai\.com\/v1\/responses$/,
+    text: content => ({ id: 'resp_1', object: 'response', status: 'completed', output: [{ type: 'message', id: 'msg_1', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: content, annotations: [] }] }], usage: { input_tokens: 3, output_tokens: 1 } }),
+    toolCall: () => ({
+      id: 'resp_2', object: 'response', status: 'completed',
+      output: [
+        { type: 'reasoning', id: 'rs_1', summary: [], encrypted_content: 'ENCRYPTED' },
+        { type: 'function_call', id: 'fc_1', call_id: 'call_1', name: 'aurora_ping', arguments: '{"word":"aurora"}', status: 'completed' },
+      ],
+    }),
+    checkRoundTrip: (body, call) => {
+      expect(body.input).toEqual([
+        { role: 'system', content: 'Be brief.' },
+        { role: 'user', content: 'Ping it.' },
+        // The model's own reasoning goes back before its call (nothing is stored at OpenAI).
+        { type: 'reasoning', id: 'rs_1', summary: [], encrypted_content: 'ENCRYPTED' },
+        { type: 'function_call', call_id: call.id, name: 'aurora_ping', arguments: '{"word":"aurora"}' },
+        { type: 'function_call_output', call_id: call.id, output: '{"pong":true}' },
+      ]);
+      expect(body).toMatchObject({ model: 'gpt-6.1-terra', store: false, include: ['reasoning.encrypted_content'], tool_choice: 'none' });
+      expect(body.tools[0]).toEqual({ type: 'function', name: 'aurora_ping', description: 'Answers pong.', parameters: PING.parameters, strict: false });
+      expect(body.messages).toBeUndefined();
+    },
+    refusedTools: { status: 400, body: { error: { message: 'Function tools are not supported for this model.', type: 'invalid_request_error', param: 'tools' } } },
+    missingModel: { status: 400, body: { error: { message: "The requested model 'gpt-nope' does not exist.", type: 'invalid_request_error', code: 'model_not_found' } } },
+    rateLimited: { status: 429, body: { error: { message: 'Rate limit reached', type: 'requests' } } },
+    models: { body: { object: 'list', data: [{ id: 'gpt-6.1-terra', object: 'model' }] }, expected: ['gpt-6.1-terra'] },
+  },
+  {
     name: 'azure-openai',
     config: makeLlmConfig('azure-openai', { baseUrl: 'https://res.openai.azure.com/openai/', apiKey: SECRET, model: 'gpt-dep', apiVersion: '2024-10-21' }),
     secret: SECRET,
@@ -311,17 +342,19 @@ describe.each(SPECS)('$name', spec => {
   });
 });
 
+const spec = (name: string) => SPECS.find(entry => entry.name === name)!;
+
 describe('signing in', () => {
   it('Anthropic sends its key and API version; Gemini its key header; Ollama a key only when set', async () => {
-    const anthropic = fakeFetch([{ body: SPECS[2].text('OK') }]);
-    await ask(createAiProvider(SPECS[2].config, { fetch: anthropic.fetch }));
+    const anthropic = fakeFetch([{ body: spec('anthropic').text('OK') }]);
+    await ask(createAiProvider(spec('anthropic').config, { fetch: anthropic.fetch }));
     expect(anthropic.calls[0].headers).toMatchObject({ 'x-api-key': SECRET, 'anthropic-version': '2023-06-01' });
     const gemini = fakeFetch([{ body: geminiText('OK') }]);
-    await ask(createAiProvider(SPECS[3].config, { fetch: gemini.fetch }));
+    await ask(createAiProvider(spec('gemini').config, { fetch: gemini.fetch }));
     expect(gemini.calls[0].headers['x-goog-api-key']).toBe(SECRET);
     expect(gemini.calls[0].url).not.toContain(SECRET);
-    const ollama = fakeFetch([{ body: SPECS[5].text('OK') }, { body: SPECS[5].text('OK') }]);
-    await ask(createAiProvider(SPECS[5].config, { fetch: ollama.fetch }));
+    const ollama = fakeFetch([{ body: spec('ollama').text('OK') }, { body: spec('ollama').text('OK') }]);
+    await ask(createAiProvider(spec('ollama').config, { fetch: ollama.fetch }));
     expect(ollama.calls[0].headers.authorization).toBeUndefined();
     await ask(createAiProvider(makeLlmConfig('ollama', { baseUrl: 'http://ollama.test:11434', model: 'm', apiKey: 'k' }), { fetch: ollama.fetch }));
     expect(ollama.calls[1].headers.authorization).toBe('Bearer k');
@@ -329,17 +362,17 @@ describe('signing in', () => {
 
   it('Vertex trades the service account for a token once, and sends it', async () => {
     const fake = fakeFetch([{ body: geminiText('a') }, { body: geminiText('b') }]);
-    const provider = createAiProvider(SPECS[4].config, { fetch: fake.fetch });
+    const provider = createAiProvider(spec('vertex').config, { fetch: fake.fetch });
     await ask(provider);
     await ask(provider);
     expect(fake.calls.map(call => call.headers.authorization)).toEqual(['Bearer ya29.access-token', 'Bearer ya29.access-token']);
   });
 
   it('Bedrock signs with an access key, or sends a Bedrock API key', async () => {
-    const signed = fakeFetch([{ body: SPECS[6].text('OK') }]);
-    await ask(createAiProvider(SPECS[6].config, { fetch: signed.fetch }));
+    const signed = fakeFetch([{ body: spec('bedrock').text('OK') }]);
+    await ask(createAiProvider(spec('bedrock').config, { fetch: signed.fetch }));
     expect(signed.calls[0].headers.authorization).toMatch(/^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/\d{8}\/eu-central-1\/bedrock\/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=[0-9a-f]{64}$/);
-    const keyed = fakeFetch([{ body: SPECS[6].text('OK') }]);
+    const keyed = fakeFetch([{ body: spec('bedrock').text('OK') }]);
     await ask(createAiProvider(makeLlmConfig('bedrock', { region: 'us-east-1', apiKey: 'ABSK-key', model: 'amazon.nova-lite-v1:0' }), { fetch: keyed.fetch }));
     expect(keyed.calls[0].headers.authorization).toBe('Bearer ABSK-key');
   });

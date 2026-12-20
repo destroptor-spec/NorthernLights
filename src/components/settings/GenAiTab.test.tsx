@@ -80,3 +80,16 @@ test('a saved key has its Remove inside the field', async () => {
   fireEvent.click(remove);
   await waitFor(() => expect(calls.some(call => call.url === '/api/settings' && call.body.llmApiKey === null)).toBe(true));
 });
+
+test("after Test Connection, \"doesn't call tools\" says why", async () => {
+  usePlayerStore.setState({ aiSettings: { provider: 'openai-compatible', values: { llmModelName: 'gpt-4.1' }, secretsSet: ['llmApiKey'], fromEnvironment: [] } } as never);
+  global.fetch = jest.fn(async (url: RequestInfo | URL) => {
+    const json = String(url) === '/api/health/llm'
+      ? { status: 'ok', models, generation: 'ok', tools: 'unsupported', toolsReason: 'The AI took no tools: Function tools are not supported for this model.' }
+      : {};
+    return { ok: true, status: 200, json: async () => json } as Response;
+  }) as unknown as typeof fetch;
+  render(<GenAiTab />);
+  fireEvent.click(screen.getByRole('button', { name: /Test Connection/ }));
+  expect(await screen.findByText(/gpt-4\.1 doesn't call tools: AI features ask it without lookups\. The AI took no tools: Function tools are not supported/)).toBeTruthy();
+});

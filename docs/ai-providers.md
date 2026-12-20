@@ -8,13 +8,17 @@ Each provider keeps its own settings, so switching back and forth loses nothing.
 
 | Provider | What it talks to | Credentials | Model list | Tool calling |
 |---|---|---|---|---|
-| OpenAI or a compatible server | OpenAI's Chat Completions, and every server that speaks it: LM Studio, Ollama's `/v1`, OpenRouter, vLLM, Mistral, DeepSeek, xAI, Cohere's compatibility API | API key (optional for local servers) | Yes | Per model: Test Connection finds out |
+| OpenAI or a compatible server | OpenAI's own API through its Responses interface, and every server that speaks Chat Completions: LM Studio, Ollama's `/v1`, OpenRouter, vLLM, Mistral, DeepSeek, xAI, Cohere's compatibility API | API key (optional for local servers) | Yes | Per model: Test Connection finds out |
 | Anthropic | Anthropic's Messages API | API key | Yes | Every Claude model |
 | Google Gemini | The Gemini API (AI Studio) | API key | Yes | Per model |
 | Google Vertex AI | Gemini in your own Google Cloud project | Service account key (JSON) with the Vertex AI User role | No: type the model id | Per model |
 | Ollama | Ollama's own API (`/api/chat`) | None, or a key for a server behind one | Yes | Per model |
 | Azure OpenAI | A deployment in Azure OpenAI or Azure AI Foundry | API key | No: type the deployment name | Per model |
 | Amazon Bedrock | Bedrock's Converse API, for every model Bedrock hosts | Bedrock API key, or an access key pair | Yes (inference profiles and on-demand models) | Per model |
+
+**OpenAI's own server** (`api.openai.com`, and regional hosts such as `eu.api.openai.com`) is asked through its Responses interface, where OpenAI documents tool calling; every other address in this entry stays on Chat Completions. Newer OpenAI models (gpt-6.1-terra) refuse tools on Chat Completions while they reason, so on Chat Completions Test Connection reported them as taking no tools. Nothing is stored at OpenAI (`store: false`): the model's reasoning before a tool call comes back encrypted and is sent back with the tool's result, so it carries on from it. A tool-calling result from before the switch doesn't count for OpenAI's server: Test Connection checks the model again.
+
+When a model takes no tools, Test Connection says why after "doesn't call tools" (the server's message, or that the model answered in text instead), and the server log has it as `[AI] <model> takes no tools: …`.
 
 Mistral and Cohere need no adapter of their own: both answer the OpenAI protocol, with tools (`https://api.mistral.ai/v1`, `https://api.cohere.ai/compatibility/v1`).
 
@@ -86,7 +90,7 @@ Settings → GenAI lists the tools each feature may use, with switches (`server/
 - `server/services/ai/config.test.ts` checks which setting, environment variable or default each field takes.
 - `server/routes/settings.ai.test.ts` checks that keys are write-only and how the connection test picks its values.
 - Tried against real servers: the OpenAI-compatible adapter, and the Anthropic adapter (with a full tool round trip), against LM Studio.
-- Checked against recorded wire formats only, not yet against the live services: Anthropic's API, Gemini, Vertex AI, Ollama's native API, Azure and Bedrock. Test Connection is the check on a real account: it lists the models, asks one question and tries one tool call.
+- Checked against recorded wire formats only, not yet against the live services: OpenAI's Responses interface, Anthropic's API, Gemini, Vertex AI, Ollama's native API, Azure and Bedrock. Test Connection is the check on a real account: it lists the models, asks one question and tries one tool call.
 
 ## Code
 
@@ -95,5 +99,6 @@ Settings → GenAI lists the tools each feature may use, with switches (`server/
 - `server/services/ai/index.ts`: `createAiProvider`, `getAiProvider`, `isAiConfigured`, the connection test.
 - Adapters (only these know a wire format):
   - `openaiCompatible.ts` (and Azure), on the OpenAI SDK;
+  - `openaiResponses.ts`: OpenAI's own server, through Responses (also on the OpenAI SDK);
   - `anthropic.ts`, `gemini.ts` (Gemini and Vertex), `ollama.ts` and `bedrock.ts`, over `fetch` through `http.ts`;
   - `googleAuth.ts` and `awsSigV4.ts` sign in, with Node's crypto.
