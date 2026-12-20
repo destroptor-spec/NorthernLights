@@ -7626,7 +7626,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "The collaborations",
             "content": {
               "application/json": {
                 "schema": {
@@ -7656,16 +7656,6 @@
               }
             }
           },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Authentication failed",
             "content": {
@@ -7676,38 +7666,33 @@
               }
             }
           },
-          "403": {
-            "description": "Insufficient access",
+          "429": {
+            "description": "Too many requests: too many with an invalid or expired credential from this address (ApiError `TOO_MANY_FAILED_SIGN_INS`), or over the listener limit of 1,200 a minute (`{ \"error\": \"…\" }`). `Retry-After` says when to try again.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Revision or state conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ]
+                    }
+                  ]
                 }
               }
             }
           },
           "500": {
-            "description": "Server error",
+            "description": "`COLLABORATIONS_FAILED`: could not list collaborations",
             "content": {
               "application/json": {
                 "schema": {
