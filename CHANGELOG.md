@@ -2,8 +2,47 @@
 
 ## [Unreleased]
 
+## [v1.0.0-rc.11] - 2026-12-20
+
+### Updating
+- **Database:** this release adds two schema migrations (artist collaborations, names for mapped folders). Neither stops 1.0.0-rc.10 from using the database, so `aurora-update` can go back to rc.10 if the new image doesn't start.
+- **AI settings carry over:** a server with no AI provider chosen stays "OpenAI or a compatible server" with the same address, key and model. Nothing needs entering again.
+- **After the first start**, Aurora checks the artists whose names look like a collaboration ("A & B") against MusicBrainz once, in the background and at MusicBrainz's pace.
+
+### Security
+- **AI keys are write-only:** the saved AI key is no longer sent to admins' browsers. The field says "Saved", Remove deletes the key, and a blank field keeps it. Test Connection uses the saved key when the field is left blank.
+
+### Features
+- **More AI providers:** Settings → GenAI gets a Provider choice: OpenAI or a compatible server (LM Studio, Ollama's /v1, OpenRouter, Mistral…), Anthropic, Google Gemini, Google Vertex AI, Ollama, Azure OpenAI and Amazon Bedrock. Each provider keeps its own settings, so switching back loses nothing, and only the chosen provider is ever asked. Every field can also come from the server's environment (`LLM_PROVIDER`, `ANTHROPIC_API_KEY`, `AWS_*`…, `_FILE` secrets included). See docs/ai-providers.md.
+- **Tools the AI may use:** Aurora can run lookups for the AI while it works, so it answers from facts rather than from memory. Settings → GenAI lists them per feature, each with a switch and a line saying what it reaches (your library, MusicBrainz, or a listener's plays). Test Connection now also checks whether the model can call tools; a model that can't is offered none.
+- **Generate a Playlist can look things up in your library** (off by default until they've been compared blind): it can find artists, albums, songs and tags, count what fits a request, and try a recipe before answering. Its recipe can then name songs or artists to sound like, artists to leave out, and tags a song must carry. "Christmas jazz" then finds songs tagged or titled Christmas, and "90s rock, but no Metallica" leaves Metallica out, collaborations included. Aurora's engine still picks and orders the songs.
+- **Analyze with AI in Library entities:** an open question about artists has an **Analyze with AI** button that asks the AI you set up which answer fits, using what the library knows plus MusicBrainz lookups. It suggests, with its reasons and how sure it is, and never applies anything itself.
+- **Artist collaborations:** an act such as "Macklemore & Ryan Lewis" keeps its own page and is linked to its members. Its releases sit with each member's own, credited to the act, and count in each member's "Popular in your library". About on the act's page shows its members as cards. Acts and their members are left out of each other's Similar artists, and a member with no tracks of their own still gets a page. Link one in Settings → Library entities → Artists with the new answer "Collaboration of A and B", or let Aurora link it when MusicBrainz names every member and all of them are in your library. In a track's menu, Go to Artist lists the act's members too. New for apps: `collaborations` and `collaborationMembers` on `GET /api/v1/artists/{id}`, and `GET /api/v1/artists/collaborations`.
+- **Names for mapped folders:** Settings → Library asks for a name when you map a folder and shows it with the path underneath. Rescan, Refresh metadata, Rename and Remove are in the folder's ⋯ menu, also opened by right-click or a long press. Remove now asks first, saying how many tracks leave the library (and with them their place in playlists, likes and play history), and that the files stay on the server.
+
+### Improvements
+- **Shuffle plays the queue in a new order instead of picking at random:** Next, Previous, gapless playback, Cast and other devices all follow that order, so songs no longer repeat or play twice in a row, and Previous goes back to the song you heard. The queue list keeps the order songs were added in; Play next songs stay next, songs added to the queue mix in, and Infinity's picks stay last. Turning shuffle off puts the queue back. Dragging in the queue is off while shuffling.
+- **Artist pages:** release cards say the year and kind ("2026 Album") instead of a track count, Also appears on gives the year before the credited artist, and Popular in your library shows each song's album.
+- **One track list look:** album, playlist and Popular lists share the same rows: covers without a border, the same sizes and spacing, no line under each row.
+- **Settings, tidied:**
+  - every tab opens with the same header;
+  - no hairline borders, and no cards inside cards;
+  - every choice from a list uses one dropdown;
+  - Appearance is grouped under Theme, Motion, Now playing and Browse;
+  - GenAI's tools sit in one card per feature;
+  - in Library entities, the chosen answer shows a check instead of a radio button.
+- **Settings search finds what each tab shows:** "tool", "model", "provider" or a setting's own name now finds its tab.
+- **Models listed when you open the field:** in Settings → GenAI, clicking into Model lists the provider's models (with a spinner while they load) without Test Connection first.
+- **Dialogs:** prompts and confirmations sit on the menus' surface without an outline, with fields set a step darker, and no close button unless both buttons are choices.
+- **Folder paths in containers:** Map a folder, the setup wizard and the empty library ask for the folder's path as the server sees it, which in a container is where the folder is mounted.
+- **Text contrast:** the dark theme's muted text is lighter (4.7:1).
+
 ### Fixes
 - `aurora-update` run by a user who may not use Docker (Docker runs as root and the user isn't in the `docker` group) now says so and shows the same command with `sudo`, instead of "No Docker Compose or podman-compose that can reach a running engine".
+- An AI answer that wasn't JSON was taken as an empty answer; it is now reported as an error.
+
+### Diagnostics
+- **Cast receiver heartbeat:** the receiver's log line now gives how long its page has run, Chrome's script memory where the device reports it, and the Cast queue's length, to find out why Beoplay speakers stall more the longer a receiver page runs.
 
 ## [v1.0.0-rc.10] - 2026-12-15
 
