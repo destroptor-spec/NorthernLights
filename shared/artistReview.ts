@@ -19,7 +19,8 @@ export type ArtistReviewKind =
   | 'people-credit'
   /** A joined name merged into one of its people before the review could
    * answer "collaboration" ("Macklemore & Ryan Lewis" into Macklemore):
-   * a collaboration after all, or keep it merged? */
+   * a collaboration after all, both artists credited (split: "Martin Garrix
+   * & Dua Lipa"), or keep it merged? */
   | 'merged-collab';
 
 export type ArtistReviewOutcomeKind = 'merge' | 'keep-apart' | 'keep-together' | 'split' | 'collab' | 'keep-merged';

@@ -159,7 +159,7 @@ const ARTIST_QUESTION: Record<ArtistReviewKind, string> = {
   'compound-credit': `This credit begins with the name of an artist who has tracks of their own. Is it only a credit for that artist with someone else (merge into the artist), ${COLLAB}, or an unrelated act of its own (keep apart)?`,
   'joined-credit': `This joined name leads tracks of its own, and each of its parts is an artist in the library. Is it one act with its own name (keep together), ${COLLAB}, or just several artists credited together (split)?`,
   'people-credit': `This comma-separated list is stored as one artist name. Is it one artist whose name has a comma (keep together), ${COLLAB}, or several people who should each get the credit (split)?`,
-  'merged-collab': `This name was merged into one of its people earlier, before Aurora could keep collaborations. Is it ${COLLAB}, or only a credit for that person, to keep merged?`,
+  'merged-collab': `This name was merged into one of its people earlier, before Aurora could keep collaborations. Is it ${COLLAB}, several artists credited together on these songs, each of whom should get the credit (split; for example a single by two solo artists), or only a credit for that one person, with nobody else to credit (keep merged)?`,
 };
 
 const releaseLine = (release: ReleasePreview) =>

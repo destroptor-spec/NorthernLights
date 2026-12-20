@@ -3667,6 +3667,11 @@ export async function alignArtistMbidsWithTracks(): Promise<Array<{ name: string
 // into the stored names. Keyed by the name's identity key; the signature is the
 // JSON of `JoinedCreditSignature`; the latest answer wins.
 export const JOINED_CREDIT_KEY_PREFIX = 'artist-joined:';
+/** Key of the question about a joined name merged into one of its people
+ * before the review could answer "collaboration" (artistReviews.ts): the
+ * merged-away row's id. Its "split" answer counts as a joined-credit split of
+ * the name in its signature. */
+export const MERGED_COLLAB_KEY_PREFIX = 'artist-merged-collab:';
 
 export interface JoinedCreditSignature {
   /** The joined name as the files spell it. */
@@ -3684,18 +3689,28 @@ export function parseJoinedCreditSignature(signature: string): JoinedCreditSigna
   }
 }
 
-/** 'collab': kept whole as an artist of its own, and linked to its members (artistCollabs.ts). */
+/** 'collab': kept whole as an artist of its own, and linked to its members
+ * (artistCollabs.ts). A merged name split in the review ("Martin Garrix & Dua
+ * Lipa": both artists credited) counts too, under its name's key. The latest
+ * answer for a name wins. */
 export async function getJoinedCreditDecisions(db: Pool): Promise<Map<string, { decision: 'kept' | 'split' | 'collab'; names: string[] }>> {
   const res = await db.query(`
-    SELECT DISTINCT ON (candidate_key) candidate_key, decision, signature
-    FROM artist_duplicate_reviews
-    WHERE candidate_key LIKE $1 AND decision IN ('kept', 'split', 'collab')
-    ORDER BY candidate_key, created_at DESC
-  `, [`${JOINED_CREDIT_KEY_PREFIX}%`]);
+    SELECT * FROM (
+      SELECT DISTINCT ON (candidate_key) candidate_key, decision, signature, created_at
+      FROM artist_duplicate_reviews
+      WHERE (candidate_key LIKE $1 AND decision IN ('kept', 'split', 'collab'))
+         OR (candidate_key LIKE $2 AND decision = 'split')
+      ORDER BY candidate_key, created_at DESC
+    ) latest
+    ORDER BY created_at
+  `, [`${JOINED_CREDIT_KEY_PREFIX}%`, `${MERGED_COLLAB_KEY_PREFIX}%`]);
   const decisions = new Map<string, { decision: 'kept' | 'split' | 'collab'; names: string[] }>();
   for (const row of res.rows) {
-    const { names } = parseJoinedCreditSignature(row.signature);
-    decisions.set(String(row.candidate_key).slice(JOINED_CREDIT_KEY_PREFIX.length), { decision: row.decision, names });
+    const { subject, names } = parseJoinedCreditSignature(row.signature);
+    const key = String(row.candidate_key).startsWith(JOINED_CREDIT_KEY_PREFIX)
+      ? String(row.candidate_key).slice(JOINED_CREDIT_KEY_PREFIX.length)
+      : normalizeArtistIdentityKey(subject);
+    if (key) decisions.set(key, { decision: row.decision, names });
   }
   return decisions;
 }
