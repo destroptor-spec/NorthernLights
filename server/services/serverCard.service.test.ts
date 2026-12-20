@@ -14,6 +14,7 @@ function deps(overrides: Partial<ServerCardDeps> = {}): ServerCardDeps {
       { name: 'aurora-a.dump', label: 'scheduled', createdAt: '2026-12-13T03:00:00.000Z' },
     ],
     schedule: async () => schedule,
+    update: async () => ({ enabled: true, disabledByEnvironment: false, checkedAt: '2026-12-14T00:00:00.000Z', available: null, failed: false }),
     ...overrides,
   };
 }
@@ -41,7 +42,8 @@ describe('collectServerCard', () => {
       versionRecord: async () => { throw new Error('no database'); },
       schedule: async () => { throw new Error('no database'); },
       exports: () => { throw new Error('EACCES'); },
+      update: async () => { throw new Error('no database'); },
     }));
-    expect(card).toMatchObject({ version: '1.0.1', updatedFrom: null, backups: { last: null, schedule: null } });
+    expect(card).toMatchObject({ version: '1.0.1', updatedFrom: null, backups: { last: null, schedule: null }, update: null });
   });
 });

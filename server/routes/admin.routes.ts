@@ -8,6 +8,7 @@ import {
 import { describeBackups, scheduleStartedAt, settingsStore, SCHEDULE_SETTING } from '../services/backupSchedule.service';
 import { openBundle, type Bundle } from '../services/exportBundle';
 import { collectServerCard } from '../services/serverCard.service';
+import { getUpdateCheckState, runUpdateCheck, setUpdateCheckEnabled } from '../services/updateCheck.service';
 import { collectVersionInfo } from '../services/serverStatus.service';
 import { getVersionRecord } from '../services/versionHistory.service';
 import { versionDeps } from './status.routes';
@@ -557,10 +558,33 @@ router.get('/server', adminReadRateLimit, requireAdmin, async (_req, res) => {
       versionRecord: () => getVersionRecord(),
       exports: () => listExports(),
       schedule: () => describeSchedule(),
+      update: () => getUpdateCheckState(),
     }));
   } catch (error: any) {
     console.error('Server card error:', error);
     res.status(500).json({ error: 'Failed to read the server status' });
+  }
+});
+
+// The update check (services/updateCheck.service.ts): POST asks GitHub now;
+// PUT { enabled } is the card's switch. Both answer the check's state.
+router.post('/server/update-check', adminMutationRateLimit, requireAdmin, async (_req, res) => {
+  try {
+    res.json(await runUpdateCheck());
+  } catch (error: any) {
+    console.error('Update check error:', error);
+    res.status(500).json({ error: 'Failed to check for updates' });
+  }
+});
+
+router.put('/server/update-check', adminMutationRateLimit, requireAdmin, async (req, res) => {
+  const enabled = req.body?.enabled;
+  if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be true or false' });
+  try {
+    res.json(await setUpdateCheckEnabled(enabled));
+  } catch (error: any) {
+    console.error('Update check setting error:', error);
+    res.status(500).json({ error: 'Failed to save the update check setting' });
   }
 });
 

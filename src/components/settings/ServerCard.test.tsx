@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ServerCard, formatUptime, type ServerCardData } from './ServerCard';
 import { usePlayerStore } from '../../store';
 
@@ -106,4 +106,48 @@ test('links the source code: the exact commit for an image, the repository for a
   render(<ServerCard />);
   const checkoutLink = within(await row('Source')).getByRole('link', { name: /Source code/ });
   expect(checkoutLink.getAttribute('href')).toBe('https://github.com/destroptor-spec/NorthernLights');
+});
+
+describe('updates', () => {
+  const update = { enabled: true, disabledByEnvironment: false, checkedAt: '2026-12-21T12:00:00.000Z', available: null, failed: false };
+
+  test('a newer release: its notes and the command to run', async () => {
+    response.body = { ...base, update: { ...update, available: { version: '1.0.2', url: 'https://github.com/destroptor-spec/NorthernLights/releases/tag/v1.0.2', publishedAt: null, preview: false } } };
+    render(<ServerCard />);
+    const updates = await row('Updates');
+    expect(within(updates).getByRole('link', { name: /1\.0\.2 is available/ }).getAttribute('href')).toBe('https://github.com/destroptor-spec/NorthernLights/releases/tag/v1.0.2');
+    expect(updates.textContent).toContain('Run ./aurora-update 1.0.2 in the folder with compose.yaml.');
+  });
+
+  test('the newest release, a failed check, and a check turned off on the server', async () => {
+    response.body = { ...base, update };
+    const { unmount } = render(<ServerCard />);
+    expect((await row('Updates')).textContent).toMatch(/^You have the newest release \(checked /);
+    unmount();
+    response.body = { ...base, update: { ...update, failed: true } };
+    const second = render(<ServerCard />);
+    expect((await row('Updates')).textContent).toMatch(/^Couldn't reach GitHub/);
+    second.unmount();
+    response.body = { ...base, update: { ...update, enabled: false, disabledByEnvironment: true, checkedAt: null } };
+    render(<ServerCard />);
+    expect((await row('Updates')).textContent).toBe('Not checked: AURORA_UPDATE_CHECK is off');
+    const toggle = screen.getByRole('switch', { name: 'Check for new releases' }) as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
+  });
+
+  test('Check now asks the server, and the switch saves', async () => {
+    response.body = { ...base, update };
+    render(<ServerCard />);
+    await row('Updates');
+    const calls = (global.fetch as jest.Mock).mock.calls as Array<[string, RequestInit?]>;
+    response.body = { ...update, available: { version: '1.0.2', url: 'https://github.com/destroptor-spec/NorthernLights/releases/tag/v1.0.2', publishedAt: null, preview: false } };
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+    expect(await screen.findByRole('link', { name: /1\.0\.2 is available/ })).toBeTruthy();
+    expect(calls.at(-1)).toEqual(['/api/admin/server/update-check', expect.objectContaining({ method: 'POST' })]);
+    response.body = { ...update, enabled: false, checkedAt: null };
+    fireEvent.click(screen.getByRole('switch', { name: 'Check for new releases' }));
+    await waitFor(() => expect((screen.getByRole('switch', { name: 'Check for new releases' })).getAttribute('aria-checked')).toBe('false'));
+    expect(calls.at(-1)).toEqual(['/api/admin/server/update-check', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ enabled: false }) })]);
+  });
 });

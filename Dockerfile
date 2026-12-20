@@ -75,6 +75,7 @@ COPY deploy/healthcheck.mjs ./healthcheck.mjs
 
 ARG AURORA_COMMIT=""
 ARG AURORA_BUILD_DATE=""
+ARG AURORA_VERSION=""
 RUN printf '{"commit":"%s","buildDate":"%s"}\n' "$AURORA_COMMIT" "$AURORA_BUILD_DATE" > /app/build-info.json
 
 ENV NODE_ENV=production \
@@ -93,6 +94,7 @@ LABEL org.opencontainers.image.title="Aurora" \
       org.opencontainers.image.description="Self-hosted music server" \
       org.opencontainers.image.source="https://github.com/destroptor-spec/NorthernLights" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.version="${AURORA_VERSION}" \
       org.opencontainers.image.revision="${AURORA_COMMIT}" \
       org.opencontainers.image.created="${AURORA_BUILD_DATE}" \
       org.opencontainers.image.base.name="${NODE_IMAGE}"

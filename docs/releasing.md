@@ -1,42 +1,93 @@
-# Releasing the server image
+# Releasing and updating
 
-The server ships as one image, `ghcr.io/destroptor-spec/aurora`, built and pushed by `.github/workflows/image.yml` when a `v*` tag is pushed (server platform M2-4, `docs/archive/server-platform-m0.md`). Nobody pushes images by hand.
+Every Aurora release goes the same way: **tag, try, promote.** A tag builds the server image and makes a draft release that nobody is offered. The maintainer runs that exact image on their own server. Only then does the **Promote release** workflow give it to everyone: the channel tags move to it, the release is published, and servers' update check starts offering it. A release that misbehaves is never promoted.
+
+The server ships as one image, `ghcr.io/destroptor-spec/aurora`. Nobody pushes images or publishes releases by hand.
+
+## The flow
+
+| Step | Who | What changes |
+| --- | --- | --- |
+| 1. Tag `v1.2.3` | maintainer | The **Image** workflow (`.github/workflows/image.yml`) builds, smoke-tests and scans the image, pushes it as `1.2.3` only, and makes a **draft** GitHub release with its digest, SBOM and Compose bundle. |
+| 2. Try it | maintainer | `./aurora-update 1.2.3` on the maintainer's own server. Use it for as long as it takes to trust it. |
+| 3. Promote | maintainer | **Actions → Promote release → Run workflow** with the version (`.github/workflows/promote.yml`). The channel tags point at the same image and the release is published. |
+| 4. Updates | every server | Within a day, the Server card in **Settings → System → Service** says the version is available and shows the command to run. |
+
+The exact version tag (`1.2.3`) can be pulled from step 1, so the maintainer's server can run it, but nothing points anyone at it: no channel tag, no published release, no update notice.
 
 ## Tags and channels
 
-| Release | Image tags |
-| --- | --- |
-| `1.2.3` (stable) | `1.2.3`, `1.2`, `1` |
-| `1.2.3-rc.4` (preview) | `1.2.3-rc.4`, `rc` |
-| `1.2.3-beta.1`, `-alpha.N` | `1.2.3-beta.1` only |
+| Release | When tagged | When promoted |
+| --- | --- | --- |
+| `1.2.3` (stable) | `1.2.3` | `1.2`, `1`; the release becomes Latest |
+| `1.2.3-rc.4` (preview) | `1.2.3-rc.4` | `rc`; published as a pre-release |
+| `1.2.3-beta.1`, `-alpha.N` | `1.2.3-beta.1` | no channel tag; published as a pre-release |
 
-There is no `latest`: a tag that moves across major versions would update people into breaking changes. `deploy/compose.yaml` defaults to the exact version of the release it ships with (a test checks that it matches `package.json`).
+- There is no `latest`, `stable` or `nightly`: a tag that moves across major versions would update people into breaking changes. `deploy/compose.yaml` defaults to the exact version of the release it ships with (a test checks that it matches `package.json`), and `aurora-update` takes exact versions.
+- A channel never goes back. Promoting a fix for an older line (`1.0.4` after `1.1.0`) moves `1.0` but leaves `1` and Latest on `1.1.0` (`scripts/release/channels.cjs`, with tests).
+- A version is never rebuilt. The Image workflow refuses to push a version whose release is already published; a broken release gets a new version number.
 
 ## Cutting a release
 
-1. On a branch: set the version in `package.json` (`npm version 1.0.0-rc.8 --no-git-tag-version`), and the default image in `deploy/compose.yaml` to the same version (`npx jest deploy/compose.test.ts` fails until both match). Add the entry to `CHANGELOG.md`.
+1. On a branch: set the version in `package.json` (`npm version 1.0.0-rc.8 --no-git-tag-version`), and the default image in `deploy/compose.yaml` to the same version (`npx jest deploy/compose.test.ts` fails until both match). Add the dated entry to `CHANGELOG.md`.
 2. Merge to `main`.
 3. Tag the merge commit and push the tag:
    ```bash
    git tag v1.0.0-rc.8 <commit> && git push origin v1.0.0-rc.8
    ```
-4. Watch the **Image** workflow. It refuses a tag that doesn't match `package.json`.
+4. Watch the **Image** workflow. It refuses a tag that doesn't match `package.json`. It ends with the draft release.
+5. Run it on your own server: `./aurora-update 1.0.0-rc.8` from the folder with `compose.yaml`.
+6. When it holds up, promote it: **Actions → Promote release → Run workflow**, version `1.0.0-rc.8`, or
+   ```bash
+   gh workflow run promote.yml -f version=1.0.0-rc.8                 # add -f dry_run=true to only check
+   ```
+   Then check the release page and `docker buildx imagetools inspect ghcr.io/destroptor-spec/aurora:rc`.
 
-The workflow then:
+## When a release is bad
 
-- builds the image (`AURORA_COMMIT` and the build date baked in);
+Don't promote it. Fix the problem on `main` and release the next version (`rc.9` after a bad `rc.8`, `1.2.4` after a bad `1.2.3`). Delete the draft release (`gh release delete v1.0.0-rc.8 --yes`) so it doesn't linger. The version number is spent: leave its git tag and its image, so a version never names two different images.
+
+Your own server goes back with `./aurora-update <the version before>`, or forward to the fixed one; `aurora-update` allows going back until a migration has broken older versions.
+
+After promotion, a bad release is fixed the same way: release the next version and promote it. Never move a channel tag back by hand.
+
+## What the Image workflow does
+
+On a `v*` tag it:
+
+- builds the image (`AURORA_COMMIT`, the build date and the version baked in; the version is also the `org.opencontainers.image.version` label);
 - runs `deploy/smoke-test.sh`: the Compose bundle on fresh volumes, `/api/version` matching the tag, setup refused without the setup code and done with it, a scan that analyses a generated track with the real models (not simulated), HLS streaming, and a healthy container;
 - scans it with Trivy 0.76.2 (archive checked against a pinned sha256): a report of everything HIGH and CRITICAL plus secrets in the log, and a gate that fails on a CRITICAL vulnerability that has a fix; it also writes a CycloneDX SBOM;
-- pushes the tested image (the same one, not a rebuild) with the tags above, attests its build provenance, pulls it back by digest and checks that it reports the tag's version;
-- adds a "Server image" section (tags, digest, pull and verify commands) to the GitHub release, creating the release if needed (a pre-release for `-rc`, `-beta`, `-alpha`), and attaches the Compose bundle (`aurora-compose-<version>.tar.gz`: `compose.yaml`, `.env.example` and the `aurora-update` command) and the SBOM. Running it again replaces that section rather than adding a second one.
+- pushes the tested image (the same one, not a rebuild) under its exact version, attests its build provenance, pulls it back by digest and checks that it reports the tag's version;
+- adds a "Server image" section (version, digest, pull and verify commands) to a **draft** GitHub release, creating it if needed (marked pre-release for `-rc`, `-beta`, `-alpha`), and attaches the Compose bundle (`aurora-compose-<version>.tar.gz`: `compose.yaml`, `.env.example` and the `aurora-update` command) and the SBOM. Running it again replaces that section rather than adding a second one.
+
+## What the Promote release workflow does
+
+Started by hand with a version, and optionally **Dry run**, which checks everything and changes nothing:
+
+1. Reads the digest from the release's "Server image" section and checks that the exact version tag still points at it, and that GitHub attested its build (`gh attestation verify`). Only the image that was tried gets promoted.
+2. Works out the channel tags from the published releases (`scripts/release/channels.cjs`) and prints the plan.
+3. Copies the image's manifest, byte for byte, under each channel tag through the registry's API, and checks each tag comes out with the same digest. Nothing is rebuilt or re-pushed.
+4. Fills in the release's channel line and publishes it: Latest when it is the newest stable release, a pre-release otherwise.
+
+It needs nothing but GitHub's own checkout, `curl` and `gh`. Running it again for a published release does no harm: the tags already point at it.
+
+## The update notice
+
+Each server asks GitHub once a day for the repository's published releases (`server/services/updateCheck.service.ts`): one anonymous request to `api.github.com` that sends nothing about the server (GitHub sees the address it comes from, as with any request). Drafts are not listed by GitHub, so a release counts from the moment it is promoted.
+
+- A server on a stable release is offered newer stable releases only. A server on a preview (`-rc`, `-beta`) is offered newer previews and stable releases.
+- The Server card (**Settings → System → Service**) shows "1.2.3 is available" with a link to the release notes and the `./aurora-update 1.2.3` command, and says nothing more when the server is up to date. Admins can check now or turn the check off there.
+- `AURORA_UPDATE_CHECK=off` (in `aurora.env`) turns it off for a server that must not reach the internet; the switch then can't turn it back on.
+- Nothing is installed from the app: the app never reaches the host. `deploy/aurora-update` stays the one update path.
 
 ## Package visibility
 
-The `aurora` package on ghcr.io has been public since 1.0.0-rc.8 and is linked to the NorthernLights repository (the image's `org.opencontainers.image.source` label). A new package starts out private, so a renamed image would need the same step in its package settings.
+The `aurora` package on ghcr.io has been public since 1.0.0-rc.8 and is linked to the NorthernLights repository (the image's `org.opencontainers.image.source` label). A new package starts out private, so a renamed image would need the same step in its package settings. Both workflows push with the workflow's own token, so the package must keep the repository's Actions write access (package settings → Manage Actions access).
 
-## Trying the workflow without releasing
+## Trying the workflows without releasing
 
-The workflow also runs on pull requests that touch the Dockerfile, the deploy bundle, the dependencies or the model manifest, and by hand (Actions → Image → Run workflow) on any branch. Those runs build, smoke-test and scan, and push nothing.
+The Image workflow also runs on pull requests that touch the Dockerfile, the deploy bundle, the dependencies or the model manifest, and by hand (Actions → Image → Run workflow) on any branch. Those runs build, smoke-test and scan, and push nothing. The Promote release workflow's **Dry run** checks a release and prints its plan without changing anything.
 
 The smoke test runs locally too (Docker, or Podman with a Docker Compose binary):
 
