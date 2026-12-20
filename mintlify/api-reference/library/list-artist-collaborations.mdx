@@ -1,0 +1,103 @@
+---
+title: "List collaborations"
+openapi: "GET /artists/collaborations"
+description: "Every collaboration (an act such as \"Macklemore & Ryan Lewis\") with its members, for menus that list a track's artists."
+---
+
+<Info>
+  Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).
+</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/artists/collaborations" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// aurora(): the request helper from /listener-api/authentication#a-request-helper
+import { aurora } from "./aurora.js";
+
+const { data } = await aurora("/artists/collaborations");
+const membersByCollab = new Map(data.collaborations.map((c) => [c.id, c.members]));
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "collaborations": [
+      {
+        "id": "7d2e5b10-4c8a-4f39-a6e1-0b9c3f2d8a57",
+        "name": "Borealis & Night Ferry",
+        "members": [
+          {
+            "id": "3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1",
+            "name": "Borealis"
+          },
+          {
+            "id": "a81f6c39-2d07-4b5e-9c14-6e3a0f7b2d98",
+            "name": "Night Ferry"
+          }
+        ]
+      },
+      {
+        "id": "e5a09c72-1b3d-4e68-8f2a-9d4c7b0e6a13",
+        "name": "Macklemore & Ryan Lewis",
+        "members": [
+          {
+            "id": "b47c2e91-8a06-4d3f-b5e2-1c9a7f0d3e64",
+            "name": "Macklemore"
+          },
+          {
+            "id": "c90d3f15-6e2b-4a87-9b41-5f8e2a6c0d72",
+            "name": "Ryan Lewis"
+          }
+        ]
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 500
+{
+  "error": {
+    "code": "COLLABORATIONS_FAILED",
+    "message": "Could not list collaborations.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+A collaboration is an artist of its own, linked to the artists in it. This endpoint returns all of them in one list, sorted by name, with no paging. Each collaboration's `members` are in order. Only collaborations with at least one member are listed.
+
+Use it where you list a track's artists, for example a Go to Artist menu: after a collaboration, show its members, each linking to [Get an artist](/api-reference/library/get-artist) by `id`. The list changes only when the library does, so read it once when the menu first opens and keep it for a few minutes. The Aurora web app keeps it for five.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `500` | `COLLABORATIONS_FAILED` | Server error; retry later. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Get an artist](/api-reference/library/get-artist)
+- [List artists](/api-reference/library/list-artists)
+- [Library resources](/listener-api/resources#library)

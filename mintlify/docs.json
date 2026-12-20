@@ -158,6 +158,7 @@
             "pages": [
               "api-reference/library/list-artists",
               "api-reference/library/get-artist",
+              "api-reference/library/list-artist-collaborations",
               "api-reference/library/lookup-artist-images",
               "api-reference/library/get-artist-hero-images",
               "api-reference/library/get-artist-labels",

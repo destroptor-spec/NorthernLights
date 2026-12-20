@@ -19,7 +19,7 @@ Paths on this page are relative to `/api/v1`.
 | Group | Endpoints |
 | --- | --- |
 | Identity | `GET /me` |
-| Library | `GET /catalog/revision`, `/artists`, `/artists/:id`, `/albums`, `/albums/:id`, `/genres`, `/genres/:id`, `/tracks/:id`, `/tracks/:id/lyrics`, `/artwork/:hash` |
+| Library | `GET /catalog/revision`, `/artists`, `/artists/collaborations`, `/artists/:id`, `/albums`, `/albums/:id`, `/genres`, `/genres/:id`, `/tracks/:id`, `/tracks/:id/lyrics`, `/artwork/:hash` |
 | Search | `GET /search?q=…&limit=…` (optional `artistLimit`/`albumLimit`/`trackLimit` override `limit` per type); `GET /search/ranked?q=…&limit=…&cursor=…` |
 | Playlists | `GET /playlists`, `/playlists/discover`, `/playlists/:id`, `/playlists/:id/suggestions`; create/update/state/share/delete and full track replacement |
 | Discovery | `GET /hub`, `/hub/smart`, `/hub/artist-radio/eligibility`; `POST /hub/regenerate`, `/hub/artist-radio`, `/hub/custom`, `/recommendations/next` |
@@ -38,6 +38,8 @@ Both search endpoints rank exact names and titles first and can match query word
 ## Library
 
 `GET /artists/:id` returns `{ artist, details, tracks, ownedAlbums }`. `tracks` lists the artist's credited tracks first, then tracks on albums the artist owns as album artist without a performer credit (DJ mixes, mixed compilations). The Various Artists pseudo-artist owns too many compilations to ship their tracks, so for it that second list is skipped and `ownedAlbums` carries those albums as AlbumSummary rows instead; for every other artist `ownedAlbums` is empty.
+
+A collaboration ("Macklemore & Ryan Lewis") is an artist of its own, linked to its members. `GET /artists/collaborations` lists every collaboration with its members in order, for menus that list a track's artists, so the members can show after the act. See [List collaborations](/api-reference/library/list-artist-collaborations).
 
 `GET /albums/:id` returns `{ album, details, tracks }` and `GET /genres/:id` returns `{ genre, tracks }`. Genres here, a track's `genreId` and Subsonic `getGenres` / `getSongsByGenre` are Aurora's genres and styles (a track's strongest style first, then its genres), derived from the fused results; the file's own tags stay in `genre`. AlbumSummary includes `editionLabel` (for example "Deluxe Edition"), and a Track's `musicBrainz` includes `albumArtistId`, which identifies an artist who appears only as album artist.
 
