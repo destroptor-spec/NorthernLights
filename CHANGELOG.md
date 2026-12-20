@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
+## [v1.0.0-rc.12] - 2026-12-20
+
 ### Updating
+- **No database changes:** this release adds no schema migrations and doesn't change `compose.yaml`, so `aurora-update` can go back to rc.11 if the new image doesn't start.
+- **The first release to go through promotion:** it ran on the maintainer's server before it was published (docs/releasing.md).
 - **OpenAI has its own entry** in Settings → GenAI's provider list; the compatible one is now "Other OpenAI-compatible server", for LM Studio, OpenRouter, Mistral and the like. A server that used OpenAI through the compatible entry is moved to the OpenAI entry at its first start, key and model included, and the compatible entry no longer holds the OpenAI key. Nothing needs entering again. Going back to rc.11 afterwards: choose the AI provider again in Settings → GenAI, and enter the key again.
 
 ### Features
@@ -14,6 +18,7 @@
 ### Fixes
 - **OpenAI's models can look things up again:** with OpenAI's own API, Settings → GenAI said models such as gpt-6.1-terra "don't call tools", so Analyze with AI asked them without MusicBrainz lookups. OpenAI refuses tools on its older Chat Completions interface while those models reason. Aurora now talks to OpenAI through its Responses interface, where they take tools. Nothing is stored at OpenAI. Run Test Connection once after updating: tool calling shows "not tested yet" until then.
 - **"Doesn't call tools" says why:** after Test Connection, the line gives the AI server's own message (or that the model answered in text instead), and the server log records it.
+- **API reference:** `GET /api/v1/artists/collaborations` lists the errors it can send, and `GET /api/v1/artists/{id}` documents `collaborations` and `collaborationMembers`.
 
 ## [v1.0.0-rc.11] - 2026-12-20
 
