@@ -125,7 +125,27 @@ const { data } = await res.json();
         "editionLabel": null,
         "addedAt": "2026-11-02T09:15:00.000Z"
       }
-    ]
+    ],
+    "collaborations": [
+      {
+        "id": "7d2e5b10-4c8a-4f39-a6e1-0b9c3f2d8a57",
+        "name": "Borealis & Night Ferry",
+        "imageUrl": null,
+        "members": [
+          {
+            "id": "3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1",
+            "name": "Borealis",
+            "imageUrl": "https://assets.fanart.tv/fanart/music/borealis-thumb.jpg"
+          },
+          {
+            "id": "a81f6c39-2d07-4b5e-9c14-6e3a0f7b2d98",
+            "name": "Night Ferry",
+            "imageUrl": null
+          }
+        ]
+      }
+    ],
+    "collaborationMembers": []
   },
   "meta": {
     "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
@@ -144,6 +164,16 @@ const { data } = await res.json();
 ```
 
 </ResponseExample>
+
+## Collaborations
+
+A collaboration ("Macklemore & Ryan Lewis") is an artist of its own, linked to its members.
+
+- **On a member's page** (Macklemore), `collaborations` lists the collaborations the artist is in, each with its members in order. Their tracks are in `tracks` too, after the artist's own, because a collaboration's releases are its members' releases as well. A track's `artistId` says which artist it belongs to, so an app can credit those releases to the collaboration.
+- **On a collaboration's page**, `collaborationMembers` lists its members in order, and `collaborations` is empty.
+- An artist that is neither gets two empty lists.
+
+To show the members next to an act everywhere (in a track's menu, for example), [List collaborations](/api-reference/library/list-artist-collaborations) returns them all in one request.
 
 ## Errors
 
