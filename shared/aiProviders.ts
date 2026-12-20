@@ -4,7 +4,7 @@
 // provider keeps its own settings, so switching back and forth loses nothing;
 // only the one chosen in `llmProvider` is ever asked.
 
-export const AI_PROVIDER_IDS = ['openai-compatible', 'anthropic', 'gemini', 'vertex', 'ollama', 'azure-openai', 'bedrock'] as const;
+export const AI_PROVIDER_IDS = ['openai', 'anthropic', 'gemini', 'vertex', 'ollama', 'azure-openai', 'bedrock', 'openai-compatible'] as const;
 export type AiProviderId = typeof AI_PROVIDER_IDS[number];
 
 /** What a field is to the adapter. */
@@ -44,19 +44,36 @@ export interface AiProviderInfo {
 
 const MODEL_ENV = ['LLM_MODEL_NAME'] as const;
 
+/** OpenAI's address, which the OpenAI entry uses unless a gateway is set. */
+export const OPENAI_API_ADDRESS = 'https://api.openai.com/v1';
+
+/**
+ * OpenAI's own server: api.openai.com and its regional hosts
+ * (eu.api.openai.com). Compares the host, so "api.openai.com.example.net"
+ * is not OpenAI.
+ */
+export function isOpenAiAddress(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === 'api.openai.com' || host.endsWith('.api.openai.com');
+  } catch {
+    return false;
+  }
+}
+
 export const AI_PROVIDERS: readonly AiProviderInfo[] = [
   {
-    id: 'openai-compatible',
-    label: 'OpenAI or a compatible server',
-    description: 'OpenAI, LM Studio, Ollama (/v1), OpenRouter, Mistral, DeepSeek, xAI, Cohere (compatibility API), vLLM…',
+    id: 'openai',
+    label: 'OpenAI',
+    description: "OpenAI's API, through its Responses interface",
     modelDiscovery: true,
     tools: 'per-model',
-    privacy: 'either',
+    privacy: 'cloud',
     fields: [
-      { role: 'baseUrl', setting: 'llmBaseUrl', label: 'API base URL', kind: 'text', defaultValue: 'https://api.openai.com/v1', placeholder: 'https://api.openai.com/v1', env: ['LLM_BASE_URL'], help: 'LM Studio: http://localhost:1234/v1. Ollama: http://localhost:11434/v1. Mistral: https://api.mistral.ai/v1. Cohere: https://api.cohere.ai/compatibility/v1.' },
-      { role: 'apiKey', setting: 'llmApiKey', label: 'API key', kind: 'secret', placeholder: 'Leave blank for a local server without one', env: ['LLM_API_KEY'] },
-      // gpt-4 was the model before any was chosen; kept so such setups keep working.
-      { role: 'model', setting: 'llmModelName', label: 'Model', kind: 'text', required: true, defaultValue: 'gpt-4', placeholder: 'gpt-4.1 / qwen3', env: MODEL_ENV },
+      // LLM_API_KEY: servers set up through the environment before OpenAI had an entry of its own.
+      { role: 'apiKey', setting: 'llmOpenAiApiKey', label: 'API key', kind: 'secret', required: true, placeholder: 'sk-…', env: ['OPENAI_API_KEY', 'LLM_API_KEY'] },
+      { role: 'model', setting: 'llmOpenAiModel', label: 'Model', kind: 'text', required: true, placeholder: 'gpt-6.1-terra', env: MODEL_ENV },
+      { role: 'baseUrl', setting: 'llmOpenAiBaseUrl', label: 'API address', kind: 'text', defaultValue: OPENAI_API_ADDRESS, placeholder: OPENAI_API_ADDRESS, env: ['OPENAI_BASE_URL'], help: 'Change only for a regional address (https://eu.api.openai.com/v1) or a gateway in front of OpenAI.' },
     ],
   },
   {
@@ -141,9 +158,23 @@ export const AI_PROVIDERS: readonly AiProviderInfo[] = [
       { role: 'model', setting: 'llmBedrockModel', label: 'Model or inference profile', kind: 'text', required: true, placeholder: 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0', env: MODEL_ENV },
     ],
   },
+  {
+    id: 'openai-compatible',
+    label: 'Other OpenAI-compatible server',
+    description: 'LM Studio, Ollama (/v1), OpenRouter, Mistral, DeepSeek, xAI, Cohere (compatibility API), vLLM…',
+    modelDiscovery: true,
+    tools: 'per-model',
+    privacy: 'either',
+    fields: [
+      { role: 'baseUrl', setting: 'llmBaseUrl', label: 'API base URL', kind: 'text', required: true, placeholder: 'http://localhost:1234/v1', env: ['LLM_BASE_URL'], help: 'LM Studio: http://localhost:1234/v1. Ollama: http://localhost:11434/v1. Mistral: https://api.mistral.ai/v1. Cohere: https://api.cohere.ai/compatibility/v1.' },
+      { role: 'apiKey', setting: 'llmApiKey', label: 'API key', kind: 'secret', placeholder: 'Leave blank for a local server without one', env: ['LLM_API_KEY'] },
+      // gpt-4 was the model before any was chosen; kept so such setups keep working.
+      { role: 'model', setting: 'llmModelName', label: 'Model', kind: 'text', required: true, defaultValue: 'gpt-4', placeholder: 'qwen3', env: MODEL_ENV },
+    ],
+  },
 ];
 
-export const DEFAULT_AI_PROVIDER: AiProviderId = 'openai-compatible';
+export const DEFAULT_AI_PROVIDER: AiProviderId = 'openai';
 
 export function isAiProviderId(value: unknown): value is AiProviderId {
   return typeof value === 'string' && (AI_PROVIDER_IDS as readonly string[]).includes(value);

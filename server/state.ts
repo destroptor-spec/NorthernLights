@@ -74,6 +74,13 @@ export async function initDatabaseConnection(retries = 15, initialDelay = 1000) 
       } catch (e: any) {
         console.error('[DB] Logging settings load failed (non-fatal):', e.message || e);
       }
+      // OpenAI's own entry in Settings → GenAI: a server that reached OpenAI through the compatible entry moves to it once.
+      try {
+        const { moveOpenAiSettings } = await import('./services/ai/openAiSettingsMove');
+        await moveOpenAiSettings();
+      } catch (e: any) {
+        console.error('[AI] Moving the OpenAI settings failed (non-fatal):', e.message || e);
+      }
       // Which build ran before this one, for the Server card (Settings → System → Service).
       Promise.all([import('./services/versionHistory.service'), import('./services/buildInfo')])
         .then(([history, build]) => history.recordRunningVersion(build.buildInfo()))

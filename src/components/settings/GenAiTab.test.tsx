@@ -93,3 +93,15 @@ test("after Test Connection, \"doesn't call tools\" says why", async () => {
   fireEvent.click(screen.getByRole('button', { name: /Test Connection/ }));
   expect(await screen.findByText(/gpt-4\.1 doesn't call tools: AI features ask it without lookups\. The AI took no tools: Function tools are not supported/)).toBeTruthy();
 });
+
+test('OpenAI has its own entry: key, model and an address only for a gateway', async () => {
+  usePlayerStore.setState({ aiSettings: { provider: 'openai', values: { llmOpenAiModel: 'gpt-6.1-terra', llmOpenAiBaseUrl: '' }, secretsSet: ['llmOpenAiApiKey'], fromEnvironment: [] } } as never);
+  render(<GenAiTab />);
+  expect(screen.getByLabelText(/^API key/)).toBeTruthy();
+  expect((screen.getByLabelText('Model') as HTMLInputElement).value).toBe('gpt-6.1-terra');
+  expect(screen.getByLabelText(/^API address/)).toBeTruthy();
+  expect(screen.queryByLabelText(/^API base URL/)).toBeNull();
+  // Its models are listed like the other entry's.
+  fireEvent.focus(screen.getByLabelText('Model'));
+  await waitFor(() => expect(modelCalls()).toEqual([{ url: '/api/health/llm', body: { provider: 'openai', values: {}, listOnly: true } }]));
+});

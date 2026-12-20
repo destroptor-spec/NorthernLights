@@ -1,22 +1,17 @@
-// OpenAI's own API through its Responses interface. OpenAI documents tool
-// calling there: newer models (gpt-6.1-terra) refuse function tools on Chat
-// Completions while they reason. Servers that only copy OpenAI's protocol
-// (LM Studio, OpenRouter, vLLM…) stay on Chat Completions (openaiCompatible.ts).
+// The OpenAI entry: OpenAI's API through its Responses interface. OpenAI
+// documents tool calling there: newer models (gpt-6.1-terra) refuse function
+// tools on Chat Completions while they reason. Servers that only copy
+// OpenAI's protocol (LM Studio, OpenRouter, vLLM…) stay on Chat Completions
+// (openaiCompatible.ts); OpenAI's address typed there comes here too.
 import type OpenAI from 'openai';
 import type { FunctionTool, Response, ResponseInputItem } from 'openai/resources/responses/responses';
+import { isOpenAiAddress } from '../../../shared/aiProviders';
 import { AiError, redactSecrets } from './errors';
 import { OpenAiCompatibleProvider, toAiError } from './openaiCompatible';
 import type { AiChatRequest, AiChatResult, AiMessage, AiToolCall } from './types';
 
 /** OpenAI's own server (api.openai.com, and its regional hosts such as eu.api.openai.com). */
-export function isOpenAiApi(baseUrl: string): boolean {
-  try {
-    const host = new URL(baseUrl).hostname.toLowerCase();
-    return host === 'api.openai.com' || host.endsWith('.api.openai.com');
-  } catch {
-    return false;
-  }
-}
+export const isOpenAiApi = isOpenAiAddress;
 
 /**
  * The model's reasoning before a tool call, as OpenAI sent it (encrypted:
@@ -75,7 +70,12 @@ function fromResponse(response: Response): AiChatResult {
 }
 
 export class OpenAiResponsesProvider extends OpenAiCompatibleProvider {
-  override readonly id = 'openai-compatible';
+  override readonly id: string;
+
+  constructor(options: ConstructorParameters<typeof OpenAiCompatibleProvider>[0], id: 'openai' | 'openai-compatible' = 'openai') {
+    super(options);
+    this.id = id;
+  }
 
   override async chat(request: AiChatRequest): Promise<AiChatResult> {
     const sentTools = Boolean(request.tools?.length);

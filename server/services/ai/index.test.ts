@@ -110,24 +110,25 @@ describe('the connection test', () => {
   });
 });
 
-describe("OpenAI's own server", () => {
-  const official = makeLlmConfig('openai-compatible', { apiKey: 'sk-123456', baseUrl: 'https://api.openai.com/v1', model: 'gpt-6.1-terra' });
+describe("OpenAI's own entry", () => {
+  const official = makeLlmConfig('openai', { apiKey: 'sk-123456', model: 'gpt-6.1-terra', baseUrl: 'https://api.openai.com/v1' });
   const saveOfficial = () => {
-    settings.set('llmApiKey', official.apiKey);
-    settings.set('llmBaseUrl', official.baseUrl);
-    settings.set('llmModelName', official.modelName);
+    settings.set('llmProvider', 'openai');
+    settings.set('llmOpenAiApiKey', official.apiKey);
+    settings.set('llmOpenAiModel', official.modelName);
   };
 
-  it('is asked through Responses; other OpenAI-compatible servers stay on Chat Completions', async () => {
+  it('is asked through Responses; other servers stay on Chat Completions', async () => {
     saveOfficial();
     respond.mockResolvedValue({ status: 'completed', output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Hello' }] }] });
     await expect(askAiText('Hi')).resolves.toBe('Hello');
     expect(respond).toHaveBeenCalledTimes(1);
     expect(create).not.toHaveBeenCalled();
     expect(respond.mock.calls[0][0]).toMatchObject({ model: 'gpt-6.1-terra', store: false, input: [{ role: 'user', content: 'Hi' }] });
+    await expect(getAiProvider()).resolves.toMatchObject({ id: 'openai' });
 
     const ask = (baseUrl: string) => createAiProvider(makeLlmConfig('openai-compatible', { apiKey: 'sk-1', baseUrl, model: 'm' })).chat({ messages: [{ role: 'user', content: 'Hi' }] });
-    // OpenAI's regional hosts too.
+    // OpenAI's address typed into the other entry, regional hosts too, still goes through Responses.
     await ask('https://eu.api.openai.com/v1');
     expect(respond).toHaveBeenCalledTimes(2);
     // A host that only starts with OpenAI's name, and local servers, speak Chat Completions.
@@ -138,7 +139,7 @@ describe("OpenAI's own server", () => {
     expect(respond).toHaveBeenCalledTimes(2);
   });
 
-  it('a result from Chat Completions no longer counts: the model is tested again', async () => {
+  it('a model is tested for tools through Responses', async () => {
     saveOfficial();
     list.mockResolvedValue({ data: [{ id: 'gpt-6.1-terra' }] });
     respond

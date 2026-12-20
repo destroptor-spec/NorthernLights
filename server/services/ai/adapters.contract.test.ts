@@ -73,8 +73,8 @@ const SPECS: Spec[] = [
     models: { body: { object: 'list', data: [{ id: 'qwen', object: 'model' }] }, expected: ['qwen'] },
   },
   {
-    name: 'openai (Responses)',
-    config: makeLlmConfig('openai-compatible', { baseUrl: 'https://api.openai.com/v1', apiKey: SECRET, model: 'gpt-6.1-terra' }),
+    name: 'openai',
+    config: makeLlmConfig('openai', { baseUrl: 'https://api.openai.com/v1', apiKey: SECRET, model: 'gpt-6.1-terra' }),
     secret: SECRET,
     chatUrl: /^https:\/\/api\.openai\.com\/v1\/responses$/,
     text: content => ({ id: 'resp_1', object: 'response', status: 'completed', output: [{ type: 'message', id: 'msg_1', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: content, annotations: [] }] }], usage: { input_tokens: 3, output_tokens: 1 } }),

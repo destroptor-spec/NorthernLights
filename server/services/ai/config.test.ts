@@ -15,12 +15,25 @@ import { configKey } from './index';
 
 beforeEach(() => settings.clear());
 
-it('the provider is the saved one, else LLM_PROVIDER, else OpenAI-compatible', async () => {
-  await expect(getAiProviderId({})).resolves.toBe('openai-compatible');
+it('the provider is the saved one, else LLM_PROVIDER, else OpenAI unless another server is set up', async () => {
+  await expect(getAiProviderId({})).resolves.toBe('openai');
   await expect(getAiProviderId({ LLM_PROVIDER: 'gemini' })).resolves.toBe('gemini');
-  await expect(getAiProviderId({ LLM_PROVIDER: 'nonsense' })).resolves.toBe('openai-compatible');
+  await expect(getAiProviderId({ LLM_PROVIDER: 'nonsense' })).resolves.toBe('openai');
+  // Set up before OpenAI had its own entry: the compatible entry's address decides.
+  await expect(getAiProviderId({ LLM_BASE_URL: 'http://localhost:1234/v1' })).resolves.toBe('openai-compatible');
+  await expect(getAiProviderId({ LLM_BASE_URL: 'https://eu.api.openai.com/v1' })).resolves.toBe('openai');
+  settings.set('llmBaseUrl', 'http://lmstudio.lan:1234/v1');
+  await expect(getAiProviderId({})).resolves.toBe('openai-compatible');
   settings.set('llmProvider', 'bedrock');
   await expect(getAiProviderId({ LLM_PROVIDER: 'gemini' })).resolves.toBe('bedrock');
+});
+
+it('a server set up for OpenAI only through the environment reads as the OpenAI entry', async () => {
+  const config = await getLlmConfig(undefined, {}, { LLM_API_KEY: 'sk-env', LLM_MODEL_NAME: 'gpt-6.1-terra' });
+  expect(config).toMatchObject({ provider: 'openai', apiKey: 'sk-env', modelName: 'gpt-6.1-terra', baseUrl: 'https://api.openai.com/v1' });
+  expect(isLlmConfigured(config)).toBe(true);
+  // The other entry no longer falls back to OpenAI's address.
+  expect(isLlmConfigured(await getLlmConfig('openai-compatible', {}, { LLM_API_KEY: 'sk-env' }))).toBe(false);
 });
 
 it('an existing OpenAI-compatible setup reads as before', async () => {
@@ -30,7 +43,7 @@ it('an existing OpenAI-compatible setup reads as before', async () => {
   const config = await getLlmConfig(undefined, {}, {});
   expect(config).toMatchObject({ provider: 'openai-compatible', baseUrl: 'http://localhost:1234/v1', apiKey: 'k', modelName: 'qwen' });
   expect(isLlmConfigured(config)).toBe(true);
-  // Nothing saved and no environment: the OpenAI placeholder, not set up.
+  // Nothing saved and no environment: OpenAI without a key, not set up.
   settings.clear();
   expect(isLlmConfigured(await getLlmConfig(undefined, {}, {}))).toBe(false);
 });

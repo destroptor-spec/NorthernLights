@@ -2,7 +2,7 @@
 // question in and text out, the connection test, and what the model can do.
 import { createHash } from 'crypto';
 import { getSystemSetting, setSystemSetting } from '../../database';
-import { aiProviderInfo } from '../../../shared/aiProviders';
+import { aiProviderInfo, OPENAI_API_ADDRESS } from '../../../shared/aiProviders';
 import { AnthropicProvider } from './anthropic';
 import { BedrockProvider } from './bedrock';
 import { getLlmConfig, isLlmConfigured, NO_KEY, type LlmConfig } from './config';
@@ -41,13 +41,14 @@ export function createAiProvider(config: LlmConfig, options: { fetch?: FetchLike
         credentials: v.accessKeyId && v.secretAccessKey ? { accessKeyId: v.accessKeyId, secretAccessKey: v.secretAccessKey, sessionToken: v.sessionToken } : undefined,
         fetch: options.fetch,
       });
-    case 'openai-compatible':
-    default: {
-      const baseUrl = config.baseUrl || 'https://api.openai.com/v1';
-      const settings = { baseUrl, apiKey: config.apiKey || NO_KEY, model: config.modelName, fetch: options.fetch };
-      // OpenAI itself: its Responses interface, where its models take tools.
-      return isOpenAiApi(baseUrl) ? new OpenAiResponsesProvider(settings) : new OpenAiCompatibleProvider(settings);
+    case 'openai-compatible': {
+      const settings = { baseUrl: config.baseUrl, apiKey: config.apiKey || NO_KEY, model: config.modelName, fetch: options.fetch };
+      // OpenAI's own address typed here: its Responses interface, where its models take tools.
+      return isOpenAiApi(config.baseUrl) ? new OpenAiResponsesProvider(settings, 'openai-compatible') : new OpenAiCompatibleProvider(settings);
     }
+    case 'openai':
+    default:
+      return new OpenAiResponsesProvider({ baseUrl: config.baseUrl || OPENAI_API_ADDRESS, apiKey: config.apiKey || NO_KEY, model: config.modelName, fetch: options.fetch });
   }
 }
 
@@ -100,7 +101,7 @@ function trimTrailingSlashes(url: string): string {
 export function configKey(config: LlmConfig): string {
   if (config.provider === 'openai-compatible') {
     // OpenAI's own server moved to the Responses interface: results from Chat Completions no longer count there.
-    const via = isOpenAiApi(config.baseUrl || 'https://api.openai.com/v1') ? '\nresponses' : '';
+    const via = isOpenAiApi(config.baseUrl) ? '\nresponses' : '';
     return createHash('sha256').update(`${config.provider}\n${trimTrailingSlashes(config.baseUrl)}\n${config.modelName}${via}`).digest('hex').slice(0, 16);
   }
   const identity = aiProviderInfo(config.provider).fields
