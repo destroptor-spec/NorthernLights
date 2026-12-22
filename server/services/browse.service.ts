@@ -104,6 +104,30 @@ export async function listBrowseGenres(db: Pool, { includeHidden = false } = {})
  */
 const DETAIL_QUERIES_AT_ONCE = 3;
 
+/**
+ * A query over a whole genre's or style's tracks, run without parallel hash joins. With them,
+ * Postgres builds each query's hash table in shared memory (/dev/shm): Electronic on dev took
+ * about 9 MB per process, three processes a query, so a couple of pages loading at once filled
+ * a container's default 64 MB ("could not resize shared memory segment"), whatever
+ * DETAIL_QUERIES_AT_ONCE allows. Workers still share the scan, each with its own hash in
+ * work_mem (Electronic's countries: 85 ms against 55 ms).
+ */
+async function selectionQuery(db: Pool, text: string, params: unknown[]) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL enable_parallel_hash = off');
+    const result = await client.query(text, params);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function getBrowseGenre(
   db: Pool, genre: string,
   load: { albums: (filter: BrowseFilter) => Promise<BrowseGenreDetail['albums']>; artists: (filter: BrowseFilter) => Promise<BrowseGenreDetail['artists']> },
@@ -111,7 +135,7 @@ export async function getBrowseGenre(
 ): Promise<BrowseGenreDetail | null> {
   const headParams: unknown[] = [genre];
   const headNarrowing = narrowingSql(narrowing, headParams, 'ts.track_id');
-  const head = (await db.query(`
+  const head = (await selectionQuery(db, `
     SELECT g.name, g.hidden,
            (SELECT COUNT(*) FROM track_styles ts WHERE ts.genre = g.name AND ts.style_id IS NULL)::int AS tracks
            ${headNarrowing ? `, (SELECT COUNT(*) FROM track_styles ts WHERE ts.genre = g.name AND ts.style_id IS NULL${headNarrowing})::int AS selected` : ''}
@@ -125,11 +149,11 @@ export async function getBrowseGenre(
   const noStyleParams: unknown[] = [genre];
   const noStyleNarrowing = narrowingSql(narrowing, noStyleParams, 'g.track_id');
   const [styles, noStyle, albums, artists, labels, decades, countries, vocals, moods] = await allLimited([
-    () => db.query(`
+    () => selectionQuery(db, `
       SELECT ts.genre, ts.style_id, s.name, COUNT(*)::int AS tracks
       FROM track_styles ts JOIN style s ON s.id = ts.style_id
       WHERE ts.genre = $1${styleNarrowing} GROUP BY ts.genre, ts.style_id, s.name ORDER BY tracks DESC, s.name`, styleParams),
-    () => db.query(`
+    () => selectionQuery(db, `
       SELECT COUNT(*)::int AS n FROM track_styles g
       WHERE g.genre = $1 AND g.style_id IS NULL${noStyleNarrowing}
         AND NOT EXISTS (SELECT 1 FROM track_styles s WHERE s.track_id = g.track_id AND s.genre = g.genre AND s.style_id IS NOT NULL)`, noStyleParams),
@@ -164,7 +188,7 @@ export async function getBrowseStyle(
 ): Promise<BrowseStyleDetail | null> {
   const headParams: unknown[] = [styleId];
   const headNarrowing = narrowingSql(narrowing, headParams, 'ts.track_id');
-  const style = (await db.query(`
+  const style = (await selectionQuery(db, `
     SELECT s.id AS style_id, s.genre, s.name,
            (SELECT COUNT(*) FROM track_styles ts WHERE ts.style_id = s.id)::int AS tracks
            ${headNarrowing ? `, (SELECT COUNT(*) FROM track_styles ts WHERE ts.style_id = s.id${headNarrowing})::int AS selected` : ''}
@@ -236,7 +260,7 @@ export async function listBrowseTrackIds(db: Pool, filter: BrowseFilter, offset:
   const params: unknown[] = [];
   const sql = trackSelection(filter, params);
   params.push(limit + 1, offset);
-  const rows = (await db.query(
+  const rows = (await selectionQuery(db,
     `SELECT track_id FROM (${sql}) sel ORDER BY strength DESC, track_id LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params)).rows;
   return { ids: rows.slice(0, limit).map((r: any) => String(r.track_id)), hasMore: rows.length > limit };
@@ -311,7 +335,7 @@ export async function pickBrowseMix(db: Pool, filter: BrowseFilter, random: () =
   const params: unknown[] = [];
   const sql = trackSelection(filter, params);
   params.push(MIX_POOL);
-  const rows = (await db.query(`
+  const rows = (await selectionQuery(db, `
     SELECT sel.track_id, COALESCE(tr.artist_id::text, lower(tr.artist), '') AS artist, COUNT(*) OVER () AS total
     FROM (${sql}) sel JOIN tracks tr ON tr.id = sel.track_id
     ORDER BY sel.strength DESC, random() LIMIT $${params.length}`, params)).rows;
@@ -325,7 +349,7 @@ export async function pickBrowseMix(db: Pool, filter: BrowseFilter, random: () =
 async function browseDecades(db: Pool, filter: BrowseFilter): Promise<BrowseDecade[]> {
   const params: unknown[] = [];
   const sql = trackSelection(filter, params);
-  const rows = (await db.query(`
+  const rows = (await selectionQuery(db, `
     SELECT o.decade, COUNT(*)::int AS tracks
     FROM (${sql}) sel JOIN track_origin o ON o.track_id = sel.track_id
     WHERE o.decade IS NOT NULL GROUP BY 1 ORDER BY 1`, params)).rows;
@@ -336,7 +360,7 @@ async function browseDecades(db: Pool, filter: BrowseFilter): Promise<BrowseDeca
 async function browseCountries(db: Pool, filter: BrowseFilter): Promise<BrowseCountry[]> {
   const params: unknown[] = [];
   const sql = trackSelection(filter, params);
-  const rows = (await db.query(`
+  const rows = (await selectionQuery(db, `
     SELECT o.country, COUNT(*)::int AS tracks
     FROM (${sql}) sel JOIN track_origin o ON o.track_id = sel.track_id
     WHERE o.country IS NOT NULL GROUP BY 1 HAVING COUNT(*) >= 3 ORDER BY 2 DESC, 1 LIMIT 12`, params)).rows;
@@ -347,7 +371,7 @@ async function browseCountries(db: Pool, filter: BrowseFilter): Promise<BrowseCo
 async function browseDescriptors(db: Pool, filter: BrowseFilter, column: 'vocals' | 'moods'): Promise<BrowseDescriptorCount[]> {
   const params: unknown[] = [];
   const sql = trackSelection(filter, params);
-  const rows = (await db.query(`
+  const rows = (await selectionQuery(db, `
     SELECT d.value, COUNT(*)::int AS tracks
     FROM (${sql}) sel JOIN track_origin o ON o.track_id = sel.track_id
     CROSS JOIN LATERAL unnest(o.${column}) AS d(value)
@@ -370,7 +394,7 @@ async function listNarrowedRows(db: Pool, filter: BrowseFilter, offset: number, 
   params.push(filter.styleId ?? filter.genre ?? '');
   const scope = filter.styleId !== undefined ? `p.style_id = $${params.length}` : `p.genre = $${params.length} AND p.style_id IS NULL`;
   params.push(limit + 1, offset);
-  const rows = (await db.query(`
+  const rows = (await selectionQuery(db, `
     SELECT x.id, x.tracks, x.albums, COALESCE(p.share, 0) AS share
     FROM (
       SELECT t.${kind}_id AS id, count(*)::int AS tracks, count(DISTINCT t.album_id)::int AS albums, sum(sel.strength) AS strength
@@ -440,7 +464,7 @@ export async function listBrowseLabelRows(db: Pool, filter: BrowseFilter, offset
   params.push(limit + 1, offset);
   // One row per label and release first: counting distinct text per label was
   // three times slower (Rock on dev: 110 ms against 32 ms).
-  const rows = (await db.query(`
+  const rows = (await selectionQuery(db, `
     WITH member AS (
       SELECT DISTINCT c.label_id, t.id, t.album_id, t.art_hash,
              COALESCE(t.release_date, t.original_date, t.year::text) AS released

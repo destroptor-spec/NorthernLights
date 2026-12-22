@@ -1,5 +1,6 @@
 /** @jest-environment node */
-import { chooseMix, mixSize, type MixCandidate } from './browse.service';
+import type { Pool } from 'pg';
+import { chooseMix, listBrowseTrackIds, mixSize, type MixCandidate } from './browse.service';
 
 // A fixed sequence, so the "random" draw is the same every run.
 const seeded = (seed = 7) => () => {
@@ -57,4 +58,37 @@ test('spreads a dominant artist through the mix instead of piling them up at the
     // 6 others can separate 7 of them, so at most 2 back-to-back pairs.
     expect(repeats).toBeLessThanOrEqual(2);
   }
+});
+
+describe('whole-genre queries', () => {
+  // A fake pool: one client, recording what it is asked.
+  const fakePool = (fail = false) => {
+    const sent: string[] = [];
+    const client = {
+      query: jest.fn(async (text: string) => {
+        sent.push(text.trim().split('\n')[0]);
+        if (fail && text.includes('FROM (')) throw new Error('boom');
+        return { rows: [{ track_id: 't1' }] };
+      }),
+      release: jest.fn(),
+    };
+    return { pool: { connect: jest.fn(async () => client) } as unknown as Pool, sent, client };
+  };
+
+  test('run without parallel hash joins, in their own short transaction (no shared-memory hash tables)', async () => {
+    const { pool, sent, client } = fakePool();
+    expect(await listBrowseTrackIds(pool, { genre: 'Electronic' }, 0, 10)).toEqual({ ids: ['t1'], hasMore: false });
+    expect(sent[0]).toBe('BEGIN');
+    expect(sent[1]).toBe('SET LOCAL enable_parallel_hash = off');
+    expect(sent[2]).toMatch(/^SELECT track_id FROM \(/);
+    expect(sent[3]).toBe('COMMIT');
+    expect(client.release).toHaveBeenCalledTimes(1);
+  });
+
+  test('roll back and hand the connection back when the query fails', async () => {
+    const { pool, sent, client } = fakePool(true);
+    await expect(listBrowseTrackIds(pool, { genre: 'Electronic' }, 0, 10)).rejects.toThrow('boom');
+    expect(sent.at(-1)).toBe('ROLLBACK');
+    expect(client.release).toHaveBeenCalledTimes(1);
+  });
 });
