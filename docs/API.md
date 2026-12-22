@@ -965,9 +965,9 @@ Filter library artists using logical group conditions (OR inside a group, AND be
   }
   ```
 
-**Valid Artist Fields**: `name`, `genre` and `style` (the artist's fused genres and styles: at least a fifth of its music), `label` (labels on its own tracks, and those MusicBrainz or Wikidata relate it to), `artist_type`, `area`, `lifespan_begin` (a decade: `equals` 1990 is 1990–1999, `before`, `after`), `credit_role` (`equals` a credit role), `collaboration` (`is` / `is not`, no value), `community_tags`, `image_url` (`is` / `is not`), `listeners`.
+**Valid Artist Fields**: `name`, `genre` and `style` (the artist's fused genres and styles: at least a fifth of its music), `label` (labels on its own tracks, and those MusicBrainz or Wikidata relate it to), `artist_type`, `area`, `lifespan_begin` (a decade: `equals` 1990 is 1990–1999, `before`, `after`), `credit_role` (`equals` a credit role), `collaboration` (`is` / `is not`, no value), `community_tags` (the providers' tags and genres: `any of` / `none of` a list, or `contains`), `image_url` (`is` / `is not`), `listeners`.
 
-Operators: `contains`, `equals` (any case), `starts with`, `is`, `is not`, `before`, `after`, `greater than`, `less than`. Genres, styles and labels also take `is not`: none of them matches.
+Operators: `contains`, `equals` (any case), `starts with`, `is`, `is not`, `before`, `after`, `greater than`, `less than`, `any of`, `none of`. Genres, styles and labels also take `is not`: none of them matches. Tags take `any of` / `none of` with a JSON array of names as the value (`"[\"trance\",\"house\"]"`, at most 25), matched as whole names in any case.
 
 ### [POST] `/api/filter/albums`
 Filter library albums using logical group conditions.
@@ -992,10 +992,10 @@ Filter library albums using logical group conditions.
   }
   ```
 
-**Valid Album Fields**: `title`, `artist_name`, `credit` (anyone credited on a track), `genre` and `style` (the album's fused genres and styles: at least a fifth of it), `label` (labels its tracks' files name), `year` (a decade: `equals`, `before`, `after`; `greater than` / `less than` compare years), `release_type`, `media` (format: CD, Digital Media, 12" Vinyl …), `release_status` (official, promotion, bootleg, withdrawn, pseudo-release), `release_country` (a code: GB, XW for worldwide …), `catalog_number`, `explicit` and `lossless` (`is`: a track is; `is not`: none is), `tags`, `image_url`, `listeners`.
+**Valid Album Fields**: `title`, `artist_name`, `credit` (anyone credited on a track), `genre` and `style` (the album's fused genres and styles: at least a fifth of it), `label` (labels its tracks' files name), `year` (a decade: `equals`, `before`, `after`; `greater than` / `less than` compare years), `release_type`, `media` (format: CD, Digital Media, 12" Vinyl …), `release_status` (official, promotion, bootleg, withdrawn, pseudo-release), `release_country` (a code: GB, XW for worldwide …), `catalog_number`, `explicit` and `lossless` (`is`: a track is; `is not`: none is), `tags` (`any of` / `none of` a list, or `contains`), `image_url`, `listeners`.
 
 ### [GET] `/api/filter/values/:view/:field`
-The values a field offers as suggestions in the query builder, most used first (at most 500): `{ "values": [{ "value": "Warp", "count": 12 }] }`. Fields: for `artists` `genre`, `style`, `label`, `area`, `artist_type`; for `albums` `genre`, `style`, `label`, `release_type`, `media`, `release_country`. Any other field answers 404.
+The values a field offers as suggestions in the query builder, most used first (at most 500): `{ "values": [{ "value": "Warp", "count": 12 }] }`. Fields: for `artists` `genre`, `style`, `label`, `area`, `artist_type`, `community_tags`; for `albums` `genre`, `style`, `label`, `release_type`, `media`, `release_country`, `tags`. Any other field answers 404.
 
 ---
 

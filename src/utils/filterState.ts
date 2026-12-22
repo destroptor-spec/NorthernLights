@@ -441,6 +441,8 @@ export type QueryValueKind =
   | 'choice'
   /** A decade, from the 1900s to this one. */
   | 'decade'
+  /** Tags: a list for "any of" / "not any of" (a JSON array in `value`), text for "contains". */
+  | 'tags'
   /** No value: the operator says it all (yes / no). */
   | 'none';
 
@@ -472,7 +474,29 @@ const OPERATOR_WORDS: Record<string, string> = {
   after: 'after',
   'greater than': 'more than',
   'less than': 'fewer than',
+  'any of': 'any of',
+  'none of': 'not any of',
 };
+
+/** Operators whose value is a list of names. */
+export const isListOperator = (operator: string) => operator === 'any of' || operator === 'none of';
+
+/** A list value's names: a JSON array, or one name typed before lists. */
+export function parseTagList(value: string): string[] {
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[')) {
+    try {
+      const list = JSON.parse(trimmed);
+      return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string' && item.trim() !== '') : [];
+    } catch {
+      return [];
+    }
+  }
+  return [trimmed];
+}
+
+export const formatTagList = (names: string[]): string => (names.length ? JSON.stringify(names) : '');
 
 export function operatorLabel(meta: QueryMetadataType | undefined, operator: string): string {
   return meta?.operatorLabels?.[operator] ?? OPERATOR_WORDS[operator] ?? operator;
@@ -523,7 +547,8 @@ export const ARTIST_QUERY_METADATA_TYPES: QueryMetadataType[] = [
     options: ARTIST_CREDIT_ROLES.map(role => ({ value: role, label: creditRoleLabel(role) })),
   },
   { key: 'collaboration', label: 'A collaboration', icon: Users, operators: ['is', 'is not'], value: 'none', operatorLabels: YES_NO },
-  { key: 'community_tags', label: 'Tags', icon: Tag, operators: ['contains'], value: 'text' },
+  // Provider tags and genres (Last.fm, MusicBrainz, …).
+  { key: 'community_tags', label: 'Tags', icon: Tag, operators: ['any of', 'none of', 'contains'], value: 'tags', libraryValues: true },
   { key: 'image_url', label: 'Has a picture', icon: Image, operators: ['is', 'is not'], value: 'none', operatorLabels: YES_NO },
   { key: 'listeners', label: 'Listeners', icon: Headphones, operators: ['greater than', 'less than', 'equals'], value: 'number' },
 ];
@@ -552,7 +577,7 @@ export const ALBUM_QUERY_METADATA_TYPES: QueryMetadataType[] = [
   { key: 'catalog_number', label: 'Catalogue number', icon: Hash, operators: ['contains', 'equals'], value: 'text' },
   { key: 'explicit', label: 'Explicit', icon: Disc, operators: ['is', 'is not'], value: 'none', operatorLabels: YES_NO },
   { key: 'lossless', label: 'Lossless', icon: Disc, operators: ['is', 'is not'], value: 'none', operatorLabels: YES_NO },
-  { key: 'tags', label: 'Tags', icon: Tag, operators: ['contains'], value: 'text' },
+  { key: 'tags', label: 'Tags', icon: Tag, operators: ['any of', 'none of', 'contains'], value: 'tags', libraryValues: true },
   { key: 'image_url', label: 'Has a picture', icon: Image, operators: ['is', 'is not'], value: 'none', operatorLabels: YES_NO },
   { key: 'listeners', label: 'Listeners', icon: Headphones, operators: ['greater than', 'less than', 'equals'], value: 'number' },
 ];
@@ -561,7 +586,9 @@ export const ALBUM_QUERY_METADATA_TYPES: QueryMetadataType[] = [
 export function isCompleteCondition(condition: QueryCondition, metadataTypes: QueryMetadataType[]): boolean {
   const meta = metadataTypes.find(m => m.key === condition.metadataType);
   if (!meta || !meta.operators.includes(condition.operator)) return false;
-  return meta.value === 'none' || condition.value.trim() !== '';
+  if (meta.value === 'none') return true;
+  if (isListOperator(condition.operator)) return parseTagList(condition.value).length > 0;
+  return condition.value.trim() !== '';
 }
 
 let _groupIdCounter = 0;

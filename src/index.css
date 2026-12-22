@@ -4417,11 +4417,62 @@ a.rays-chip:focus-visible {
 .query-builder__field { grid-area: field; }
 .query-builder__operator { grid-area: op; }
 .query-builder__value { grid-area: value; }
-.query-builder__remove { grid-area: remove; }
+.query-builder__remove { grid-area: remove; margin-top: 4px; }
 
 /* Yes / no: the operator takes the value's place too. */
 .query-builder__row[data-valueless] .query-builder__operator {
   grid-column: op-start / value-end;
+}
+
+/* Tags, any of / not any of: the field, then the chosen tags as filled chips. */
+.query-builder__tags {
+  display: grid;
+  gap: 8px;
+}
+
+.query-builder__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.query-builder__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  color: var(--color-text-primary);
+  font-size: 0.8rem;
+}
+
+.query-builder__chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.query-builder__chip button:hover {
+  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+  color: var(--color-text-primary);
+}
+
+.query-builder__chip button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* A row whose value grows (tag chips) keeps its field and operator at the top. */
+.query-builder__row {
+  align-items: start;
 }
 
 .query-builder__or {
@@ -4492,7 +4543,7 @@ a.rays-chip:focus-visible {
     padding-right: 16px;
   }
   .query-builder__row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 36px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
     grid-template-areas:
       "field field remove"
       "op value .";

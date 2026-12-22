@@ -60,11 +60,18 @@ describeDb('the library advanced query', () => {
     await pool.query(`INSERT INTO artist_labels (artist_id, source, kind, label_mbid, label_name) VALUES ($1, 'musicbrainz', 'founder', gen_random_uuid(), 'Macklemore LLC')`,
       [ids.Macklemore]);
 
+    // Provider tags: {name} objects or plain strings, in community_tags and genres; one list malformed.
+    await pool.query(`UPDATE artists SET community_tags = $2, genres = $3 WHERE id = $1`,
+      [ids['Daft Punk'], JSON.stringify([{ name: 'French House', count: 100, providers: ['lastfm'] }]), JSON.stringify(['electronic'])]);
+    await pool.query(`UPDATE artists SET community_tags = $2 WHERE id = $1`, [ids['Macklemore & Ryan Lewis'], JSON.stringify(['hip-hop', 'name'])]);
+    await pool.query(`UPDATE artists SET community_tags = 'not json [' WHERE id = $1`, [ids.Macklemore]);
+
     const album = async (title: string, artistName: string) => {
       ids[title] = (await pool.query(`INSERT INTO albums (title, artist_name) VALUES ($1, $2) RETURNING id`, [title, artistName])).rows[0].id;
     };
     await album('Discovery', 'Daft Punk');
     await album('The Heist', 'Macklemore & Ryan Lewis');
+    await pool.query(`UPDATE albums SET tags = $2 WHERE id = $1`, [ids.Discovery, JSON.stringify(['house', 'electronic'])]);
     const track = async (id: string, albumTitle: string, artistName: string, facts: Record<string, unknown>) => {
       const columns = Object.keys(facts);
       await pool.query(
@@ -155,12 +162,32 @@ describeDb('the library advanced query', () => {
     expect(await run('albums', [{ metadataType: 'year', operator: 'greater than', value: '2010' }])).toEqual(['The Heist']);
   });
 
+  it('tags: any of a list, or none of it, by whole name in any case', async () => {
+    const list = (...names: string[]) => JSON.stringify(names);
+    expect(await run('artists', [{ metadataType: 'community_tags', operator: 'any of', value: list('french house') }])).toEqual(['Daft Punk']);
+    // The providers' genres count as tags too.
+    expect(await run('artists', [{ metadataType: 'community_tags', operator: 'any of', value: list('Electronic', 'hip-hop') }]))
+      .toEqual(['Daft Punk', 'Macklemore & Ryan Lewis']);
+    // A whole name: "house" isn't "French House"; nor is a key of the stored objects a tag.
+    expect(await run('artists', [{ metadataType: 'community_tags', operator: 'any of', value: list('house', 'count') }])).toEqual([]);
+    expect(await run('artists', [{ metadataType: 'community_tags', operator: 'none of', value: list('hip-hop', 'electronic') }]))
+      .toEqual(['Macklemore', 'Ryan Lewis']);
+    expect(await run('albums', [{ metadataType: 'tags', operator: 'any of', value: list('HOUSE') }])).toEqual(['Discovery']);
+    expect(await run('albums', [{ metadataType: 'tags', operator: 'none of', value: list('house') }])).toEqual(['The Heist']);
+    // One name without the list brackets works too; an empty list asks nothing.
+    expect(await run('albums', [{ metadataType: 'tags', operator: 'any of', value: 'electronic' }])).toEqual(['Discovery']);
+    expect(await run('albums', [{ metadataType: 'tags', operator: 'any of', value: '[]' }])).toEqual([]);
+  });
+
   it('suggests each field\'s values, most used first', async () => {
     const values = async (view: string, field: string) => (await (await fetch(`${base}/values/${view}/${field}`)).json()).values;
     expect(await values('albums', 'style')).toEqual([{ value: 'French House', count: 1 }]);
     expect(await values('albums', 'label')).toEqual([{ value: 'Macklemore LLC', count: 1 }, { value: 'Virgin', count: 1 }]);
     expect(await values('albums', 'release_country')).toEqual([{ value: 'GB', count: 1 }, { value: 'US', count: 1 }]);
     expect((await values('artists', 'genre')).map((v: { value: string }) => v.value)).toEqual(['Electronic', 'Hip Hop']);
+    expect(await values('artists', 'community_tags')).toEqual([
+      { value: 'electronic', count: 1 }, { value: 'french house', count: 1 }, { value: 'hip-hop', count: 1 }, { value: 'name', count: 1 },
+    ]);
     expect((await fetch(`${base}/values/albums/constructor`)).status).toBe(404);
     expect((await fetch(`${base}/values/songs/style`)).status).toBe(404);
   });

@@ -7,6 +7,8 @@ const router = Router();
 const MAX_GROUPS = 5;
 const MAX_CONDITIONS_PER_GROUP = 10;
 const MAX_VALUE_LENGTH = 200;
+/** A list value ("any of" tags): a JSON array of at most this many names. */
+const MAX_LIST_ITEMS = 25;
 const MAX_RESULT_IDS = 5000;
 const FILTER_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const FILTER_RATE_LIMIT_MAX = 120;
@@ -16,7 +18,7 @@ const filterRateLimits = new Map<string, FilterRateLimitEntry>();
 
 const ALLOWED_OPERATORS = new Set([
   'contains', 'equals', 'starts with', 'before', 'after',
-  'greater than', 'less than', 'is', 'is not',
+  'greater than', 'less than', 'is', 'is not', 'any of', 'none of',
 ]);
 
 type Mode = 'text' | 'json' | 'numeric' | 'image_url' | 'decade';
@@ -314,6 +316,26 @@ function buildCondition(
   return inner;
 }
 
+const isListOperator = (operator: string) => operator === 'any of' || operator === 'none of';
+
+/** A list value: a JSON array of names (or one name), trimmed, at most MAX_LIST_ITEMS. */
+export function parseListValue(value: string): string[] {
+  let items: unknown = value;
+  if (value.trim().startsWith('[')) {
+    try { items = JSON.parse(value); } catch { return []; }
+  }
+  const list = Array.isArray(items) ? items : [items];
+  return [...new Set(list.filter((item): item is string => typeof item === 'string')
+    .map(item => item.trim().slice(0, MAX_VALUE_LENGTH)).filter(Boolean))].slice(0, MAX_LIST_ITEMS);
+}
+
+/** A stored JSON list column as jsonb elements (strings or {name} objects); nothing for a malformed one. */
+const jsonListSql = (col: string) =>
+  `jsonb_array_elements(CASE WHEN pg_input_is_valid(${col}, 'jsonb') THEN CASE WHEN jsonb_typeof(${col}::jsonb) = 'array' THEN ${col}::jsonb END END)`;
+
+/** A list element's name, lowercased: the string, or the object's name. */
+const ELEMENT_NAME = `lower(btrim(COALESCE(e->>'name', e#>>'{}')))`;
+
 /** A name comparison for a field the query matches by name: exact (is) or in part (contains). */
 function nameMatch(column: string, operator: string, value: string, p: number): { sql: string; param: string } | null {
   const name = value.trim();
@@ -367,6 +389,15 @@ function buildProfileCondition(
       SELECT 1 FROM artist_labels r WHERE r.artist_id = artists.id AND ${related.sql}`, match.param);
   }
 
+  // Tags, any of a list or none of it: whole tag names, any case. Artists' tags include the providers' genres.
+  if (isListOperator(operator) && ((view === 'artists' && metadataType === 'community_tags') || (view === 'albums' && metadataType === 'tags'))) {
+    const names = parseListValue(value);
+    if (names.length === 0) return null;
+    const columns = view === 'artists' ? ['community_tags', 'genres'] : ['tags'];
+    const anyMatch = columns.map(col => `EXISTS (SELECT 1 FROM ${jsonListSql(col)} e WHERE ${ELEMENT_NAME} = ANY($${p}::text[]))`).join(' OR ');
+    return { sql: operator === 'any of' ? `(${anyMatch})` : `NOT (${anyMatch})`, params: [names.map(name => name.toLowerCase())] };
+  }
+
   if (view === 'artists' && metadataType === 'collaboration') {
     if (operator !== 'is' && operator !== 'is not') return null;
     return wrap('SELECT 1 FROM artist_collab_members m WHERE m.collab_id = artists.id');
@@ -380,6 +411,13 @@ function buildProfileCondition(
   return undefined;
 }
 
+/** The tag names in JSON list columns (strings or {name} objects), counted once per artist or album; malformed lists are skipped. */
+function tagValues(table: string, columns: string[], where: string): string {
+  const elements = columns.map(col => `SELECT id, e FROM ${table}, ${jsonListSql(col)} e WHERE ${where}`).join(' UNION ALL ');
+  return `SELECT ${ELEMENT_NAME} AS v, count(DISTINCT id) AS n FROM (${elements}) x
+    WHERE jsonb_typeof(e) IN ('string', 'object') AND ${ELEMENT_NAME} <> '' GROUP BY 1`;
+}
+
 /** The values a field's suggestions offer, most used first. */
 const VALUE_SOURCES: Record<'artists' | 'albums', Record<string, string>> = {
   artists: {
@@ -387,6 +425,7 @@ const VALUE_SOURCES: Record<'artists' | 'albums', Record<string, string>> = {
     style: `SELECT s.name AS v, count(*) AS n FROM artist_styles p JOIN style s ON s.id = p.style_id WHERE p.share >= ${STYLE_MIN_SHARE} GROUP BY 1`,
     label: `SELECT l.name AS v, count(DISTINCT t.artist_id) AS n FROM track_label_credits c JOIN labels l ON l.id = c.label_id JOIN tracks t ON t.id = c.track_id
       WHERE c.outcome = 'label' AND t.artist_id IS NOT NULL GROUP BY 1`,
+    community_tags: tagValues('artists', ['community_tags', 'genres'], 'merged_into IS NULL'),
     area: `SELECT area AS v, count(*) AS n FROM artists WHERE merged_into IS NULL AND area IS NOT NULL AND area <> '' GROUP BY 1`,
     artist_type: `SELECT artist_type AS v, count(*) AS n FROM artists WHERE merged_into IS NULL AND artist_type IS NOT NULL AND artist_type <> '' GROUP BY 1`,
   },
@@ -395,6 +434,7 @@ const VALUE_SOURCES: Record<'artists' | 'albums', Record<string, string>> = {
     style: `SELECT s.name AS v, count(*) AS n FROM album_styles p JOIN style s ON s.id = p.style_id WHERE p.share >= ${STYLE_MIN_SHARE} GROUP BY 1`,
     label: `SELECT l.name AS v, count(DISTINCT t.album_id) AS n FROM track_label_credits c JOIN labels l ON l.id = c.label_id JOIN tracks t ON t.id = c.track_id
       WHERE c.outcome = 'label' AND t.album_id IS NOT NULL GROUP BY 1`,
+    tags: tagValues('albums', ['tags'], 'true'),
     release_type: `SELECT lower(release_type) AS v, count(DISTINCT album_id) AS n FROM tracks WHERE release_type IS NOT NULL AND release_type <> '' GROUP BY 1`,
     media: `SELECT media AS v, count(DISTINCT album_id) AS n FROM tracks WHERE media IS NOT NULL AND media <> '' GROUP BY 1`,
     release_country: `SELECT upper(release_country) AS v, count(DISTINCT album_id) AS n FROM tracks WHERE release_country IS NOT NULL AND release_country <> '' GROUP BY 1`,
@@ -425,7 +465,7 @@ function validateGroups(
       if (!c || typeof c !== 'object') continue;
       const metadataType = String(c.metadataType || '');
       const operator = String(c.operator || '');
-      const value = String(c.value || '').slice(0, MAX_VALUE_LENGTH);
+      const value = String(c.value || '').slice(0, isListOperator(String(c.operator || '')) ? MAX_VALUE_LENGTH * MAX_LIST_ITEMS : MAX_VALUE_LENGTH);
       conditions.push({ metadataType, operator, value });
     }
     if (conditions.length > 0) {

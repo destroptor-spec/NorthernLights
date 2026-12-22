@@ -8,7 +8,10 @@ import {
   type QueryMetadataType,
   type QueryCondition,
   createGroupId,
+  formatTagList,
   isCompleteCondition,
+  isListOperator,
+  parseTagList,
   operatorLabel,
   queryDecades,
 } from '../../utils/filterState';
@@ -103,6 +106,11 @@ const QueryBuilderDialog: React.FC<Omit<QueryBuilderModalProps, 'isOpen'>> = ({ 
             const meta = metadataTypes.find(m => m.key === updates.metadataType);
             next.operator = meta?.operators[0] ?? '';
             next.value = '';
+          } else if (updates.operator !== undefined && isListOperator(updates.operator) !== isListOperator(condition.operator)) {
+            // Tags: "contains" text becomes the list's first name, and back.
+            next.value = isListOperator(updates.operator)
+              ? formatTagList(parseTagList(condition.value))
+              : parseTagList(condition.value)[0] ?? '';
           }
           return next;
         }),
@@ -274,7 +282,9 @@ const ConditionRow: React.FC<{
               className="dropdown-input"
               aria-label="Value"
             />
-          ) : meta.value === 'suggest' ? (
+          ) : meta.value === 'tags' && isListOperator(condition.operator) ? (
+            <TagListValue value={condition.value} onChange={value => onChange({ value })} suggestions={values} busy={loading} />
+          ) : meta.value === 'suggest' || meta.value === 'tags' ? (
             <ComboboxInput
               value={condition.value}
               onChange={value => onChange({ value })}
@@ -300,6 +310,58 @@ const ConditionRow: React.FC<{
         <button type="button" onClick={onRemove} className="settings-row-more query-builder__remove" aria-label="Remove condition">
           <X size={16} aria-hidden="true" />
         </button>
+      )}
+    </div>
+  );
+};
+
+/** Tags for "any of" / "not any of": chips, and a field to pick or type more (Enter adds, Backspace on an empty field takes the last back). */
+const TagListValue: React.FC<{
+  value: string;
+  onChange: (value: string) => void;
+  suggestions: string[];
+  busy: boolean;
+}> = ({ value, onChange, suggestions, busy }) => {
+  const tags = parseTagList(value);
+  const [draft, setDraft] = useState('');
+  const chosen = new Set(tags.map(tag => tag.toLowerCase()));
+  const offered = suggestions.filter(tag => !chosen.has(tag.toLowerCase()));
+
+  const add = (name: string) => {
+    const tag = name.trim();
+    setDraft('');
+    if (!tag || chosen.has(tag.toLowerCase())) return;
+    onChange(formatTagList([...tags, tag]));
+  };
+  const remove = (index: number) => onChange(formatTagList(tags.filter((_, i) => i !== index)));
+
+  return (
+    <div className="query-builder__tags">
+      <ComboboxInput
+        value={draft}
+        onChange={setDraft}
+        onPick={add}
+        suggestions={offered}
+        maxShown={50}
+        busy={busy}
+        placeholder={tags.length ? 'Another tag' : 'Pick or type tags'}
+        aria-label="Add a tag"
+        onKeyDown={event => {
+          if (event.key === 'Enter' && draft.trim()) { event.preventDefault(); add(draft); }
+          else if (event.key === 'Backspace' && draft === '' && tags.length) remove(tags.length - 1);
+        }}
+      />
+      {tags.length > 0 && (
+        <ul className="query-builder__chips" aria-label="Tags">
+          {tags.map((tag, index) => (
+            <li key={tag} className="query-builder__chip">
+              <span>{tag}</span>
+              <button type="button" onClick={() => remove(index)} aria-label={`Remove ${tag}`}>
+                <X size={12} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

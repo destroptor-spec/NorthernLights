@@ -101,3 +101,43 @@ test('artists offer their own fields', () => {
   expect(names).toEqual(expect.arrayContaining(['Style', 'Label', 'A collaboration', 'Started', 'Credited as']));
   expect(names).not.toContain('Release country');
 });
+
+test('tags: any of a list, picked or typed, sent as a list; "contains" keeps the first', async () => {
+  fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ values: [{ value: 'trance', count: 9 }, { value: 'house', count: 4 }] }) }));
+  const { onApply } = open({ view: 'artists' });
+  choose(screen.getByRole('combobox', { name: 'Field' }), 'Tags');
+  expect(screen.getByRole('combobox', { name: 'Operator' }).textContent).toBe('any of');
+  const input = screen.getByRole('combobox', { name: 'Add a tag' }) as HTMLInputElement;
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/filter/values/artists/community_tags', expect.anything()));
+  fireEvent.change(input, { target: { value: 'tra' } });
+  await waitFor(() => expect(screen.getByRole('option', { name: 'trance' })).toBeTruthy());
+  fireEvent.click(screen.getByRole('option', { name: 'trance' }));
+  fireEvent.change(input, { target: { value: 'Uplifting Trance' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem').map(item => item.textContent)).toEqual(['trance', 'Uplifting Trance']);
+  // Backspace in the empty field takes the last back; a chip's own button removes it.
+  fireEvent.keyDown(input, { key: 'Backspace' });
+  fireEvent.change(input, { target: { value: 'house' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('button', { name: 'Remove trance' }));
+  fireEvent.change(input, { target: { value: 'trance' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+
+  choose(screen.getByRole('combobox', { name: 'Operator' }), 'not any of');
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  expect(onApply.mock.calls[0][0][0].conditions).toEqual([
+    { metadataType: 'community_tags', operator: 'none of', value: JSON.stringify(['house', 'trance']) },
+  ]);
+});
+
+test('tags: switching to "contains" keeps the first tag as text, and an empty list isn\'t applied', () => {
+  const saved: QueryGroup[] = [{ id: 'g', conditions: [{ metadataType: 'tags', operator: 'any of', value: JSON.stringify(['indie', 'pop']) }] }];
+  const { onApply } = open({ initialGroups: saved });
+  choose(screen.getByRole('combobox', { name: 'Operator' }), 'contains');
+  expect((screen.getByRole('combobox', { name: 'Value' }) as HTMLInputElement).value).toBe('indie');
+  choose(screen.getByRole('combobox', { name: 'Operator' }), 'any of');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove indie' }));
+  expect(screen.getByRole('button', { name: 'Clear query' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear query' }));
+  expect(onApply).toHaveBeenCalledWith([]);
+});
