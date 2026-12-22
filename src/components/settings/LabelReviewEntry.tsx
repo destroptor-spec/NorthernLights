@@ -121,7 +121,8 @@ export const LabelReviewEntry: React.FC<{
         </div>
       )}
       analysis={analyze ? <AnalysisCard analysis={ai.analysis} error={ai.error} arrival={ai.arrival} outcomeLabel={outcomeLabel} /> : undefined}
-      extraActions={analyze ? <AnalyzeButton loading={ai.loading} again={ai.analysis !== null} disabled={busy} onClick={() => void ai.run()} /> : undefined}
+      analyzing={ai.loading}
+      extraActions={analyze ? <AnalyzeButton loading={ai.loading} again={ai.again} disabled={busy} onClick={() => void ai.run()} /> : undefined}
       outcomes={entry.outcomes.map(outcome => {
         const pages = pagesFor(outcome.id);
         return {

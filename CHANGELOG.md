@@ -4,6 +4,7 @@
 
 ### Features
 - **Analyze with AI for labels:** questions in Settings → Library entities → Labels have the **Analyze with AI** button too. The AI gets the label names, what MusicBrainz says about them (owners, renames, area, label code), a few of their releases and what each answer does to the label pages. It can look labels up on MusicBrainz: search, and details with owners and imprints. A regional branch, imprint or sub-label (Atlantic Records UK of Atlantic) counts as a label of its own and is never suggested for a merge into its parent. As for artists, it only suggests.
+- **The AI's suggestion stands out:** the answer shows in an emerald bubble above the choices and folds in when it arrives. While the AI is asked, the whole question card pulses. Analyze again folds the old suggestion away until the new one comes.
 
 ### Fixes
 - **No AI suggestion when MusicBrainz can't be asked:** when MusicBrainz is still busy after Aurora's retries, or doesn't answer, Analyze with AI now stops and shows "MusicBrainz is busy. Try again later." instead of letting the AI answer without the lookup it asked for. A suggestion from an AI server that takes no tools says it was answered without lookups.

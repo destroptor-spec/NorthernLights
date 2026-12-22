@@ -42,7 +42,9 @@ export const ReviewPanel: React.FC<{
   analysis?: React.ReactNode;
   /** Before Skip (Analyze with AI). */
   extraActions?: React.ReactNode;
-}> = ({ evidence, outcomes, ready, error, chosen, onChoose, canApply, busy, onApply, onSkip, canSkip, autoFocus, analysis, extraActions }) => {
+  /** The AI is being asked about this question: the whole card pulses. */
+  analyzing?: boolean;
+}> = ({ evidence, outcomes, ready, error, chosen, onChoose, canApply, busy, onApply, onSkip, canSkip, autoFocus, analysis, extraActions, analyzing }) => {
   const groupName = useId();
   const ref = useRef<HTMLDivElement>(null);
   const applyEnabled = !busy && chosen !== null && (canApply ?? true);
@@ -67,7 +69,7 @@ export const ReviewPanel: React.FC<{
   };
 
   return (
-    <div className="entity-review-entry__panel" ref={ref} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div className="entity-review-entry__panel" ref={ref} tabIndex={-1} onKeyDown={onKeyDown} data-analyzing={analyzing || undefined} aria-busy={analyzing || undefined}>
       {evidence}
       {analysis}
 

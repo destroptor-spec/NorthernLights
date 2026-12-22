@@ -6212,6 +6212,40 @@ a.rays-chip:focus-visible {
   background: var(--color-surface-hover);
 }
 
+/* The AI is being asked about this question: an emerald wash breathes over
+   the whole card, behind its content, until the answer comes. Held still
+   for reduced motion. */
+.entity-review-entry:has(.entity-review-entry__panel[data-analyzing]) {
+  position: relative;
+  isolation: isolate;
+}
+
+.entity-review-entry:has(.entity-review-entry__panel[data-analyzing])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-primary) 14%, transparent),
+    color-mix(in srgb, var(--color-primary) 4%, transparent) 70%
+  );
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entity-review-entry:has(.entity-review-entry__panel[data-analyzing])::before {
+    animation: entity-review-analyzing 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes entity-review-analyzing {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 1; }
+}
+
 .entity-review-entry__row {
   width: 100%;
   min-height: 44px;
@@ -13757,6 +13791,32 @@ button.connect-line:disabled {
   .entity-review-analysis-fold[data-arrived] .entity-review-analysis {
     animation: entity-review-analysis-rise 320ms var(--ease-out) both;
   }
+}
+
+/* Asked again: the old answer folds away and sinks out while the AI is asked. */
+@media (prefers-reduced-motion: no-preference) {
+  .entity-review-analysis-fold[data-leaving] {
+    animation: entity-review-analysis-fold-away 240ms var(--ease-out) both;
+  }
+  .entity-review-analysis-fold[data-leaving] .entity-review-analysis {
+    animation: entity-review-analysis-sink 200ms var(--ease-out) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entity-review-analysis-fold[data-leaving] {
+    display: none;
+  }
+}
+
+@keyframes entity-review-analysis-fold-away {
+  from { grid-template-rows: 1fr; }
+  to { grid-template-rows: 0fr; }
+}
+
+@keyframes entity-review-analysis-sink {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px) scale(0.98); }
 }
 
 @keyframes entity-review-analysis-fold {

@@ -168,6 +168,32 @@ describe('Analyze with AI', () => {
     expect(again.closest('.entity-review-analysis-fold')!.hasAttribute('data-arrived')).toBe(false);
   });
 
+  test('asking again: the card pulses, the old suggestion folds away, and the new one is chosen', async () => {
+    usePlayerStore.setState({ aiConfigured: true } as never);
+    analyzeReply = response({ outcomeId: 'keep', confidence: 'high', reasons: ['First answer.'] });
+    render(<LabelEntitiesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
+    expect(await screen.findByText('First answer.')).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole('radio', { name: /One label/ }) as HTMLInputElement).checked).toBe(true));
+
+    let answer!: (reply: Response) => void;
+    analyzeReply = new Promise<Response>(resolve => { answer = resolve; }) as unknown as Response;
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze again' }));
+    const panel = document.querySelector('.entity-review-entry__panel')!;
+    expect(panel.getAttribute('aria-busy')).toBe('true');
+    expect(panel.hasAttribute('data-analyzing')).toBe(true);
+    expect(document.querySelector('.entity-review-analysis-fold')!.hasAttribute('data-leaving')).toBe(true);
+    expect(screen.queryByRole('region', { name: 'AI suggestion' })).toBeNull();
+    expect(screen.queryByText('Suggested')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Analyze again' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('First answer.')).toBeNull());
+
+    answer(response({ outcomeId: 'split', confidence: 'high', reasons: ['Second answer.'] }));
+    expect(await screen.findByText('Second answer.')).toBeTruthy();
+    expect(panel.hasAttribute('data-analyzing')).toBe(false);
+    await waitFor(() => expect((screen.getByRole('radio', { name: /2 labels/ }) as HTMLInputElement).checked).toBe(true));
+  });
+
   test('says so when it answered without lookups', async () => {
     usePlayerStore.setState({ aiConfigured: true } as never);
     analyzeReply = response({ outcomeId: 'split', confidence: 'low', reasons: ['Two known labels.'], withoutLookups: true });
