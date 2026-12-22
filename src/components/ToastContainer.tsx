@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { useToast } from '../hooks/useToast';
 import { Toast } from './Toast';
 
@@ -7,7 +8,9 @@ export const ToastContainer: React.FC = () => {
 
   if (toasts.length === 0) return null;
 
-  return (
+  // On <body>, like Settings and the other dialogs: inside the app's layout
+  // (its own stacking context) a toast stays under any dialog, whatever its z-index.
+  return createPortal(
     <div className="fixed bottom-6 right-6 z-[10001] flex flex-col gap-3">
       {toasts.map((toast) => (
         <Toast
@@ -20,6 +23,7 @@ export const ToastContainer: React.FC = () => {
           onDismiss={() => removeToast(toast.id)}
         />
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 };

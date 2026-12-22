@@ -113,3 +113,116 @@ test('Library entities has a Labels tab', async () => {
   fireEvent.click(screen.getByRole('tab', { name: 'Labels' }));
   expect(await screen.findByRole('button', { name: /One label, or several\?/ })).toBeTruthy();
 });
+
+describe('Analyze with AI', () => {
+  let analyzeReply: Response;
+  let run = 0;
+  beforeEach(() => {
+    // Answers are remembered for the visit per question and signature: each test asks a fresh one.
+    run += 1;
+    entries = [{ ...joined, signature: `${joined.signature}-${run}` }];
+    fetchMock.mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(url);
+      if (path === '/api/library/label-reviews/analyze' && init?.method === 'POST') return analyzeReply;
+      if (path === '/api/library/label-reviews') return response({ entries });
+      if (path === '/api/library/label-reviews/decisions') return response({ decisions: [] });
+      if (path.startsWith('/api/library/label-reviews/preview')) return response(preview);
+      return response({});
+    });
+  });
+
+  test('shows only when an AI is set up', async () => {
+    usePlayerStore.setState({ aiConfigured: false } as never);
+    render(<LabelEntitiesTab />);
+    await screen.findByText('2 labels');
+    expect(screen.queryByRole('button', { name: 'Analyze with AI' })).toBeNull();
+  });
+
+  test('marks the suggestion, chooses it, and leaves Apply to the owner', async () => {
+    usePlayerStore.setState({ aiConfigured: true } as never);
+    analyzeReply = response({ outcomeId: 'split', confidence: 'high', reasons: ['Columbia and Legacy are two labels in MusicBrainz.'] });
+    render(<LabelEntitiesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
+
+    expect(await screen.findByText('Suggestion: 2 labels')).toBeTruthy();
+    expect(screen.getByText('Columbia and Legacy are two labels in MusicBrainz.')).toBeTruthy();
+    const split = screen.getByRole('radio', { name: /2 labels/ }) as HTMLInputElement;
+    await waitFor(() => expect(split.checked).toBe(true));
+    expect(within(split.closest('label')!).getByText('Suggested')).toBeTruthy();
+    const ask = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/analyze'))!;
+    expect(JSON.parse(String(ask[1]!.body))).toEqual({ key: joined.key, signature: entries[0].signature });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/decide'))).toBe(false);
+  });
+
+  test('an answer that just arrived animates in; a remembered one is simply there', async () => {
+    usePlayerStore.setState({ aiConfigured: true } as never);
+    analyzeReply = response({ outcomeId: 'keep', confidence: 'high', reasons: [] });
+    const first = render(<LabelEntitiesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
+    const bubble = await screen.findByRole('region', { name: 'AI suggestion' });
+    expect(bubble.closest('.entity-review-analysis-fold')!.hasAttribute('data-arrived')).toBe(true);
+    first.unmount();
+
+    render(<LabelEntitiesTab />);
+    const again = await screen.findByRole('region', { name: 'AI suggestion' });
+    expect(again.closest('.entity-review-analysis-fold')!.hasAttribute('data-arrived')).toBe(false);
+  });
+
+  test('asking again: the card pulses, the old suggestion folds away, and the new one is chosen', async () => {
+    usePlayerStore.setState({ aiConfigured: true } as never);
+    analyzeReply = response({ outcomeId: 'keep', confidence: 'high', reasons: ['First answer.'] });
+    // A second question, so Skip has somewhere to go.
+    entries = [entries[0], { ...entries[0], key: 'split:other', subject: 'Other,Label' }];
+    render(<LabelEntitiesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
+    expect(await screen.findByText('First answer.')).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole('radio', { name: /One label/ }) as HTMLInputElement).checked).toBe(true));
+    expect((screen.getByRole('button', { name: 'Skip' }) as HTMLButtonElement).disabled).toBe(false);
+
+    let answer!: (reply: Response) => void;
+    analyzeReply = new Promise<Response>(resolve => { answer = resolve; }) as unknown as Response;
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze again' }));
+    const panel = document.querySelector('.entity-review-entry__panel')!;
+    expect(panel.getAttribute('aria-busy')).toBe('true');
+    expect(panel.hasAttribute('data-analyzing')).toBe(true);
+    expect(document.querySelector('.entity-review-analysis-fold')!.hasAttribute('data-leaving')).toBe(true);
+    expect(screen.queryByRole('region', { name: 'AI suggestion' })).toBeNull();
+    expect(screen.queryByText('Suggested')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Analyze again' })).toBeTruthy();
+    // Apply and Skip wait for the answer, by click or key.
+    expect((screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Skip' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(panel, { key: 'Enter' });
+    fireEvent.keyDown(panel, { key: 's' });
+    await waitFor(() => expect(screen.queryByText('First answer.')).toBeNull());
+
+    answer(response({ outcomeId: 'split', confidence: 'high', reasons: ['Second answer.'] }));
+    expect(await screen.findByText('Second answer.')).toBeTruthy();
+    expect(panel.hasAttribute('data-analyzing')).toBe(false);
+    expect(document.querySelector('.entity-review-entry__panel')).toBe(panel);
+    expect((screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Skip' }) as HTMLButtonElement).disabled).toBe(false);
+    await waitFor(() => expect((screen.getByRole('radio', { name: /2 labels/ }) as HTMLInputElement).checked).toBe(true));
+  });
+
+  test('says so when it answered without lookups', async () => {
+    usePlayerStore.setState({ aiConfigured: true } as never);
+    analyzeReply = response({ outcomeId: 'split', confidence: 'low', reasons: ['Two known labels.'], withoutLookups: true });
+    render(<LabelEntitiesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
+    expect(await screen.findByText(/Answered without lookups: this AI server takes no tools/)).toBeTruthy();
+  });
+
+  test('MusicBrainz busy: a toast, and no suggestion', async () => {
+    usePlayerStore.setState({ aiConfigured: true } as never);
+    analyzeReply = response({ error: 'MusicBrainz is busy. Try again later.', code: 'LOOKUP_UNAVAILABLE' }, 503);
+    render(<LabelEntitiesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
+
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith('MusicBrainz is busy. Try again later.', 'error'));
+    expect(screen.queryByText(/Suggestion:/)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Suggested')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Analyze with AI' })).toBeTruthy();
+  });
+});

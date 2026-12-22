@@ -17,7 +17,7 @@ export const SETTINGS_SEARCH_TERMS: Record<string, string> = {
   'Live Music': `live music concerts concert gigs tour tours tickets ticket cards hub events location city radius
     distance subscribed subscribe artists auto-add add an artist won't dismissed jambase`,
   Appearance: `appearance look feel theme light dark system mode colours colors reduced motion animation now playing music video videos
-    backgrounds background genre style browse preview`,
+    backgrounds background`,
   Library: `library sources mapped folders folder name rename path paths map absolute music scan scanner rescan automatic walk
     watch audio analysis analyse analyze fallback simulated features ml models model essentia re-analyze all tracks
     stats coverage remove server`,

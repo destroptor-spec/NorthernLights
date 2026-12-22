@@ -1400,12 +1400,6 @@ Get cached album metadata.
 ### [GET] `/api/providers/external/album-art`
 Get cached album cover image.
 
-### [GET] `/api/providers/external/genre-image`
-Get genre page visual artwork.
-
-### [GET] `/api/providers/external/genre-info`
-Get genre description.
-
 ### [GET] `/api/providers/external/lyrics`
 Get track lyrics.
 

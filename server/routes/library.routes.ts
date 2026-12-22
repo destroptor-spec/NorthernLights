@@ -2,7 +2,7 @@ import { logScanner, logAnalyzer, logLoudness } from '../services/loggingConfig'
 import { decideStaleRemoval, partitionStaleByFailures, walkAudioFiles, type RemovalSkipReason, type WalkedFile } from '../services/libraryWalk';
 import { getLibraryDirectoryStats } from '../database';
 import { analysisWorkerCount } from '../services/analysisResources';
-import { Router, Response } from 'express';
+import { Request, Router, Response } from 'express';
 import fs from 'fs';
 import { libraryFolderProblem } from '../utils/folderAccess';
 import path from 'path';
@@ -144,21 +144,27 @@ router.post('/artist-reviews/decide', requireAdmin, async (req, res) => {
 
 // "Analyze with AI": the AI set up in Settings → GenAI suggests an outcome.
 // Nothing is applied. Closing the question in the browser cancels the request.
-router.post('/artist-reviews/analyze', requireAdmin, async (req, res) => {
-  const { key, signature, fresh } = req.body || {};
-  if (!key || !signature) return res.status(400).json({ error: 'key and signature are required' });
-  const controller = new AbortController();
-  res.on('close', () => { if (!res.writableEnded) controller.abort(); });
-  const { analyzeArtistReview, ReviewAnalysisError } = await import('../services/reviewAnalysis.service');
-  try {
-    res.json(await analyzeArtistReview(String(key), String(signature), controller.signal, { fresh: fresh === true }));
-  } catch (error: any) {
-    if (controller.signal.aborted) return;
-    const known = error instanceof ReviewAnalysisError;
-    if (!known) console.error('[ArtistReviews] analyze error:', error);
-    res.status(known ? error.status : 500).json({ error: known ? error.message : 'Failed to analyze the question', code: error?.code });
-  }
-});
+function analyzeRoute(scope: 'artist' | 'label', logTag: string) {
+  return async (req: Request, res: Response) => {
+    const { key, signature, fresh } = req.body || {};
+    if (!key || !signature) return res.status(400).json({ error: 'key and signature are required' });
+    const controller = new AbortController();
+    res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+    const { analyzeArtistReview, analyzeLabelReview, ReviewAnalysisError } = await import('../services/reviewAnalysis.service');
+    const analyze = scope === 'artist' ? analyzeArtistReview : analyzeLabelReview;
+    try {
+      res.json(await analyze(String(key), String(signature), controller.signal, { fresh: fresh === true }));
+    } catch (error: any) {
+      if (controller.signal.aborted) return;
+      const known = error instanceof ReviewAnalysisError;
+      if (!known) console.error(`${logTag} analyze error:`, error);
+      res.status(known ? error.status : 500).json({ error: known ? error.message : 'Failed to analyze the question', code: error?.code });
+    }
+  };
+}
+
+router.post('/artist-reviews/analyze', requireAdmin, analyzeRoute('artist', '[ArtistReviews]'));
+router.post('/label-reviews/analyze', requireAdmin, analyzeRoute('label', '[LabelReviews]'));
 
 router.get('/artist-reviews/decisions', requireAdmin, async (_req, res) => {
   try {

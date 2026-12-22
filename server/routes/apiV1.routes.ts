@@ -1577,28 +1577,29 @@ const preferenceDefaults = {
   streamingQuality: 'auto', prebufferPolicy: 'conservative', playedThresholdPercent: 50,
   loudnessNormEnabled: false, loudnessTargetLufs: -18, loudnessPreampDb: 0,
   loudnessMode: 'track', subsonicProviderScrobbleEnabled: false, subsonicProviderLoveSyncEnabled: true,
-  newBrowseEnabled: false,
 } as const;
 
-router.get('/preferences', async (req, res) => {
-  const result: Record<string, unknown> = { ...preferenceDefaults };
+async function listenerPreferences(userId: string) {
+  // newBrowseEnabled: Aurora's genres and styles are the only Genres view now; kept for older clients.
+  const result: Record<string, unknown> = { ...preferenceDefaults, newBrowseEnabled: true };
   for (const key of Object.keys(preferenceDefaults)) {
-    const value = await getUserSetting(req.apiV1!.userId, key);
+    const value = await getUserSetting(userId, key);
     if (value !== null) result[key] = value;
   }
-  dataResponse(req, res, listenerPreferencesSchema.parse(result));
+  return listenerPreferencesSchema.parse(result);
+}
+
+router.get('/preferences', async (req, res) => {
+  dataResponse(req, res, await listenerPreferences(req.apiV1!.userId));
 });
 
 router.patch('/preferences', async (req, res) => {
   const input = parseBody(listenerPreferencesSchema.partial().strict().refine((value) => Object.keys(value).length > 0), req, res);
   if (!input) return;
-  await Promise.all(Object.entries(input).map(([key, value]) => setUserSetting(req.apiV1!.userId, key, value)));
-  const result: Record<string, unknown> = { ...preferenceDefaults };
-  for (const key of Object.keys(preferenceDefaults)) {
-    const value = await getUserSetting(req.apiV1!.userId, key);
-    if (value !== null) result[key] = value;
-  }
-  dataResponse(req, res, listenerPreferencesSchema.parse(result));
+  await Promise.all(Object.entries(input)
+    .filter(([key]) => key !== 'newBrowseEnabled')
+    .map(([key, value]) => setUserSetting(req.apiV1!.userId, key, value)));
+  dataResponse(req, res, await listenerPreferences(req.apiV1!.userId));
 });
 
 router.post('/tracks/:id/playback', async (req, res) => {

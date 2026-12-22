@@ -78,6 +78,10 @@ What goes to the provider: the feature's prompt (for playlists the request, the 
 
 Settings → GenAI lists the tools each feature may use, with switches (`server/services/ai/registry.ts`). The admin turns them on per feature. A model known not to call tools gets none. Tool calls work the same way through every provider above: each adapter translates them to its provider's format.
 
+- **New tools start at their default.** The saved choice records every tool there was when it was saved (`seen`), so a tool added in a later release is on or off as its default says, not off because the list predates it. A value saved before `seen` existed counts as having seen the tools of 1.0.0-rc.12.
+- **A lookup that can't be made ends the question.** When MusicBrainz is still busy after the retries, or doesn't answer, Analyze with AI stops and the page shows "MusicBrainz is busy. Try again later." (or "didn't answer") as a toast, with no suggestion: an answer made without the lookup it asked for would read as checked when it isn't. An id MusicBrainz doesn't have is only reported back to the AI. A tool says this through `describeFailure` (`unavailable`), and `runToolConversation` throws `ToolUnavailableError`.
+- **An AI server that refuses tools** is asked the question without them, and the suggestion then says it was answered without lookups.
+
 ## What is tested
 
 - `server/services/ai/adapters.contract.test.ts` runs every adapter through the same cases against its provider's wire format:

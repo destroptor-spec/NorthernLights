@@ -29,15 +29,6 @@ export interface LastFmAlbumInfo {
   playcount?: string;
 }
 
-export interface LastFmTagAlbums {
-  album?: Array<{ name: string; image: Array<{ size: string; '#text': string }> }>;
-}
-
-export interface LastFmTagInfo {
-  name: string;
-  wiki?: { summary?: string; content?: string };
-}
-
 export interface LastFmTopTags {
   tag?: Array<{ name: string; count?: number | string }>;
 }
@@ -168,30 +159,6 @@ export async function lastFmArtistTopTracks(
     const rawTracks = (json.toptracks as LastFmArtistTopTracks | undefined)?.track;
     if (!rawTracks) return [];
     return Array.isArray(rawTracks) ? rawTracks : [rawTracks];
-  }).catch(asProviderError);
-}
-
-export async function lastFmTagTopAlbums(
-  tag: string,
-  apiKey: string
-): Promise<LastFmTagAlbums | null> {
-  return lastFmThrottle.run(async () => {
-    const { json, code } = await lastFmRead(
-      `${LASTFM_API}?method=tag.gettopalbums&tag=${encodeURIComponent(tag)}&api_key=${apiKey}&format=json&limit=1`, apiKey);
-    if (code) throw new ProviderError('lastfm', json.message, code);
-    return json.albums || null;
-  }).catch(asProviderError);
-}
-
-export async function lastFmTagInfo(
-  tag: string,
-  apiKey: string
-): Promise<LastFmTagInfo | null> {
-  return lastFmThrottle.run(async () => {
-    const { json, code } = await lastFmRead(
-      `${LASTFM_API}?method=tag.getinfo&tag=${encodeURIComponent(tag)}&api_key=${apiKey}&format=json`, apiKey);
-    if (code) throw new ProviderError('lastfm', json.message, code);
-    return json.tag || null;
   }).catch(asProviderError);
 }
 
