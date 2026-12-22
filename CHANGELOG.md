@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixes
+- **Toasts show above Settings:** a message raised while Settings was open (MusicBrainz busy, Undo after a review answer) sat behind the Settings window's backdrop. Toasts now show above it and every other dialog.
 - **"Merged earlier" artist questions can credit both artists:** a joint credit such as "Martin Garrix & Dua Lipa", merged into Martin Garrix by an earlier version, could only become a collaboration (a page of its own, as for a duo act) or stay merged (Dua Lipa left out). Settings → Library entities → Artists now also offers "Split into Martin Garrix and Dua Lipa": each track credits both, Martin Garrix keeps the tracks, and Dua Lipa's page gains them. The other artist has a card of their own when already in the library, and Analyze with AI knows the new answer. Undo re-reads the files as before.
 
 ## [v1.0.0-rc.12] - 2026-12-20
