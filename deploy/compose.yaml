@@ -88,6 +88,9 @@ services:
       # where Podman mounts a read-only folder of its own.
       - ./secrets/db_password:/run/aurora/db_password:ro,z
       - aurora-db:/var/lib/postgresql/data
+    # Postgres's parallel queries use shared memory in /dev/shm, 64 MB in a
+    # container by default: too little for a big library's genre pages.
+    shm_size: 256m
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "aurora", "-d", "aurora"]
       interval: 10s

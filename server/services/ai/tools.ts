@@ -14,8 +14,12 @@ export interface AiToolContext {
 export interface AiToolFailure {
   /** Goes back to the AI as the tool's result. */
   message: string;
-  /** No more lookups for this question (an outside service is busy). */
-  stopLookups?: boolean;
+  /**
+   * The outside service can't be asked now (busy, down): the conversation
+   * ends with ToolUnavailableError carrying this line for the person, so the
+   * AI never answers as if it had looked something up.
+   */
+  unavailable?: string;
 }
 
 export interface AiTool extends AiToolSpec {
