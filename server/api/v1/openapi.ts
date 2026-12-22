@@ -1,4 +1,5 @@
 import { SEARCH_MAX_LIMIT } from '../../../shared/librarySearch';
+import { MOOD_NAMES, VOCALS, type Mood } from '../../../shared/descriptors';
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z, type ZodType } from 'zod';
 import {
@@ -236,14 +237,19 @@ const browseList = z.object({
   style: z.coerce.number().int().positive().optional().describe('A style id.'),
   noStyle: z.enum(['true', 'false']).optional().describe('With genre: only tracks in it without a style (tracks only).'),
   decade: z.coerce.number().int().optional().describe('1990 for the 1990s.'),
+  country: z.string().length(2).optional().describe('An ISO country code, e.g. "GB".'),
+  vocals: z.enum(VOCALS).optional().describe('By the artists\' tags.'),
+  mood: z.enum(MOOD_NAMES as [Mood, ...Mood[]]).optional().describe('By the artists\' tags.'),
   unsorted: z.enum(['true', 'false']).optional().describe('Tracks without a genre (tracks only).'),
   tag: z.string().optional().describe('With unsorted: only tracks carrying this genre tag.'),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
 });
 path({ method: 'get', path: '/browse/genres', summary: 'Genres with their top styles, and the unsorted count', tags: ['Browse'], security: authed, request: { query: z.object({ hidden: z.enum(['true', 'false']).optional().describe('Include hidden genres (Non-Music).') }) }, responses: ok(schemas.BrowseGenres) });
-path({ method: 'get', path: '/browse/genres/{genre}', summary: 'A genre: its styles, albums, artists and decades', tags: ['Browse'], security: authed, request: { params: z.object({ genre: z.string() }) }, responses: ok(schemas.BrowseGenreDetail) });
-path({ method: 'get', path: '/browse/styles/{id}', summary: 'A style: its albums, artists and decades', tags: ['Browse'], security: authed, request: { params: z.object({ id: z.coerce.number().int().positive() }) }, responses: ok(schemas.BrowseStyleDetail) });
+const browseNarrowing = browseList.pick({ decade: true, country: true, vocals: true, mood: true });
+const browseNarrowingInvalid = { 400: { description: 'INVALID_BROWSE_FILTER: a decade, country, vocals or mood that isn\'t one', content: json(schemas.ApiError) } };
+path({ method: 'get', path: '/browse/genres/{genre}', summary: 'A genre: its styles, albums, artists and decades', description: 'Narrow it with decade, country, vocals and mood: the styles, albums, artists and labels then count only matching tracks, and selectionTrackCount says how many match.', tags: ['Browse'], security: authed, request: { params: z.object({ genre: z.string() }), query: browseNarrowing }, responses: { ...ok(schemas.BrowseGenreDetail), ...browseNarrowingInvalid } });
+path({ method: 'get', path: '/browse/styles/{id}', summary: 'A style: its albums, artists and decades', description: 'Narrow it with decade, country, vocals and mood, as a genre.', tags: ['Browse'], security: authed, request: { params: z.object({ id: z.coerce.number().int().positive() }), query: browseNarrowing }, responses: { ...ok(schemas.BrowseStyleDetail), ...browseNarrowingInvalid } });
 path({ method: 'get', path: '/browse/tracks', summary: 'Tracks in a genre, style or unsorted, strongest first', tags: ['Browse'], security: authed, request: { query: browseList }, responses: paged(z.array(schemas.Track)) });
 path({ method: 'get', path: '/browse/mix', summary: 'What Shuffle plays: 15 to 30 strong tracks (all of a small genre or style), spread over artists, in play order', tags: ['Browse'], security: authed, request: { query: browseList }, responses: ok(z.array(schemas.Track)) });
 path({ method: 'get', path: '/browse/albums', summary: 'Albums most in a genre or style', tags: ['Browse'], security: authed, request: { query: browseList }, responses: paged(z.array(schemas.BrowseAlbum)) });

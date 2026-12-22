@@ -50,11 +50,21 @@ function filterQuery(filter: BrowseFilter, extra: Record<string, string | number
 export const fetchBrowseGenres = (auth: Auth, includeHidden = false) =>
   auroraApiRequest<BrowseGenres>(`/browse/genres${includeHidden ? '?hidden=true' : ''}`, auth);
 
-export const fetchBrowseGenre = (auth: Auth, genre: string) =>
-  auroraApiRequest<BrowseGenreDetail>(`/browse/genres/${encodeURIComponent(genre)}`, auth);
+/** What a genre or style page is narrowed to: decade, country, vocals, mood. */
+export type BrowseNarrowing = Pick<BrowseFilter, 'decade' | 'country' | 'vocals' | 'mood'>;
 
-export const fetchBrowseStyle = (auth: Auth, styleId: number) =>
-  auroraApiRequest<BrowseStyleDetail>(`/browse/styles/${styleId}`, auth);
+/** "?decade=1990&country=GB", or "" when nothing narrows. */
+export const narrowingQuery = (narrowing: BrowseNarrowing = {}): string => {
+  const query = filterQuery(narrowing);
+  return query ? `?${query}` : '';
+};
+
+/** A genre's page: its styles, albums, artists and labels narrowed; the choices stay the genre's. */
+export const fetchBrowseGenre = (auth: Auth, genre: string, narrowing?: BrowseNarrowing) =>
+  auroraApiRequest<BrowseGenreDetail>(`/browse/genres/${encodeURIComponent(genre)}${narrowingQuery(narrowing)}`, auth);
+
+export const fetchBrowseStyle = (auth: Auth, styleId: number, narrowing?: BrowseNarrowing) =>
+  auroraApiRequest<BrowseStyleDetail>(`/browse/styles/${styleId}${narrowingQuery(narrowing)}`, auth);
 
 export const fetchBrowseUnsorted = (auth: Auth) => auroraApiRequest<BrowseUnsorted>('/browse/unsorted', auth);
 

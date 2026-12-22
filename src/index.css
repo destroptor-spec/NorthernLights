@@ -1566,6 +1566,13 @@ button :where(span),
   .browse-card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+/* A genre's biggest styles: two full rows at every width (the page shows 8,
+   6, 4 or 6 of them to match): 2 columns on phones and tablets, 3 on a
+   narrower desktop, 4 on a wide one. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .browse-card-grid--styles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* The card and its Play button side by side (a button can't sit in a link). */
 .browse-card-wrap {
   position: relative;
@@ -1692,7 +1699,7 @@ button :where(span),
   margin: 0 0 0.5rem;
   font-size: clamp(2.25rem, 6vw, 4.5rem);
   line-height: 1.02;
-  color: var(--color-primary);
+  color: var(--color-text-primary);
   overflow-wrap: anywhere;
 }
 
@@ -1716,54 +1723,117 @@ button :where(span),
   gap: 0.75rem 1.25rem;
 }
 
-.browse-decades {
+/* The genre or style page's filters: the library's filter tiles under Play. */
+.browse-filter-zone {
+  margin: 1.25rem 0 0;
+}
+
+/* Play on a genre or style page: "Play Electronic", then "Play current
+   selection" while a filter is in use. The old words lift away as the new
+   ones rise in, the pill eases to the new width, and a ring blooms once. */
+.browse-play {
+  position: relative;
+  isolation: isolate;
+}
+
+.browse-play__words {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: bottom;
+  transition: width 420ms var(--ease-out);
+}
+
+.browse-play__measure {
+  display: inline-block;
+  visibility: hidden;
+}
+
+.browse-play__word {
+  position: absolute;
+  inset: 0 auto auto 0;
+  white-space: nowrap;
+}
+
+.browse-play__word[data-state='entering'] {
+  animation: browse-play-word-in 420ms var(--ease-out) both;
+}
+
+.browse-play__word[data-state='leaving'] {
+  animation: browse-play-word-out 300ms var(--ease-out) both;
+}
+
+@keyframes browse-play-word-in {
+  from { opacity: 0; transform: translateY(85%); filter: blur(3px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes browse-play-word-out {
+  from { opacity: 1; transform: none; filter: none; }
+  to   { opacity: 0; transform: translateY(-85%); filter: blur(3px); }
+}
+
+.browse-play__bloom {
+  position: absolute;
+  inset: -6px;
+  z-index: -1;
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(60% 80% at 50% 50%, rgba(34, 201, 131, 0.55), transparent 75%);
+  animation: browse-play-bloom 640ms var(--ease-out);
+}
+
+@keyframes browse-play-bloom {
+  0%   { opacity: 0;   transform: scale(0.92); }
+  35%  { opacity: 0.9; transform: scale(1.04); }
+  100% { opacity: 0;   transform: scale(1.14); }
+}
+
+/* What the filters select. A new selection rises in section by section;
+   while the next one loads, the current one dims and stays put. */
+.browse-results {
+  transition: opacity 220ms var(--ease-out), filter 220ms var(--ease-out);
+}
+
+.browse-results[data-refreshing] {
+  opacity: 0.45;
+  filter: saturate(0.6);
+}
+
+.browse-results > * {
+  animation: browse-results-in 460ms var(--ease-out) both;
+}
+
+.browse-results > :nth-child(2) { animation-delay: 60ms; }
+.browse-results > :nth-child(3) { animation-delay: 120ms; }
+.browse-results > :nth-child(4) { animation-delay: 180ms; }
+.browse-results > :nth-child(n + 5) { animation-delay: 240ms; }
+
+@keyframes browse-results-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.browse-empty--narrowed {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
 }
 
-.browse-decades__label {
-  min-width: 4rem;
-  margin-right: 0.25rem;
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
-}
-
-/* Decade and country toggles under Shuffle; Shuffle says what it's narrowed to. */
-.browse-filters {
-  display: grid;
-  gap: 0.5rem;
-  flex-basis: 100%;
-}
-
-.browse-shuffle__narrow {
-  font-weight: 400;
-  opacity: 0.85;
-}
-
-/* A row: its label in a column of its own, so wrapped toggles line up. On a
-   phone the label sits above its toggles. */
-.browse-filter {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
-  align-items: baseline;
-  gap: 0.375rem;
-}
-
-.browse-filter .browse-decades__label {
-  min-width: 0;
+.browse-empty--narrowed p {
   margin: 0;
 }
 
-.browse-filter__options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-}
-
-@media (max-width: 639px) {
-  .browse-filter { grid-template-columns: minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) {
+  .browse-play__words,
+  .browse-results { transition: none; }
+  .browse-play__word[data-state],
+  .browse-play__bloom,
+  .browse-results > * { animation: none; }
+  .browse-play__word[data-state='leaving'] { visibility: hidden; }
 }
 
 .browse-section {

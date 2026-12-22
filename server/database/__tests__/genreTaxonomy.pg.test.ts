@@ -716,6 +716,17 @@ describeDb('genre & style taxonomy on a fresh database', () => {
     expect(await ids({ decade: 1980 })).toEqual([undated]);
     expect(await ids({ vocals: 'female' })).toEqual([remaster, undated].sort());
     expect(await ids({ mood: 'chill', vocals: 'female', decade: 1990 })).toEqual([remaster]);
+
+    // A narrowed page: its artists (and albums) are those with tracks in the selection, its counts
+    // the selection's; the choices it offers stay the whole genre's.
+    const artistIds = async (filter: object) => (await browse.listBrowseArtistRows(pool, { genre: 'Pop', ...filter }, 0, 50)).rows;
+    expect(await artistIds({ decade: 2000 })).toEqual([{ artistId: band, share: 0, albums: expect.any(Number) }]);
+    expect((await artistIds({ vocals: 'female' })).map(r => r.artistId)).toEqual([singer]);
+    const none = { albums: async () => [], artists: async () => [] };
+    const pop = (await browse.getBrowseGenre(pool, 'Pop', none, { decade: 1990 }))!;
+    expect(pop.decades.map(d => d.decade)).toEqual(expect.arrayContaining([1980, 1990, 2000]));
+    expect(await browse.getBrowseGenre(pool, 'Pop', none, { vocals: 'male' })).toMatchObject({ noStyleTrackCount: 1 });
+    expect(await browse.getBrowseGenre(pool, 'Pop', none, { country: 'SE' })).toMatchObject({ noStyleTrackCount: 0, labelCount: 0 });
   });
 
   test('style vectors (the phase 4 engine): from fused memberships, and from genre names through the tag mapping', async () => {

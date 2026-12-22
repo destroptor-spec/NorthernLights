@@ -60,10 +60,15 @@ const fetchMock = jest.fn(async (url: RequestInfo | URL, _init?: RequestInit) =>
   const path = String(url);
   if (path.startsWith('/api/v1/browse/genres?') || path === '/api/v1/browse/genres') return ok(genres);
   if (path === '/api/v1/browse/genres/Electronic') return ok(electronic);
+  // Narrowed: fewer styles, and how many tracks match.
+  if (path.startsWith('/api/v1/browse/genres/Electronic?')) {
+    return ok({ ...electronic, selectionTrackCount: 372, styles: electronic.styles.slice(0, 2), noStyleTrackCount: 12 });
+  }
   if (path.startsWith('/api/v1/browse/labels?genre=Electronic')) {
     return ok([...electronic.labels, { label: { id: 'l3', name: 'Lofi Records' }, releaseCount: 1, trackCount: 2, artworkId: null }], { nextCursor: null });
   }
   if (path === '/api/v1/browse/styles/51') return ok(grungeDetail);
+  if (path.startsWith('/api/v1/browse/styles/51?')) return ok({ ...grungeDetail, selectionTrackCount: 0 });
   if (path === '/api/v1/browse/unsorted') return ok({ tags: [], untaggedTrackCount: 0 });
   if (path.startsWith('/api/library/track-styles/disputed')) return { ok: true, json: async () => disputed } as Response;
   if (path.startsWith('/api/library/track-styles/')) return { ok: true, json: async () => ({ status: 'saved' }) } as Response;
@@ -105,10 +110,10 @@ test('genre cards carry the name and one line: track count and biggest style; hi
   expect(screen.getByText('57 tracks without a genre yet').closest('a')!.getAttribute('href')).toBe('/library/browse/unsorted');
 });
 
-test('a genre page shows its biggest styles as tiles, every other style in an index, and shuffles by genre, decade and country', async () => {
+test('a genre page shows its biggest styles as tiles, every other style in an index, and plays the genre', async () => {
   renderAt('/library/browse/genre/Electronic');
   expect(await screen.findByRole('heading', { level: 1, name: 'Electronic' })).toBeTruthy();
-  expect(screen.getByText('9,734 tracks · 8 styles')).toBeTruthy();
+  expect(screen.getByText('9,734 tracks, 8 styles')).toBeTruthy();
   // 6 tiles, then the rest and the tracks without a style in the index.
   const styleCard = screen.getByText('Style 6').closest('a')!;
   expect(styleCard.getAttribute('href')).toBe('/library/browse/style/105');
@@ -118,27 +123,80 @@ test('a genre page shows its biggest styles as tiles, every other style in an in
   expect(within(index).queryByText('Style 1')).toBeNull();
   expect(within(index).getByText('Electronic, no specific style')).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Shuffle Electronic' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Play Electronic' }));
   await waitFor(() => expect(setPlaylist).toHaveBeenCalledTimes(1));
   expect(String(fetchMock.mock.calls.find(([u]) => String(u).startsWith('/api/v1/browse/mix'))![0])).toBe('/api/v1/browse/mix?genre=Electronic');
   // The server picks and orders the mix; the client plays it as it comes.
   expect(((setPlaylist.mock.calls[0] as unknown[])[0] as Array<{ id: string }>).map(t => t.id)).toEqual(['t1', 't2', 't3']);
+});
 
-  // Decade and country narrow the one Shuffle; picking again clears.
-  fireEvent.click(screen.getByRole('button', { name: '1990s' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Denmark' }));
-  expect(screen.getByRole('button', { name: 'Denmark' }).getAttribute('aria-pressed')).toBe('true');
-  fireEvent.click(screen.getByRole('button', { name: 'Shuffle Electronic · Denmark · 1990s' }));
-  await waitFor(() => expect(setPlaylist).toHaveBeenCalledTimes(2));
-  expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/v1/browse/mix?genre=Electronic&decade=1990&country=DK')).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: '1990s' }));
-  expect(screen.getByRole('button', { name: 'Shuffle Electronic · Denmark' })).toBeTruthy();
-  // Vocals and mood narrow too, by the artists' tags.
-  fireEvent.click(screen.getByRole('button', { name: 'Female' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Chill' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Shuffle Electronic · Chill · Denmark · Female vocals' }));
-  await waitFor(() => expect(setPlaylist).toHaveBeenCalledTimes(3));
-  expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/v1/browse/mix?genre=Electronic&country=DK&vocals=female&mood=chill')).toBe(true);
+test('a genre page filters what it shows by decade, country, vocals and mood, and Play plays the selection', async () => {
+  renderAt('/library/browse/genre/Electronic');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Electronic' })).toBeTruthy();
+  const filters = within(screen.getByRole('toolbar', { name: 'Filter Electronic' }));
+  expect(filters.getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Decade', 'Country', 'Vocals', 'Mood']);
+  expect(screen.queryByRole('region', { name: 'Active filters' })).toBeNull();
+
+  // One decade: the page asks for the narrowed genre and Play plays what it shows.
+  fireEvent.click(filters.getByRole('button', { name: 'Decade' }));
+  fireEvent.click(await screen.findByRole('option', { name: /1990s/ }));
+  expect(await screen.findByText('372 of 9,734 tracks, 2 styles')).toBeTruthy();
+  expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/v1/browse/genres/Electronic?decade=1990')).toBe(true);
+  expect(filters.getByRole('button', { name: 'Decade, 1990s' })).toBeTruthy();
+  expect(screen.getByText('Style 1').closest('a')!.getAttribute('href')).toBe('/library/browse/style/100?decade=1990');
+  fireEvent.click(screen.getByRole('button', { name: 'Play current selection' }));
+  await waitFor(() => expect(setPlaylist).toHaveBeenCalledTimes(1));
+  expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/v1/browse/mix?genre=Electronic&decade=1990')).toBe(true);
+
+  // A second filter adds to it; its chip takes it off again.
+  fireEvent.click(filters.getByRole('button', { name: 'Country' }));
+  fireEvent.click(await screen.findByRole('option', { name: /Denmark/ }));
+  await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/v1/browse/genres/Electronic?decade=1990&country=DK')).toBe(true));
+  const chips = within(screen.getByRole('region', { name: 'Active filters' }));
+  expect(chips.getByText('1990s')).toBeTruthy();
+  fireEvent.click(chips.getByRole('button', { name: 'Remove 1990s filter' }));
+  await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/v1/browse/genres/Electronic?country=DK')).toBe(true));
+
+  // Choosing the same mood twice clears it; Clear all clears the rest.
+  fireEvent.click(filters.getByRole('button', { name: 'Mood' }));
+  fireEvent.click(await screen.findByRole('option', { name: /Chill/ }));
+  await waitFor(() => expect(filters.getByRole('button', { name: 'Mood, Chill' })).toBeTruthy());
+  fireEvent.click(filters.getByRole('button', { name: 'Mood, Chill' }));
+  fireEvent.click(await screen.findByRole('option', { name: /Chill/ }));
+  await waitFor(() => expect(filters.getByRole('button', { name: 'Mood' })).toBeTruthy());
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+  expect(await screen.findByRole('button', { name: 'Play Electronic' })).toBeTruthy();
+  expect(await screen.findByText('9,734 tracks, 8 styles')).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Active filters' })).toBeNull();
+});
+
+test('a genre page opened with filters in its address starts narrowed', async () => {
+  renderAt('/library/browse/genre/Electronic?vocals=female&decade=1990');
+  expect(await screen.findByRole('button', { name: 'Play current selection' })).toBeTruthy();
+  expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/v1/browse/genres/Electronic?decade=1990&vocals=female')).toBe(true);
+  expect(within(screen.getByRole('region', { name: 'Active filters' })).getByText('Female')).toBeTruthy();
+});
+
+test('a genre page shows two full rows of style boxes at every width, the rest in the index', async () => {
+  const original = window.matchMedia;
+  const widths: Array<[number, number]> = [[1440, 8], [1100, 6], [800, 4], [390, 6]];
+  try {
+    for (const [width, boxes] of widths) {
+      window.matchMedia = ((query: string) => ({
+        matches: width >= Number(/min-width: (\d+)px/.exec(query)?.[1] ?? Infinity),
+        addEventListener: () => {}, removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      const { unmount } = renderAt('/library/browse/genre/Electronic');
+      const grid = within(await screen.findByRole('region', { name: 'Biggest styles' }));
+      expect(grid.getAllByRole('link')).toHaveLength(boxes);
+      // Every style is somewhere: the boxes, then the index.
+      const index = screen.getByRole('list');
+      expect(within(index).queryAllByRole('link').filter(a => a.textContent?.startsWith('Style'))).toHaveLength(8 - boxes);
+      unmount();
+    }
+  } finally {
+    window.matchMedia = original;
+  }
 });
 
 test('a genre page lists its labels after the artists, each opening the label narrowed to the genre', async () => {
@@ -187,6 +245,18 @@ test('a style page shows what sounds close to it, with the genre on each card, o
   renderAt('/library/browse/style/51');
   expect(await screen.findByRole('heading', { level: 1, name: 'Grunge' })).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Sounds close to' })).toBeNull();
+});
+
+test('a style page narrowed to nothing says so and offers to clear the filters', async () => {
+  grungeDetail = grunge([]);
+  renderAt('/library/browse/style/51?decade=1950');
+  expect(await screen.findByText('0 of 151 tracks')).toBeTruthy();
+  expect(screen.getByText('Nothing in Grunge matches these filters.')).toBeTruthy();
+  // A filter in use stays offered, though the style has no decades to list.
+  expect(screen.getByRole('button', { name: 'Decade, 1950s' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(await screen.findByRole('button', { name: 'Play Grunge' })).toBeTruthy();
+  expect(await screen.findByText('151 tracks')).toBeTruthy();
 });
 
 test('admins review disputed tags on Unsorted: Remove writes the correction, drops the row and offers Undo; listeners see none', async () => {
