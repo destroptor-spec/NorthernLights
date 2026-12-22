@@ -38,19 +38,27 @@ export const PlaylistDetail = React.lazy(() => importPlaylistDetail().then(m => 
 
 // ─── List routes (opened from the nav tabs) ─────────────────────────────────
 // Warmed on tab hover/pointerdown so the chunk is in memory by the time the
-// tab is actually activated. LibraryHome backs albums/artists/genres.
+// tab is actually activated. LibraryHome backs Albums and Artists, BrowseHome
+// Genres; on a phone the Browse pager warms the views beside the one shown.
 const importLibraryHome = () => import('../components/library/LibraryHome');
+const importBrowseHome = () => import('../components/browse/BrowseHome');
 const importHub = () => import('../components/Hub');
 const importPlaylists = () => import('../components/library/Playlists');
 const importSearchResultsPage = () => import('../components/SearchResultsPage');
 
 let libraryHomePromise: ReturnType<typeof importLibraryHome> | null = null;
+let browseHomePromise: ReturnType<typeof importBrowseHome> | null = null;
 let hubPromise: ReturnType<typeof importHub> | null = null;
 let playlistsPromise: ReturnType<typeof importPlaylists> | null = null;
 
 export const prefetchLibraryHome = (): Promise<unknown> => {
   if (!libraryHomePromise) libraryHomePromise = importLibraryHome().catch((err) => { libraryHomePromise = null; throw err; });
   return libraryHomePromise;
+};
+
+export const prefetchBrowseHome = (): Promise<unknown> => {
+  if (!browseHomePromise) browseHomePromise = importBrowseHome().catch((err) => { browseHomePromise = null; throw err; });
+  return browseHomePromise;
 };
 
 export const prefetchHub = (): Promise<unknown> => {
@@ -64,6 +72,7 @@ export const prefetchPlaylists = (): Promise<unknown> => {
 };
 
 export const LibraryHome = React.lazy(() => importLibraryHome().then(m => ({ default: m.LibraryHome })));
+export const BrowseHome = React.lazy(() => importBrowseHome().then(m => ({ default: m.BrowseHome })));
 export const Hub = React.lazy(() => importHub().then(m => ({ default: m.Hub })));
 export const Playlists = React.lazy(() => importPlaylists().then(m => ({ default: m.Playlists })));
 export const SearchResultsPage = React.lazy(() => importSearchResultsPage().then(m => ({ default: m.SearchResultsPage })));
@@ -73,5 +82,6 @@ export const SearchResultsPage = React.lazy(() => importSearchResultsPage().then
 export const prefetchForTabPath = (path: string): void => {
   if (path === '/library') { void prefetchHub(); return; }
   if (path === '/playlists') { void prefetchPlaylists(); return; }
+  if (path === '/library/genres') { void prefetchBrowseHome(); return; }
   if (path.startsWith('/library/')) { void prefetchLibraryHome(); return; }
 };

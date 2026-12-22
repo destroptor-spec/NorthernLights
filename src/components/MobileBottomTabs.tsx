@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Home, ListMusic, Mic2, Disc3, Palette } from 'lucide-react';
+import { Home, ListMusic, LayoutGrid } from 'lucide-react';
 import { prefetchForTabPath } from '../utils/routePrefetch';
-import { getActiveTab } from '../utils/tabRouting';
+import { BROWSE_PATHS, getActiveTab } from '../utils/tabRouting';
 
+// Browse opens Genres; Albums and Artists are a swipe away (BrowsePager).
 const TAB_CONFIG = [
   { path: '/library', label: 'Hub', icon: Home, end: true },
   { path: '/playlists', label: 'Playlists', icon: ListMusic },
-  { path: '/library/artists', label: 'Artists', icon: Mic2 },
-  { path: '/library/albums', label: 'Albums', icon: Disc3 },
-  { path: '/library/genres', label: 'Genres', icon: Palette },
+  { path: BROWSE_PATHS.genres, label: 'Browse', icon: LayoutGrid },
 ];
 
 const MobileBottomTabs: React.FC = () => {

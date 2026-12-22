@@ -12,13 +12,17 @@ const genreMeta = (genre: BrowseGenre) => {
   return genre.styles[0] ? `${tracks} · ${genre.styles[0].name}` : tracks;
 };
 
+// The last list shown, so coming back to Genres (a tab tap or a swipe away
+// and back) draws at once while a fresh copy loads.
+let lastGenres: BrowseGenres | null = null;
+
 /**
- * Library → Genres with genre & style browse on: Aurora's genres as cards,
+ * Browse → Genres: Aurora's genres as cards,
  * biggest first, each with its track count and biggest style; hidden genres
  * (Non-Music) behind a toggle; Unsorted last.
  */
 export const BrowseHome: React.FC = () => {
-  const [data, setData] = useState<BrowseGenres | null>(null);
+  const [data, setData] = useState<BrowseGenres | null>(lastGenres);
   const [error, setError] = useState<string | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const { busy, playFilter } = useBrowsePlayer();
@@ -26,8 +30,8 @@ export const BrowseHome: React.FC = () => {
   const load = useCallback(() => {
     setError(null);
     fetchBrowseGenres(usePlayerStore.getState().getAuthHeader(), true)
-      .then(setData)
-      .catch(() => setError('Could not load genres.'));
+      .then(genres => { lastGenres = genres; setData(genres); })
+      .catch(() => { if (!lastGenres) setError('Could not load genres.'); });
   }, []);
   useEffect(load, [load]);
 

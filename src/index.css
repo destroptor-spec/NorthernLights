@@ -8428,6 +8428,118 @@ a.rays-chip:focus-visible {
   background: rgba(255, 255, 255, 0.12);
 }
 
+/* ─── Desktop nav: Hub, Playlists, Browse ───
+   Tabs are header pills; the open one wears the emerald tint. Browse is one
+   pill that opens Genres and, on any Browse page, widens to hold Albums and
+   Artists too, with the open one on a marker that slides between them (the
+   queue tabs' track-and-marker, in the header's shape). */
+.nav-tab {
+  justify-content: center;
+  padding: 0 1.25rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), transform 150ms var(--ease-out);
+}
+.nav-tab:active {
+  transform: scale(0.96);
+}
+.nav-tab[aria-current="page"],
+.dark .nav-tab[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 32%, transparent);
+  color: var(--color-primary);
+}
+.nav-browse {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 0;
+  cursor: default;
+}
+/* Open, the pill is a track: hovering it doesn't light it all up. */
+.nav-browse[data-open],
+.nav-browse[data-open]:hover {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: var(--color-border);
+}
+.dark .nav-browse[data-open],
+.dark .nav-browse[data-open]:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.nav-browse__segment {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 1.25rem;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 200ms var(--ease-out);
+}
+.nav-browse__segment:hover {
+  color: var(--color-text-primary);
+}
+.nav-browse__segment[aria-current="page"] {
+  color: var(--color-primary);
+}
+.nav-browse__segment:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -4px;
+  border-radius: var(--radius-pill);
+}
+.nav-browse__more {
+  display: grid;
+  grid-template-columns: 0fr;
+  height: 100%;
+  transition: grid-template-columns 420ms var(--ease-out);
+}
+.nav-browse[data-open] .nav-browse__more {
+  grid-template-columns: 1fr;
+}
+.nav-browse__more-inner {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+}
+.nav-browse__more .nav-browse__segment {
+  padding: 0 1.1rem;
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateX(-6px);
+  transition: color 200ms var(--ease-out), opacity 160ms var(--ease-out), filter 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.nav-browse[data-open] .nav-browse__more .nav-browse__segment {
+  opacity: 1;
+  filter: none;
+  transform: none;
+  transition: color 200ms var(--ease-out), opacity 320ms var(--ease-out) 90ms, filter 320ms var(--ease-out) 90ms, transform 420ms var(--ease-out) 90ms;
+}
+.nav-browse[data-open] .nav-browse__more .nav-browse__segment + .nav-browse__segment {
+  transition-delay: 0s, 150ms, 150ms, 150ms;
+}
+.nav-browse__marker {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: var(--w, 0);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  opacity: 0;
+  transform: translateX(var(--x, 0));
+  transition: transform 420ms var(--ease-out), width 420ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+.nav-browse[data-open] .nav-browse__marker {
+  opacity: 1;
+}
+.nav-browse__marker[data-snap] {
+  transition: opacity 200ms var(--ease-out);
+}
+
 .global-search-pill {
   position: relative;
   display: flex;
@@ -12840,6 +12952,59 @@ button.connect-line:disabled {
 .queue-row:focus-within .queue-row-text {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 28px));
   mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 28px));
+}
+
+/* ─── Browse on a phone: Artists, Genres, Albums ───
+   The queue tabs' look with a marker that follows the swipe (--browse-index
+   from the route, --browse-drag from the finger). The page moves by transform
+   only; will-change only while a finger is on it. */
+.browse-pager__tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0.75rem 1rem 0;
+  padding: 4px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-text-primary) 5%, transparent);
+}
+.browse-pager__tabs .queue-tab {
+  position: relative;
+  z-index: 1;
+  padding: 8px;
+  font-size: 0.85rem;
+}
+.browse-pager__tabs .queue-tab[aria-selected="true"] {
+  background: none;
+}
+.browse-pager__marker {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 16px) / 3);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--color-text-primary) 9%, transparent);
+  transform: translateX(calc((var(--browse-index, 0) + var(--browse-drag, 0)) * (100% + 4px)));
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.browse-pager[data-dragging] .browse-pager__marker {
+  transition: none;
+}
+.browse-pager.is-active .browse-pager__page {
+  touch-action: pan-y pinch-zoom;
+}
+.browse-pager[data-dragging] .browse-pager__page {
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .browse-pager__marker,
+  .nav-browse__marker,
+  .nav-browse__more,
+  .nav-browse__more .nav-browse__segment,
+  .nav-browse[data-open] .nav-browse__more .nav-browse__segment {
+    transition: none;
+  }
 }
 
 /* The sidebar's tabs, at its foot: Queue (default) and Recently played. */

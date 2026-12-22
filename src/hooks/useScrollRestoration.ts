@@ -58,7 +58,10 @@ export function useScrollRestoration(scrollRef: RefObject<HTMLElement | null>): 
     const el = scrollRef.current;
     if (!el) return;
 
-    const target = navType === 'POP' ? (positions.get(key) ?? 0) : 0;
+    // Back/forward restores, and so does a move that asks to (Browse's swipes
+    // between Genres, Albums and Artists keep each view where it was left).
+    const restoreSaved = navType === 'POP' || (location.state as { restoreScroll?: boolean } | null)?.restoreScroll === true;
+    const target = restoreSaved ? (positions.get(key) ?? 0) : 0;
     if (target <= 0) {
       el.scrollTop = 0;
       return;
