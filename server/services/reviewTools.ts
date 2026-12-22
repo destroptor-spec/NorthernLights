@@ -55,10 +55,21 @@ export function musicBrainzBusy(error: unknown): boolean {
   return status === 503 || status === 429;
 }
 
-/** MusicBrainz busy even after waiting: the AI is told, and gets no more lookups this time. */
-const musicBrainzFailure = (error: unknown): AiToolFailure => musicBrainzBusy(error)
-  ? { message: 'MusicBrainz is busy right now; do not look anything else up, answer from what you have.', stopLookups: true }
-  : { message: 'The lookup failed; answer from what you have.' };
+export const MUSICBRAINZ_BUSY_MESSAGE = 'MusicBrainz is busy. Try again later.';
+export const MUSICBRAINZ_DOWN_MESSAGE = "MusicBrainz didn't answer. Try again later.";
+
+/**
+ * A lookup that failed. An id MusicBrainz doesn't have goes back to the AI;
+ * MusicBrainz busy even after waiting, or not answering, ends the question:
+ * an answer without the lookup it asked for would read as checked when it isn't.
+ */
+const musicBrainzFailure = (error: unknown): AiToolFailure => {
+  if (httpStatus(error) === 404) return { message: 'MusicBrainz has nothing under that id.' };
+  return {
+    message: 'MusicBrainz could not be asked.',
+    unavailable: musicBrainzBusy(error) ? MUSICBRAINZ_BUSY_MESSAGE : MUSICBRAINZ_DOWN_MESSAGE,
+  };
+};
 
 const musicBrainzTool = {
   touches: 'musicbrainz' as const,
@@ -170,3 +181,96 @@ export const getMusicBrainzArtist: ReviewTool = {
   },
 };
 
+
+// ── Labels (the label review queue) ─────────────────────────────────────────
+
+/** A label-to-label relation in plain words, from the read label's side. */
+function labelRelationRole(type: string, backward: boolean): string {
+  if (type === 'label ownership') return backward ? 'owned by' : 'owns';
+  if (type === 'imprint') return backward ? 'imprint of' : 'has imprint';
+  if (type === 'label rename') return backward ? 'renamed from' : 'renamed to';
+  if (type === 'label distribution') return backward ? 'distributed by' : 'distributes';
+  if (type === 'label reissue') return backward ? 'reissued by' : 'reissues';
+  return backward ? `${type} (of)` : type;
+}
+
+export const searchMusicBrainzLabels: ReviewTool = {
+  ...musicBrainzTool,
+  name: 'search_musicbrainz_labels',
+  label: 'Search MusicBrainz labels',
+  summary: 'Finds record labels by name on MusicBrainz: type, country, years, aliases.',
+  description: 'Search MusicBrainz for record labels by name. Returns the best matches with their MusicBrainz id, type (Original Production, Imprint, Holding, Publisher …), disambiguation, country, years active, label code and aliases.',
+  parameters: {
+    type: 'object',
+    properties: { name: { type: 'string', description: 'The label name to look for' } },
+    required: ['name'],
+  },
+  run: async (args, signal) => {
+    const name = typeof args.name === 'string' ? args.name.trim().slice(0, 200) : '';
+    if (!name) return { error: 'name is required' };
+    return remembered(`search-label:${name.toLowerCase()}`, async () => {
+      const data = await mbReadRetrying(`${MB_API}/label/?query=${encodeURIComponent(`label:${luceneQuoted(name)}`)}&limit=${SEARCH_HITS}&fmt=json`, signal);
+      return {
+        labels: (Array.isArray(data?.labels) ? data.labels : []).slice(0, SEARCH_HITS).map((label: any) => compact({
+          id: label.id,
+          name: label.name,
+          score: label.score,
+          type: label.type,
+          disambiguation: label.disambiguation,
+          country: label.country,
+          area: label.area?.name,
+          lifeSpan: lifeSpan(label['life-span']),
+          labelCode: label['label-code'],
+          aliases: (label.aliases || []).map((alias: any) => alias.name).filter(Boolean).slice(0, ALIASES_SHOWN),
+        })),
+      };
+    });
+  },
+};
+
+export const getMusicBrainzLabel: ReviewTool = {
+  ...musicBrainzTool,
+  name: 'get_musicbrainz_label',
+  label: 'MusicBrainz label details',
+  summary: 'Reads one MusicBrainz label: aliases, owners, imprints, renames.',
+  description: 'Get one MusicBrainz label by id: type, disambiguation, country, years active, label code, aliases (other names and spellings), and its relations to other labels in plain words (owns, owned by, imprint of, has imprint, renamed to, renamed from, distributed by …).',
+  parameters: {
+    type: 'object',
+    properties: { id: { type: 'string', description: 'The MusicBrainz label id (a UUID)' } },
+    required: ['id'],
+  },
+  run: async (args, signal) => {
+    const id = typeof args.id === 'string' ? args.id.trim() : '';
+    if (!UUID.test(id)) return { error: 'id must be a MusicBrainz label id (a UUID)' };
+    return remembered(`label:${id.toLowerCase()}`, async () => {
+      const label = await mbReadRetrying(`${MB_API}/label/${id}?inc=aliases+label-rels&fmt=json`, signal);
+      if (!label?.id) return { error: 'No such label' };
+      return compact({
+        id: label.id,
+        name: label.name,
+        type: label.type,
+        disambiguation: label.disambiguation,
+        country: label.country,
+        area: label.area?.name,
+        lifeSpan: lifeSpan(label['life-span']),
+        labelCode: label['label-code'],
+        aliases: (label.aliases || []).map((alias: any) => alias.name).filter(Boolean).slice(0, ALIASES_SHOWN),
+        relations: (label.relations || [])
+          .filter((relation: any) => (relation['target-type'] || relation.target_type) === 'label' && relation.label?.name)
+          .slice(0, RELATIONS_SHOWN)
+          .map((relation: any) => compact({
+            role: labelRelationRole(String(relation.type || ''), relation.direction === 'backward'),
+            label: relation.label.name,
+            labelId: relation.label.id,
+            period: lifeSpan({ begin: relation.begin, end: relation.end, ended: relation.ended }),
+          })),
+      });
+    });
+  },
+};
+
+/** Which lookups each kind of question gets: artist questions the artist ones, label questions the label ones. */
+export const REVIEW_TOOLS_FOR = {
+  artist: new Set([searchMusicBrainzArtists.name, getMusicBrainzArtist.name]),
+  label: new Set([searchMusicBrainzLabels.name, getMusicBrainzLabel.name]),
+} as const;

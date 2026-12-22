@@ -1,4 +1,5 @@
 import type { ArtistReviewEntry, ArtistReviewPreview } from '../../shared/artistReview';
+import type { LabelReviewEntry, LabelReviewPreview } from '../../shared/labelReview';
 
 const create = jest.fn();
 jest.mock('openai', () => jest.fn().mockImplementation(() => ({ chat: { completions: { create } } })));
@@ -20,11 +21,17 @@ jest.mock('../database', () => ({
   getArtistReviewEntries: jest.fn(async () => entries),
   getArtistReviewPreview: jest.fn(async () => preview),
 }));
+let labelEntries: LabelReviewEntry[] = [];
+let labelPreview: LabelReviewPreview | null = null;
+jest.mock('./labelReview.service', () => ({
+  getLabelReviewEntries: jest.fn(async () => labelEntries),
+  getLabelReviewPreview: jest.fn(async () => labelPreview),
+}));
 
 import {
-  analyzeArtistReview, buildArtistReviewPrompt, forgetReviewAnalyses, parseReviewAnswer, ReviewAnalysisError,
+  analyzeArtistReview, analyzeLabelReview, buildArtistReviewPrompt, buildLabelReviewPrompt, forgetReviewAnalyses, parseReviewAnswer, ReviewAnalysisError,
 } from './reviewAnalysis.service';
-import { forgetReviewToolResults, getMusicBrainzArtist } from './reviewTools';
+import { forgetReviewToolResults, getMusicBrainzArtist, getMusicBrainzLabel } from './reviewTools';
 
 const spelling: ArtistReviewEntry = {
   key: 'artist-identity:tiesto',
@@ -215,7 +222,7 @@ describe('lookups the AI asks Aurora for', () => {
     create
       .mockRejectedValueOnce(Object.assign(new Error('tools are not supported'), { status: 400 }))
       .mockResolvedValueOnce(answer('{"outcome":"keep-apart","confidence":"low","reasons":["Not sure."]}'));
-    await expect(analyzeArtistReview(spelling.key, 'sig-1')).resolves.toMatchObject({ outcomeId: 'keep-apart' });
+    await expect(analyzeArtistReview(spelling.key, 'sig-1')).resolves.toMatchObject({ outcomeId: 'keep-apart', withoutLookups: true });
     expect(create.mock.calls[1][0].tools).toBeUndefined();
     expect(create.mock.calls[1][0].messages).toHaveLength(1);
     expect(create.mock.calls[1][0].messages[0].content).not.toContain('lookups');
@@ -232,13 +239,21 @@ describe('lookups the AI asks Aurora for', () => {
     expect(JSON.parse(lastTool.content)).toEqual({ error: 'No lookups left: answer now with what you have.' });
   });
 
-  it('a lookup that fails is reported to the AI, which still answers', async () => {
-    mbFetch.mockRejectedValue(new Error('503'));
+  it('an id MusicBrainz lacks is reported to the AI, which still answers', async () => {
+    mbFetch.mockRejectedValue(new Error('MusicBrainz HTTP 404'));
     create
-      .mockResolvedValueOnce(toolCall('c1', 'search_musicbrainz_artists', { name: 'Tiesto' }))
+      .mockResolvedValueOnce(toolCall('c1', 'get_musicbrainz_artist', { id: 'aabbccdd-0000-0000-0000-000000000009' }))
       .mockResolvedValueOnce(answer('{"outcome":"merge:a1","confidence":"medium","reasons":["Same spelling without the accent."]}'));
     await expect(analyzeArtistReview(spelling.key, 'sig-1')).resolves.toMatchObject({ outcomeId: 'merge:a1' });
-    expect(JSON.parse(create.mock.calls[1][0].messages[2].content)).toEqual({ error: 'The lookup failed; answer from what you have.' });
+    expect(JSON.parse(create.mock.calls[1][0].messages[2].content)).toEqual({ error: 'MusicBrainz has nothing under that id.' });
+  });
+
+  it("MusicBrainz not answering ends the question: no suggestion, nothing remembered", async () => {
+    mbFetch.mockRejectedValue(new Error('fetch failed'));
+    create.mockResolvedValueOnce(toolCall('c1', 'search_musicbrainz_artists', { name: 'Tiesto' }));
+    await expect(analyzeArtistReview(spelling.key, 'sig-1'))
+      .rejects.toMatchObject({ status: 503, code: 'LOOKUP_UNAVAILABLE', message: "MusicBrainz didn't answer. Try again later." });
+    expect(create).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -296,17 +311,108 @@ describe('when MusicBrainz is busy', () => {
     expect(JSON.parse(create.mock.calls[1][0].messages[2].content).artists[0].name).toBe('Tiësto');
   });
 
-  it('still busy after two waits: the AI is told, and no more lookups are made', async () => {
+  it('still busy after two waits: the question ends with "MusicBrainz is busy", and the AI is not asked for an answer', async () => {
     mbFetch.mockRejectedValue(new Error('MusicBrainz HTTP 503'));
     create
       .mockResolvedValueOnce(toolCall('c1', 'search_musicbrainz_artists', { name: 'Tiesto' }))
-      .mockResolvedValueOnce(toolCall('c2', 'search_musicbrainz_artists', { name: 'Tiësto' }))
       .mockResolvedValueOnce(answer('{"outcome":"merge:a1","confidence":"medium","reasons":["Same name without the accent."]}'));
     const result = analyzeArtistReview(spelling.key, 'sig-1');
+    const settled = expect(result).rejects.toMatchObject({ status: 503, code: 'LOOKUP_UNAVAILABLE', message: 'MusicBrainz is busy. Try again later.' });
     await jest.advanceTimersByTimeAsync(7000);
-    await expect(result).resolves.toMatchObject({ outcomeId: 'merge:a1' });
+    await settled;
     expect(mbFetch).toHaveBeenCalledTimes(3);
-    expect(JSON.parse(create.mock.calls[1][0].messages[2].content).error).toMatch(/MusicBrainz is busy/);
-    expect(create.mock.calls[1][0].tool_choice).toBe('none');
+    expect(create).toHaveBeenCalledTimes(1);
+
+    // Nothing was remembered: asking again, with MusicBrainz back, gets an answer.
+    mbFetch.mockReset().mockResolvedValue({ artists: [] });
+    create.mockReset()
+      .mockResolvedValueOnce(toolCall('c2', 'search_musicbrainz_artists', { name: 'Tiesto' }))
+      .mockResolvedValueOnce(answer('{"outcome":"merge:a1","confidence":"medium","reasons":["Same name without the accent."]}'));
+    await expect(analyzeArtistReview(spelling.key, 'sig-1')).resolves.toMatchObject({ outcomeId: 'merge:a1' });
+  });
+});
+
+// ── Labels ──────────────────────────────────────────────────────────────────
+
+const branch: LabelReviewEntry = {
+  key: 'merge:atlantic records uk>atlantic records',
+  signature: 'lsig-1',
+  kind: 'merge',
+  subject: 'Atlantic Records UK',
+  labels: [
+    { id: 'l1', name: 'Atlantic Records UK', releases: 4, tracks: 40, mbid: null, mbType: null },
+    { id: 'l2', name: 'Atlantic Records', releases: 30, tracks: 300, mbid: 'aabbccdd-0000-0000-0000-00000000000a', mbType: 'Original Production' },
+  ],
+  totalTracks: 40,
+  outcomes: [{ id: 'merge', label: 'One label' }, { id: 'keep', label: 'Two labels' }],
+};
+
+const branchPreview: LabelReviewPreview = {
+  key: branch.key,
+  signature: 'lsig-1',
+  outcomes: [
+    {
+      id: 'merge',
+      pages: [
+        { labelId: 'l1', name: 'Atlantic Records UK', status: 'removed', releasesBefore: 4, releases: 0, added: [], removed: [] },
+        { labelId: 'l2', name: 'Atlantic Records', status: 'changed', releasesBefore: 30, releases: 34, added: ['Parachutes'], removed: [] },
+      ],
+    },
+    { id: 'keep', pages: [] },
+  ],
+};
+
+describe('label questions', () => {
+  beforeEach(() => {
+    forgetReviewAnalyses();
+    forgetReviewToolResults();
+    mbFetch.mockReset();
+    create.mockReset();
+    query.mockReset().mockResolvedValue({ rows: [] });
+    labelEntries = [branch];
+    labelPreview = branchPreview;
+    llmConfig.apiKey = 'key';
+    llmConfig.baseUrl = 'http://localhost:1234/v1';
+    systemSettings.clear();
+  });
+
+  it('the question names the labels, their facts and releases, the outcomes, and that a branch is a label of its own', () => {
+    const prompt = buildLabelReviewPrompt(branch, branchPreview, [
+      { id: 'l2', area: 'United States', begin: '1947', relations: ['owned by Warner Music Group'], releases: ['Led Zeppelin IV (Led Zeppelin, 1971)'] },
+    ]);
+    expect(prompt).toContain('record labels');
+    expect(prompt).toContain('A regional branch, imprint, division or sub-label');
+    expect(prompt).toContain('- "Atlantic Records UK": 4 releases, 40 tracks, no MusicBrainz id');
+    expect(prompt).toContain('MusicBrainz type Original Production; MusicBrainz says: United States; active 1947–; owned by Warner Music Group');
+    expect(prompt).toContain('  releases: Led Zeppelin IV (Led Zeppelin, 1971)');
+    expect(prompt).toContain('Outcome "merge": One label (one label: the names share one label page)');
+    expect(prompt).toContain('Outcome "keep": Two labels (separate labels, as now)');
+    expect(prompt).toContain('- "Atlantic Records": releases 30 → 34; joins: Parachutes');
+  });
+
+  it('offers the label lookups only, and checks the question as the artist one does', async () => {
+    create.mockResolvedValue(answer('{"outcome":"keep","confidence":"high","reasons":["Atlantic Records UK is the UK branch."]}'));
+    await expect(analyzeLabelReview(branch.key, 'lsig-1')).resolves.toEqual({ outcomeId: 'keep', confidence: 'high', reasons: ['Atlantic Records UK is the UK branch.'] });
+    const first = create.mock.calls[0][0];
+    expect(first.tools.map((tool: any) => tool.function.name)).toEqual(['search_musicbrainz_labels', 'get_musicbrainz_label']);
+    expect(first.messages[0].content).toContain('"merge", "keep" or null');
+    expect(first.messages[0].content).toContain('owners, imprints and renames');
+    await expect(analyzeLabelReview(branch.key, 'old')).rejects.toMatchObject({ status: 409 });
+    await expect(analyzeLabelReview('gone', 'lsig-1')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('the label details lookup gives relations in words', async () => {
+    mbFetch.mockResolvedValue({
+      id: 'aabbccdd-0000-0000-0000-00000000000b', name: 'Atlantic Records UK', type: 'Original Production', country: 'GB',
+      relations: [
+        { 'target-type': 'label', type: 'label ownership', direction: 'backward', label: { id: 'p', name: 'Warner Music UK' } },
+        { 'target-type': 'url', type: 'wikidata', url: { resource: 'https://www.wikidata.org/wiki/Q1' } },
+      ],
+    });
+    await expect(getMusicBrainzLabel.run({ id: 'aabbccdd-0000-0000-0000-00000000000b' })).resolves.toEqual({
+      id: 'aabbccdd-0000-0000-0000-00000000000b', name: 'Atlantic Records UK', type: 'Original Production', country: 'GB',
+      relations: [{ role: 'owned by', label: 'Warner Music UK', labelId: 'p' }],
+    });
+    expect(String(mbFetch.mock.calls[0][0])).toContain('/label/aabbccdd-0000-0000-0000-00000000000b?inc=aliases+label-rels&fmt=json');
   });
 });

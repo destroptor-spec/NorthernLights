@@ -113,3 +113,65 @@ test('Library entities has a Labels tab', async () => {
   fireEvent.click(screen.getByRole('tab', { name: 'Labels' }));
   expect(await screen.findByRole('button', { name: /One label, or several\?/ })).toBeTruthy();
 });
+
+describe('Analyze with AI', () => {
+  let analyzeReply: Response;
+  let run = 0;
+  beforeEach(() => {
+    // Answers are remembered for the visit per question and signature: each test asks a fresh one.
+    run += 1;
+    entries = [{ ...joined, signature: `${joined.signature}-${run}` }];
+    fetchMock.mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(url);
+      if (path === '/api/library/label-reviews/analyze' && init?.method === 'POST') return analyzeReply;
+      if (path === '/api/library/label-reviews') return response({ entries });
+      if (path === '/api/library/label-reviews/decisions') return response({ decisions: [] });
+      if (path.startsWith('/api/library/label-reviews/preview')) return response(preview);
+      return response({});
+    });
+  });
+
+  test('shows only when an AI is set up', async () => {
+    usePlayerStore.setState({ aiConfigured: false } as never);
+    render(<LabelEntitiesTab />);
+    await screen.findByText('2 labels');
+    expect(screen.queryByRole('button', { name: 'Analyze with AI' })).toBeNull();
+  });
+
+  test('marks the suggestion, chooses it, and leaves Apply to the owner', async () => {
+    usePlayerStore.setState({ aiConfigured: true } as never);
+    analyzeReply = response({ outcomeId: 'keep', confidence: 'high', reasons: ['Columbia/Legacy is printed as one credit here.'] });
+    render(<LabelEntitiesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
+
+    expect(await screen.findByText('Suggestion: One label')).toBeTruthy();
+    expect(screen.getByText('Columbia/Legacy is printed as one credit here.')).toBeTruthy();
+    const keep = screen.getByRole('radio', { name: /One label/ }) as HTMLInputElement;
+    await waitFor(() => expect(keep.checked).toBe(true));
+    expect(within(keep.closest('label')!).getByText('Suggested')).toBeTruthy();
+    const ask = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/analyze'))!;
+    expect(JSON.parse(String(ask[1]!.body))).toEqual({ key: joined.key, signature: entries[0].signature });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/decide'))).toBe(false);
+  });
+
+  test('says so when it answered without lookups', async () => {
+    usePlayerStore.setState({ aiConfigured: true } as never);
+    analyzeReply = response({ outcomeId: 'split', confidence: 'low', reasons: ['Two known labels.'], withoutLookups: true });
+    render(<LabelEntitiesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
+    expect(await screen.findByText(/Answered without lookups: this AI server takes no tools/)).toBeTruthy();
+  });
+
+  test('MusicBrainz busy: a toast, and no suggestion', async () => {
+    usePlayerStore.setState({ aiConfigured: true } as never);
+    analyzeReply = response({ error: 'MusicBrainz is busy. Try again later.', code: 'LOOKUP_UNAVAILABLE' }, 503);
+    render(<LabelEntitiesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
+
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith('MusicBrainz is busy. Try again later.', 'error'));
+    expect(screen.queryByText(/Suggestion:/)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Suggested')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Analyze with AI' })).toBeTruthy();
+  });
+});

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
-import type { ReviewAnalysis } from '../../../shared/reviewAnalysis';
+import { REVIEW_ANALYSIS_LOOKUP_UNAVAILABLE, type ReviewAnalysis } from '../../../shared/reviewAnalysis';
 
 /**
  * "Analyze with AI" on a review question (Settings → Library entities): the AI
@@ -28,6 +28,7 @@ export function useReviewAnalysis(
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const addToast = usePlayerStore(state => state.addToast);
 
   useEffect(() => {
     setAnalysis(remembered.get(cacheKey) ?? null);
@@ -50,6 +51,11 @@ export function useReviewAnalysis(
       setAnalysis(result);
     } catch (e) {
       if (current.signal.aborted) return;
+      // MusicBrainz busy or down: no suggestion at all, rather than one made without the lookups it needed.
+      if ((e as { code?: string }).code === REVIEW_ANALYSIS_LOOKUP_UNAVAILABLE) {
+        addToast((e as Error).message || 'MusicBrainz is busy. Try again later.', 'error');
+        return;
+      }
       setError((e as Error).message || 'The AI did not answer. Try again.');
     } finally {
       if (controller.current === current) {
@@ -57,9 +63,28 @@ export function useReviewAnalysis(
         setLoading(false);
       }
     }
-  }, [analyze, cacheKey]);
+  }, [analyze, cacheKey, addToast]);
 
   return { analysis, loading, error, run };
+}
+
+/**
+ * The AI's suggestion is chosen when nothing is yet, or when the owner kept
+ * the previous suggestion and asked again; Apply stays the owner's.
+ */
+export function useChooseSuggestion(
+  suggested: string | null,
+  outcomes: ReadonlyArray<{ id: string }>,
+  setChosen: React.Dispatch<React.SetStateAction<string | null>>,
+) {
+  const previousSuggestion = useRef<string | null>(null);
+  useEffect(() => {
+    const before = previousSuggestion.current;
+    previousSuggestion.current = suggested;
+    if (suggested && outcomes.some(outcome => outcome.id === suggested)) {
+      setChosen(current => (current === null || current === before ? suggested : current));
+    }
+  }, [suggested, outcomes, setChosen]);
 }
 
 export const AnalyzeButton: React.FC<{ loading: boolean; again?: boolean; disabled?: boolean; onClick: () => void }> = ({ loading, again, disabled, onClick }) => (
@@ -100,7 +125,11 @@ export const AnalysisCard: React.FC<{
           {analysis.reasons.map((reason, index) => <li key={index}>{reason}</li>)}
         </ul>
       )}
-      <p className="entity-review-analysis__note">AI can be wrong. Check before applying.</p>
+      <p className="entity-review-analysis__note">
+        {analysis.withoutLookups
+          ? 'Answered without lookups: this AI server takes no tools. AI can be wrong. Check before applying.'
+          : 'AI can be wrong. Check before applying.'}
+      </p>
     </section>
   );
 };

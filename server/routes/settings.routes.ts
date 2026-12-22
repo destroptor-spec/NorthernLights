@@ -11,7 +11,7 @@ import {
   AI_PROVIDERS, AI_PROVIDER_SETTINGS, AI_SECRET_SETTINGS, aiProviderInfo, isAiProviderId, missingAiFields,
   type AiProviderId, type AiSettingsView,
 } from '../../shared/aiProviders';
-import { aiToolCatalog, getAiToolsSetting, normaliseAiToolsSetting } from '../services/ai/registry';
+import { aiToolCatalog, aiToolsSettingToSave, getAiToolsSetting } from '../services/ai/registry';
 import { publishPlaybackSyncChanged } from '../services/playbackSync.service';
 import { PLAYBACK_SYNC_MODES } from '../../shared/playbackSync';
 import { normaliseMetadataProviderPriority } from '../../shared/metadataProviders';
@@ -181,7 +181,7 @@ router.post('/settings', async (req, res) => {
       settings.metadataProviderPriority = normaliseMetadataProviderPriority(value);
     }
     if (Object.hasOwn(settings, 'aiTools')) {
-      const value = normaliseAiToolsSetting(settings.aiTools);
+      const value = aiToolsSettingToSave(settings.aiTools);
       if (!value) return res.status(400).json({ error: 'aiTools must be an object of tool name lists', keys: ['aiTools'] });
       settings.aiTools = value;
     }

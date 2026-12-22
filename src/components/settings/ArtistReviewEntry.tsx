@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ReviewPanel } from './ReviewPanel';
-import { AnalysisCard, AnalyzeButton, useReviewAnalysis } from './ReviewAnalysis';
+import { AnalysisCard, AnalyzeButton, useChooseSuggestion, useReviewAnalysis } from './ReviewAnalysis';
 import type { ReviewAnalysis } from '../../../shared/reviewAnalysis';
 import type {
   ArtistPagePreview,
@@ -106,16 +106,7 @@ export const ArtistReviewEntry: React.FC<{
     return () => { live = false; };
   }, [entry, loadPreview]);
 
-  // The AI's suggestion is chosen when nothing is yet, or when the owner kept
-  // the previous suggestion and asked again; Apply stays the owner's.
-  const previousSuggestion = useRef<string | null>(null);
-  useEffect(() => {
-    const before = previousSuggestion.current;
-    previousSuggestion.current = suggested;
-    if (suggested && entry.outcomes.some(outcome => outcome.id === suggested)) {
-      setChosen(current => (current === null || current === before ? suggested : current));
-    }
-  }, [suggested, entry]);
+  useChooseSuggestion(suggested, entry.outcomes, setChosen);
   const outcomeLabel = (id: string) => entry.outcomes.find(outcome => outcome.id === id)?.label || id;
 
   const pagesFor = (outcomeId: string) => preview?.outcomes.find(o => o.id === outcomeId)?.pages || [];
