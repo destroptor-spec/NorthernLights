@@ -351,8 +351,13 @@ async function planFor(db: Pool | PoolClient, entry: LabelReviewEntry, outcomeId
     (await db.query<{ match_key: string }>('SELECT match_key FROM labels WHERE id = $1::uuid', [labelId])).rows[0]?.match_key ?? null;
 
   if (outcomeId === 'keep') {
-    const decision: LabelReviewDecisionKind = entry.kind === 'split' ? 'kept'
-      : entry.kind === 'publisher' ? 'label' : entry.kind === 'label' ? 'publisher' : 'dismissed';
+    if (entry.kind === 'split') {
+      // One label: "a label" on the whole name keeps it whole, even once the library knows its parts as labels.
+      const key = (await storedKey(first.id!)) ?? keyOf(first);
+      names_to_set.set(key, review('label'));
+      return { decision: 'kept', names: [first.name], names_to_set, trackIds: await tracksOf() };
+    }
+    const decision: LabelReviewDecisionKind = entry.kind === 'publisher' ? 'label' : entry.kind === 'label' ? 'publisher' : 'dismissed';
     return { decision, names: entry.labels.map((label) => label.name), names_to_set, trackIds: [] };
   }
   switch (entry.kind) {
@@ -424,7 +429,22 @@ async function previewPlan(db: Pool, plan: Plan): Promise<LabelPagePreview[]> {
     }
     return pages;
   };
-  const before = releasesFor(context.decisions);
+  // Before: what the pages show now (the stored credits). The parser may already read some of
+  // these tracks differently (it learned a label's name since), and the answer's sync rebuilds
+  // them with today's rules, so the after side is what the pages will show.
+  const releaseOf = new Map(tracks.map((track) => [track.id, track]));
+  const before = new Map<string, Map<string, string>>();
+  const { rows: stored } = await db.query<{ track_id: string; label_id: string }>(`
+    SELECT DISTINCT track_id, label_id::text AS label_id FROM track_label_credits
+    WHERE track_id = ANY($1::text[]) AND outcome = 'label' AND label_id IS NOT NULL`, [plan.trackIds]);
+  for (const row of stored) {
+    const track = releaseOf.get(row.track_id);
+    if (!track) continue;
+    if (!pageNames.has(row.label_id)) pageNames.set(row.label_id, nameById.get(row.label_id) ?? '');
+    const releases = before.get(row.label_id) ?? new Map<string, string>();
+    releases.set(track.release, track.title);
+    before.set(row.label_id, releases);
+  }
   const afterPages = releasesFor(after);
   const ids = [...new Set([...before.keys(), ...afterPages.keys()])];
   const existing = ids.filter((id) => !id.startsWith('new:'));

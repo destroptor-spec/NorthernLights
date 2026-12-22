@@ -24,6 +24,7 @@ import type {
 import { tagKey } from './genreTaxonomy/data';
 import { stylesNearStyle } from './genreTaxonomy/centroids';
 import { labelMembership, type LabelFilter } from '../database/labels';
+import { allLimited } from '../utils/allLimited';
 
 /** Albums and artists on a genre or style page before "more". */
 export const BROWSE_PAGE_ENTITIES = 24;
@@ -97,6 +98,36 @@ export async function listBrowseGenres(db: Pool, { includeHidden = false } = {})
   };
 }
 
+/**
+ * How many of a genre or style page's queries run at once. For a big genre each may run as a
+ * parallel plan with its own shared memory; all nine together ran Postgres out of /dev/shm.
+ */
+const DETAIL_QUERIES_AT_ONCE = 3;
+
+/**
+ * A query over a whole genre's or style's tracks, run without parallel hash joins. With them,
+ * Postgres builds each query's hash table in shared memory (/dev/shm): Electronic on dev took
+ * about 9 MB per process, three processes a query, so a couple of pages loading at once filled
+ * a container's default 64 MB ("could not resize shared memory segment"), whatever
+ * DETAIL_QUERIES_AT_ONCE allows. Workers still share the scan, each with its own hash in
+ * work_mem (Electronic's countries: 85 ms against 55 ms).
+ */
+async function selectionQuery(db: Pool, text: string, params: unknown[]) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL enable_parallel_hash = off');
+    const result = await client.query(text, params);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function getBrowseGenre(
   db: Pool, genre: string,
   load: { albums: (filter: BrowseFilter) => Promise<BrowseGenreDetail['albums']>; artists: (filter: BrowseFilter) => Promise<BrowseGenreDetail['artists']> },
@@ -106,23 +137,23 @@ export async function getBrowseGenre(
            (SELECT COUNT(*) FROM track_styles ts WHERE ts.genre = g.name AND ts.style_id IS NULL)::int AS tracks
     FROM taxonomy_genre g WHERE g.name = $1`, [genre])).rows[0];
   if (!head) return null;
-  const [styles, noStyle, albums, artists, labels, decades, countries, vocals, moods] = await Promise.all([
-    db.query(`
+  const [styles, noStyle, albums, artists, labels, decades, countries, vocals, moods] = await allLimited([
+    () => selectionQuery(db, `
       SELECT ts.genre, ts.style_id, s.name, COUNT(*)::int AS tracks
       FROM track_styles ts JOIN style s ON s.id = ts.style_id
       WHERE ts.genre = $1 GROUP BY ts.genre, ts.style_id, s.name ORDER BY tracks DESC, s.name`, [genre]),
-    db.query(`
+    () => selectionQuery(db, `
       SELECT COUNT(*)::int AS n FROM track_styles g
       WHERE g.genre = $1 AND g.style_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM track_styles s WHERE s.track_id = g.track_id AND s.genre = g.genre AND s.style_id IS NOT NULL)`, [genre]),
-    load.albums({ genre }),
-    load.artists({ genre }),
-    browseLabels(db, { genre }),
-    browseDecades(db, { genre }),
-    browseCountries(db, { genre }),
-    browseDescriptors(db, { genre }, 'vocals'),
-    browseDescriptors(db, { genre }, 'moods'),
-  ]);
+    () => load.albums({ genre }),
+    () => load.artists({ genre }),
+    () => browseLabels(db, { genre }),
+    () => browseDecades(db, { genre }),
+    () => browseCountries(db, { genre }),
+    () => browseDescriptors(db, { genre }, 'vocals'),
+    () => browseDescriptors(db, { genre }, 'moods'),
+  ] as const, DETAIL_QUERIES_AT_ONCE);
   return {
     genre: { name: head.name, hidden: head.hidden, trackCount: head.tracks },
     styles: styles.rows.map(styleRef),
@@ -147,10 +178,11 @@ export async function getBrowseStyle(
            (SELECT COUNT(*) FROM track_styles ts WHERE ts.style_id = s.id)::int AS tracks
     FROM style s WHERE s.id = $1`, [styleId])).rows[0];
   if (!style) return null;
-  const [albums, artists, labels, decades, countries, vocals, moods, soundsCloseTo] = await Promise.all([
-    load.albums({ styleId }), load.artists({ styleId }), browseLabels(db, { styleId }), browseDecades(db, { styleId }), browseCountries(db, { styleId }),
-    browseDescriptors(db, { styleId }, 'vocals'), browseDescriptors(db, { styleId }, 'moods'), stylesNearStyle(db, styleId),
-  ]);
+  const [albums, artists, labels, decades, countries, vocals, moods, soundsCloseTo] = await allLimited([
+    () => load.albums({ styleId }), () => load.artists({ styleId }), () => browseLabels(db, { styleId }),
+    () => browseDecades(db, { styleId }), () => browseCountries(db, { styleId }),
+    () => browseDescriptors(db, { styleId }, 'vocals'), () => browseDescriptors(db, { styleId }, 'moods'), () => stylesNearStyle(db, styleId),
+  ] as const, DETAIL_QUERIES_AT_ONCE);
   return {
     style: styleRef(style), albums, artists, labels: labels.items, labelCount: labels.total,
     decades, countries, vocals, moods, soundsCloseTo,
@@ -196,7 +228,7 @@ export async function listBrowseTrackIds(db: Pool, filter: BrowseFilter, offset:
   const params: unknown[] = [];
   const sql = trackSelection(filter, params);
   params.push(limit + 1, offset);
-  const rows = (await db.query(
+  const rows = (await selectionQuery(db,
     `SELECT track_id FROM (${sql}) sel ORDER BY strength DESC, track_id LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params)).rows;
   return { ids: rows.slice(0, limit).map((r: any) => String(r.track_id)), hasMore: rows.length > limit };
@@ -271,7 +303,7 @@ export async function pickBrowseMix(db: Pool, filter: BrowseFilter, random: () =
   const params: unknown[] = [];
   const sql = trackSelection(filter, params);
   params.push(MIX_POOL);
-  const rows = (await db.query(`
+  const rows = (await selectionQuery(db, `
     SELECT sel.track_id, COALESCE(tr.artist_id::text, lower(tr.artist), '') AS artist, COUNT(*) OVER () AS total
     FROM (${sql}) sel JOIN tracks tr ON tr.id = sel.track_id
     ORDER BY sel.strength DESC, random() LIMIT $${params.length}`, params)).rows;
@@ -285,7 +317,7 @@ export async function pickBrowseMix(db: Pool, filter: BrowseFilter, random: () =
 async function browseDecades(db: Pool, filter: BrowseFilter): Promise<BrowseDecade[]> {
   const params: unknown[] = [];
   const sql = trackSelection(filter, params);
-  const rows = (await db.query(`
+  const rows = (await selectionQuery(db, `
     SELECT o.decade, COUNT(*)::int AS tracks
     FROM (${sql}) sel JOIN track_origin o ON o.track_id = sel.track_id
     WHERE o.decade IS NOT NULL GROUP BY 1 ORDER BY 1`, params)).rows;
@@ -296,7 +328,7 @@ async function browseDecades(db: Pool, filter: BrowseFilter): Promise<BrowseDeca
 async function browseCountries(db: Pool, filter: BrowseFilter): Promise<BrowseCountry[]> {
   const params: unknown[] = [];
   const sql = trackSelection(filter, params);
-  const rows = (await db.query(`
+  const rows = (await selectionQuery(db, `
     SELECT o.country, COUNT(*)::int AS tracks
     FROM (${sql}) sel JOIN track_origin o ON o.track_id = sel.track_id
     WHERE o.country IS NOT NULL GROUP BY 1 HAVING COUNT(*) >= 3 ORDER BY 2 DESC, 1 LIMIT 12`, params)).rows;
@@ -307,7 +339,7 @@ async function browseCountries(db: Pool, filter: BrowseFilter): Promise<BrowseCo
 async function browseDescriptors(db: Pool, filter: BrowseFilter, column: 'vocals' | 'moods'): Promise<BrowseDescriptorCount[]> {
   const params: unknown[] = [];
   const sql = trackSelection(filter, params);
-  const rows = (await db.query(`
+  const rows = (await selectionQuery(db, `
     SELECT d.value, COUNT(*)::int AS tracks
     FROM (${sql}) sel JOIN track_origin o ON o.track_id = sel.track_id
     CROSS JOIN LATERAL unnest(o.${column}) AS d(value)
@@ -363,7 +395,7 @@ export async function listBrowseLabelRows(db: Pool, filter: BrowseFilter, offset
   params.push(limit + 1, offset);
   // One row per label and release first: counting distinct text per label was
   // three times slower (Rock on dev: 110 ms against 32 ms).
-  const rows = (await db.query(`
+  const rows = (await selectionQuery(db, `
     WITH member AS (
       SELECT DISTINCT c.label_id, t.id, t.album_id, t.art_hash,
              COALESCE(t.release_date, t.original_date, t.year::text) AS released

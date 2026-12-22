@@ -2,7 +2,6 @@ import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom';
 import { usePlayerStore } from '../../store/index';
 import { AlbumCard, AlbumCardSkeleton } from './AlbumCard';
-import { GenreCard } from './GenreCard';
 import { ArtistInitial } from './ArtistInitial';
 import { useExternalImage } from '../../hooks/useExternalImage';
 import { FilterBar } from './FilterBar';
@@ -12,12 +11,10 @@ import {
   QueryGroup,
   ALBUM_DEFAULT_FILTER_STATE,
 } from '../../utils/filterState';
-import type { ArtistInfo, EntityInfo } from '../../store/index';
+import type { ArtistInfo } from '../../store/index';
 import { prefetchArtistDetail } from '../../utils/routePrefetch';
 import type { ArtistHeroState } from '../../utils/heroState';
 import { VirtualizedCardGrid } from './VirtualizedCardGrid';
-import { HorizontalScrollRail } from '../HorizontalScrollRail';
-import { useGenreTaxonomy } from '../../hooks/useGenreTaxonomy';
 import {
   getTracksByAlbumAndGenres,
   getEnrichedAlbums,
@@ -31,33 +28,6 @@ const ArtistCardSkeleton: React.FC = () => (
     <div className="flex flex-col items-center animate-pulse">
         <div className="w-full aspect-square rounded-full bg-[var(--color-surface-variant)] mb-4" />
         <div className="h-4 w-3/4 rounded bg-[var(--color-surface-variant)]" />
-    </div>
-);
-
-const GenreCardSkeleton: React.FC = () => (
-    <div className="flex flex-col gap-2.5 animate-pulse">
-        <div className="aspect-square rounded-[var(--radius)] bg-[var(--color-surface-variant)]" />
-        <div className="h-3.5 w-3/4 rounded bg-[var(--color-surface-variant)]" />
-    </div>
-);
-
-// Mirrors the eventual rail shape (and the Hub's loading style) so the genres
-// view doesn't jump once the taxonomy resolves.
-const GenreRailSkeleton: React.FC = () => (
-    <div className="genre-rails" aria-hidden="true">
-        {Array.from({ length: 3 }).map((_, r) => (
-            <section key={r}>
-                <div className="h-7 w-32 sm:w-40 rounded bg-[var(--color-surface-variant)] animate-pulse mb-4" />
-                <div className="flex gap-3 sm:gap-5 overflow-hidden py-1">
-                    {Array.from({ length: 6 }).map((_, i) => (
-                        <div key={i} className="shrink-0 w-[min(52vw,200px)] sm:w-[190px] flex flex-col gap-2.5 animate-pulse">
-                            <div className="aspect-square rounded-[var(--radius)] bg-[var(--color-surface-variant)]" />
-                            <div className="h-3.5 w-3/4 rounded bg-[var(--color-surface-variant)]" />
-                        </div>
-                    ))}
-                </div>
-            </section>
-        ))}
     </div>
 );
 
@@ -100,25 +70,12 @@ const ArtistCard = React.memo(function ArtistCard({ artist, imageUrl }: { artist
 
 const GRID_SKELETON_COUNT = 12;
 
-interface GenreRailMember {
-    name: string;
-    /** Depth in the MBDB tree (1 = the root genre itself). */
-    depth: number;
-}
-
-interface GenreRail {
-    root: string;
-    rootEntity?: EntityInfo;
-    members: GenreRailMember[];
-}
-
-export const LibraryHome: React.FC<{ section?: 'artists' | 'albums' | 'genres' }> = ({ section }) => {
+export const LibraryHome: React.FC<{ section?: 'artists' | 'albums' }> = ({ section }) => {
     const library = usePlayerStore(state => state.library);
     const isLibraryLoading = usePlayerStore(state => state.isLibraryLoading);
     const libraryError = usePlayerStore(state => state.libraryError);
     const artistEntities = usePlayerStore(state => state.artists);
     const albumEntities = usePlayerStore(state => state.albums);
-    const genreEntities = usePlayerStore(state => state.genres);
     const setPlaylist = usePlayerStore(state => state.setPlaylist);
     const artistFilters = usePlayerStore(state => state.artistFilters);
     const albumFilters = usePlayerStore(state => state.albumFilters);
@@ -148,12 +105,6 @@ export const LibraryHome: React.FC<{ section?: 'artists' | 'albums' | 'genres' }
     // per-render guard; the real cache survives route unmount. See
     // utils/libraryDerivations.ts.
     const { tracksByAlbum } = useMemo(() => getTracksByAlbumAndGenres(library), [library]);
-    // Genre entities are server-canonicalized. Never rebuild this list from raw
-    // track tags or grouped spellings would reappear after the full library loads.
-    const genres = useMemo(
-        () => (genreEntities as EntityInfo[]).map(g => g.name).filter((n): n is string => !!n),
-        [genreEntities],
-    );
 
     const enrichedAlbums = useMemo(
         () => getEnrichedAlbums(albumEntities, library),
@@ -226,80 +177,10 @@ export const LibraryHome: React.FC<{ section?: 'artists' | 'albums' | 'genres' }
 
     const showAlbums = !section || section === 'albums';
     const showArtists = section === 'artists';
-    const showGenres = section === 'genres';
-
-    // MBDB taxonomy: only fetched while the genres view is open. When it isn't
-    // available (never imported), the view falls back to the flat genre grid.
-    const { available: taxonomyAvailable, paths: genrePaths, loading: taxonomyLoading } =
-        useGenreTaxonomy(showGenres);
-
-    const genreEntityByName = useMemo(() => {
-        const map = new Map<string, EntityInfo>();
-        (genreEntities as EntityInfo[]).forEach((g) => {
-            if (g.name) map.set(g.name.toLowerCase(), g);
-        });
-        return map;
-    }, [genreEntities]);
-
-    // Group library genres under their MBDB root genre (e.g. "Rock" → "Alternative
-    // Rock", "Blues Rock"). A root needs at least two members to earn a rail; lone
-    // genres and anything the taxonomy doesn't recognize fall into "Other genres".
-    const { genreRails, looseGenres } = useMemo(() => {
-        if (!taxonomyAvailable) {
-            return { genreRails: [] as GenreRail[], looseGenres: genres };
-        }
-        const groups = new Map<string, GenreRail>();
-        const loose: string[] = [];
-
-        for (const name of genres) {
-            const path = genrePaths[name.toLowerCase()];
-            if (!path) { loose.push(name); continue; }
-            const segments = path.split('.');
-            const root = segments[0];
-            let rail = groups.get(root);
-            if (!rail) { rail = { root, members: [] }; groups.set(root, rail); }
-            rail.members.push({ name, depth: segments.length });
-        }
-
-        const rails: GenreRail[] = [];
-        for (const rail of groups.values()) {
-            rail.rootEntity = genreEntityByName.get(rail.root.toLowerCase());
-            // Shallower (closer to the root) first, then alphabetical.
-            rail.members.sort((a, b) => (a.depth - b.depth) || a.name.localeCompare(b.name));
-            if (rail.members.length >= 2) rails.push(rail);
-            else loose.push(...rail.members.map((m) => m.name));
-        }
-        // Richest families lead, the way an editorial shelf would order them.
-        rails.sort((a, b) => (b.members.length - a.members.length) || a.root.localeCompare(b.root));
-        loose.sort((a, b) => a.localeCompare(b));
-        return { genreRails: rails, looseGenres: loose };
-    }, [taxonomyAvailable, genres, genrePaths, genreEntityByName]);
-
-    // One genre tile, optionally wrapped in a link to its detail view. Shared by
-    // the rails and the flat fallback grid so both render identical cards.
-    const renderGenreTile = useCallback((genreName: string, wrapperClass = '') => {
-        const entity = genreEntityByName.get(genreName.toLowerCase());
-        const card = <GenreCard genre={genreName} />;
-        if (!entity) {
-            return <div key={genreName} className={wrapperClass || undefined}>{card}</div>;
-        }
-        return (
-            <Link
-                key={genreName}
-                to={`/library/genre/${entity.id}`}
-                state={{ backLabel: 'Back to Library' }}
-                className={`no-underline ${wrapperClass}`.trim()}
-            >
-                {card}
-            </Link>
-        );
-    }, [genreEntityByName]);
 
     // Lists arrive independently. Keep this section's skeleton until its own
     // data arrives; another section's first page does not make this one ready.
-    const hasEntities = showArtists ? artistEntities.length > 0
-        : showAlbums ? albumEntities.length > 0
-        : genreEntities.length > 0 || albumEntities.length > 0;
+    const hasEntities = showArtists ? artistEntities.length > 0 : albumEntities.length > 0;
 
     if (isLibraryLoading && !hasEntities) {
         return (
@@ -336,15 +217,6 @@ export const LibraryHome: React.FC<{ section?: 'artists' | 'albums' | 'genres' }
                             <div className="artist-grid">
                                 {Array.from({ length: GRID_SKELETON_COUNT }).map((_, i) => (
                                     <ArtistCardSkeleton key={i} />
-                                ))}
-                            </div>
-                        </section>
-                    )}
-                    {showGenres && (
-                        <section className="library-section">
-                            <div className="genre-grid">
-                                {Array.from({ length: GRID_SKELETON_COUNT }).map((_, i) => (
-                                    <GenreCardSkeleton key={i} />
                                 ))}
                             </div>
                         </section>
@@ -481,54 +353,6 @@ export const LibraryHome: React.FC<{ section?: 'artists' | 'albums' | 'genres' }
                                     );
                                 }}
                             />
-                        )}
-                    </section>
-                )}
-
-                {showGenres && (
-                    <section className="library-section">
-                        {taxonomyLoading ? (
-                            <GenreRailSkeleton />
-                        ) : genres.length === 0 ? (
-                           <p style={{ color: 'var(--color-text-muted)' }}>No genres found in your library.</p>
-                        ) : genreRails.length > 0 ? (
-                            <div className="genre-rails">
-                                {genreRails.map((rail) => (
-                                    <section key={rail.root}>
-                                        <h2 className="genre-rail__title">
-                                            {rail.rootEntity ? (
-                                                <Link
-                                                    to={`/library/genre/${rail.rootEntity.id}`}
-                                                    state={{ backLabel: 'Back to Library' }}
-                                                    className="genre-rail__title-link"
-                                                >
-                                                    {rail.root}
-                                                </Link>
-                                            ) : rail.root}
-                                        </h2>
-                                        <HorizontalScrollRail
-                                            ariaLabel={`${rail.root} genres`}
-                                            viewportClassName="genre-rail__track"
-                                        >
-                                            {rail.members.map((member) =>
-                                                renderGenreTile(member.name, 'genre-rail__item')
-                                            )}
-                                        </HorizontalScrollRail>
-                                    </section>
-                                ))}
-                                {looseGenres.length > 0 && (
-                                    <section>
-                                        <h2 className="genre-rail__title">Other genres</h2>
-                                        <div className="genre-grid">
-                                            {looseGenres.map((genreName) => renderGenreTile(genreName))}
-                                        </div>
-                                    </section>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="genre-grid">
-                                {genres.map((genreName) => renderGenreTile(genreName))}
-                            </div>
                         )}
                     </section>
                 )}

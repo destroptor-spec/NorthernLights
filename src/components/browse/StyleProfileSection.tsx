@@ -20,22 +20,21 @@ export const StyleProfileSection: React.FC<{
     name: string;
     className?: string;
 }> = ({ kind, id, name, className = 'mb-12' }) => {
-    const enabled = usePlayerStore(s => s.newBrowseEnabled);
     const [entries, setEntries] = useState<StyleProfileEntry[]>([]);
     const { busy, playFilter } = useBrowsePlayer();
 
     useEffect(() => {
         setEntries([]);
-        if (!enabled || !id) return;
+        if (!id) return;
         let live = true;
         const auth = usePlayerStore.getState().getAuthHeader();
         (kind === 'album' ? fetchAlbumStyles(auth, id) : kind === 'label' ? fetchLabelStyles(auth, id) : fetchArtistStyles(auth, id))
             .then(profile => { if (live) setEntries(profile.entries); })
             .catch(() => {});
         return () => { live = false; };
-    }, [enabled, kind, id]);
+    }, [kind, id]);
 
-    if (!enabled || entries.length === 0) return null;
+    if (entries.length === 0) return null;
     const backLabel = `Back to ${name}`;
     return (
         <section className={className} aria-label="Genres and styles">
