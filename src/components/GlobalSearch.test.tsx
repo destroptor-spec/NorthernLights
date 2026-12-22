@@ -86,6 +86,19 @@ describe('GlobalSearch navigation', () => {
     document.body.style.overflow = '';
   });
 
+  it("as the phone's bottom-bar tab it opens the full-screen search at any width, and reads as open on /search", () => {
+    render(
+      <MemoryRouter initialEntries={['/search?q=nto']}>
+        <GlobalSearch variant="tab" />
+      </MemoryRouter>,
+    );
+    const tab = screen.getByRole('button', { name: 'Search' });
+    expect(tab.className).toBe('mobile-tab');
+    expect(tab.hasAttribute('data-active')).toBe(true);
+    fireEvent.click(tab);
+    expect(screen.getByRole('dialog', { name: 'Library search' })).toBeTruthy();
+  });
+
   it('opens the dedicated results route only when the search is submitted', () => {
     renderGlobalSearch();
     fireEvent.click(screen.getByText('Search'));

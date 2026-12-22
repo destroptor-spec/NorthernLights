@@ -18,9 +18,10 @@ export const browseSectionOf = (path: string): BrowseSection | null => {
   return null;
 };
 
-/** The nav tab a pathname reads as: Hub, Playlists or Browse (by Browse's path, Genres). */
+/** The nav tab a pathname reads as: Hub, Playlists, Browse (by Browse's path, Genres) or Search. */
 export const getActiveTab = (path: string): string => {
   if (path.startsWith('/playlists')) return '/playlists';
+  if (path === '/search') return '/search';
   if (browseSectionOf(path)) return BROWSE_PATHS.genres;
   return '/library';
 };

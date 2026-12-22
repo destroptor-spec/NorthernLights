@@ -1,6 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { usePlayerStore } from '../store/index';
-import { LogOut, ChevronDown, Settings, Download, Moon, X } from 'lucide-react';
+import { LogOut, ChevronDown, Settings, Download, Moon, X, ScanLine } from 'lucide-react';
 import { ownAvatar, UserAvatar } from './UserAvatar';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useSleepTimerRemaining } from '../hooks/useSleepTimerRemaining';
@@ -16,16 +16,21 @@ import {
 
 interface UserMenuProps {
   onOpenSettings?: () => void;
+  /** `pill`: the desktop header's pill. `tab`: Profile, last in the phone's bottom bar. */
+  variant?: 'pill' | 'tab';
+  /** The scan progress panel, offered to admins while a scan runs (the phone has no header button for it). */
+  scanner?: { visible: boolean; onToggle: () => void };
 }
 
 /**
- * The user's menu in the header: the same pill as the row's other items
- * (.header-pill), and a menu in the context menus' design (frame, header,
- * rows; a sheet on phones). Settings (phones), Install, the sleep timer and
- * Sign out.
+ * The user's menu: the desktop header's pill (.header-pill) or the phone's
+ * Profile tab, and a menu in the context menus' design (frame, header, rows;
+ * a sheet on phones). Settings (phones), scan progress (phones, admins while
+ * scanning), Install, the sleep timer and Sign out.
  */
-export const UserMenu: React.FC<UserMenuProps> = ({ onOpenSettings }) => {
+export const UserMenu: React.FC<UserMenuProps> = ({ onOpenSettings, variant = 'pill', scanner }) => {
   const currentUser = usePlayerStore(state => state.currentUser);
+  const showScan = usePlayerStore(state => state.currentUser?.role === 'admin' && state.isScanning) && !!scanner;
   const clearAuthToken = usePlayerStore(state => state.clearAuthToken);
   const { canInstall, isInstalled, platform, install } = usePWAInstall();
   const [isOpen, setIsOpen] = useState(false);
@@ -54,18 +59,36 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenSettings }) => {
   };
 
   return (
-    <div className="relative">
-      <button
-        ref={buttonRef}
-        onClick={() => setIsOpen(open => !open)}
-        className="header-pill gap-2 px-3"
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-      >
-        <UserAvatar avatar={ownAvatar(currentUser)} size="xs" />
-        <span className="font-medium hidden md:inline">{currentUser.username}</span>
-        <ChevronDown className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
-      </button>
+    <div className={variant === 'tab' ? 'mobile-tab-slot' : 'relative'}>
+      {variant === 'tab' ? (
+        <button
+          ref={buttonRef}
+          type="button"
+          onClick={() => setIsOpen(open => !open)}
+          className="mobile-tab"
+          aria-haspopup="menu"
+          aria-expanded={isOpen}
+          aria-label="Profile"
+        >
+          <span className="mobile-tab__avatar">
+            <UserAvatar avatar={ownAvatar(currentUser)} size="xs" />
+            {showScan && <span className="scan-indicator-dot mobile-tab__badge" aria-hidden="true" />}
+          </span>
+          <span className="mobile-tab__label">Profile</span>
+        </button>
+      ) : (
+        <button
+          ref={buttonRef}
+          onClick={() => setIsOpen(open => !open)}
+          className="header-pill gap-2 px-3"
+          aria-haspopup="menu"
+          aria-expanded={isOpen}
+        >
+          <UserAvatar avatar={ownAvatar(currentUser)} size="xs" />
+          <span className="font-medium hidden md:inline">{currentUser.username}</span>
+          <ChevronDown className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+        </button>
+      )}
 
       <ContextMenuPortal
         open={isOpen}
@@ -87,6 +110,14 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenSettings }) => {
                     onClick={() => { onOpenSettings(); close(); }}
                   />
                 </div>
+              )}
+
+              {showScan && scanner && (
+                <ContextMenuButton
+                  icon={<ScanLine size={15} />}
+                  label={scanner.visible ? 'Hide scan progress' : 'Show scan progress'}
+                  onClick={() => { scanner.onToggle(); close(); }}
+                />
               )}
 
               {canInstall && !isInstalled && (

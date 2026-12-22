@@ -4,7 +4,6 @@ import PlayerShell from './components/PlayerShell';
 import MobileMiniPlayer from './components/MobileMiniPlayer';
 import { DeviceStrip } from './components/DeviceStrip';
 import MobileBottomTabs from './components/MobileBottomTabs';
-import MobileHeader from './components/MobileHeader';
 import DesktopTabBar from './components/DesktopTabBar';
 import MainContent, { InviteRegister } from './components/MainContent';
 import CastHealthToasts from './components/cast/CastHealthToasts';
@@ -644,14 +643,8 @@ const App: React.FC = () => {
       <div className="flex app-viewport-height relative z-10 overflow-hidden text-[var(--color-text-primary)]">
 
 
-        <main className="flex-1 flex flex-col min-w-0 relative">
+        <main className="app-main flex-1 flex flex-col min-w-0 relative">
           
-          <MobileHeader
-            onOpenSettings={openSettings}
-            isScannerVisible={isScannerVisibleLocally}
-            onToggleScanner={toggleScanner}
-          />
-
           <DesktopTabBar
             onOpenSettings={openSettings}
             isScannerVisible={isScannerVisibleLocally}
@@ -694,8 +687,12 @@ const App: React.FC = () => {
           {/* Mobile Mini Player */}
           {playlist.length > 0 && <MobileMiniPlayer />}
 
-          {/* Mobile Bottom Tabs */}
-          <MobileBottomTabs />
+          {/* Mobile bottom bar: the phone's only bar (no header) */}
+          <MobileBottomTabs
+            onOpenSettings={openSettings}
+            isScannerVisible={isScannerVisibleLocally}
+            onToggleScanner={toggleScanner}
+          />
 
           {/* Keyboard Hint Overlay */}
           <KeyboardHint />

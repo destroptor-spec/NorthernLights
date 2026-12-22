@@ -12954,6 +12954,82 @@ button.connect-line:disabled {
   mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 28px));
 }
 
+/* ─── The phone's bottom bar: Hub, Playlists, Browse, Search, Profile ───
+   Five equal tabs, so Browse sits in the centre. The phone has no header:
+   the app starts under the status bar. */
+@media (max-width: 767px) {
+  .app-main {
+    padding-top: var(--safe-area-top);
+  }
+}
+.mobile-tab-slot,
+.global-search-root--tab {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+.mobile-tab {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  /* No side padding: flex-basis 0 plus padding would make the links wider
+     than the wrapped Search and Profile tabs, and Browse off-centre. */
+  padding: 4px 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+.mobile-tab:active {
+  transform: scale(0.94);
+}
+.mobile-tab[data-active],
+.mobile-tab[aria-expanded="true"] {
+  color: var(--color-primary);
+}
+.mobile-tab__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+.mobile-tab__avatar {
+  position: relative;
+  display: inline-flex;
+  border-radius: 999px;
+  transition: box-shadow 150ms var(--ease-out);
+}
+.mobile-tab__avatar .user-avatar {
+  width: 20px;
+  height: 20px;
+  font-size: 0.6rem;
+}
+.mobile-tab[aria-expanded="true"] .mobile-tab__avatar {
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+.mobile-tab__badge {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 2px var(--color-bg-primary);
+}
+
 /* ─── Browse on a phone: Artists, Genres, Albums ───
    The queue tabs' look with a marker that follows the swipe (--browse-index
    from the route, --browse-drag from the finger). The page moves by transform

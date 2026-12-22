@@ -4,7 +4,7 @@ it.each([
   ['/', '/library'],
   ['/library', '/library'],
   ['/library/rays/t1', '/library'],
-  ['/search', '/library'],
+  ['/search', '/search'],
   ['/playlists', '/playlists'],
   ['/playlists/p1', '/playlists'],
   ['/library/genres', '/library/genres'],

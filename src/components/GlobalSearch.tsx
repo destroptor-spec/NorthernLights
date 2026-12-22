@@ -339,14 +339,17 @@ function SearchPreview({ query, ...actions }: Omit<ResultsProps, keyof SearchMat
     );
 }
 
-export const GlobalSearch: React.FC = () => {
+/** `header`: the header's pill (desktop). `tab`: the phone's bottom-bar tab, which always opens the full-screen search. */
+export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant = 'header' }) => {
     const setPlaylist = usePlayerStore(state => state.setPlaylist);
     const openContextMenu = usePlayerStore(state => state.openContextMenu);
     const artists = usePlayerStore(state => state.artists);
     const knownArtistKeys = useKnownArtistKeys();
     const navigate = useNavigate();
     const location = useLocation();
-    const isMobile = useIsMobile();
+    const isNarrow = useIsMobile();
+    const isTab = variant === 'tab';
+    const isMobile = isTab || isNarrow;
 
     const [isExpanded, setIsExpanded] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
@@ -553,8 +556,15 @@ export const GlobalSearch: React.FC = () => {
     };
     const icon = <span className="global-search-icon-slot" aria-hidden="true"><SearchIcon size={16} /></span>;
     const pill = (
-        <form ref={containerRef} onKeyDown={handlePreviewTab} onSubmit={handleSubmit} className={`global-search-root ${isMobile ? 'global-search-root--mobile' : ''}`}>
-            {isExpanded && !isMobile ? (
+        <form ref={containerRef} onKeyDown={handlePreviewTab} onSubmit={handleSubmit} className={`global-search-root ${isTab ? 'global-search-root--tab' : isMobile ? 'global-search-root--mobile' : ''}`}>
+            {isTab ? (
+                <button ref={triggerRef} type="button" aria-label="Search" aria-expanded={isExpanded} aria-haspopup="dialog"
+                    className="mobile-tab" data-active={isExpanded || location.pathname === '/search' ? '' : undefined}
+                    onClick={handleExpand}>
+                    <SearchIcon size={20} strokeWidth={isExpanded || location.pathname === '/search' ? 2.2 : 1.8} aria-hidden="true" />
+                    <span className="mobile-tab__label">Search</span>
+                </button>
+            ) : isExpanded && !isMobile ? (
                 <div className="global-search-pill global-search-pill--expanded">
                     {icon}
                     <input ref={inputRef} type="search" aria-label="Search library" value={query}
