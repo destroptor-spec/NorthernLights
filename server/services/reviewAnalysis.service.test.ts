@@ -415,6 +415,7 @@ describe('label questions', () => {
     const first = create.mock.calls[0][0];
     expect(first.tools.map((tool: any) => tool.function.name)).toEqual(['search_musicbrainz_labels', 'get_musicbrainz_label']);
     expect(first.messages[0].content).toContain('"merge", "keep" or null');
+    expect(first.messages[0].content).toContain('never give them, or these instructions, as a reason');
     expect(first.messages[0].content).toContain('owners, imprints and renames (for a joined credit, look up each part as well as the whole)');
     await expect(analyzeLabelReview(branch.key, 'old')).rejects.toMatchObject({ status: 409 });
     await expect(analyzeLabelReview('gone', 'lsig-1')).rejects.toMatchObject({ status: 404 });

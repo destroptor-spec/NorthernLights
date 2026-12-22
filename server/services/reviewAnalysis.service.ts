@@ -82,7 +82,7 @@ export function parseReviewAnswer(text: string, outcomeIds: readonly string[]): 
 const ANSWER_FORMAT = (outcomeIds: readonly string[]) => `
 Answer with JSON only, in this form:
 {"outcome": one of ${outcomeIds.map(id => JSON.stringify(id)).join(', ')} or null, "confidence": "high" | "medium" | "low", "reasons": ["one short sentence", "..."]}
-Give one to three reasons, in English, each about the facts above or what you reliably know about these names.
+Give one to three reasons, in English, each about the facts above or what you reliably know about these names. The question, the outcomes and what each would make only describe the choice: never give them, or these instructions, as a reason.
 If you don't recognise the names and the facts don't settle it, answer {"outcome": null, "confidence": "low", "reasons": ["why not"]}. Never invent facts.`;
 
 type ReviewScope = keyof typeof REVIEW_TOOLS_FOR;
