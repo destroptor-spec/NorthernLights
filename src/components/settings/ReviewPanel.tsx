@@ -42,12 +42,13 @@ export const ReviewPanel: React.FC<{
   analysis?: React.ReactNode;
   /** Before Skip (Analyze with AI). */
   extraActions?: React.ReactNode;
-  /** The AI is being asked about this question: the whole card pulses. */
+  /** The AI is being asked about this question: the whole card pulses, and Apply and Skip wait for its answer. */
   analyzing?: boolean;
 }> = ({ evidence, outcomes, ready, error, chosen, onChoose, canApply, busy, onApply, onSkip, canSkip, autoFocus, analysis, extraActions, analyzing }) => {
   const groupName = useId();
   const ref = useRef<HTMLDivElement>(null);
-  const applyEnabled = !busy && chosen !== null && (canApply ?? true);
+  const applyEnabled = !busy && !analyzing && chosen !== null && (canApply ?? true);
+  const skipEnabled = !busy && !analyzing && canSkip;
 
   useEffect(() => {
     if (autoFocus) ref.current?.focus({ preventScroll: true });
@@ -59,7 +60,7 @@ export const ReviewPanel: React.FC<{
     if (ready && Number.isInteger(index) && index >= 0 && index < outcomes.length) {
       event.preventDefault();
       onChoose(outcomes[index].id);
-    } else if ((event.key === 's' || event.key === 'S') && canSkip) {
+    } else if ((event.key === 's' || event.key === 'S') && skipEnabled) {
       event.preventDefault();
       onSkip();
     } else if (event.key === 'Enter' && applyEnabled && !(event.target instanceof HTMLButtonElement)) {
@@ -107,7 +108,7 @@ export const ReviewPanel: React.FC<{
 
       <div className="entity-review-entry__actions">
         {extraActions}
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onSkip} disabled={busy || !canSkip}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onSkip} disabled={!skipEnabled}>
           Skip
         </button>
         <button type="button" className="btn btn-primary btn-sm" onClick={onApply} disabled={!applyEnabled}>

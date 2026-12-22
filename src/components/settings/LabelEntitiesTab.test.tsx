@@ -171,10 +171,13 @@ describe('Analyze with AI', () => {
   test('asking again: the card pulses, the old suggestion folds away, and the new one is chosen', async () => {
     usePlayerStore.setState({ aiConfigured: true } as never);
     analyzeReply = response({ outcomeId: 'keep', confidence: 'high', reasons: ['First answer.'] });
+    // A second question, so Skip has somewhere to go.
+    entries = [entries[0], { ...entries[0], key: 'split:other', subject: 'Other,Label' }];
     render(<LabelEntitiesTab />);
     fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
     expect(await screen.findByText('First answer.')).toBeTruthy();
     await waitFor(() => expect((screen.getByRole('radio', { name: /One label/ }) as HTMLInputElement).checked).toBe(true));
+    expect((screen.getByRole('button', { name: 'Skip' }) as HTMLButtonElement).disabled).toBe(false);
 
     let answer!: (reply: Response) => void;
     analyzeReply = new Promise<Response>(resolve => { answer = resolve; }) as unknown as Response;
@@ -186,11 +189,19 @@ describe('Analyze with AI', () => {
     expect(screen.queryByRole('region', { name: 'AI suggestion' })).toBeNull();
     expect(screen.queryByText('Suggested')).toBeNull();
     expect(screen.getByRole('button', { name: 'Analyze again' })).toBeTruthy();
+    // Apply and Skip wait for the answer, by click or key.
+    expect((screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Skip' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(panel, { key: 'Enter' });
+    fireEvent.keyDown(panel, { key: 's' });
     await waitFor(() => expect(screen.queryByText('First answer.')).toBeNull());
 
     answer(response({ outcomeId: 'split', confidence: 'high', reasons: ['Second answer.'] }));
     expect(await screen.findByText('Second answer.')).toBeTruthy();
     expect(panel.hasAttribute('data-analyzing')).toBe(false);
+    expect(document.querySelector('.entity-review-entry__panel')).toBe(panel);
+    expect((screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Skip' }) as HTMLButtonElement).disabled).toBe(false);
     await waitFor(() => expect((screen.getByRole('radio', { name: /2 labels/ }) as HTMLInputElement).checked).toBe(true));
   });
 
