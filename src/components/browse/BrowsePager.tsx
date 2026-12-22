@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { prefetchForTabPath } from '../../utils/routePrefetch';
 import { BROWSE_PATHS } from '../../utils/tabRouting';
+import { emitBrowseSwipe } from '../../utils/browseSwipeSignal';
 
 /** Browse's views side by side on a phone: Artists, Genres (where Browse opens), Albums. */
 const PAGES = [
@@ -143,8 +144,13 @@ export const BrowsePager: React.FC<{ children: React.ReactNode }> = ({ children 
       page.style.transform = `translate3d(${offset}px,0,0)`;
       page.style.opacity = String(1 - share * 0.35);
       root.style.setProperty('--browse-drag', String(-offset / drag.width));
+      // The bottom bar's Browse tab rings up as the swipe nears going through.
+      const { index: at } = live.current;
+      const hasNext = drag.dx < 0 ? !!PAGES[at + 1] : !!PAGES[at - 1];
+      emitBrowseSwipe({ type: 'progress', progress: hasNext ? Math.min(Math.abs(drag.dx) / (drag.width * COMMIT_SHARE), 1) : 0 });
     };
     const settleBack = () => {
+      emitBrowseSwipe({ type: 'cancel' });
       root.removeAttribute('data-dragging');
       root.style.setProperty('--browse-drag', '0');
       const from = page.style.transform;
@@ -188,6 +194,7 @@ export const BrowsePager: React.FC<{ children: React.ReactNode }> = ({ children 
       const far = Math.abs(ended.dx) > ended.width * COMMIT_SHARE || (Math.abs(ended.dx) > FLICK_PX && speed > FLICK_SPEED);
       if (event.type === 'pointerup' && far && PAGES[live.current.index + dir]) {
         root.removeAttribute('data-dragging');
+        emitBrowseSwipe({ type: 'commit' });
         go(dir);
       } else {
         settleBack();

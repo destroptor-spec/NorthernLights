@@ -73,6 +73,24 @@ it('swiping left from Genres opens Albums, swiping right opens Artists', () => {
   expect(screen.getByTestId('where').textContent).toBe('/library/artists');
 });
 
+it('tells the bottom bar how far a swipe has gone, and whether it went through', () => {
+  const { onBrowseSwipe } = require('../../utils/browseSwipeSignal') as typeof import('../../utils/browseSwipeSignal');
+  const events: string[] = [];
+  const stop = onBrowseSwipe(event => events.push(event.type === 'progress' ? `progress ${event.progress > 0 ? '+' : '0'}` : event.type));
+  renderAt('/library/genres');
+  swipe(300, 100);
+  expect(events).toContain('progress +');
+  expect(events.at(-1)).toBe('commit');
+  events.length = 0;
+  swipe(100, 300); // back to Genres
+  const card = screen.getByText('Card');
+  touch(card, 'pointerdown', 200, 300, 0);
+  touch(card, 'pointermove', 170, 300, 400);
+  touch(card, 'pointerup', 170, 300, 800);
+  expect(events.at(-1)).toBe('cancel');
+  stop();
+});
+
 it('a short slow drag, a vertical scroll or a pull past the last view stays put', () => {
   renderAt('/library/artists');
   // Past the first view: nothing to the left of Artists.

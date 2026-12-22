@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Home, ListMusic, LayoutGrid } from 'lucide-react';
 import { prefetchForTabPath } from '../utils/routePrefetch';
-import { BROWSE_PATHS, getActiveTab } from '../utils/tabRouting';
+import { BROWSE_PATHS, browseSectionOf, getActiveTab } from '../utils/tabRouting';
+import { BrowseTabIcon } from './BrowseTabIcon';
 import { GlobalSearchSlot } from './GlobalSearchSlot';
 import { UserMenu } from './UserMenu';
 
@@ -14,7 +15,8 @@ interface MobileBottomTabsProps {
 
 // The phone's only bar: Hub, Playlists, Browse (in the centre), Search and
 // Profile (settings, sleep timer, scan progress, sign out). Browse opens
-// Genres; Albums and Artists are a swipe away (BrowsePager).
+// Genres; Albums and Artists are a swipe away (BrowsePager). Browse's icon
+// says which view you are in (BrowseTabIcon).
 const TAB_CONFIG = [
   { path: '/library', label: 'Hub', icon: Home, end: true },
   { path: '/playlists', label: 'Playlists', icon: ListMusic },
@@ -58,7 +60,9 @@ const MobileBottomTabs: React.FC<MobileBottomTabsProps> = ({ onOpenSettings, isS
               aria-label={tab.label}
             >
               <span className="mobile-tab__pill">
-                <Icon size={22} strokeWidth={isActive ? 2.2 : 1.8} aria-hidden="true" />
+                {tab.path === BROWSE_PATHS.genres
+                  ? <BrowseTabIcon section={browseSectionOf(location.pathname) ?? 'genres'} active={isActive} />
+                  : <Icon size={22} strokeWidth={isActive ? 2.2 : 1.8} aria-hidden="true" />}
               </span>
             </NavLink>
           );

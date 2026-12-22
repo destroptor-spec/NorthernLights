@@ -13059,9 +13059,32 @@ button.connect-line:disabled {
   transform: scale(0.92);
 }
 .mobile-tab__pill > svg,
+.mobile-tab__flip,
 .mobile-tab__avatar {
   position: relative;
   z-index: 0;
+}
+/* Browse's icon turns on its vertical axis to the view it now shows. */
+.mobile-tab__flip {
+  display: inline-flex;
+  backface-visibility: hidden;
+}
+/* Browse's swipe ring: the pill's outline, drawn from the top centre round
+   both sides as a swipe nears going through (BrowseTabIcon). */
+.mobile-tab__pill > .mobile-tab__ring {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.mobile-tab__ring path {
+  fill: none;
+  stroke: var(--color-text-primary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
 }
 .mobile-tab__avatar {
   display: inline-flex;
