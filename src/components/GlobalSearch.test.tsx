@@ -105,52 +105,64 @@ describe('GlobalSearch navigation', () => {
     expect(dialog.firstElementChild?.className).toBe('global-search-mobile-results');
   });
 
-  it('remembers a search once a result is chosen, and lists it as "Your last searches" before typing', async () => {
+  it('remembers the result chosen (not the words typed), and lists it under "Your last searches" before typing', async () => {
     const { resetRecentSearchesCache } = require('../utils/recentSearches') as typeof import('../utils/recentSearches');
     localStorage.clear();
     resetRecentSearchesCache();
     mockStoreState.currentUser = { id: 'u1', username: 'listener', role: 'user' };
-    // The server keeps the list; everything else is the search.
-    let kept: string[] = [];
+    const chase = { id: 'artist-cs', name: 'Chase & Status', imageUrl: 'https://img/cs.jpg', artworkUrl: null, genres: [], artistType: null, area: null, lifeSpanBegin: null };
+    // The server keeps the chosen results; everything else is the search.
+    let kept: Array<{ type: string; id: string }> = [];
+    const posted: unknown[] = [];
     (globalThis.fetch as jest.Mock).mockImplementation(async (url: string, init: RequestInit = {}) => {
-      if (!String(url).startsWith('/api/v1/me/recent-searches')) return groupedTrackResponse();
-      const term = new URL(String(url), 'http://x').searchParams.get('term');
-      if (init.method === 'POST') kept = [JSON.parse(String(init.body)).term, ...kept];
-      if (init.method === 'DELETE') kept = term === null ? [] : kept.filter(old => old !== term);
-      return v1Ok({ searches: kept });
+      if (!String(url).startsWith('/api/v1/me/recent-searches')) return v1Ok({ artists: [chase], albums: [], tracks: [], labels: [] });
+      const query = new URL(String(url), 'http://x').searchParams;
+      if (init.method === 'POST') {
+        const ref = JSON.parse(String(init.body));
+        posted.push(ref);
+        kept = [ref, ...kept.filter(old => old.id !== ref.id)];
+      }
+      if (init.method === 'DELETE') kept = query.get('id') === null ? [] : kept.filter(old => old.id !== query.get('id'));
+      return v1Ok({ searches: kept.map(() => ({ type: 'artist', item: chase })) });
     });
     render(
       <MemoryRouter initialEntries={['/library']}>
         <GlobalSearch variant="tab" />
+        <LocationProbe />
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     expect(screen.queryByText('Your last searches')).toBeNull();
 
-    // Typing alone, or "See all results", doesn't count.
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'exa' } });
+    // Typing alone, or "See all results", records nothing.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Chase and' } });
     fireEvent.click(await screen.findByRole('link', { name: /See all results/ }));
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-    // On /search the field starts with that search; emptied, nothing is listed yet.
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
-    expect(screen.queryByText('Your last searches')).toBeNull();
+    expect(posted).toEqual([]);
 
-    // Choosing a result does.
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'exact ' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Play Exact Track' }));
-    expect(mockStoreState.setPlaylist).toHaveBeenCalled();
+    // Choosing the artist records the artist.
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Chase and ' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Chase & Status/ }));
+    expect(screen.getByTestId('location').textContent).toBe('/library/artist/artist-cs');
+    expect(posted).toEqual([{ type: 'artist', id: 'artist-cs' }]);
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
-    expect(kept).toEqual(['exact']);
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
-    expect(await screen.findByText('Your last searches')).toBeTruthy();
 
-    // A last search fills the field; × forgets it.
-    fireEvent.click(screen.getByRole('button', { name: 'exact' }));
-    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('exact');
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Remove “exact” from your last searches' }));
+    // Before typing, it is listed as the artist, with its picture.
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('Your last searches')).toBeTruthy();
+    const list = screen.getByRole('list');
+    expect(list.textContent).toContain('Chase & Status');
+    expect(list.textContent).toContain('Artist');
+    expect(list.textContent).not.toContain('Chase and');
+    expect(list.querySelector('img')?.getAttribute('src')).toBe('https://img/cs.jpg');
+
+    // Choosing it again opens the artist and moves it up; × forgets it.
+    fireEvent.click(screen.getByRole('button', { name: /^Chase & Status/ }));
+    expect(posted).toHaveLength(2);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Chase & Status from your last searches' }));
     expect(screen.queryByText('Your last searches')).toBeNull();
     expect(screen.getByText('Search artists, albums & tracks')).toBeTruthy();
     await act(async () => { await Promise.resolve(); });

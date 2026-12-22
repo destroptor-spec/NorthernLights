@@ -2,8 +2,9 @@ import React, { useState, useEffect, useRef, useCallback, useLayoutEffect, useMe
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePlayerStore } from '../store';
-import { Search as SearchIcon, X, Play, MoreHorizontal, ChevronDown, Building2, History } from 'lucide-react';
-import { clearRecentSearches, forgetSearch, refreshRecentSearches, rememberSearch, useRecentSearches } from '../utils/recentSearches';
+import { Search as SearchIcon, X, Play, MoreHorizontal, ChevronDown, Building2 } from 'lucide-react';
+import { artistEntryFromLink, clearRecentSearches, forgetSearch, refreshRecentSearches, rememberSearch, useRecentSearches, type RecentSearchEntry } from '../utils/recentSearches';
+import { coverUrlFor } from '../utils/coverUrl';
 import { TrackInfo } from '../utils/fileSystem';
 import { auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
 import { toPlayableTracks } from '../utils/playableTracks';
@@ -30,30 +31,189 @@ function useIsMobile(breakpoint = 640) {
     return isMobile;
 }
 
-// ─── shared result-list subcomponent ─────────────────────────────────────────
+// ─── shared result rows ──────────────────────────────────────────────────────
+// One look for a result, in the search and in "Your last searches" (where a
+// row also says what it is, since that list mixes them).
 
-interface ResultsProps {
-    query: string;
-    matchedArtists: { name: string; id: string }[];
-    matchedAlbums: { title: string; artist: string; id: string; artUrl?: string }[];
-    matchedTracks: TrackInfo[];
-    matchedLabels: { name: string; id: string }[];
-    onArtistClick: (id: string) => void;
-    onAlbumClick: (id: string) => void;
+type ArtistMatch = { name: string; id: string; imageUrl?: string };
+type AlbumMatch = { title: string; artist: string; id: string; artUrl?: string };
+type LabelMatch = { name: string; id: string };
+
+interface RowActions {
+    onArtistClick: (artist: ArtistMatch) => void;
+    onAlbumClick: (album: AlbumMatch) => void;
     onTrackPlay: (track: TrackInfo) => void;
     onTrackOpen: (track: TrackInfo) => void;
     artistLinkMap: ReadonlyMap<string, string>;
     knownArtistKeys: Set<string>;
-    onNavigate: () => void;
+    /** A link inside a result was followed: what it opened, when that is a result of its own. */
+    onNavigate: (entry: RecentSearchEntry | null) => void;
     openContextMenu: (track: TrackInfo, x: number, y: number) => void;
 }
 
+const ROW_CLASS = 'global-search-result-row flex items-center gap-3 w-full text-left p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors';
+const SECTION_TITLE_CLASS = 'text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)] mx-2';
+
+const ArtistRow = ({ artist, onArtistClick, history }: { artist: ArtistMatch; onArtistClick: RowActions['onArtistClick']; history?: boolean }) => (
+    <button type="button" onClick={() => onArtistClick(artist)} className={ROW_CLASS}>
+        <div className="w-10 h-10 rounded-full overflow-hidden bg-primary/20 flex items-center justify-center flex-shrink-0 text-[var(--color-primary)] font-bold">
+            {artist.imageUrl
+                ? <img src={artist.imageUrl} alt="" loading="lazy" decoding="async" className="artist-initial-image" />
+                : <ArtistInitial name={artist.name} className="text-base" />}
+        </div>
+        <span className="flex flex-col min-w-0">
+            <span className="font-medium text-[var(--color-text-primary)] truncate">{artist.name}</span>
+            {history && <span className="text-xs text-[var(--color-text-secondary)]">Artist</span>}
+        </span>
+    </button>
+);
+
+const AlbumRow = ({ album, actions, history }: { album: AlbumMatch; actions: RowActions; history?: boolean }) => {
+    const artistLink = resolveArtistLink(album.artist, actions.artistLinkMap);
+    return (
+        <div className={ROW_CLASS}>
+            <button
+                type="button"
+                aria-label={`Open album ${album.title}`}
+                onClick={() => actions.onAlbumClick(album)}
+                className="w-10 h-10 flex-shrink-0 rounded-md overflow-hidden"
+            >
+                {album.artUrl ? (
+                    <img src={album.artUrl} className="w-full h-full object-cover shadow-sm" alt="" />
+                ) : (
+                    <span className="w-full h-full bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-center">
+                        <span className="text-[var(--color-text-muted)] text-[8px] uppercase">No Art</span>
+                    </span>
+                )}
+            </button>
+            <div className="flex flex-col overflow-hidden text-left flex-1 min-w-0">
+                <button
+                    type="button"
+                    onClick={() => actions.onAlbumClick(album)}
+                    className="font-medium text-[var(--color-text-primary)] truncate text-left"
+                >
+                    {album.title}
+                </button>
+                <span className="text-xs text-[var(--color-text-secondary)] truncate">
+                    {history && 'Album by '}
+                    {artistLink ? (
+                        <Link
+                            to={artistLink}
+                            state={{ backLabel: 'Back to Search' }}
+                            onClick={() => actions.onNavigate(artistEntryFromLink(artistLink, album.artist))}
+                            className="search-result-artist-link"
+                        >
+                            {album.artist}
+                        </Link>
+                    ) : album.artist}
+                </span>
+            </div>
+        </div>
+    );
+};
+
+const LabelRow = ({ label, onNavigate }: { label: LabelMatch; onNavigate: RowActions['onNavigate'] }) => (
+    <Link
+        to={labelPath(label.id)}
+        state={{ backLabel: 'Back to Search' }}
+        onClick={() => onNavigate({ type: 'label', id: label.id, name: label.name })}
+        className={`${ROW_CLASS} no-underline`}
+    >
+        <span className="w-10 h-10 rounded-md bg-primary/20 flex items-center justify-center flex-shrink-0 text-[var(--color-primary)]" aria-hidden="true">
+            <Building2 size={18} />
+        </span>
+        <span className="flex flex-col min-w-0">
+            <span className="font-medium text-[var(--color-text-primary)] truncate">{label.name}</span>
+            <span className="text-xs text-[var(--color-text-secondary)]">Record label</span>
+        </span>
+    </Link>
+);
+
+const TrackRow = ({ track, detail, actions, history }: { track: TrackInfo; detail?: string; actions: RowActions; history?: boolean }) => {
+    const artistNames = getTrackArtistDisplayNames(track, actions.knownArtistKeys);
+    return (
+        <ContextMenuTarget
+            onOpenMenu={(x, y) => actions.openContextMenu(track, x, y)}
+            className={`${ROW_CLASS} group`}
+        >
+            <button
+                type="button"
+                aria-label={`Play ${track.title || 'track'}`}
+                className="relative w-10 h-10 flex-shrink-0 cursor-pointer"
+                onClick={() => actions.onTrackPlay(track)}
+            >
+                <AlbumArt
+                    artUrl={track.artUrl}
+                    artist={track.artist}
+                    size={40}
+                    className="w-full h-full rounded-md object-cover shadow-sm"
+                />
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 rounded-md transition-opacity flex items-center justify-center">
+                    <Play size={16} className="text-white ml-0.5" />
+                </div>
+            </button>
+            <div className="global-search-track-link flex flex-col flex-1 overflow-hidden min-w-0 text-left">
+                <button
+                    type="button"
+                    onClick={() => actions.onTrackOpen(track)}
+                    disabled={!track.albumId}
+                    aria-label={track.albumId ? `Open ${track.album || 'album'} and highlight ${track.title || 'track'}` : undefined}
+                    className="font-medium text-[var(--color-text-primary)] truncate text-left"
+                >
+                    {track.title || track.path.split(/[\\\/]/).pop()}
+                </button>
+                <span className="text-xs text-[var(--color-text-secondary)] truncate">
+                    {history && 'Track by '}
+                    {artistNames.length > 0 ? artistNames.map((artistName, artistIndex) => {
+                        const artistLink = resolveTrackArtistLink(artistName, artistIndex, track, actions.artistLinkMap);
+                        return (
+                            <React.Fragment key={`${artistName}-${artistIndex}`}>
+                                {artistIndex > 0 && (history ? ', ' : ' · ')}
+                                {artistLink ? (
+                                    <Link
+                                        to={artistLink}
+                                        state={{ backLabel: 'Back to Search' }}
+                                        onClick={() => actions.onNavigate(artistEntryFromLink(artistLink, artistName))}
+                                        className="search-result-artist-link"
+                                    >
+                                        {artistName}
+                                    </Link>
+                                ) : artistName}
+                            </React.Fragment>
+                        );
+                    }) : 'Unknown Artist'}
+                    {detail && ` · ${detail}`}
+                </span>
+            </div>
+            {!history && (
+                <>
+                    <button
+                        aria-label="More options"
+                        onClick={e => {
+                            e.stopPropagation();
+                            actions.openContextMenu(track, e.clientX, e.clientY);
+                        }}
+                        className="search-result-context-action opacity-0 group-hover:opacity-100 p-2 text-[var(--color-text-muted)] transition-ui flex-shrink-0"
+                    >
+                        <MoreHorizontal size={16} />
+                    </button>
+                    <LoveButton track={track} size={15} className="p-2 flex-shrink-0" />
+                </>
+            )}
+        </ContextMenuTarget>
+    );
+};
+
+// ─── shared result-list subcomponent ─────────────────────────────────────────
+
 interface SearchMatches {
-    matchedArtists: { name: string; id: string }[];
-    matchedAlbums: { title: string; artist: string; id: string; artUrl?: string }[];
+    matchedArtists: ArtistMatch[];
+    matchedAlbums: AlbumMatch[];
     matchedTracks: TrackInfo[];
-    matchedLabels: { name: string; id: string }[];
+    matchedLabels: LabelMatch[];
 }
+
+type ResultsProps = SearchMatches & RowActions & { query: string };
 
 const SearchResults = React.memo(function SearchResults({
     query,
@@ -61,14 +221,7 @@ const SearchResults = React.memo(function SearchResults({
     matchedAlbums,
     matchedTracks,
     matchedLabels,
-    onArtistClick,
-    onAlbumClick,
-    onTrackPlay,
-    onTrackOpen,
-    artistLinkMap,
-    knownArtistKeys,
-    onNavigate,
-    openContextMenu,
+    ...actions
 }: ResultsProps) {
     const details = useMemo(() => searchRecordingDetails(matchedTracks), [matchedTracks]);
     const noResults =
@@ -84,199 +237,78 @@ const SearchResults = React.memo(function SearchResults({
 
             {matchedArtists.length > 0 && (
                 <div className="space-y-2">
-                    <h4 className="text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)] mx-2">
-                        Artists
-                    </h4>
+                    <h4 className={SECTION_TITLE_CLASS}>Artists</h4>
                     <div className="grid grid-cols-1 gap-1">
-                        {matchedArtists.map(artist => (
-                            <button
-                                key={artist.id}
-                                type="button"
-                                onClick={() => onArtistClick(artist.id)}
-                                className="global-search-result-row flex items-center gap-3 w-full text-left p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                            >
-                                <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 text-[var(--color-primary)] font-bold">
-                                    <ArtistInitial name={artist.name} className="text-base" />
-                                </div>
-                                <span className="font-medium text-[var(--color-text-primary)] truncate">
-                                    {artist.name}
-                                </span>
-                            </button>
-                        ))}
+                        {matchedArtists.map(artist => <ArtistRow key={artist.id} artist={artist} onArtistClick={actions.onArtistClick} />)}
                     </div>
                 </div>
             )}
 
             {matchedAlbums.length > 0 && (
                 <div className="space-y-2">
-                    <h4 className="text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)] mx-2">
-                        Albums
-                    </h4>
+                    <h4 className={SECTION_TITLE_CLASS}>Albums</h4>
                     <div className="grid grid-cols-1 gap-1">
-                        {matchedAlbums.map(album => {
-                            const artistLink = resolveArtistLink(album.artist, artistLinkMap);
-                            return (
-                                <div
-                                    key={album.id}
-                                    className="global-search-result-row flex items-center gap-3 w-full text-left p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                                >
-                                    <button
-                                        type="button"
-                                        aria-label={`Open album ${album.title}`}
-                                        onClick={() => onAlbumClick(album.id)}
-                                        className="w-10 h-10 flex-shrink-0 rounded-md overflow-hidden"
-                                    >
-                                        {album.artUrl ? (
-                                            <img
-                                                src={album.artUrl}
-                                                className="w-full h-full object-cover shadow-sm"
-                                                alt=""
-                                            />
-                                        ) : (
-                                            <span className="w-full h-full bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-center">
-                                                <span className="text-[var(--color-text-muted)] text-[8px] uppercase">
-                                                    No Art
-                                                </span>
-                                            </span>
-                                        )}
-                                    </button>
-                                    <div className="flex flex-col overflow-hidden text-left flex-1 min-w-0">
-                                        <button
-                                            type="button"
-                                            onClick={() => onAlbumClick(album.id)}
-                                            className="font-medium text-[var(--color-text-primary)] truncate text-left"
-                                        >
-                                            {album.title}
-                                        </button>
-                                        <span className="text-xs text-[var(--color-text-secondary)] truncate">
-                                            {artistLink ? (
-                                                <Link
-                                                    to={artistLink}
-                                                    state={{ backLabel: 'Back to Search' }}
-                                                    onClick={onNavigate}
-                                                    className="search-result-artist-link"
-                                                >
-                                                    {album.artist}
-                                                </Link>
-                                            ) : album.artist}
-                                        </span>
-                                    </div>
-                                </div>
-                            );
-                        })}
+                        {matchedAlbums.map(album => <AlbumRow key={album.id} album={album} actions={actions} />)}
                     </div>
                 </div>
             )}
 
             {matchedLabels.length > 0 && (
                 <div className="space-y-2">
-                    <h4 className="text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)] mx-2">
-                        Record labels
-                    </h4>
+                    <h4 className={SECTION_TITLE_CLASS}>Record labels</h4>
                     <div className="grid grid-cols-1 gap-1">
-                        {matchedLabels.map(label => (
-                            <Link
-                                key={label.id}
-                                to={labelPath(label.id)}
-                                state={{ backLabel: 'Back to Search' }}
-                                onClick={onNavigate}
-                                className="global-search-result-row flex items-center gap-3 w-full text-left p-2 rounded-xl no-underline hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                            >
-                                <span className="w-10 h-10 rounded-md bg-primary/20 flex items-center justify-center flex-shrink-0 text-[var(--color-primary)]" aria-hidden="true">
-                                    <Building2 size={18} />
-                                </span>
-                                <span className="flex flex-col min-w-0">
-                                    <span className="font-medium text-[var(--color-text-primary)] truncate">{label.name}</span>
-                                    <span className="text-xs text-[var(--color-text-secondary)]">Record label</span>
-                                </span>
-                            </Link>
-                        ))}
+                        {matchedLabels.map(label => <LabelRow key={label.id} label={label} onNavigate={actions.onNavigate} />)}
                     </div>
                 </div>
             )}
 
             {matchedTracks.length > 0 && (
                 <div className="space-y-2">
-                    <h4 className="text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)] mx-2">
-                        Tracks
-                    </h4>
+                    <h4 className={SECTION_TITLE_CLASS}>Tracks</h4>
                     <div className="grid grid-cols-1 gap-1">
-                        {matchedTracks.map((track, i) => {
-                            const artistNames = getTrackArtistDisplayNames(track, knownArtistKeys);
-                            return (
-                                <ContextMenuTarget
-                                    key={track.id || i}
-                                    onOpenMenu={(x, y) => openContextMenu(track, x, y)}
-                                    className="global-search-result-row group flex items-center gap-3 w-full text-left p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                                >
-                                <button
-                                    type="button"
-                                    aria-label={`Play ${track.title || 'track'}`}
-                                    className="relative w-10 h-10 flex-shrink-0 cursor-pointer"
-                                    onClick={() => onTrackPlay(track)}
-                                >
-                                    <AlbumArt
-                                        artUrl={track.artUrl}
-                                        artist={track.artist}
-                                        size={40}
-                                        className="w-full h-full rounded-md object-cover shadow-sm"
-                                    />
-                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 rounded-md transition-opacity flex items-center justify-center">
-                                        <Play size={16} className="text-white ml-0.5" />
-                                    </div>
-                                </button>
-                                <div className="global-search-track-link flex flex-col flex-1 overflow-hidden min-w-0 text-left">
-                                    <button
-                                        type="button"
-                                        onClick={() => onTrackOpen(track)}
-                                        disabled={!track.albumId}
-                                        aria-label={track.albumId ? `Open ${track.album || 'album'} and highlight ${track.title || 'track'}` : undefined}
-                                        className="font-medium text-[var(--color-text-primary)] truncate text-left"
-                                    >
-                                        {track.title || track.path.split(/[\\\/]/).pop()}
-                                    </button>
-                                    <span className="text-xs text-[var(--color-text-secondary)] truncate">
-                                        {artistNames.length > 0 ? artistNames.map((artistName, artistIndex) => {
-                                            const artistLink = resolveTrackArtistLink(artistName, artistIndex, track, artistLinkMap);
-                                            return (
-                                                <React.Fragment key={`${artistName}-${artistIndex}`}>
-                                                    {artistIndex > 0 && ' · '}
-                                                    {artistLink ? (
-                                                        <Link
-                                                            to={artistLink}
-                                                            state={{ backLabel: 'Back to Search' }}
-                                                            onClick={onNavigate}
-                                                            className="search-result-artist-link"
-                                                        >
-                                                            {artistName}
-                                                        </Link>
-                                                    ) : artistName}
-                                                </React.Fragment>
-                                            );
-                                        }) : 'Unknown Artist'}
-                                        {details.get(track.id) && ` · ${details.get(track.id)}`}
-                                    </span>
-                                </div>
-                                <button
-                                    aria-label="More options"
-                                    onClick={e => {
-                                        e.stopPropagation();
-                                        openContextMenu(track, e.clientX, e.clientY);
-                                    }}
-                                    className="search-result-context-action opacity-0 group-hover:opacity-100 p-2 text-[var(--color-text-muted)] transition-ui flex-shrink-0"
-                                >
-                                    <MoreHorizontal size={16} />
-                                </button>
-                                <LoveButton track={track} size={15} className="p-2 flex-shrink-0" />
-                                </ContextMenuTarget>
-                            );
-                        })}
+                        {matchedTracks.map((track, i) => <TrackRow key={track.id || i} track={track} detail={details.get(track.id)} actions={actions} />)}
                     </div>
                 </div>
             )}
         </div>
     );
 });
+
+const recentSearchName = (entry: RecentSearchEntry) =>
+    entry.type === 'album' ? entry.title : entry.type === 'track' ? (entry.track.title || 'track') : entry.name;
+
+/** "Your last searches": the results chosen from earlier searches, newest first, each as it looks in the search. */
+const RecentSearchList = ({ entries, onClear, onForget, actions }: {
+    entries: readonly RecentSearchEntry[];
+    onClear: () => void;
+    onForget: (entry: RecentSearchEntry) => void;
+    actions: RowActions;
+}) => (
+    <section className="global-search-recent" aria-labelledby="global-search-recent-title">
+        <div className="global-search-recent__head">
+            <h4 id="global-search-recent-title" className="text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)]">
+                Your last searches
+            </h4>
+            <button type="button" className="global-search-recent__clear" onClick={onClear}>Clear</button>
+        </div>
+        <ul className="global-search-recent__list">
+            {entries.map(entry => (
+                <li key={`${entry.type}:${entry.id}`} className="global-search-recent__row">
+                    <div className="global-search-recent__result">
+                        {entry.type === 'artist' ? <ArtistRow artist={entry} onArtistClick={actions.onArtistClick} history />
+                            : entry.type === 'album' ? <AlbumRow album={entry} actions={actions} history />
+                            : entry.type === 'label' ? <LabelRow label={entry} onNavigate={actions.onNavigate} />
+                            : <TrackRow track={entry.track} actions={actions} history />}
+                    </div>
+                    <button type="button" aria-label={`Remove ${recentSearchName(entry)} from your last searches`} className="global-search-recent__remove"
+                        onClick={() => onForget(entry)}>
+                        <X size={16} />
+                    </button>
+                </li>
+            ))}
+        </ul>
+    </section>
+);
 
 // ─── main component ───────────────────────────────────────────────────────────
 
@@ -287,13 +319,13 @@ const SearchResults = React.memo(function SearchResults({
  */
 export function mapQuickSearchResults(data: { artists?: ArtistSummary[]; albums?: AlbumSummary[]; tracks?: Track[]; labels?: Array<{ id: string; name: string }> }) {
     return {
-        matchedArtists: (data.artists || []).map((a) => ({ name: a.name, id: a.id })),
+        matchedArtists: (data.artists || []).map((a) => ({ name: a.name, id: a.id, imageUrl: a.imageUrl || a.artworkUrl || undefined })),
         matchedLabels: (data.labels || []).map((l) => ({ name: l.name, id: l.id })),
         matchedAlbums: (data.albums || []).map((a) => ({
             title: a.title || 'Unknown Album',
             artist: a.artistName || 'Unknown Artist',
             id: a.id,
-            artUrl: a.imageUrl || undefined,
+            artUrl: coverUrlFor(a.artworkId) || a.imageUrl || undefined,
         })),
         matchedTracks: toPlayableTracks(data.tracks || []),
     };
@@ -545,31 +577,36 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
     const artistLinkMap = useMemo(() => buildArtistLinkMap(artists), [artists]);
 
     // ── shared handlers ───────────────────────────────────────────────────────
-    // Choosing a result makes the search one of "Your last searches".
-    const handlePicked = useCallback(() => {
-        rememberSearch(userId, rawQuery, usePlayerStore.getState().getAuthHeader());
+    // The result chosen (artist, album, track or label) becomes one of
+    // "Your last searches"; choosing one from that list moves it up again.
+    const handlePicked = useCallback((entry: RecentSearchEntry | null) => {
+        if (entry) rememberSearch(userId, entry, usePlayerStore.getState().getAuthHeader());
         handleClose();
-    }, [handleClose, rawQuery, userId]);
-    const handleArtistClick = useCallback((artistId: string) => {
-        navigate(`/library/artist/${artistId}`);
-        handlePicked();
+    }, [handleClose, userId]);
+    const handleArtistClick = useCallback((artist: ArtistMatch) => {
+        navigate(`/library/artist/${artist.id}`);
+        handlePicked({ type: 'artist', ...artist });
     }, [handlePicked, navigate]);
-    const handleAlbumClick = useCallback((albumId: string) => {
-        navigate(`/library/album/${albumId}`);
-        handlePicked();
+    const handleAlbumClick = useCallback((album: AlbumMatch) => {
+        navigate(`/library/album/${album.id}`);
+        handlePicked({ type: 'album', ...album });
     }, [handlePicked, navigate]);
     const handleTrackPlay = useCallback((track: TrackInfo) => {
         if (!track) return;
         setPlaylist([track], 0);
-        handlePicked();
+        handlePicked({ type: 'track', id: track.id, track });
     }, [handlePicked, setPlaylist]);
     const handleTrackOpen = useCallback((track: TrackInfo) => {
         if (!track.albumId) return;
         navigate(`/library/album/${encodeURIComponent(track.albumId)}?track=${encodeURIComponent(track.id)}`, {
             state: { backLabel: 'Back to Search' },
         });
-        handlePicked();
+        handlePicked({ type: 'track', id: track.id, track });
     }, [handlePicked, navigate]);
+    const rowActions: RowActions = useMemo(() => ({
+        onArtistClick: handleArtistClick, onAlbumClick: handleAlbumClick, onTrackPlay: handleTrackPlay, onTrackOpen: handleTrackOpen,
+        artistLinkMap, knownArtistKeys, onNavigate: handlePicked, openContextMenu,
+    }), [artistLinkMap, handleAlbumClick, handleArtistClick, handlePicked, handleTrackOpen, handleTrackPlay, knownArtistKeys, openContextMenu]);
     const handleSubmit = useCallback((event: React.FormEvent) => {
         event.preventDefault();
         const term = query.trim();
@@ -578,11 +615,9 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
         handleClose();
     }, [handleClose, navigate, query]);
 
+    const showRecent = recentSearches.length > 0;
     const preview = hasQuery && !isClosing && (
-        <SearchPreview key={rawQuery} query={rawQuery} onArtistClick={handleArtistClick}
-            onAlbumClick={handleAlbumClick} onTrackPlay={handleTrackPlay} onTrackOpen={handleTrackOpen}
-            artistLinkMap={artistLinkMap} knownArtistKeys={knownArtistKeys} onNavigate={handlePicked}
-            onSeeAll={handleClose} openContextMenu={openContextMenu} />
+        <SearchPreview key={rawQuery} query={rawQuery} {...rowActions} onSeeAll={handleClose} />
     );
     // The dropdown is portalled past the app shell. Keep Tab order continuous
     // between the expanded field and its first result action.
@@ -646,37 +681,18 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
         createPortal(
             <div role="dialog" aria-modal="true" aria-label="Library search" ref={overlayRef} onKeyDown={handleOverlayKey} style={origin} className={`global-search-mobile-overlay ${isClosing ? 'global-search-mobile-overlay--closing' : ''}`}>
                 {/* Results, growing upwards from the field: the first ones nearest the thumb */}
-                <div className="global-search-mobile-results">
+                <div className={`global-search-mobile-results${!hasQuery && showRecent ? ' global-search-mobile-results--recent' : ''}`}>
                     <div className="global-search-mobile-stack">
-                        {hasQuery ? preview : recentSearches.length > 0 ? (
-                            <section className="global-search-recent" aria-labelledby="global-search-recent-title">
-                                <div className="global-search-recent__head">
-                                    <h4 id="global-search-recent-title" className="text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)]">
-                                        Your last searches
-                                    </h4>
-                                    <button type="button" className="global-search-recent__clear" onClick={() => {
-                                        clearRecentSearches(userId, usePlayerStore.getState().getAuthHeader());
-                                        mobileInputRef.current?.focus();
-                                    }}>Clear</button>
-                                </div>
-                                <ul className="global-search-recent__list">
-                                    {recentSearches.map(term => (
-                                        <li key={term} className="global-search-recent__row">
-                                            <button type="button" className="global-search-result-row global-search-recent__term" onClick={() => {
-                                                setQuery(term);
-                                                mobileInputRef.current?.focus();
-                                            }}>
-                                                <History size={18} aria-hidden="true" />
-                                                <span className="truncate">{term}</span>
-                                            </button>
-                                            <button type="button" aria-label={`Remove “${term}” from your last searches`} className="global-search-recent__remove"
-                                                onClick={() => forgetSearch(userId, term, usePlayerStore.getState().getAuthHeader())}>
-                                                <X size={16} />
-                                            </button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </section>
+                        {hasQuery ? preview : showRecent ? (
+                            <RecentSearchList
+                                entries={recentSearches}
+                                actions={rowActions}
+                                onClear={() => {
+                                    clearRecentSearches(userId, usePlayerStore.getState().getAuthHeader());
+                                    mobileInputRef.current?.focus();
+                                }}
+                                onForget={entry => forgetSearch(userId, entry, usePlayerStore.getState().getAuthHeader())}
+                            />
                         ) : (
                             <div className="global-search-empty">
                                 <SearchIcon size={40} strokeWidth={1.2} />

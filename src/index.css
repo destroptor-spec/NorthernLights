@@ -9292,8 +9292,16 @@ a.rays-chip:focus-visible {
   flex-direction: column-reverse;
 }
 
-/* "Your last searches": before typing, the searches this user followed
-   through, newest first, under their heading, sitting on the field. */
+/* "Your last searches": before typing, the results this user chose from
+   earlier searches, newest first, under their heading. A short list sits on
+   the field; a long one (up to 30) scrolls, starting at its heading. */
+.global-search-mobile-results--recent,
+.global-search-mobile-results--recent > .global-search-mobile-stack {
+  flex-direction: column;
+}
+.global-search-mobile-results--recent > .global-search-mobile-stack {
+  margin-top: auto;
+}
 .global-search-recent {
   animation: global-search-results-in 220ms var(--ease-out) both;
 }
@@ -9320,31 +9328,15 @@ a.rays-chip:focus-visible {
 .global-search-recent__list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 .global-search-recent__row {
   display: flex;
   align-items: center;
 }
-.global-search-recent__term {
-  display: flex;
+.global-search-recent__result {
   flex: 1;
   min-width: 0;
-  min-height: 2.75rem;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem;
-  border-radius: 0.75rem;
-  color: var(--color-text-primary);
-  font-size: 0.95rem;
-  text-align: left;
-}
-.global-search-recent__term svg {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-}
-.global-search-recent__term:active {
-  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
 }
 .global-search-recent__remove {
   display: flex;

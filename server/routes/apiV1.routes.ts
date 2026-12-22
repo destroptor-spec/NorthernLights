@@ -652,8 +652,9 @@ router.get('/me/recently-played', async (req, res) => {
   res.json({ data: tracks, page: page.page, meta: { requestId: req.requestId } });
 });
 
-// "Your last searches": the searches the user chose a result from, newest
-// first, the same on every device (services/recentSearches.service.ts).
+// "Your last searches": the results the user chose from searches, newest
+// first, at most 30, the same on every device (services/recentSearches.service.ts).
+// Each answer is the list as it now stands, every result as it is now.
 router.get('/me/recent-searches', async (req, res) => {
   dataResponse(req, res, { searches: await getRecentSearches(req.apiV1!.userId) });
 });
@@ -661,17 +662,20 @@ router.get('/me/recent-searches', async (req, res) => {
 router.post('/me/recent-searches', async (req, res) => {
   const input = parseBody(recentSearchRequestSchema, req, res);
   if (!input) return;
-  dataResponse(req, res, { searches: await rememberRecentSearch(req.apiV1!.userId, input.term) });
+  dataResponse(req, res, { searches: await rememberRecentSearch(req.apiV1!.userId, input) });
 });
 
-// ?term= forgets that one search; without it, all of them.
+// ?type=&id= forgets that one result; with neither, all of them.
 router.delete('/me/recent-searches', async (req, res) => {
-  const term = typeof req.query.term === 'string' ? req.query.term : null;
-  if (Array.isArray(req.query.term) || term === '') {
-    return sendApiV1Error(req, res, 400, 'VALIDATION_FAILED', 'term must be one search, as listed.');
-  }
   const userId = req.apiV1!.userId;
-  dataResponse(req, res, { searches: term === null ? await clearRecentSearches(userId) : await forgetRecentSearch(userId, term) });
+  if (req.query.type === undefined && req.query.id === undefined) {
+    return dataResponse(req, res, { searches: await clearRecentSearches(userId) });
+  }
+  const parsed = recentSearchRequestSchema.safeParse({ type: req.query.type, id: req.query.id });
+  if (!parsed.success) {
+    return sendApiV1Error(req, res, 400, 'VALIDATION_FAILED', 'Give both type and id of one result, or neither.', parsed.error.flatten());
+  }
+  dataResponse(req, res, { searches: await forgetRecentSearch(userId, parsed.data) });
 });
 
 router.get('/catalog/revision', async (req, res) => {

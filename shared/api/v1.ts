@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
+import { RECENT_SEARCH_ID_MAX_LENGTH, RECENT_SEARCH_TYPES } from '../recentSearches';
 
 // Attach OpenAPI metadata support before creating the shared schemas. The
 // browser imports their inferred types only; the server also uses the runtime
@@ -612,14 +613,6 @@ export const nextRecommendationSchema = z.object({
   settings: infinitySettingsSchema.default({}),
 }).strict().meta({ id: 'NextRecommendationRequest' });
 
-/** "Your last searches": what the user searched and chose a result from, newest first, on any device. */
-export const recentSearchesSchema = z.object({
-  searches: z.array(z.string()),
-}).meta({ id: 'RecentSearches' });
-
-export const recentSearchRequestSchema = z.object({
-  term: z.string().trim().min(1).max(200),
-}).strict().meta({ id: 'RecentSearchRequest' });
 
 export const listenerPreferencesSchema = z.object({
   streamingQuality: z.enum(['auto', '64k', '128k', '160k', '320k', 'source']),
@@ -686,6 +679,25 @@ export const labelRefSchema = z.object({
   id: OPAQUE_ID,
   name: z.string().describe('The label as most of its releases spell it.'),
 }).meta({ id: 'LabelRef' });
+
+/** One of "Your last searches": a result the user chose from a search, as it is now. */
+export const recentSearchSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('artist'), item: artistSummarySchema }),
+  z.object({ type: z.literal('album'), item: albumSummarySchema }),
+  z.object({ type: z.literal('track'), item: trackSchema }),
+  z.object({ type: z.literal('label'), item: labelRefSchema }),
+]).meta({ id: 'RecentSearch' });
+
+/** "Your last searches": the results the user chose from searches, newest first, at most 30, on any device. */
+export const recentSearchesSchema = z.object({
+  searches: z.array(recentSearchSchema),
+}).meta({ id: 'RecentSearches' });
+
+/** A result the user chose from a search: which kind, and its id. */
+export const recentSearchRequestSchema = z.object({
+  type: z.enum(RECENT_SEARCH_TYPES),
+  id: z.string().min(1).max(RECENT_SEARCH_ID_MAX_LENGTH),
+}).strict().meta({ id: 'RecentSearchRequest' });
 
 export const albumDetailSchema = z.object({
   album: albumSummarySchema,
@@ -1143,4 +1155,5 @@ export type ArtistImageLookups = z.infer<typeof artistImageLookupSchema>;
 export type ArtistImageLookupStatus = ArtistImageLookups['artists'][number]['status'];
 export type ListenerPreferences = z.infer<typeof listenerPreferencesSchema>;
 export type RecentSearches = z.infer<typeof recentSearchesSchema>;
+export type RecentSearch = z.infer<typeof recentSearchSchema>;
 export type NextRecommendationRequest = z.input<typeof nextRecommendationSchema>;

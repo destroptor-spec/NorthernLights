@@ -134,6 +134,15 @@ export async function getTrackLabels(trackIds: string[]): Promise<TrackLabel[]> 
 
 export interface LabelRef { id: string; name: string }
 
+/** Labels by id (unknown or malformed ids are left out), in no particular order. */
+export async function getLabelRefsByIds(ids: string[]): Promise<LabelRef[]> {
+  const valid = ids.filter((id) => UUID_RE.test(id));
+  if (!valid.length) return [];
+  const db = await initDB();
+  const { rows } = await db.query<{ id: string; name: string }>('SELECT id, name FROM labels WHERE id = ANY($1::uuid[])', [valid]);
+  return rows.map((row) => ({ id: String(row.id), name: row.name }));
+}
+
 /**
  * The labels of an album: every label its tracks credit, the one on most of
  * its tracks first (a co-release names several).

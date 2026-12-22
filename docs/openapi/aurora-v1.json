@@ -1799,12 +1799,88 @@
           "searches": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/RecentSearch"
             }
           }
         },
         "required": [
           "searches"
+        ]
+      },
+      "RecentSearch": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "artist"
+                ]
+              },
+              "item": {
+                "$ref": "#/components/schemas/ArtistSummary"
+              }
+            },
+            "required": [
+              "type",
+              "item"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "album"
+                ]
+              },
+              "item": {
+                "$ref": "#/components/schemas/AlbumSummary"
+              }
+            },
+            "required": [
+              "type",
+              "item"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "track"
+                ]
+              },
+              "item": {
+                "$ref": "#/components/schemas/Track"
+              }
+            },
+            "required": [
+              "type",
+              "item"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "label"
+                ]
+              },
+              "item": {
+                "$ref": "#/components/schemas/LabelRef"
+              }
+            },
+            "required": [
+              "type",
+              "item"
+            ]
+          }
         ]
       },
       "TrackLyrics": {
@@ -4711,14 +4787,24 @@
       "RecentSearchRequest": {
         "type": "object",
         "properties": {
-          "term": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "artist",
+              "album",
+              "track",
+              "label"
+            ]
+          },
+          "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 512
           }
         },
         "required": [
-          "term"
+          "type",
+          "id"
         ],
         "additionalProperties": false
       },
@@ -15355,7 +15441,7 @@
     },
     "/me/recent-searches": {
       "get": {
-        "summary": "\"Your last searches\": what the user searched and then chose a result from, newest first, the same on every device (at most 8)",
+        "summary": "\"Your last searches\": the results the user chose from searches (artists, albums, tracks, record labels), newest first, at most 30, the same on every device. Each as it is now; results that have left the library are left out",
         "tags": [
           "Listening"
         ],
@@ -15459,7 +15545,7 @@
         }
       },
       "post": {
-        "summary": "Remember a search the user chose a result from: it goes first, once (an earlier spelling, case aside, goes)",
+        "summary": "Remember a result the user chose from a search: it goes first, once; the 31st drops off. Answers the list",
         "tags": [
           "Listening"
         ],
@@ -15573,7 +15659,7 @@
         }
       },
       "delete": {
-        "summary": "Forget one search (`term`, exactly as listed) or, without `term`, all of them",
+        "summary": "Forget one result (`type` and `id`) or, with neither, all of them. Answers the list",
         "tags": [
           "Listening"
         ],
@@ -15586,10 +15672,24 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "artist",
+                "album",
+                "track",
+                "label"
+              ]
+            },
+            "required": false,
+            "name": "type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1
             },
             "required": false,
-            "name": "term",
+            "name": "id",
             "in": "query"
           }
         ],

@@ -25,9 +25,12 @@ beforeEach(() => usePlayerStore.setState({ mediaAccessToken: 'media', authToken:
 describe('quick search dropdown', () => {
   it('maps v1 artists, albums and tracks into the dropdown shapes', () => {
     const out = mapQuickSearchResults({ artists: [artist], albums: [album], tracks: [track('t1')] });
-    expect(out.matchedArtists).toEqual([{ name: 'Tove Lo', id: 'a1' }]);
+    expect(out.matchedArtists).toEqual([{ name: 'Tove Lo', id: 'a1', imageUrl: 'https://img/a1' }]);
     expect(out.matchedAlbums).toEqual([{ title: 'Queen of the Clouds', artist: 'Tove Lo', id: 'b1', artUrl: 'https://img/b1' }]);
     expect(out.matchedTracks.map((t) => t.id)).toEqual(['t1']);
+    // An album's own stored cover comes first, with the media token.
+    const covered = mapQuickSearchResults({ albums: [{ ...album, artworkId: 'hash1' }] });
+    expect(covered.matchedAlbums[0].artUrl).toBe('/api/art?hash=hash1&token=media');
     expect(out.matchedTracks[0].url).toContain('media');
   });
 

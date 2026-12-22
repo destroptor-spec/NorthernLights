@@ -12,6 +12,7 @@ import {
   type BrowseFilter,
 } from '../../api/browse';
 import { labelPath } from '../../api/labels';
+import { coverUrlFor } from '../../utils/coverUrl';
 import { toPlayableTracks } from '../../utils/playableTracks';
 import { AlbumCard, AlbumCardSkeleton } from '../library/AlbumCard';
 import { AlbumArt } from '../AlbumArt';
@@ -138,12 +139,7 @@ export const ShuffleFilters: React.FC<{
   );
 };
 
-/** A stored cover (by its art hash), with the media token the art route needs. */
-export const coverUrlFor = (artworkId: string | null | undefined): string | undefined => {
-  if (!artworkId) return undefined;
-  const token = usePlayerStore.getState().mediaAccessToken || '';
-  return `/api/art?hash=${encodeURIComponent(artworkId)}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
-};
+export { coverUrlFor };
 
 const albumArtUrl = (album: BrowseAlbum['album']) => coverUrlFor(album.artworkId) || album.imageUrl || undefined;
 
