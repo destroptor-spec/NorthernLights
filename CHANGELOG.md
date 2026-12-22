@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changes
+- **Genres is Aurora's genres and styles for everyone:** Library → Genres always shows the genre and style browse (the cards, genre and style pages, Shuffle, Unsorted), and Aurora rays is always in a track's menu. The preview switch in Settings → Appearance and the old genre list are gone; an old genre page's address opens Genres. API v1: the `newBrowseEnabled` preference is always `true`, and a value sent is ignored.
+
 ### Updating
 - **`compose.yaml` gives the database 256 MB of shared memory** (`shm_size: 256m` on the `db` service). `aurora-update` keeps the `compose.yaml` you have, so take the new one from the bundle, or add that line under `db:` yourself, then `docker compose up -d db`. Without it Aurora still works: Browse's genre and style pages no longer need much shared memory.
 

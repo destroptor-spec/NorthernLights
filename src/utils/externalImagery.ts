@@ -198,26 +198,6 @@ export const fetchAlbumImage = (albumName: string, artistName: string, mbAlbumId
     });
 };
 
-export const fetchGenreImage = (genreName: string): Promise<string | undefined> => {
-    if (!genreName) return Promise.resolve(undefined);
-
-    return cachedLookup(`genre-image::${genreName}`, async () => {
-        const data = await serverFetch<{ imageUrl: string | null }>(`/api/providers/external/genre-image?genre=${encodeURIComponent(genreName)}`);
-        if (!data?.imageUrl) return undefined;
-        return proxyImageUrl(data.imageUrl);
-    });
-};
-
-export const fetchGenreInfo = (genreName: string): Promise<{ imageUrl?: string; summary?: string } | undefined> => {
-    if (!genreName) return Promise.resolve(undefined);
-
-    return cachedLookup(`genre-info::${genreName}`, async () => {
-        const data = await serverFetch<{ imageUrl?: string; summary?: string }>(`/api/providers/external/genre-info?genre=${encodeURIComponent(genreName)}`);
-        if (!data || (!data.imageUrl && !data.summary)) return undefined;
-        return data.imageUrl ? { ...data, imageUrl: proxyImageUrl(data.imageUrl) } : data;
-    });
-};
-
 export interface LyricsData {
     songUrl: string;
     title: string;

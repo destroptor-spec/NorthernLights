@@ -275,7 +275,6 @@ export const TrackContextMenu: React.FC = () => {
     } = usePlayerStore();
 
     const navigate  = useNavigate();
-    const newBrowseEnabled = usePlayerStore(s => s.newBrowseEnabled);
     const menuRef   = useRef<HTMLDivElement>(null);
     const isMobile  = useIsMobile();
     // The menu's real size (it grew past the old 340 px guess and ran off the bottom).
@@ -508,14 +507,12 @@ export const TrackContextMenu: React.FC = () => {
                             trailingIcon={<ChevronRight size={15} />}
                         />
 
-                        {/* Everything Aurora knows about the track (genre & style preview). */}
-                        {newBrowseEnabled && (
-                            <ContextMenuButton
-                                icon={<Galaxy size={15} />}
-                                label={<>Aurora rays <span className="menu-beta-tag">Beta</span></>}
-                                onClick={() => { navigate(raysPath(track.id), { state: { trackId: track.id, title: track.title, artist: track.artist, album: track.album, year: track.year, artUrl: track.artUrl } }); closeContextMenu(); }}
-                            />
-                        )}
+                        {/* Everything Aurora knows about the track. */}
+                        <ContextMenuButton
+                            icon={<Galaxy size={15} />}
+                            label={<>Aurora rays <span className="menu-beta-tag">Beta</span></>}
+                            onClick={() => { navigate(raysPath(track.id), { state: { trackId: track.id, title: track.title, artist: track.artist, album: track.album, year: track.year, artUrl: track.artUrl } }); closeContextMenu(); }}
+                        />
 
                         {/* Add to Playlist */}
                         {playlists.length > 0 && (

@@ -1777,7 +1777,7 @@
           },
           "newBrowseEnabled": {
             "type": "boolean",
-            "description": "Browse by Aurora's genres and styles instead of the old genre list (preview). Defaults to false."
+            "description": "Deprecated: always true. Aurora's genres and styles are the only Genres view; a value sent is ignored."
           }
         },
         "required": [
@@ -15500,7 +15500,7 @@
                   },
                   "newBrowseEnabled": {
                     "type": "boolean",
-                    "description": "Browse by Aurora's genres and styles instead of the old genre list (preview). Defaults to false."
+                    "description": "Deprecated: always true. Aurora's genres and styles are the only Genres view; a value sent is ignored."
                   }
                 }
               }

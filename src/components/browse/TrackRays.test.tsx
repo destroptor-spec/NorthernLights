@@ -77,7 +77,7 @@ beforeEach(() => {
     return ok({});
   });
   global.fetch = fetchMock as unknown as typeof fetch;
-  usePlayerStore.setState({ addToast: jest.fn(), currentUser: { role: 'listener' }, newBrowseEnabled: true } as never);
+  usePlayerStore.setState({ addToast: jest.fn(), currentUser: { role: 'listener' } } as never);
 });
 afterEach(() => { global.fetch = originalFetch; });
 
