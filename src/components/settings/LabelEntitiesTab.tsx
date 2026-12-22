@@ -2,6 +2,8 @@ import React, { useCallback } from 'react';
 import { useReviewQueue } from '../../hooks/useReviewQueue';
 import { LABEL_REVIEW_QUESTION, LabelReviewEntry } from './LabelReviewEntry';
 import { ReviewQueue } from './ReviewQueue';
+import { useAiConfigured } from './ReviewAnalysis';
+import type { ReviewAnalysis } from '../../../shared/reviewAnalysis';
 import type { LabelReviewDecision, LabelReviewEntry as Entry, LabelReviewKind, LabelReviewPreview } from '../../../shared/labelReview';
 
 const KIND_LABEL: Record<LabelReviewKind, string> = {
@@ -52,7 +54,10 @@ const totalTracks = (entry: Entry) => entry.totalTracks;
 /** Settings → Library entities → Labels: the label review queue (docs/record-labels.md, step 6). */
 export const LabelEntitiesTab: React.FC = () => {
   const queue = useReviewQueue<Entry, LabelReviewDecision, LabelReviewPreview>('/api/library/label-reviews');
-  const { decide, loadPreview, refresh } = queue;
+  const { decide, loadPreview, refresh, post } = queue;
+  const aiConfigured = useAiConfigured();
+  const analyze = useCallback((entry: Entry, signal: AbortSignal, fresh: boolean) =>
+    post<ReviewAnalysis>('/analyze', { key: entry.key, signature: entry.signature, ...(fresh ? { fresh: true } : {}) }, { signal }), [post]);
 
   const apply = useCallback(async (entry: Entry, outcomeId: string) => {
     const decisionId = await decide(entry, { outcomeId });
@@ -86,6 +91,7 @@ export const LabelEntitiesTab: React.FC = () => {
           onSkip={context.onSkip}
           canSkip={context.canSkip}
           autoFocus={context.autoFocus}
+          analyze={aiConfigured ? analyze : undefined}
         />
       )}
     />
