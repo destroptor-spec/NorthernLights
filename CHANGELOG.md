@@ -2,8 +2,14 @@
 
 ## [Unreleased]
 
+### Features
+- **Analyze with AI for labels:** questions in Settings → Library entities → Labels have the **Analyze with AI** button too. The AI gets the label names, what MusicBrainz says about them (owners, renames, area, label code), a few of their releases and what each answer does to the label pages. It can look labels up on MusicBrainz: search, and details with owners and imprints. A regional branch, imprint or sub-label (Atlantic Records UK of Atlantic) counts as a label of its own and is never suggested for a merge into its parent. As for artists, it only suggests.
+- **The AI's suggestion stands out:** the answer shows in an emerald bubble above the choices and folds in when it arrives. While the AI is asked, the whole question card pulses, and Apply and Skip wait for its answer. Analyze again folds the old suggestion away until the new one comes.
+
 ### Fixes
 - **Toasts show above Settings:** a message raised while Settings was open (MusicBrainz busy, Undo after a review answer) sat behind the Settings window's backdrop. Toasts now show above it and every other dialog.
+- **No AI suggestion when MusicBrainz can't be asked:** when MusicBrainz is still busy after Aurora's retries, or doesn't answer, Analyze with AI now stops and shows "MusicBrainz is busy. Try again later." instead of letting the AI answer without the lookup it asked for. A suggestion from an AI server that takes no tools says it was answered without lookups.
+- **New AI tools aren't off on servers that saved their tool switches:** Settings → GenAI used to keep only the tools that were on, so a tool added later started off. The new MusicBrainz label lookups start on, as they would on a new server.
 - **"Merged earlier" artist questions can credit both artists:** a joint credit such as "Martin Garrix & Dua Lipa", merged into Martin Garrix by an earlier version, could only become a collaboration (a page of its own, as for a duo act) or stay merged (Dua Lipa left out). Settings → Library entities → Artists now also offers "Split into Martin Garrix and Dua Lipa": each track credits both, Martin Garrix keeps the tracks, and Dua Lipa's page gains them. The other artist has a card of their own when already in the library, and Analyze with AI knows the new answer. Undo re-reads the files as before.
 
 ## [v1.0.0-rc.12] - 2026-12-20

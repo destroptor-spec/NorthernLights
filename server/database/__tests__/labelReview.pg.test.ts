@@ -178,4 +178,19 @@ describeDb('the label review queue', () => {
     await review.undoLabelReviewDecision(pool, decisions[0].id);
     expect(await entry('merge:yo yo>yoyo')).toBeDefined();
   });
+
+  it("gives Analyze with AI the labels' facts, relations and releases", async () => {
+    const analysis = await import('../../services/reviewAnalysis.service');
+    const atlantic = (await pool.query(`SELECT id FROM labels WHERE name = 'Atlantic'`)).rows[0].id as string;
+    await pool.query(`UPDATE labels SET area = 'United States', begin_date = '1947', label_code = 121 WHERE id = $1`, [atlantic]);
+    await pool.query(`INSERT INTO label_relations (label_id, kind, target_mbid, target_name) VALUES ($1, 'owned-by', $2, 'Warner Music Group')`,
+      [atlantic, ELEKTRA]);
+    const facts = await analysis.loadLabelFacts([atlantic]);
+    expect(facts).toEqual([{
+      id: atlantic, area: 'United States', begin: '1947', end: null, labelCode: 121,
+      // The UK single joined Atlantic when an earlier test folded Atlantic Records UK into it.
+      relations: ['owned by Warner Music Group'], releases: ['UK Single (Someone)', 'US Album (Someone)'],
+    }]);
+    await expect(analysis.loadLabelFacts([])).resolves.toEqual([]);
+  });
 });
