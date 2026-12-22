@@ -19,7 +19,7 @@ const ALLOWED_OPERATORS = new Set([
   'greater than', 'less than', 'is', 'is not',
 ]);
 
-type Mode = 'text' | 'json' | 'numeric' | 'image_url';
+type Mode = 'text' | 'json' | 'numeric' | 'image_url' | 'decade';
 
 interface FieldDef {
   /** Real DB column name on the primary table. */
@@ -33,6 +33,9 @@ interface FieldDef {
   numericExpr?: string;
 }
 
+/** An album or artist is in a style or genre when at least this share of it is (its profile, from fusion). */
+export const STYLE_MIN_SHARE = 0.2;
+
 const YEAR_FROM_TEXT = (col: string) =>
   `NULLIF(SUBSTRING(${col} FROM '^[0-9]{4}'), '')::INTEGER`;
 
@@ -42,7 +45,7 @@ const ARTIST_FIELDS: Record<string, FieldDef> = {
   area: { column: 'area', mode: 'text' },
   lifespan_begin: {
     column: 'lifespan_begin',
-    mode: 'numeric',
+    mode: 'decade',
     numericExpr: YEAR_FROM_TEXT('lifespan_begin'),
   },
   community_tags: { column: 'community_tags', mode: 'json' },
@@ -55,7 +58,11 @@ const ALBUM_FIELDS: Record<string, FieldDef> = {
   // Albums don't carry genre/release_type/year directly; resolve through tracks.
   genre: { column: 'genres', mode: 'json', via: 'tracks', extraColumn: 'genre' },
   release_type: { column: 'release_type', mode: 'text', via: 'tracks' },
-  year: { column: 'year', mode: 'numeric', via: 'tracks' },
+  year: { column: 'year', mode: 'decade', via: 'tracks' },
+  media: { column: 'media', mode: 'text', via: 'tracks' },
+  release_status: { column: 'release_status', mode: 'text', via: 'tracks' },
+  release_country: { column: 'release_country', mode: 'text', via: 'tracks' },
+  catalog_number: { column: 'catalog_number', mode: 'text', via: 'tracks' },
   artist_name: { column: 'artist_name', mode: 'text' },
   tags: { column: 'tags', mode: 'json' },
   image_url: { column: 'image_url', mode: 'image_url' },
@@ -107,6 +114,31 @@ function buildInnerCondition(
     if (operator === 'is') return { sql: `${col} IS NOT NULL AND ${col} != ''`, params: [] };
     if (operator === 'is not') return { sql: `(${col} IS NULL OR ${col} = '')`, params: [] };
     return null;
+  }
+
+  // A decade (1990 = 1990–1999): in it, before it, after it. A year typed into an
+  // older query counts as its decade.
+  if (def.mode === 'decade') {
+    const year = parseInt(value, 10);
+    if (!Number.isFinite(year)) return null;
+    const decade = Math.floor(year / 10) * 10;
+    const expr = def.numericExpr || `CAST(${col} AS INTEGER)`;
+    switch (operator) {
+      case 'equals':
+      case 'is':
+        return { sql: `${expr} BETWEEN $${next()} AND $${next() + 1}`, params: [decade, decade + 9] };
+      case 'before':
+        return { sql: `${expr} < $${next()}`, params: [decade] };
+      case 'after':
+        return { sql: `${expr} > $${next()}`, params: [decade + 9] };
+      // A year, as before decades.
+      case 'greater than':
+        return { sql: `${expr} > $${next()}`, params: [year] };
+      case 'less than':
+        return { sql: `${expr} < $${next()}`, params: [year] };
+      default:
+        return null;
+    }
   }
 
   if (def.mode === 'numeric') {
@@ -164,9 +196,9 @@ function buildInnerCondition(
       return { sql: `${col} ILIKE $${next()}`, params: [`%${value}%`] };
     case 'equals':
     case 'is':
-      return { sql: `${col} = $${next()}`, params: [value] };
+      return { sql: `lower(${col}) = lower($${next()})`, params: [value] };
     case 'is not':
-      return { sql: `${col} != $${next()}`, params: [value] };
+      return { sql: `lower(${col}) != lower($${next()})`, params: [value] };
     case 'starts with':
       return { sql: `${col} ILIKE $${next()}`, params: [`${value}%`] };
     default:
@@ -233,6 +265,9 @@ function buildCondition(
     }
     return null;
   }
+  const special = buildProfileCondition(view, metadataType, operator, value, paramIdx);
+  if (special !== undefined) return special;
+
   const fields = view === 'artists' ? ARTIST_FIELDS : ALBUM_FIELDS;
   const def = fields[metadataType];
   if (!def) return null;
@@ -278,6 +313,94 @@ function buildCondition(
   }
   return inner;
 }
+
+/** A name comparison for a field the query matches by name: exact (is) or in part (contains). */
+function nameMatch(column: string, operator: string, value: string, p: number): { sql: string; param: string } | null {
+  const name = value.trim();
+  if (!name) return null;
+  if (operator === 'equals' || operator === 'is' || operator === 'is not') return { sql: `lower(${column}) = lower($${p})`, param: name };
+  if (operator === 'contains') return { sql: `${column} ILIKE $${p}`, param: `%${name}%` };
+  if (operator === 'starts with') return { sql: `${column} ILIKE $${p}`, param: `${name}%` };
+  return null;
+}
+
+/**
+ * Fields read from what Aurora worked out rather than one column: genres and
+ * styles (the fused profiles, as Genre Browse and the pages show them), labels
+ * (from the files: an album's tracks, an artist's own tracks and the labels
+ * MusicBrainz or Wikidata relate it to) and collaborations. `undefined`: not
+ * one of these.
+ */
+function buildProfileCondition(
+  view: 'artists' | 'albums',
+  metadataType: string,
+  operator: string,
+  value: string,
+  paramIdx: number,
+): BuildResult | null | undefined {
+  const p = paramIdx + 1;
+  const negate = operator === 'is not';
+  const wrap = (exists: string, param?: unknown): BuildResult =>
+    ({ sql: `${negate ? 'NOT ' : ''}EXISTS (${exists})`, params: param === undefined ? [] : [param] });
+
+  if (metadataType === 'style' || (view === 'artists' && metadataType === 'genre')) {
+    const isStyle = metadataType === 'style';
+    const match = nameMatch(isStyle ? 's.name' : 'p.genre', operator, value, p);
+    if (!match) return null;
+    const table = view === 'artists' ? 'artist_styles' : 'album_styles';
+    const owner = view === 'artists' ? 'p.artist_id = artists.id' : 'p.album_id = albums.id';
+    return wrap(`SELECT 1 FROM ${table} p ${isStyle ? 'JOIN style s ON s.id = p.style_id' : ''}
+      WHERE ${owner} AND p.style_id IS ${isStyle ? 'NOT ' : ''}NULL AND p.share >= ${STYLE_MIN_SHARE} AND ${match.sql}`, match.param);
+  }
+
+  if (metadataType === 'label') {
+    const match = nameMatch('l.name', operator, value, p);
+    if (!match) return null;
+    if (view === 'albums') {
+      return wrap(`SELECT 1 FROM tracks t JOIN track_label_credits c ON c.track_id = t.id JOIN labels l ON l.id = c.label_id
+        WHERE t.album_id = albums.id AND c.outcome = 'label' AND ${match.sql}`, match.param);
+    }
+    const related = nameMatch('r.label_name', operator, value, p)!;
+    return wrap(`SELECT 1 FROM tracks t JOIN track_label_credits c ON c.track_id = t.id JOIN labels l ON l.id = c.label_id
+        WHERE t.artist_id = artists.id AND c.outcome = 'label' AND ${match.sql}
+      UNION ALL
+      SELECT 1 FROM artist_labels r WHERE r.artist_id = artists.id AND ${related.sql}`, match.param);
+  }
+
+  if (view === 'artists' && metadataType === 'collaboration') {
+    if (operator !== 'is' && operator !== 'is not') return null;
+    return wrap('SELECT 1 FROM artist_collab_members m WHERE m.collab_id = artists.id');
+  }
+
+  // A track flag the album has when any track has it: "is not" means none does.
+  if (view === 'albums' && (metadataType === 'explicit' || metadataType === 'lossless')) {
+    if (operator !== 'is' && operator !== 'is not') return null;
+    return wrap(`SELECT 1 FROM tracks t WHERE t.album_id = albums.id AND t.${metadataType} IS TRUE`);
+  }
+  return undefined;
+}
+
+/** The values a field's suggestions offer, most used first. */
+const VALUE_SOURCES: Record<'artists' | 'albums', Record<string, string>> = {
+  artists: {
+    genre: `SELECT genre AS v, count(*) AS n FROM artist_styles WHERE style_id IS NULL AND share >= ${STYLE_MIN_SHARE} GROUP BY 1`,
+    style: `SELECT s.name AS v, count(*) AS n FROM artist_styles p JOIN style s ON s.id = p.style_id WHERE p.share >= ${STYLE_MIN_SHARE} GROUP BY 1`,
+    label: `SELECT l.name AS v, count(DISTINCT t.artist_id) AS n FROM track_label_credits c JOIN labels l ON l.id = c.label_id JOIN tracks t ON t.id = c.track_id
+      WHERE c.outcome = 'label' AND t.artist_id IS NOT NULL GROUP BY 1`,
+    area: `SELECT area AS v, count(*) AS n FROM artists WHERE merged_into IS NULL AND area IS NOT NULL AND area <> '' GROUP BY 1`,
+    artist_type: `SELECT artist_type AS v, count(*) AS n FROM artists WHERE merged_into IS NULL AND artist_type IS NOT NULL AND artist_type <> '' GROUP BY 1`,
+  },
+  albums: {
+    genre: `SELECT genre AS v, count(*) AS n FROM album_styles WHERE style_id IS NULL AND share >= ${STYLE_MIN_SHARE} GROUP BY 1`,
+    style: `SELECT s.name AS v, count(*) AS n FROM album_styles p JOIN style s ON s.id = p.style_id WHERE p.share >= ${STYLE_MIN_SHARE} GROUP BY 1`,
+    label: `SELECT l.name AS v, count(DISTINCT t.album_id) AS n FROM track_label_credits c JOIN labels l ON l.id = c.label_id JOIN tracks t ON t.id = c.track_id
+      WHERE c.outcome = 'label' AND t.album_id IS NOT NULL GROUP BY 1`,
+    release_type: `SELECT lower(release_type) AS v, count(DISTINCT album_id) AS n FROM tracks WHERE release_type IS NOT NULL AND release_type <> '' GROUP BY 1`,
+    media: `SELECT media AS v, count(DISTINCT album_id) AS n FROM tracks WHERE media IS NOT NULL AND media <> '' GROUP BY 1`,
+    release_country: `SELECT upper(release_country) AS v, count(DISTINCT album_id) AS n FROM tracks WHERE release_country IS NOT NULL AND release_country <> '' GROUP BY 1`,
+  },
+};
+const MAX_VALUES = 500;
 
 interface QueryCondition { metadataType: string; operator: string; value: string; }
 interface QueryGroup { id: string; conditions: QueryCondition[]; }
@@ -334,6 +457,22 @@ function buildSql(
   if (groupClauses.length === 0) return { sql: '', params: [] };
   return { sql: ` AND (${groupClauses.join(' AND ')})`, params };
 }
+
+/** The values a field offers as suggestions: `{ values: [{ value, count }] }`, most used first. */
+router.get('/values/:view/:field', consumeFilterRateLimit, async (req, res) => {
+  const view = req.params.view === 'artists' || req.params.view === 'albums' ? req.params.view : null;
+  const field = String(req.params.field);
+  const source = view && Object.hasOwn(VALUE_SOURCES[view], field) ? VALUE_SOURCES[view][field] : undefined;
+  if (!source) return res.status(404).json({ error: 'No values for that field' });
+  try {
+    const db = await initDB();
+    const { rows } = await db.query(`SELECT v, n::int AS n FROM (${source}) x WHERE v IS NOT NULL ORDER BY n DESC, v LIMIT ${MAX_VALUES}`);
+    res.json({ values: rows.map((row: any) => ({ value: String(row.v), count: row.n })) });
+  } catch (error) {
+    console.error('Filter values error:', error);
+    res.status(500).json({ error: 'Failed to read filter values' });
+  }
+});
 
 router.post('/artists', consumeFilterRateLimit, async (req, res) => {
   try {

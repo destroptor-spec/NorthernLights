@@ -4357,6 +4357,148 @@ a.rays-chip:focus-visible {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 55%, transparent);
 }
 
+/* The advanced query (Artists, Albums): a dialog on the menus' surface. Groups
+   of rows, told apart by spacing and an emerald "and" between them; each row
+   a field, an operator in words and a value, all filled fields with no
+   hairline. Full screen on a phone. */
+.query-builder {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 46rem;
+  max-height: 100%;
+  border-radius: 0;
+}
+
+@media (min-width: 768px) {
+  .query-builder {
+    max-height: 85vh;
+    border-radius: 1rem;
+  }
+}
+
+.query-builder__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 24px 8px;
+}
+
+.query-builder__head .settings-row-more {
+  margin: -6px -8px 0 0;
+}
+
+.query-builder__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 16px 24px;
+}
+
+.query-builder__group {
+  display: grid;
+  gap: 8px;
+}
+
+.query-builder__row {
+  display: grid;
+  grid-template-columns: minmax(0, 10fr) minmax(0, 7fr) minmax(0, 12fr) 36px;
+  grid-template-areas: "field op value remove";
+  gap: 8px;
+  align-items: center;
+}
+
+.query-builder__field { grid-area: field; }
+.query-builder__operator { grid-area: op; }
+.query-builder__value { grid-area: value; }
+.query-builder__remove { grid-area: remove; }
+
+/* Yes / no: the operator takes the value's place too. */
+.query-builder__row[data-valueless] .query-builder__operator {
+  grid-column: op-start / value-end;
+}
+
+.query-builder__or {
+  padding-left: 12px;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.query-builder__and {
+  justify-self: start;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.query-builder__group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: -10px;
+}
+
+/* Add and remove: words, no outline; emerald under the pointer. */
+.query-builder__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.query-builder__action:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-primary);
+}
+
+.query-builder__action:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.query-builder__add-group {
+  justify-self: start;
+  margin-left: -10px;
+}
+
+.query-builder__foot {
+  display: flex;
+  gap: 12px;
+  padding: 16px 24px calc(24px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 640px) {
+  .query-builder__head,
+  .query-builder__body,
+  .query-builder__foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .query-builder__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 36px;
+    grid-template-areas:
+      "field field remove"
+      "op value .";
+  }
+}
+
 /* Facet popover entrance + emerald-glow selected state. */
 .facet-popover {
   animation: facet-popover-in 180ms var(--ease-out);

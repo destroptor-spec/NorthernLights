@@ -189,6 +189,13 @@ export const LibraryHome: React.FC<{ section?: 'artists' | 'albums' | 'genres' }
 
     const handleApplyQuery = useCallback(async (groups: QueryGroup[]) => {
         const view = queryBuilderView;
+        // Nothing left to ask: the query is cleared.
+        if (groups.length === 0) {
+            const store = usePlayerStore.getState();
+            if (view === 'artists') store.setArtistFilters({ ...artistFilters, queryGroups: null, queryResultIds: null });
+            else store.setAlbumFilters({ ...albumFilters, queryGroups: null, queryResultIds: null });
+            return;
+        }
         const authHeaders = usePlayerStore.getState().getAuthHeader();
         try {
             const res = await fetch(`/api/filter/${view}`, {
