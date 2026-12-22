@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changes
+- **Artists and Albums filters, cleaned up:** the filter buttons sit on the same soft fill as global search, with no outlines and no green glow behind the row; a filter in use is tinted emerald. The filters in use show below as small chips, each with its own remove button, and the filter menus' search fields and dividers lose their outlines.
 - **Genres is Aurora's genres and styles for everyone:** Library → Genres always shows the genre and style browse (the cards, genre and style pages, Shuffle, Unsorted), and Aurora rays is always in a track's menu. The preview switch in Settings → Appearance and the old genre list are gone; an old genre page's address opens Genres. API v1: the `newBrowseEnabled` preference is always `true`, and a value sent is ignored.
 
 ### Updating
