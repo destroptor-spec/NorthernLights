@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useLayoutEffect, useMe
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePlayerStore } from '../store';
-import { Search as SearchIcon, X, Play, MoreHorizontal, ArrowLeft, Building2 } from 'lucide-react';
+import { Search as SearchIcon, X, Play, MoreHorizontal, ChevronDown, Building2 } from 'lucide-react';
 import { TrackInfo } from '../utils/fileSystem';
 import { auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
 import { toPlayableTracks } from '../utils/playableTracks';
@@ -364,9 +364,19 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
     const containerRef = useRef<HTMLFormElement>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const closeTimerRef = useRef<number | null>(null);
+    // The phone's search grows as a circle out of the button that opened it,
+    // and shrinks back into it: the circle's centre and the radius that covers the screen.
+    const [origin, setOrigin] = useState<React.CSSProperties>({});
 
     const handleExpand = () => {
         setQuery(location.pathname === '/search' ? new URLSearchParams(location.search).get('q') || '' : '');
+        const rect = triggerRef.current?.getBoundingClientRect();
+        if (rect) {
+            const x = rect.left + rect.width / 2;
+            const y = rect.top + rect.height / 2;
+            const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+            setOrigin({ '--search-x': `${Math.round(x)}px`, '--search-y': `${Math.round(y)}px`, '--search-r': `${Math.ceil(radius)}px` } as React.CSSProperties);
+        }
         setIsExpanded(true);
     };
 
@@ -394,6 +404,31 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
         };
     }, [isExpanded, isMobile]);
 
+    // The phone's search sits at the bottom, just above the keyboard: follow the
+    // visible part of the screen (the keyboard covers fixed elements on phones),
+    // at most once a frame, only while the search is open.
+    useLayoutEffect(() => {
+        const overlay = overlayRef.current;
+        const viewport = window.visualViewport;
+        if (!isMobile || !isExpanded || !overlay || !viewport) return;
+        let frame = 0;
+        const apply = () => {
+            frame = 0;
+            overlay.style.setProperty('--search-vv-top', `${viewport.offsetTop}px`);
+            overlay.style.setProperty('--search-vv-height', `${viewport.height}px`);
+            overlay.toggleAttribute('data-keyboard', window.innerHeight - viewport.height > 120);
+        };
+        const schedule = () => { if (!frame) frame = requestAnimationFrame(apply); };
+        apply();
+        viewport.addEventListener('resize', schedule);
+        viewport.addEventListener('scroll', schedule);
+        return () => {
+            if (frame) cancelAnimationFrame(frame);
+            viewport.removeEventListener('resize', schedule);
+            viewport.removeEventListener('scroll', schedule);
+        };
+    }, [isExpanded, isMobile]);
+
     // ── close ─────────────────────────────────────────────────────────────────
     const handleClose = useCallback(() => {
         if (closeTimerRef.current) {
@@ -408,7 +443,7 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
                 setIsClosing(false);
                 setQuery('');
                 closeTimerRef.current = null;
-            }, 180);
+            }, 380);
             return;
         }
 
@@ -600,16 +635,28 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
     // ── mobile full-screen overlay portal ────────────────────────────────────
     const mobileOverlay = isMobile && isExpanded &&
         createPortal(
-            <div role="dialog" aria-modal="true" aria-label="Library search" ref={overlayRef} onKeyDown={handleOverlayKey} className={`global-search-mobile-overlay ${isClosing ? 'global-search-mobile-overlay--closing' : ''}`}>
-                {/* Header bar */}
-                <div className="global-search-mobile-header">
+            <div role="dialog" aria-modal="true" aria-label="Library search" ref={overlayRef} onKeyDown={handleOverlayKey} style={origin} className={`global-search-mobile-overlay ${isClosing ? 'global-search-mobile-overlay--closing' : ''}`}>
+                {/* Results, growing upwards from the field: the first ones nearest the thumb */}
+                <div className="global-search-mobile-results">
+                    <div className="global-search-mobile-stack">
+                        {hasQuery ? preview : (
+                            <div className="global-search-empty">
+                                <SearchIcon size={40} strokeWidth={1.2} />
+                                <p className="text-sm">Search artists, albums &amp; tracks</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* The field, at the bottom in the thumb's reach */}
+                <div className="global-search-mobile-bar">
                     <button
                         type="button"
                         aria-label="Close search"
                         onClick={() => { restoreFocus.current = true; handleClose(); }}
                         className="flex-shrink-0 p-1 -ml-1 rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] active:scale-95 transition-ui"
                     >
-                        <ArrowLeft size={22} />
+                        <ChevronDown size={24} />
                     </button>
 
                     {/* Input */}
@@ -639,16 +686,6 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
                             </button>
                         )}
                     </div>
-                </div>
-
-                {/* Results scroll area */}
-                <div className="global-search-mobile-results">
-                    {hasQuery ? preview : (
-                        <div className="global-search-empty">
-                            <SearchIcon size={40} strokeWidth={1.2} />
-                            <p className="text-sm">Search artists, albums &amp; tracks</p>
-                        </div>
-                    )}
                 </div>
             </div>,
             document.body

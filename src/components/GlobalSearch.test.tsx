@@ -96,7 +96,13 @@ describe('GlobalSearch navigation', () => {
     expect(tab.className).toBe('mobile-tab');
     expect(tab.hasAttribute('data-active')).toBe(true);
     fireEvent.click(tab);
-    expect(screen.getByRole('dialog', { name: 'Library search' })).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Library search' });
+    // It grows out of the button: the circle's centre and radius are set.
+    expect(dialog.style.getPropertyValue('--search-x')).toMatch(/px$/);
+    expect(dialog.style.getPropertyValue('--search-r')).toMatch(/px$/);
+    // The field is at the bottom, after the results.
+    expect(dialog.lastElementChild?.contains(screen.getByRole('searchbox', { name: 'Search library' }))).toBe(true);
+    expect(dialog.firstElementChild?.className).toBe('global-search-mobile-results');
   });
 
   it('opens the dedicated results route only when the search is submitted', () => {

@@ -9158,32 +9158,44 @@ a.rays-chip:focus-visible {
 
 .global-search-mobile-overlay {
   position: fixed;
-  inset: 0;
+  left: 0;
+  right: 0;
+  /* The visible part of the screen (above the keyboard), from GlobalSearch. */
+  top: var(--search-vv-top, 0px);
+  height: var(--search-vv-height, 100dvh);
   z-index: 200;
   display: flex;
   flex-direction: column;
   background: var(--color-background);
-  animation: global-search-mobile-in 220ms var(--ease-out) both;
+  /* A circle grows out of the Search button (--search-x/y, radius --search-r)
+     and shrinks back into it on close. */
+  animation: global-search-circle-in 440ms cubic-bezier(0.45, 0, 0.15, 1) both;
 }
 
 .global-search-mobile-overlay--closing {
   pointer-events: none;
-  animation: global-search-mobile-out 180ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  /* The open, played backwards: same curve reversed. */
+  animation: global-search-circle-out 380ms cubic-bezier(0.85, 0, 0.55, 1) both;
 }
 
-.global-search-mobile-header {
+/* The field, at the bottom in the thumb's reach; above the keyboard while
+   it is up, above the home indicator while it isn't. */
+.global-search-mobile-bar {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: calc(0.75rem + var(--safe-area-top)) 1rem 0.75rem;
-  border-bottom: 1px solid var(--glass-border);
+  padding: 0.75rem 1rem calc(0.75rem + var(--safe-area-bottom));
   background: color-mix(in srgb, var(--glass-bg) 86%, transparent);
   backdrop-filter: blur(24px);
-  animation: global-search-mobile-header-in 260ms var(--ease-out) both;
+  animation: global-search-mobile-bar-in 320ms var(--ease-out) 60ms both;
 }
 
-.global-search-mobile-overlay--closing .global-search-mobile-header {
-  animation: global-search-mobile-header-out 160ms cubic-bezier(0.5, 0, 0.75, 0) both;
+.global-search-mobile-overlay[data-keyboard] .global-search-mobile-bar {
+  padding-bottom: 0.75rem;
+}
+
+.global-search-mobile-overlay--closing .global-search-mobile-bar {
+  animation: global-search-mobile-bar-out 160ms cubic-bezier(0.5, 0, 0.75, 0) 120ms both;
 }
 
 .global-search-mobile-field {
@@ -9255,14 +9267,34 @@ a.rays-chip:focus-visible {
 
 .global-search-mobile-results {
   flex: 1;
-  padding: 1rem;
+  min-height: 0;
+  /* Reversed, so the results sit on the field and grow upwards, and the
+     scroll starts at the bottom. */
+  display: flex;
+  flex-direction: column-reverse;
+  padding: calc(1rem + var(--safe-area-top)) 1rem 0.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
+/* Bottom up: "See all results" nearest the field, then the first group
+   (artists) above it and the rest further up; each group reads top-down. */
+.global-search-mobile-stack {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.global-search-mobile-stack > .btn {
+  margin: 0.75rem 0 0;
+}
+
+.global-search-mobile-stack .global-search-results-list {
+  flex-direction: column-reverse;
+}
+
 .global-search-empty {
   display: flex;
-  height: 100%;
+  padding: 2.5rem 0 1.5rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -9331,38 +9363,30 @@ a.rays-chip:focus-visible {
   }
 }
 
-@keyframes global-search-mobile-in {
+@keyframes global-search-circle-in {
   from {
-    opacity: 0;
-    transform: translate3d(1.2rem, -1.2rem, 0) scale(0.96);
-    border-radius: 2rem;
+    clip-path: circle(0px at var(--search-x, 50%) var(--search-y, 100%));
   }
 
   to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    border-radius: 0;
+    clip-path: circle(var(--search-r, 150%) at var(--search-x, 50%) var(--search-y, 100%));
   }
 }
 
-@keyframes global-search-mobile-out {
+@keyframes global-search-circle-out {
   from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    border-radius: 0;
+    clip-path: circle(var(--search-r, 150%) at var(--search-x, 50%) var(--search-y, 100%));
   }
 
   to {
-    opacity: 0;
-    transform: translate3d(1rem, -1rem, 0) scale(0.97);
-    border-radius: 2rem;
+    clip-path: circle(0px at var(--search-x, 50%) var(--search-y, 100%));
   }
 }
 
-@keyframes global-search-mobile-header-in {
+@keyframes global-search-mobile-bar-in {
   from {
     opacity: 0;
-    transform: translateY(-0.45rem);
+    transform: translateY(0.6rem);
   }
 
   to {
@@ -9371,7 +9395,7 @@ a.rays-chip:focus-visible {
   }
 }
 
-@keyframes global-search-mobile-header-out {
+@keyframes global-search-mobile-bar-out {
   from {
     opacity: 1;
     transform: translateY(0);
@@ -9379,7 +9403,7 @@ a.rays-chip:focus-visible {
 
   to {
     opacity: 0;
-    transform: translateY(-0.35rem);
+    transform: translateY(0.4rem);
   }
 }
 
@@ -9412,7 +9436,8 @@ a.rays-chip:focus-visible {
   .global-search-results-list,
   .global-search-mobile-overlay,
   .global-search-mobile-overlay--closing,
-  .global-search-mobile-header,
+  .global-search-mobile-bar,
+  .global-search-mobile-overlay--closing .global-search-mobile-bar,
   .global-search-empty {
     animation: none;
   }
