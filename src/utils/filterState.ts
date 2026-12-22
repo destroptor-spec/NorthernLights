@@ -11,9 +11,13 @@ import {
   Headphones,
   ListMusic,
   PenLine,
+  Building2,
+  Hash,
 } from 'lucide-react';
 import React from 'react';
 import { CREDIT_ROLE_ORDER, creditRoleLabel, creditRoleRank } from '../../shared/trackCredits';
+import { countryName } from '../../shared/places';
+import { genreFacetCounts, genreFacetLabel, matchesGenreFacet, type GenreFacetData } from './genreFacet';
 
 export type SortOption = 'name' | 'recentlyAdded' | 'year';
 export type SortDirection = 'asc' | 'desc';
@@ -70,13 +74,35 @@ export const ALBUM_DEFAULT_FILTER_STATE: FilterState = {
  * `artist` is left out: owning music is what the page lists anyway. */
 export const ARTIST_CREDIT_ROLES = CREDIT_ROLE_ORDER.filter(role => role !== 'artist');
 
+/** Data a facet reads besides the items: the Genre filter's genres and styles, once read. */
+export interface FacetContext {
+  genres?: GenreFacetData | null;
+}
+
 export interface FacetDefinition<T = Record<string, any>> {
   key: string;
   label: string;
   icon: React.FC<any>;
-  extractValues: (items: T[]) => { value: string; count: number }[];
-  filterItem: (item: T, selectedValues: string[]) => boolean;
+  extractValues: (items: T[], context?: FacetContext) => { value: string; count: number }[];
+  filterItem: (item: T, selectedValues: string[], context?: FacetContext) => boolean;
+  /** How a chosen value reads in the filter chips, when not as it is. */
+  formatValue?: (value: string) => string;
 }
+
+/**
+ * Genre: Aurora's genres and styles (the fused profiles, at least a fifth of the artist or album),
+ * not the providers' tags (those are the Advanced query's Tags). Until the data has been read, nothing
+ * is filtered out.
+ */
+const genreFacet = <T extends { id: string }>(): FacetDefinition<T> => ({
+  key: 'genre',
+  label: 'Genre',
+  icon: Music,
+  extractValues: (items, context) => genreFacetCounts(items, context?.genres),
+  filterItem: (item, selected, context) =>
+    selected.length === 0 || !context?.genres || matchesGenreFacet(item.id, selected, context.genres),
+  formatValue: genreFacetLabel,
+});
 
 function countValues(values: string[]): { value: string; count: number }[] {
   const map = new Map<string, number>();
@@ -123,7 +149,6 @@ function parseListField(raw: string | string[] | undefined | null): string[] {
   return trimmed.split(',').map(s => s.trim()).filter(Boolean);
 }
 
-const splitAndNormalize = parseListField;
 
 function deriveDecade(yearStr: string | number | undefined | null): string | null {
   if (yearStr == null) return null;
@@ -143,24 +168,7 @@ function artistCreditLabels(artist: ArtistInfo): string[] {
 export const CREDITS_FACET_KEY = 'credits';
 
 export const ARTIST_FACETS: FacetDefinition<ArtistInfo>[] = [
-  {
-    key: 'genre',
-    label: 'Genre',
-    icon: Music,
-    extractValues: (artists) => {
-      const all: string[] = [];
-      artists.forEach(a => {
-        splitAndNormalize(a.genres).forEach(g => all.push(g));
-        if (a.community_tags) splitAndNormalize(a.community_tags).forEach(t => all.push(t));
-      });
-      return countValues(all);
-    },
-    filterItem: (artist, selected) => {
-      if (selected.length === 0) return true;
-      const itemGenres = [...splitAndNormalize(artist.genres), ...splitAndNormalize(artist.community_tags)];
-      return selected.some(s => itemGenres.some(g => g.toLowerCase() === s.toLowerCase()));
-    },
-  },
+  genreFacet<ArtistInfo>(),
   {
     key: 'type',
     label: 'Type',
@@ -237,24 +245,7 @@ export interface EnrichedAlbum extends AlbumInfo {
 }
 
 export const ALBUM_FACETS: FacetDefinition<EnrichedAlbum>[] = [
-  {
-    key: 'genre',
-    label: 'Genre',
-    icon: Music,
-    extractValues: (albums) => {
-      const all: string[] = [];
-      albums.forEach(a => {
-        splitAndNormalize(a._derivedGenres).forEach(g => all.push(g));
-        splitAndNormalize(a.tags).forEach(t => all.push(t));
-      });
-      return countValues(all);
-    },
-    filterItem: (album, selected) => {
-      if (selected.length === 0) return true;
-      const itemGenres = [...splitAndNormalize(album._derivedGenres), ...splitAndNormalize(album.tags)];
-      return selected.some(s => itemGenres.some(g => g.toLowerCase() === s.toLowerCase()));
-    },
-  },
+  genreFacet<EnrichedAlbum>(),
   {
     key: 'type',
     label: 'Type',
@@ -296,12 +287,13 @@ export function applyFacetFilters<T extends Record<string, any>>(
   items: T[],
   facets: FacetSelection,
   facetDefs: FacetDefinition<T>[],
+  context?: FacetContext,
 ): T[] {
   let result = items;
   for (const def of facetDefs) {
     const selected = facets[def.key];
     if (!selected || selected.length === 0) continue;
-    result = result.filter(item => def.filterItem(item, selected));
+    result = result.filter(item => def.filterItem(item, selected, context));
   }
   return result;
 }
@@ -426,46 +418,167 @@ export function deriveAlbumMetadata(albums: AlbumInfo[], tracks: TrackInfo[]): E
   });
 }
 
+/** How a condition's value is given. */
+export type QueryValueKind =
+  /** Free text. */
+  | 'text'
+  /** A number (listeners). */
+  | 'number'
+  /** Free text, with the library's own values offered as you type (styles, labels). */
+  | 'suggest'
+  /** One of a list: `options`, or the library's own values. */
+  | 'choice'
+  /** A decade, from the 1900s to this one. */
+  | 'decade'
+  /** Tags: a list for "any of" / "not any of" (a JSON array in `value`), text for "contains". */
+  | 'tags'
+  /** No value: the operator says it all (yes / no). */
+  | 'none';
+
 export interface QueryMetadataType {
   key: string;
   label: string;
   icon: React.FC<any>;
+  /** Operator keys, as the server knows them; the dialog shows them in words (`operatorLabel`). */
   operators: string[];
-  /** Fixed choices for the value ({value, label}); a free text field otherwise. */
+  value: QueryValueKind;
+  /** Fixed choices for the value ({value, label}). */
   options?: { value: string; label: string }[];
+  /** The values come from the library (GET /api/filter/values/:view/:key). */
+  libraryValues?: boolean;
+  /** A library value for display (a country code as its name). */
+  formatValue?: (value: string) => string;
+  /** Words for the operators where the field needs its own ("yes" / "no"). */
+  operatorLabels?: Record<string, string>;
 }
 
+/** How each operator reads in the dialog. */
+const OPERATOR_WORDS: Record<string, string> = {
+  contains: 'contains',
+  equals: 'is',
+  'starts with': 'starts with',
+  is: 'is',
+  'is not': 'is not',
+  before: 'before',
+  after: 'after',
+  'greater than': 'more than',
+  'less than': 'fewer than',
+  'any of': 'any of',
+  'none of': 'not any of',
+};
+
+/** Operators whose value is a list of names. */
+export const isListOperator = (operator: string) => operator === 'any of' || operator === 'none of';
+
+/** A list value's names: a JSON array, or one name typed before lists. */
+export function parseTagList(value: string): string[] {
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[')) {
+    try {
+      const list = JSON.parse(trimmed);
+      return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string' && item.trim() !== '') : [];
+    } catch {
+      return [];
+    }
+  }
+  return [trimmed];
+}
+
+export const formatTagList = (names: string[]): string => (names.length ? JSON.stringify(names) : '');
+
+export function operatorLabel(meta: QueryMetadataType | undefined, operator: string): string {
+  return meta?.operatorLabels?.[operator] ?? OPERATOR_WORDS[operator] ?? operator;
+}
+
+const YES_NO = { is: 'yes', 'is not': 'no' };
+const DECADE_WORDS = { equals: 'in the', before: 'before the', after: 'after the' };
+
+/** The decades a query can name: the 1900s to this one, newest first. */
+export function queryDecades(now = new Date()): { value: string; label: string }[] {
+  const decades: { value: string; label: string }[] = [];
+  for (let decade = Math.floor(now.getFullYear() / 10) * 10; decade >= 1900; decade -= 10) {
+    decades.push({ value: String(decade), label: `${decade}s` });
+  }
+  return decades;
+}
+
+/** MusicBrainz's release regions beyond ISO's: worldwide, Europe, and countries since gone. */
+const RELEASE_REGIONS: Record<string, string> = {
+  XW: 'Worldwide', XE: 'Europe', XU: 'Unknown', XG: 'East Germany', XC: 'Czechoslovakia', SU: 'Soviet Union', YU: 'Yugoslavia', CS: 'Serbia and Montenegro',
+};
+
+/** A release country code as its name ("GB" → "United Kingdom", "XW" → "Worldwide"). */
+export function releaseCountryName(code: string): string {
+  const upper = code.toUpperCase();
+  return RELEASE_REGIONS[upper] ?? countryName(upper);
+}
+
+const capitalise = (value: string) => value ? value[0].toUpperCase() + value.slice(1) : value;
+
+const RELEASE_STATUSES = ['official', 'promotion', 'bootleg', 'withdrawn', 'pseudo-release'];
+
 export const ARTIST_QUERY_METADATA_TYPES: QueryMetadataType[] = [
-  { key: 'genre', label: 'Genre', icon: Music, operators: ['contains', 'equals'] },
-  { key: 'artist_type', label: 'Type', icon: Users, operators: ['equals'] },
-  { key: 'area', label: 'Country', icon: Globe, operators: ['contains', 'equals'] },
-  { key: 'lifespan_begin', label: 'Decade', icon: Calendar, operators: ['equals', 'before', 'after'] },
-  { key: 'community_tags', label: 'Community tags', icon: Tag, operators: ['contains'] },
-  { key: 'image_url', label: 'Has image', icon: Image, operators: ['is', 'is not'] },
-  { key: 'listeners', label: 'Listeners', icon: Headphones, operators: ['greater than', 'less than', 'equals'] },
-  { key: 'name', label: 'Name', icon: ListMusic, operators: ['contains', 'equals', 'starts with'] },
+  { key: 'name', label: 'Name', icon: ListMusic, operators: ['contains', 'equals', 'starts with'], value: 'text' },
+  { key: 'genre', label: 'Genre', icon: Music, operators: ['equals', 'is not', 'contains'], value: 'suggest', libraryValues: true },
+  { key: 'style', label: 'Style', icon: Music, operators: ['equals', 'is not', 'contains'], value: 'suggest', libraryValues: true },
+  // Labels on their own tracks, and the ones MusicBrainz or Wikidata relate them to (founder, signed to).
+  { key: 'label', label: 'Label', icon: Building2, operators: ['equals', 'contains', 'is not'], value: 'suggest', libraryValues: true },
+  { key: 'artist_type', label: 'Type', icon: Users, operators: ['equals'], value: 'choice', libraryValues: true },
+  { key: 'area', label: 'Country', icon: Globe, operators: ['equals', 'contains'], value: 'suggest', libraryValues: true },
+  { key: 'lifespan_begin', label: 'Started', icon: Calendar, operators: ['equals', 'before', 'after'], value: 'decade', operatorLabels: DECADE_WORDS },
   {
     key: 'credit_role',
     label: 'Credited as',
     icon: PenLine,
     operators: ['equals'],
+    value: 'choice',
     options: ARTIST_CREDIT_ROLES.map(role => ({ value: role, label: creditRoleLabel(role) })),
   },
+  { key: 'collaboration', label: 'A collaboration', icon: Users, operators: ['is', 'is not'], value: 'none', operatorLabels: YES_NO },
+  // Provider tags and genres (Last.fm, MusicBrainz, …).
+  { key: 'community_tags', label: 'Tags', icon: Tag, operators: ['any of', 'none of', 'contains'], value: 'tags', libraryValues: true },
+  { key: 'image_url', label: 'Has a picture', icon: Image, operators: ['is', 'is not'], value: 'none', operatorLabels: YES_NO },
+  { key: 'listeners', label: 'Listeners', icon: Headphones, operators: ['greater than', 'less than', 'equals'], value: 'number' },
 ];
 
 export const ALBUM_QUERY_METADATA_TYPES: QueryMetadataType[] = [
-  { key: 'genre', label: 'Genre', icon: Music, operators: ['contains', 'equals'] },
-  { key: 'release_type', label: 'Type', icon: Disc, operators: ['equals'] },
-  { key: 'year', label: 'Decade', icon: Calendar, operators: ['equals', 'before', 'after'] },
-  { key: 'artist_name', label: 'Artist', icon: Users, operators: ['contains', 'equals'] },
-  { key: 'tags', label: 'Tags', icon: Tag, operators: ['contains'] },
-  { key: 'image_url', label: 'Has image', icon: Image, operators: ['is', 'is not'] },
-  { key: 'listeners', label: 'Listeners', icon: Headphones, operators: ['greater than', 'less than', 'equals'] },
-  { key: 'title', label: 'Title', icon: ListMusic, operators: ['contains', 'equals', 'starts with'] },
+  { key: 'title', label: 'Title', icon: ListMusic, operators: ['contains', 'equals', 'starts with'], value: 'text' },
+  { key: 'artist_name', label: 'Artist', icon: Users, operators: ['contains', 'equals'], value: 'text' },
   // Anyone credited on one of the album's tracks: performers, featured
   // artists, writers, producers, …
-  { key: 'credit', label: 'Credits', icon: PenLine, operators: ['contains', 'equals'] },
+  { key: 'credit', label: 'Credits', icon: PenLine, operators: ['contains', 'equals'], value: 'text' },
+  { key: 'genre', label: 'Genre', icon: Music, operators: ['equals', 'is not', 'contains'], value: 'suggest', libraryValues: true },
+  { key: 'style', label: 'Style', icon: Music, operators: ['equals', 'is not', 'contains'], value: 'suggest', libraryValues: true },
+  { key: 'label', label: 'Label', icon: Building2, operators: ['equals', 'contains', 'is not'], value: 'suggest', libraryValues: true },
+  { key: 'year', label: 'Released', icon: Calendar, operators: ['equals', 'before', 'after'], value: 'decade', operatorLabels: DECADE_WORDS },
+  { key: 'release_type', label: 'Type', icon: Disc, operators: ['equals'], value: 'choice', libraryValues: true, formatValue: capitalise },
+  { key: 'media', label: 'Format', icon: Disc, operators: ['contains', 'equals'], value: 'suggest', libraryValues: true },
+  {
+    key: 'release_status',
+    label: 'Release status',
+    icon: Disc,
+    operators: ['equals'],
+    value: 'choice',
+    options: RELEASE_STATUSES.map(status => ({ value: status, label: capitalise(status.replace('-', ' ')) })),
+  },
+  { key: 'release_country', label: 'Release country', icon: Globe, operators: ['equals'], value: 'choice', libraryValues: true, formatValue: releaseCountryName },
+  { key: 'catalog_number', label: 'Catalogue number', icon: Hash, operators: ['contains', 'equals'], value: 'text' },
+  { key: 'explicit', label: 'Explicit', icon: Disc, operators: ['is', 'is not'], value: 'none', operatorLabels: YES_NO },
+  { key: 'lossless', label: 'Lossless', icon: Disc, operators: ['is', 'is not'], value: 'none', operatorLabels: YES_NO },
+  { key: 'tags', label: 'Tags', icon: Tag, operators: ['any of', 'none of', 'contains'], value: 'tags', libraryValues: true },
+  { key: 'image_url', label: 'Has a picture', icon: Image, operators: ['is', 'is not'], value: 'none', operatorLabels: YES_NO },
+  { key: 'listeners', label: 'Listeners', icon: Headphones, operators: ['greater than', 'less than', 'equals'], value: 'number' },
 ];
+
+/** Whether a condition says enough to run: a field, an operator, and a value unless the field takes none. */
+export function isCompleteCondition(condition: QueryCondition, metadataTypes: QueryMetadataType[]): boolean {
+  const meta = metadataTypes.find(m => m.key === condition.metadataType);
+  if (!meta || !meta.operators.includes(condition.operator)) return false;
+  if (meta.value === 'none') return true;
+  if (isListOperator(condition.operator)) return parseTagList(condition.value).length > 0;
+  return condition.value.trim() !== '';
+}
 
 let _groupIdCounter = 0;
 export function createGroupId(): string {

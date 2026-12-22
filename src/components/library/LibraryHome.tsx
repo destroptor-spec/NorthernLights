@@ -15,6 +15,7 @@ import type { ArtistInfo } from '../../store/index';
 import { prefetchArtistDetail } from '../../utils/routePrefetch';
 import type { ArtistHeroState } from '../../utils/heroState';
 import { VirtualizedCardGrid } from './VirtualizedCardGrid';
+import { useGenreFacetData } from '../../hooks/useGenreFacetData';
 import {
   getTracksByAlbumAndGenres,
   getEnrichedAlbums,
@@ -111,26 +112,30 @@ export const LibraryHome: React.FC<{ section?: 'artists' | 'albums' }> = ({ sect
         [albumEntities, library]
     );
 
+    // The Genre filter's genres and styles: read when its menu first opens, again after a scan.
+    const artistGenres = useGenreFacetData('artists', artistEntities);
+    const albumGenres = useGenreFacetData('albums', albumEntities);
+
     const artistFacetValues = useMemo(
-        () => getArtistFacetValues(artistEntities),
-        [artistEntities]
+        () => getArtistFacetValues(artistEntities, artistGenres),
+        [artistEntities, artistGenres]
     );
 
     const albumFacetValues = useMemo(
-        () => getAlbumFacetValues(enrichedAlbums),
-        [enrichedAlbums]
+        () => getAlbumFacetValues(enrichedAlbums, albumGenres),
+        [enrichedAlbums, albumGenres]
     );
 
     // Module-scope memos (see libraryDerivations) so the filter+sort pass
     // survives route unmount/remount instead of re-running on every navigation.
     const filteredArtists = useMemo(
-        () => getFilteredArtists(artistEntities, artistFilters),
-        [artistEntities, artistFilters]
+        () => getFilteredArtists(artistEntities, artistFilters, artistGenres),
+        [artistEntities, artistFilters, artistGenres]
     );
 
     const filteredAlbums = useMemo(
-        () => getFilteredAlbums(enrichedAlbums, albumFilters),
-        [enrichedAlbums, albumFilters]
+        () => getFilteredAlbums(enrichedAlbums, albumFilters, albumGenres),
+        [enrichedAlbums, albumFilters, albumGenres]
     );
 
     const handleOpenQueryBuilder = useCallback((view: 'artists' | 'albums') => {
@@ -140,6 +145,13 @@ export const LibraryHome: React.FC<{ section?: 'artists' | 'albums' }> = ({ sect
 
     const handleApplyQuery = useCallback(async (groups: QueryGroup[]) => {
         const view = queryBuilderView;
+        // Nothing left to ask: the query is cleared.
+        if (groups.length === 0) {
+            const store = usePlayerStore.getState();
+            if (view === 'artists') store.setArtistFilters({ ...artistFilters, queryGroups: null, queryResultIds: null });
+            else store.setAlbumFilters({ ...albumFilters, queryGroups: null, queryResultIds: null });
+            return;
+        }
         const authHeaders = usePlayerStore.getState().getAuthHeader();
         try {
             const res = await fetch(`/api/filter/${view}`, {

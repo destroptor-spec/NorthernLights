@@ -31,6 +31,7 @@ Core brand roles:
 - `--aurora-pink`: rare red-shift accent for destructive or error states.
 - `--aurora-play-gradient`: the play button signature.
 - `--color-primary-fill` and `--color-on-primary`: a filled emerald surface (primary and Play buttons, active chips, checked boxes) and the text or icon on it. White on the deeper green in light, night on the bright green in dark; both meet WCAG AA. Never put white on `--color-primary`: it is 2.2:1 in dark.
+- `--color-error-fill` (hover `--color-error-fill-hover`): a filled danger surface that carries a white label at AA (4.8:1) in both themes, such as the library filters' Clear all. `--color-error` is for text and outlines: white on it is 2.8:1 in dark.
 - `--color-tour-fill`: the "On tour" sticker only, a muted rose under a white label (4.6:1 in both themes). Rose 500 (`--color-accent` in dark) is 3.7:1 under white, so never put white text on the accent.
 - `--glass-bg`, `--glass-border`, `--glass-blur`, `--glass-shadow`: material system.
 
@@ -116,7 +117,7 @@ Do not create feature-specific banners for Cast health, preload status, or playb
 
 ### Dropdowns
 
-One dropdown everywhere a choice is made from a list (`src/components/Dropdown.tsx`): never a native `<select>` or `<datalist>`, whose open list the system draws in its own look. The field is filled (`--color-surface-variant`, no hairline) with a chevron; the list opens in the menus' glass (`--menu-bg` over a strong blur), the chosen option marked with a check, the highlighted one on `--color-surface-hover`. `Dropdown` is a choice from fixed options; `ComboboxInput` is a text field with the same list for a name you may type (a model, an artist, a style). Keyboard as in a native select: arrows, Home/End, letters jump, Enter chooses, Escape closes. Still native: the smart playlist builder's compact condition row (`QueryBuilderModal`), to move over with that row's fields.
+One dropdown everywhere a choice is made from a list (`src/components/Dropdown.tsx`): never a native `<select>` or `<datalist>`, whose open list the system draws in its own look. The field is filled (`--color-surface-variant`, no hairline) with a chevron; the list opens in the menus' glass (`--menu-bg` over a strong blur), the chosen option marked with a check, the highlighted one on `--color-surface-hover`. `Dropdown` is a choice from fixed options; `ComboboxInput` is a text field with the same list for a name you may type (a model, an artist, a style). Keyboard as in a native select: arrows, Home/End, letters jump, Enter chooses, Escape closes.
 
 ### Progress And Sliders
 

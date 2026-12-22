@@ -42,6 +42,9 @@
   --color-accent: #E11D48; /* Rose 600 */
   --color-tour-fill: #C34D5A; /* muted rose, white label 4.6:1 */
   --color-error: #FF3B30;
+  /* A danger fill that carries a white label at AA (4.8:1), in both themes. */
+  --color-error-fill: #DC2626;
+  --color-error-fill-hover: #B91C1C;
   --color-success: #34C759;
 
   /* Gentle gradient spectrum for Oxygen/Nitrogen style */
@@ -204,6 +207,8 @@
   --color-border: rgba(34, 201, 131, 0.08);
   --color-accent: #f43f5e; /* Rose 500 */
   --color-error: #f87171;
+  --color-error-fill: #DC2626;
+  --color-error-fill-hover: #B91C1C;
   --color-success: #34d399;
 
   /* Aurora spectrum */
@@ -4084,30 +4089,39 @@ a.rays-chip:focus-visible {
   outline-offset: 1px;
 }
 
-.filter-strip__clear {
-  margin-left: auto;
-  padding: 2px 8px;
+/* Clear all: at the end of the filter row while any filter, query or sort is in use; the
+   danger fill, with its words, since it undoes everything at once. */
+.filter-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px 0 12px;
+  border-radius: 12px;
+  border: 0;
   font-family: var(--font-body);
-  font-style: normal;
-  font-size: 10px;
-  font-weight: 400;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  background: transparent;
-  border: none;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: white;
+  background: var(--color-error-fill);
   cursor: pointer;
-  transition: color 180ms var(--ease-out);
+  animation: filter-strip-in 220ms var(--ease-out) both;
+  transition: background-color 180ms var(--ease-out);
 }
 
-.filter-strip__clear:hover {
-  color: var(--aurora-pink);
+.filter-clear-btn:hover {
+  background: var(--color-error-fill-hover);
 }
 
-.filter-strip__clear:focus-visible {
-  outline: 1px solid var(--aurora-pink);
+.filter-clear-btn:focus-visible {
+  outline: 2px solid var(--color-error-fill);
   outline-offset: 2px;
-  border-radius: 4px;
+}
+
+.filter-clear-btn:active {
+  transform: scale(0.96);
+  transition-duration: 80ms;
 }
 
 @keyframes filter-strip-in {
@@ -4124,6 +4138,199 @@ a.rays-chip:focus-visible {
 .filter-menu-field:focus {
   outline: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 55%, transparent);
+}
+
+/* The advanced query (Artists, Albums): a dialog on the menus' surface. Groups
+   of rows, told apart by spacing and an emerald "and" between them; each row
+   a field, an operator in words and a value, all filled fields with no
+   hairline. Full screen on a phone. */
+.query-builder {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 46rem;
+  max-height: 100%;
+  border-radius: 0;
+}
+
+@media (min-width: 768px) {
+  .query-builder {
+    max-height: 85vh;
+    border-radius: 1rem;
+  }
+}
+
+.query-builder__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 24px 8px;
+}
+
+.query-builder__head .settings-row-more {
+  margin: -6px -8px 0 0;
+}
+
+.query-builder__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 16px 24px;
+}
+
+.query-builder__group {
+  display: grid;
+  gap: 8px;
+}
+
+.query-builder__row {
+  display: grid;
+  grid-template-columns: minmax(0, 10fr) minmax(0, 7fr) minmax(0, 12fr) 36px;
+  grid-template-areas: "field op value remove";
+  gap: 8px;
+  align-items: center;
+}
+
+.query-builder__field { grid-area: field; }
+.query-builder__operator { grid-area: op; }
+.query-builder__value { grid-area: value; }
+.query-builder__remove { grid-area: remove; margin-top: 4px; }
+
+/* Yes / no: the operator takes the value's place too. */
+.query-builder__row[data-valueless] .query-builder__operator {
+  grid-column: op-start / value-end;
+}
+
+/* Tags, any of / not any of: the field, then the chosen tags as filled chips. */
+.query-builder__tags {
+  display: grid;
+  gap: 8px;
+}
+
+.query-builder__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.query-builder__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  color: var(--color-text-primary);
+  font-size: 0.8rem;
+}
+
+.query-builder__chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.query-builder__chip button:hover {
+  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+  color: var(--color-text-primary);
+}
+
+.query-builder__chip button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* A row whose value grows (tag chips) keeps its field and operator at the top. */
+.query-builder__row {
+  align-items: start;
+}
+
+.query-builder__or {
+  padding-left: 12px;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.query-builder__and {
+  justify-self: start;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.query-builder__group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: -10px;
+}
+
+/* Add and remove: words, no outline; emerald under the pointer. */
+.query-builder__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.query-builder__action:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-primary);
+}
+
+.query-builder__action:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.query-builder__add-group {
+  justify-self: start;
+  margin-left: -10px;
+}
+
+.query-builder__foot {
+  display: flex;
+  gap: 12px;
+  padding: 16px 24px calc(24px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 640px) {
+  .query-builder__head,
+  .query-builder__body,
+  .query-builder__foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .query-builder__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+    grid-template-areas:
+      "field field remove"
+      "op value .";
+  }
 }
 
 /* Facet popover entrance + emerald-glow selected state. */
@@ -4199,6 +4406,10 @@ a.rays-chip:focus-visible {
   }
   .filter-rack__breath {
     height: 22px;
+  }
+  .filter-clear-btn {
+    height: 44px;
+    border-radius: 14px;
   }
 }
 
