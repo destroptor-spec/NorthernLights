@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
+### Updating
+- **`compose.yaml` gives the database 256 MB of shared memory** (`shm_size: 256m` on the `db` service). `aurora-update` keeps the `compose.yaml` you have, so take the new one from the bundle, or add that line under `db:` yourself, then `docker compose up -d db`. Without it Aurora still works: the genre pages that ran out of shared memory now ask the database fewer things at once.
+
 ### Fixes
+- **Big genres' pages load again:** a genre or style page with many tracks (Electronic in a large library) could show "Could not load this genre." Its nine questions to the database ran at once, and together they used more shared memory than a database container has by default (64 MB). They now run three at a time, and the database gets 256 MB of shared memory in the Compose bundle and in the database container Aurora runs itself. A database you run yourself in a container: see the Production Guide.
 - **"Merged earlier" artist questions can credit both artists:** a joint credit such as "Martin Garrix & Dua Lipa", merged into Martin Garrix by an earlier version, could only become a collaboration (a page of its own, as for a duo act) or stay merged (Dua Lipa left out). Settings → Library entities → Artists now also offers "Split into Martin Garrix and Dua Lipa": each track credits both, Martin Garrix keeps the tracks, and Dua Lipa's page gains them. The other artist has a card of their own when already in the library, and Analyze with AI knows the new answer. Undo re-reads the files as before.
 
 ## [v1.0.0-rc.12] - 2026-12-20

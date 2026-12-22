@@ -24,6 +24,7 @@ import type {
 import { tagKey } from './genreTaxonomy/data';
 import { stylesNearStyle } from './genreTaxonomy/centroids';
 import { labelMembership, type LabelFilter } from '../database/labels';
+import { allLimited } from '../utils/allLimited';
 
 /** Albums and artists on a genre or style page before "more". */
 export const BROWSE_PAGE_ENTITIES = 24;
@@ -97,6 +98,12 @@ export async function listBrowseGenres(db: Pool, { includeHidden = false } = {})
   };
 }
 
+/**
+ * How many of a genre or style page's queries run at once. For a big genre each may run as a
+ * parallel plan with its own shared memory; all nine together ran Postgres out of /dev/shm.
+ */
+const DETAIL_QUERIES_AT_ONCE = 3;
+
 export async function getBrowseGenre(
   db: Pool, genre: string,
   load: { albums: (filter: BrowseFilter) => Promise<BrowseGenreDetail['albums']>; artists: (filter: BrowseFilter) => Promise<BrowseGenreDetail['artists']> },
@@ -106,23 +113,23 @@ export async function getBrowseGenre(
            (SELECT COUNT(*) FROM track_styles ts WHERE ts.genre = g.name AND ts.style_id IS NULL)::int AS tracks
     FROM taxonomy_genre g WHERE g.name = $1`, [genre])).rows[0];
   if (!head) return null;
-  const [styles, noStyle, albums, artists, labels, decades, countries, vocals, moods] = await Promise.all([
-    db.query(`
+  const [styles, noStyle, albums, artists, labels, decades, countries, vocals, moods] = await allLimited([
+    () => db.query(`
       SELECT ts.genre, ts.style_id, s.name, COUNT(*)::int AS tracks
       FROM track_styles ts JOIN style s ON s.id = ts.style_id
       WHERE ts.genre = $1 GROUP BY ts.genre, ts.style_id, s.name ORDER BY tracks DESC, s.name`, [genre]),
-    db.query(`
+    () => db.query(`
       SELECT COUNT(*)::int AS n FROM track_styles g
       WHERE g.genre = $1 AND g.style_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM track_styles s WHERE s.track_id = g.track_id AND s.genre = g.genre AND s.style_id IS NOT NULL)`, [genre]),
-    load.albums({ genre }),
-    load.artists({ genre }),
-    browseLabels(db, { genre }),
-    browseDecades(db, { genre }),
-    browseCountries(db, { genre }),
-    browseDescriptors(db, { genre }, 'vocals'),
-    browseDescriptors(db, { genre }, 'moods'),
-  ]);
+    () => load.albums({ genre }),
+    () => load.artists({ genre }),
+    () => browseLabels(db, { genre }),
+    () => browseDecades(db, { genre }),
+    () => browseCountries(db, { genre }),
+    () => browseDescriptors(db, { genre }, 'vocals'),
+    () => browseDescriptors(db, { genre }, 'moods'),
+  ] as const, DETAIL_QUERIES_AT_ONCE);
   return {
     genre: { name: head.name, hidden: head.hidden, trackCount: head.tracks },
     styles: styles.rows.map(styleRef),
@@ -147,10 +154,11 @@ export async function getBrowseStyle(
            (SELECT COUNT(*) FROM track_styles ts WHERE ts.style_id = s.id)::int AS tracks
     FROM style s WHERE s.id = $1`, [styleId])).rows[0];
   if (!style) return null;
-  const [albums, artists, labels, decades, countries, vocals, moods, soundsCloseTo] = await Promise.all([
-    load.albums({ styleId }), load.artists({ styleId }), browseLabels(db, { styleId }), browseDecades(db, { styleId }), browseCountries(db, { styleId }),
-    browseDescriptors(db, { styleId }, 'vocals'), browseDescriptors(db, { styleId }, 'moods'), stylesNearStyle(db, styleId),
-  ]);
+  const [albums, artists, labels, decades, countries, vocals, moods, soundsCloseTo] = await allLimited([
+    () => load.albums({ styleId }), () => load.artists({ styleId }), () => browseLabels(db, { styleId }),
+    () => browseDecades(db, { styleId }), () => browseCountries(db, { styleId }),
+    () => browseDescriptors(db, { styleId }, 'vocals'), () => browseDescriptors(db, { styleId }, 'moods'), () => stylesNearStyle(db, styleId),
+  ] as const, DETAIL_QUERIES_AT_ONCE);
   return {
     style: styleRef(style), albums, artists, labels: labels.items, labelCount: labels.total,
     decades, countries, vocals, moods, soundsCloseTo,
