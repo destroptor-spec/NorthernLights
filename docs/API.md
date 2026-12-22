@@ -994,6 +994,13 @@ Filter library albums using logical group conditions.
 
 **Valid Album Fields**: `title`, `artist_name`, `credit` (anyone credited on a track), `genre` and `style` (the album's fused genres and styles: at least a fifth of it), `label` (labels its tracks' files name), `year` (a decade: `equals`, `before`, `after`; `greater than` / `less than` compare years), `release_type`, `media` (format: CD, Digital Media, 12" Vinyl …), `release_status` (official, promotion, bootleg, withdrawn, pseudo-release), `release_country` (a code: GB, XW for worldwide …), `catalog_number`, `explicit` and `lossless` (`is`: a track is; `is not`: none is), `tags` (`any of` / `none of` a list, or `contains`), `image_url`, `listeners`.
 
+### [GET] `/api/filter/genres/:view`
+The Artists and Albums Genre filter's data (`view` is `artists` or `albums`): each artist's or album's genres and styles that are at least a fifth of it, as the query's `genre` and `style` fields count them. `keys` lists each genre (`key` = its name) or style (`key` = its label, `"Electronic---House"`) once; `members` maps an id to indexes into `keys`.
+```json
+{ "keys": [{ "key": "Electronic", "genre": "Electronic", "style": null }, { "key": "Electronic---House", "genre": "Electronic", "style": "House" }],
+  "members": { "album-uuid-1": [0, 1] } }
+```
+
 ### [GET] `/api/filter/values/:view/:field`
 The values a field offers as suggestions in the query builder, most used first (at most 500): `{ "values": [{ "value": "Warp", "count": 12 }] }`. Fields: for `artists` `genre`, `style`, `label`, `area`, `artist_type`, `community_tags`; for `albums` `genre`, `style`, `label`, `release_type`, `media`, `release_country`, `tags`. Any other field answers 404.
 

@@ -15,7 +15,7 @@ import {
   ALBUM_DEFAULT_FILTER_STATE,
 } from '../../utils/filterState';
 import { useFilterActions } from '../../hooks/useFilterActions';
-import { useGenreTaxonomy } from '../../hooks/useGenreTaxonomy';
+import { loadGenreFacetData, useGenreFacetData } from '../../hooks/useGenreFacetData';
 import { GenreFacetMenu } from './GenreFacetMenu';
 import type { SortOption } from '../../store/index';
 
@@ -50,9 +50,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
   const facets = view === 'artists' ? ARTIST_FACETS : ALBUM_FACETS;
 
-  // MBDB-derived genre hierarchy (optional import). When unavailable, the genre
-  // facet falls back to the flat list. Session-cached, so calling it here is cheap.
-  const genreTaxonomy = useGenreTaxonomy();
+  // Aurora's genres and styles for the Genre menu, read when it first opens.
+  const genreData = useGenreFacetData(view);
 
   const {
     handleFacetToggle,
@@ -115,7 +114,11 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             <div key={facet.key} className="relative">
               <button
                 ref={el => { facetRefs.current[facet.key] = el; }}
-                onClick={() => { setOpenFacet(isOpen ? null : facet.key); setTooltip(null); }}
+                onClick={() => {
+                  if (!isOpen && facet.key === 'genre') loadGenreFacetData(view);
+                  setOpenFacet(isOpen ? null : facet.key);
+                  setTooltip(null);
+                }}
                 onMouseEnter={e => showTip(facet.key, facet.label, isActive ? `${selected.length} selected` : undefined, e.currentTarget)}
                 onMouseLeave={() => hideTip(facet.key)}
                 onFocus={e => showTip(facet.key, facet.label, isActive ? `${selected.length} selected` : undefined, e.currentTarget)}
@@ -140,13 +143,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                 menuAlign="left"
               >
                 {({ isMobile }) => (
-                  facet.key === 'genre' && genreTaxonomy.available ? (
+                  facet.key === 'genre' ? (
                     <GenreFacetMenu
                       isMobile={isMobile}
                       facetLabel={facet.label}
                       values={values}
                       selected={selected}
-                      paths={genreTaxonomy.paths}
+                      keys={genreData?.keys ?? null}
                       onToggle={(v) => handleFacetToggle(facet.key, v)}
                     />
                   ) : (
@@ -244,23 +247,26 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           {activeChips.length > 0 && (
             <span className="filter-strip__lede">listening with</span>
           )}
-          {activeChips.map(({ facetKey, value }, i) => (
+          {activeChips.map(({ facetKey, value }, i) => {
+            const label = facets.find(f => f.key === facetKey)?.formatValue?.(value) ?? value;
+            return (
             <span
               key={`${facetKey}-${value}`}
               className="filter-strip__item"
               style={{ ['--stagger' as any]: i }}
             >
-              <span>{value}</span>
+              <span>{label}</span>
               <button
                 onClick={() => handleRemoveChip(facetKey, value)}
                 className="filter-strip__remove"
-                aria-label={`Remove ${value} filter`}
+                aria-label={`Remove ${label} filter`}
                 type="button"
               >
                 <X size={11} strokeWidth={2.25} />
               </button>
             </span>
-          ))}
+            );
+          })}
           {hasFilters && (
             <button
               onClick={handleClearAll}

@@ -514,6 +514,43 @@ router.get('/values/:view/:field', consumeFilterRateLimit, async (req, res) => {
   }
 });
 
+/**
+ * The genre filter's data: each artist's or album's genres and styles (at least a fifth of it, as the
+ * query's Genre and Style fields count them). `keys` lists each genre or style once; `members` maps an
+ * artist or album id to indexes into `keys`. The list filters and counts what it shows from this.
+ */
+router.get('/genres/:view', consumeFilterRateLimit, async (req, res) => {
+  const view = req.params.view === 'artists' || req.params.view === 'albums' ? req.params.view : null;
+  if (!view) return res.status(404).json({ error: 'No genres for that view' });
+  const table = view === 'artists' ? 'artist_styles' : 'album_styles';
+  const owner = view === 'artists' ? 'artist_id' : 'album_id';
+  try {
+    const db = await initDB();
+    const { rows } = await db.query(
+      `SELECT p.${owner}::text AS id, p.genre, s.name AS style, s.label
+         FROM ${table} p LEFT JOIN style s ON s.id = p.style_id
+        WHERE p.share >= ${STYLE_MIN_SHARE}
+        ORDER BY p.genre, s.name NULLS FIRST`,
+    );
+    const keys: { key: string; genre: string; style: string | null }[] = [];
+    const index = new Map<string, number>();
+    const members: Record<string, number[]> = {};
+    for (const row of rows as { id: string; genre: string; style: string | null; label: string | null }[]) {
+      const key = row.style ? (row.label || `${row.genre}---${row.style}`) : row.genre;
+      let at = index.get(key);
+      if (at === undefined) {
+        at = keys.push({ key, genre: row.genre, style: row.style }) - 1;
+        index.set(key, at);
+      }
+      (members[row.id] ??= []).push(at);
+    }
+    res.json({ keys, members });
+  } catch (error) {
+    console.error('Filter genres error:', error);
+    res.status(500).json({ error: 'Failed to read genres' });
+  }
+});
+
 router.post('/artists', consumeFilterRateLimit, async (req, res) => {
   try {
     const result = validateGroups(req.body.groups);

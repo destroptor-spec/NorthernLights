@@ -179,6 +179,19 @@ describeDb('the library advanced query', () => {
     expect(await run('albums', [{ metadataType: 'tags', operator: 'any of', value: '[]' }])).toEqual([]);
   });
 
+  it('gives the genre filter each artist\'s and album\'s genres and styles', async () => {
+    const read = async (view: string) => (await fetch(`${base}/genres/${view}`)).json();
+    const albums = await read('albums');
+    const named = (data: any, id: string) => (data.members[id] ?? []).map((at: number) => data.keys[at].key).sort();
+    expect(named(albums, ids.Discovery)).toEqual(['Electronic', 'Electronic---French House']);
+    expect(albums.keys.find((k: any) => k.key === 'Electronic---French House')).toEqual({ key: 'Electronic---French House', genre: 'Electronic', style: 'French House' });
+    // Under a fifth of it doesn't count.
+    expect(named(albums, ids['The Heist'])).toEqual(['Hip Hop']);
+    const artists = await read('artists');
+    expect(named(artists, ids['Daft Punk'])).toContain('Electronic');
+    expect((await fetch(`${base}/genres/tracks`)).status).toBe(404);
+  });
+
   it('suggests each field\'s values, most used first', async () => {
     const values = async (view: string, field: string) => (await (await fetch(`${base}/values/${view}/${field}`)).json()).values;
     expect(await values('albums', 'style')).toEqual([{ value: 'French House', count: 1 }]);
