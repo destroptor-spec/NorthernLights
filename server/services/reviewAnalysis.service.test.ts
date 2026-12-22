@@ -390,13 +390,32 @@ describe('label questions', () => {
     expect(prompt).toContain('- "Atlantic Records": releases 30 → 34; joins: Parachutes');
   });
 
+  it('a joined credit is several labels, joint ventures and distribution deals too', () => {
+    const joined: LabelReviewEntry = {
+      key: 'split:poe boy - atlantic',
+      signature: 's',
+      kind: 'split',
+      subject: 'Poe Boy - Atlantic',
+      splitInto: ['Poe Boy', 'Atlantic'],
+      labels: [{ id: 'l3', name: 'Poe Boy - Atlantic', releases: 2, tracks: 24, mbid: null, mbType: null }],
+      totalTracks: 24,
+      outcomes: [{ id: 'split', label: 'Split into Poe Boy and Atlantic' }, { id: 'keep', label: 'One label' }],
+    };
+    const prompt = buildLabelReviewPrompt(joined, { key: joined.key, signature: 's', outcomes: [] }, []);
+    expect(prompt).toContain('a joint venture, a distribution or licensing deal');
+    expect(prompt).toContain('even when they worked together under one agreement');
+    expect(prompt).toContain('Keep it one only when the whole credit is itself the name of one label');
+    expect(prompt).toContain('a split would make "Poe Boy", "Atlantic"');
+    expect(prompt).toContain('A regional branch, imprint, division or sub-label');
+  });
+
   it('offers the label lookups only, and checks the question as the artist one does', async () => {
     create.mockResolvedValue(answer('{"outcome":"keep","confidence":"high","reasons":["Atlantic Records UK is the UK branch."]}'));
     await expect(analyzeLabelReview(branch.key, 'lsig-1')).resolves.toEqual({ outcomeId: 'keep', confidence: 'high', reasons: ['Atlantic Records UK is the UK branch.'] });
     const first = create.mock.calls[0][0];
     expect(first.tools.map((tool: any) => tool.function.name)).toEqual(['search_musicbrainz_labels', 'get_musicbrainz_label']);
     expect(first.messages[0].content).toContain('"merge", "keep" or null');
-    expect(first.messages[0].content).toContain('owners, imprints and renames');
+    expect(first.messages[0].content).toContain('owners, imprints and renames (for a joined credit, look up each part as well as the whole)');
     await expect(analyzeLabelReview(branch.key, 'old')).rejects.toMatchObject({ status: 409 });
     await expect(analyzeLabelReview('gone', 'lsig-1')).rejects.toMatchObject({ status: 404 });
   });

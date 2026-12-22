@@ -140,15 +140,15 @@ describe('Analyze with AI', () => {
 
   test('marks the suggestion, chooses it, and leaves Apply to the owner', async () => {
     usePlayerStore.setState({ aiConfigured: true } as never);
-    analyzeReply = response({ outcomeId: 'keep', confidence: 'high', reasons: ['Columbia/Legacy is printed as one credit here.'] });
+    analyzeReply = response({ outcomeId: 'split', confidence: 'high', reasons: ['Columbia and Legacy are two labels in MusicBrainz.'] });
     render(<LabelEntitiesTab />);
     fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
 
-    expect(await screen.findByText('Suggestion: One label')).toBeTruthy();
-    expect(screen.getByText('Columbia/Legacy is printed as one credit here.')).toBeTruthy();
-    const keep = screen.getByRole('radio', { name: /One label/ }) as HTMLInputElement;
-    await waitFor(() => expect(keep.checked).toBe(true));
-    expect(within(keep.closest('label')!).getByText('Suggested')).toBeTruthy();
+    expect(await screen.findByText('Suggestion: 2 labels')).toBeTruthy();
+    expect(screen.getByText('Columbia and Legacy are two labels in MusicBrainz.')).toBeTruthy();
+    const split = screen.getByRole('radio', { name: /2 labels/ }) as HTMLInputElement;
+    await waitFor(() => expect(split.checked).toBe(true));
+    expect(within(split.closest('label')!).getByText('Suggested')).toBeTruthy();
     const ask = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/analyze'))!;
     expect(JSON.parse(String(ask[1]!.body))).toEqual({ key: joined.key, signature: entries[0].signature });
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/decide'))).toBe(false);

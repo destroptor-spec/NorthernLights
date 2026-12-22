@@ -89,7 +89,7 @@ type ReviewScope = keyof typeof REVIEW_TOOLS_FOR;
 
 const LOOKUPS_FOR: Record<ReviewScope, string> = {
   artist: 'aliases, members and collaborations',
-  label: "a label's aliases, type and country, and its owners, imprints and renames",
+  label: "a label's aliases, type and country, and its owners, imprints and renames (for a joined credit, look up each part as well as the whole)",
 };
 
 const TOOLS_NOTE = (tools: readonly ReviewTool[], scope: ReviewScope) => tools.length === 0 ? '' : `
@@ -330,7 +330,7 @@ export interface LabelFacts {
 const OWN_LABEL = 'A regional branch, imprint, division or sub-label (Atlantic Records UK of Atlantic, Def Jam of Universal) is a label of its own here, even with a similar name: it stays a separate label, never merged into its parent.';
 
 const LABEL_QUESTION: Record<LabelReviewKind, string> = {
-  split: 'This label name may be several labels joined together ("Columbia/Legacy" is two labels; "RCA Victor" is one). Is it several labels (split into the parts named) or one label whose name only looks like that (keep it one)?',
+  split: `This label credit may be several labels named together. Is it several labels (split into the parts named) or one label whose name only looks like that (keep it one)? A credit that joins label names with "/", " - ", "&", "+" or a comma names each label behind the release: a joint venture, a distribution or licensing deal, or a label with its imprint or parent ("Columbia/Legacy", "Def Jam/Roc-A-Fella", "Interscope - Aftermath"). That is several labels, even when they worked together under one agreement or one label distributed the other: split, so each label keeps its own page and the release shows on each. Keep it one only when the whole credit is itself the name of one label, not two labels side by side ("RCA Victor", "Warner Bros. Records"). Each part already having a page in this library, or being a label of its own in MusicBrainz while the whole credit is not, means split. ${OWN_LABEL}`,
   merge: `These label names differ only in spelling, case, punctuation or a word like Records, Music or Ltd. Are they one label (merge) or two labels (keep)? ${OWN_LABEL}`,
   'musicbrainz-name': `MusicBrainz lists a release that the files credit to this label under another label name. Is this the same label under another name or spelling (take MusicBrainz's label) or another label (keep)? MusicBrainz often credits the parent label where the release printed a branch or imprint. ${OWN_LABEL}`,
   publisher: 'Is this name a record label (keep it a label) or a music publisher, whose credit landed in the label tag (a publisher: it gets no label page)? Many companies have both, with similar names (Warner Chappell is a publisher, Warner Records a label).',
