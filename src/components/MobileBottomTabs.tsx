@@ -55,9 +55,11 @@ const MobileBottomTabs: React.FC<MobileBottomTabsProps> = ({ onOpenSettings, isS
               onFocus={() => prefetchForTabPath(tab.path)}
               className="mobile-tab"
               data-active={isActive ? '' : undefined}
+              aria-label={tab.label}
             >
-              <Icon size={20} strokeWidth={isActive ? 2.2 : 1.8} />
-              <span className="mobile-tab__label">{tab.label}</span>
+              <span className="mobile-tab__pill">
+                <Icon size={22} strokeWidth={isActive ? 2.2 : 1.8} aria-hidden="true" />
+              </span>
             </NavLink>
           );
         })}

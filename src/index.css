@@ -12975,51 +12975,77 @@ button.connect-line:disabled {
   display: flex;
   flex: 1 1 0;
   min-width: 0;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   /* No side padding: flex-basis 0 plus padding would make the links wider
      than the wrapped Search and Profile tabs, and Browse off-centre. */
-  padding: 4px 0;
+  padding: 6px 0;
   border: 0;
-  border-radius: 8px;
   background: none;
   color: var(--color-text-muted);
   text-decoration: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 150ms var(--ease-out), transform 150ms var(--ease-out);
-}
-.mobile-tab:active {
-  transform: scale(0.94);
+  transition: color 150ms var(--ease-out);
 }
 .mobile-tab[data-active],
 .mobile-tab[aria-expanded="true"] {
-  color: var(--color-primary);
+  color: var(--color-text-primary);
 }
-.mobile-tab__label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-}
-.mobile-tab__avatar {
+/* Icons only. The chosen tab's icon sits on a pill a little wider than tall,
+   which snaps open from its centre when the tab is chosen (scale only, so it
+   stays on the compositor) and folds back quickly when another is. */
+.mobile-tab__pill {
   position: relative;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 2rem;
+  isolation: isolate;
+  transition: transform 150ms var(--ease-out);
+}
+.mobile-tab__pill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-text-primary) 13%, transparent);
+  opacity: 0;
+  transform: scaleX(0.35);
+  transition: transform 140ms var(--ease-out), opacity 120ms var(--ease-out);
+}
+.mobile-tab[data-active] .mobile-tab__pill::before,
+.mobile-tab[aria-expanded="true"] .mobile-tab__pill::before {
+  opacity: 1;
+  transform: scaleX(1);
+  transition: transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 120ms var(--ease-out);
+}
+.mobile-tab:focus-visible {
+  outline: none;
+}
+.mobile-tab:focus-visible .mobile-tab__pill {
+  border-radius: var(--radius-pill);
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.mobile-tab:active .mobile-tab__pill {
+  transform: scale(0.92);
+}
+.mobile-tab__pill > svg,
+.mobile-tab__avatar {
+  position: relative;
+  z-index: 0;
+}
+.mobile-tab__avatar {
+  display: inline-flex;
   border-radius: 999px;
-  transition: box-shadow 150ms var(--ease-out);
 }
 .mobile-tab__avatar .user-avatar {
-  width: 20px;
-  height: 20px;
-  font-size: 0.6rem;
-}
-.mobile-tab[aria-expanded="true"] .mobile-tab__avatar {
-  box-shadow: 0 0 0 2px var(--color-primary);
+  width: 22px;
+  height: 22px;
+  font-size: 0.62rem;
 }
 .mobile-tab__badge {
   position: absolute;
@@ -13074,6 +13100,10 @@ button.connect-line:disabled {
   will-change: transform, opacity;
 }
 @media (prefers-reduced-motion: reduce) {
+  .mobile-tab__pill,
+  .mobile-tab__pill::before,
+  .mobile-tab[data-active] .mobile-tab__pill::before,
+  .mobile-tab[aria-expanded="true"] .mobile-tab__pill::before,
   .browse-pager__marker,
   .nav-browse__marker,
   .nav-browse__more,

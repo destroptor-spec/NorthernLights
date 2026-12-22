@@ -70,11 +70,12 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenSettings, variant = 'p
           aria-expanded={isOpen}
           aria-label="Profile"
         >
-          <span className="mobile-tab__avatar">
-            <UserAvatar avatar={ownAvatar(currentUser)} size="xs" />
-            {showScan && <span className="scan-indicator-dot mobile-tab__badge" aria-hidden="true" />}
+          <span className="mobile-tab__pill">
+            <span className="mobile-tab__avatar">
+              <UserAvatar avatar={ownAvatar(currentUser)} size="xs" />
+              {showScan && <span className="scan-indicator-dot mobile-tab__badge" aria-hidden="true" />}
+            </span>
           </span>
-          <span className="mobile-tab__label">Profile</span>
         </button>
       ) : (
         <button

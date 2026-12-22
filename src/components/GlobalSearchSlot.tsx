@@ -9,7 +9,7 @@ const SearchFallback: React.FC = () => (
 
 const SearchTabFallback: React.FC = () => (
   <div className="global-search-root global-search-root--tab pointer-events-none" aria-hidden="true">
-    <span className="mobile-tab"><Search size={20} strokeWidth={1.8} /><span className="mobile-tab__label">Search</span></span>
+    <span className="mobile-tab"><span className="mobile-tab__pill"><Search size={22} strokeWidth={1.8} /></span></span>
   </div>
 );
 

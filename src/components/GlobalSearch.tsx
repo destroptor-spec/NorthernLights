@@ -561,8 +561,9 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
                 <button ref={triggerRef} type="button" aria-label="Search" aria-expanded={isExpanded} aria-haspopup="dialog"
                     className="mobile-tab" data-active={isExpanded || location.pathname === '/search' ? '' : undefined}
                     onClick={handleExpand}>
-                    <SearchIcon size={20} strokeWidth={isExpanded || location.pathname === '/search' ? 2.2 : 1.8} aria-hidden="true" />
-                    <span className="mobile-tab__label">Search</span>
+                    <span className="mobile-tab__pill">
+                        <SearchIcon size={22} strokeWidth={isExpanded || location.pathname === '/search' ? 2.2 : 1.8} aria-hidden="true" />
+                    </span>
                 </button>
             ) : isExpanded && !isMobile ? (
                 <div className="global-search-pill global-search-pill--expanded">

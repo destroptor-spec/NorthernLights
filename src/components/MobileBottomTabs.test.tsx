@@ -34,6 +34,9 @@ it('is Hub, Playlists, Browse, Search and Profile, Browse in the centre', () => 
   expect(items).toEqual(['Hub', 'Playlists', 'Browse', 'Search', 'Profile']);
   expect(screen.getByRole('link', { name: 'Browse' }).getAttribute('href')).toBe('/library/genres');
   expect(screen.getByRole('link', { name: 'Browse' }).hasAttribute('data-active')).toBe(true);
+  // Icons only: the names are for screen readers.
+  expect(screen.getByRole('link', { name: 'Browse' }).textContent).toBe('');
+  expect(screen.getByRole('link', { name: 'Hub' }).hasAttribute('data-active')).toBe(false);
   expect(screen.getByRole('button', { name: 'Search' }).getAttribute('data-variant')).toBe('tab');
 });
 
