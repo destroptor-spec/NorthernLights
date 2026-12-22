@@ -31,7 +31,7 @@ function serve() {
 it('shows an artist’s styles and genres as cards that open and shuffle them', async () => {
   // Shuffle hands the tracks to the player; playing them is not this test's business.
   const setPlaylist = jest.fn(async () => {});
-  usePlayerStore.setState({ newBrowseEnabled: true, setPlaylist } as never);
+  usePlayerStore.setState({ setPlaylist } as never);
   const fetchMock = serve();
 
   render(<MemoryRouter><StyleProfileSection kind="artist" id="a1" name="Daysend" /></MemoryRouter>);
@@ -49,7 +49,6 @@ it('shows an artist’s styles and genres as cards that open and shuffle them', 
 });
 
 it('reads an album’s profile for the album page', async () => {
-  usePlayerStore.setState({ newBrowseEnabled: true } as never);
   const fetchMock = serve();
 
   render(<MemoryRouter><StyleProfileSection kind="album" id="al1" name="Wasting Light" /></MemoryRouter>);
@@ -59,12 +58,11 @@ it('reads an album’s profile for the album page', async () => {
   expect(within(section).getAllByRole('link')).toHaveLength(2);
 });
 
-it('is left out while genre & style browse is off', () => {
-  usePlayerStore.setState({ newBrowseEnabled: false } as never);
+it('is left out without an id to read', () => {
   const fetchMock = jest.fn();
   global.fetch = fetchMock as unknown as typeof fetch;
 
-  render(<MemoryRouter><StyleProfileSection kind="album" id="al1" name="Wasting Light" /></MemoryRouter>);
+  render(<MemoryRouter><StyleProfileSection kind="album" id={undefined} name="Wasting Light" /></MemoryRouter>);
 
   expect(screen.queryByRole('region', { name: 'Genres and styles' })).toBeNull();
   expect(fetchMock).not.toHaveBeenCalled();

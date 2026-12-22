@@ -1,5 +1,5 @@
 import React from 'react';
-import { GenreLoading, RaysLoading } from './DetailRouteLoading';
+import { RaysLoading } from './DetailRouteLoading';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { usePlayerStore } from '../store/index';
 import { usePlayerPlacement } from '../hooks/usePlayerPlacement';
@@ -7,8 +7,7 @@ import { useScrollRestoration } from '../hooks/useScrollRestoration';
 import { ListenLink } from './ListenLink';
 import { AlbumDetail, ArtistDetail, PlaylistDetail, LibraryHome, Hub, Playlists, SearchResultsPage } from '../utils/routePrefetch';
 
-const GenreDetail = React.lazy(() => import('./library/GenreDetail').then(module => ({ default: module.GenreDetail })));
-// Genre & style browse (preview; Settings → Appearance).
+// Library → Genres: Aurora's genres and styles.
 const BrowseHome = React.lazy(() => import('./browse/BrowseHome').then(module => ({ default: module.BrowseHome })));
 const BrowseGenrePage = React.lazy(() => import('./browse/BrowseGenrePage').then(module => ({ default: module.BrowseGenrePage })));
 const BrowseStylePage = React.lazy(() => import('./browse/BrowseStylePage').then(module => ({ default: module.BrowseStylePage })));
@@ -16,11 +15,6 @@ const BrowseUnsorted = React.lazy(() => import('./browse/BrowseUnsorted').then(m
 const TrackRays = React.lazy(() => import('./browse/TrackRays').then(module => ({ default: module.TrackRays })));
 const LabelDetail = React.lazy(() => import('./library/LabelDetail').then(module => ({ default: module.LabelDetail })));
 
-/** Library → Genres: Aurora's genres and styles when the preview is on, else the old genre list. */
-const GenresRoute: React.FC = () => {
-  const newBrowse = usePlayerStore(s => s.newBrowseEnabled);
-  return newBrowse ? <BrowseHome /> : <LibraryHome section="genres" />;
-};
 // Exported so App's logged-out invite gate and the routes below share one chunk.
 export const InviteRegister = React.lazy(() => import('./InviteRegister').then(module => ({ default: module.InviteRegister })));
 
@@ -127,8 +121,9 @@ export const MainContent: React.FC = () => {
               <Route path="/library/label/:labelId" element={<LabelDetail />} />
               <Route path="/library/albums" element={<LibraryHome section="albums" />} />
               <Route path="/library/album/:albumId" element={<AlbumDetail />} />
-              <Route path="/library/genres" element={<GenresRoute />} />
-              <Route path="/library/genre/:genreId" element={<React.Suspense fallback={<GenreLoading />}><GenreDetail /></React.Suspense>} />
+              <Route path="/library/genres" element={<BrowseHome />} />
+              {/* The old genre pages: bookmarks land on Genres. */}
+              <Route path="/library/genre/:genreId" element={<Navigate to="/library/genres" replace />} />
               <Route path="/library/browse/genre/:genre" element={<BrowseGenrePage />} />
               <Route path="/library/browse/style/:styleId" element={<BrowseStylePage />} />
               <Route path="/library/browse/unsorted" element={<BrowseUnsorted />} />

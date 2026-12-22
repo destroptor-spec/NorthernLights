@@ -624,7 +624,7 @@ export const listenerPreferencesSchema = z.object({
   subsonicProviderLoveSyncEnabled: z.boolean()
     .describe('Mirror stars from OpenSubsonic clients to Last.fm and MusicBrainz. Defaults to true.'),
   newBrowseEnabled: z.boolean()
-    .describe('Browse by Aurora\'s genres and styles instead of the old genre list (preview). Defaults to false.'),
+    .describe('Deprecated: always true. Aurora\'s genres and styles are the only Genres view; a value sent is ignored.'),
 }).meta({ id: 'ListenerPreferences' });
 
 export const hubRegenerationSchema = z.object({
