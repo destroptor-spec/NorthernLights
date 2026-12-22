@@ -1,18 +1,29 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Home, ListMusic, Mic2, Disc3, Palette } from 'lucide-react';
+import { Home, ListMusic, LayoutGrid } from 'lucide-react';
 import { prefetchForTabPath } from '../utils/routePrefetch';
-import { getActiveTab } from '../utils/tabRouting';
+import { BROWSE_PATHS, browseSectionOf, getActiveTab } from '../utils/tabRouting';
+import { BrowseTabIcon } from './BrowseTabIcon';
+import { GlobalSearchSlot } from './GlobalSearchSlot';
+import { UserMenu } from './UserMenu';
 
+interface MobileBottomTabsProps {
+  onOpenSettings: () => void;
+  isScannerVisible: boolean;
+  onToggleScanner: () => void;
+}
+
+// The phone's only bar: Hub, Playlists, Browse (in the centre), Search and
+// Profile (settings, sleep timer, scan progress, sign out). Browse opens
+// Genres; Albums and Artists are a swipe away (BrowsePager). Browse's icon
+// says which view you are in (BrowseTabIcon).
 const TAB_CONFIG = [
   { path: '/library', label: 'Hub', icon: Home, end: true },
   { path: '/playlists', label: 'Playlists', icon: ListMusic },
-  { path: '/library/artists', label: 'Artists', icon: Mic2 },
-  { path: '/library/albums', label: 'Albums', icon: Disc3 },
-  { path: '/library/genres', label: 'Genres', icon: Palette },
+  { path: BROWSE_PATHS.genres, label: 'Browse', icon: LayoutGrid },
 ];
 
-const MobileBottomTabs: React.FC = () => {
+const MobileBottomTabs: React.FC<MobileBottomTabsProps> = ({ onOpenSettings, isScannerVisible, onToggleScanner }) => {
   const location = useLocation();
   const activeTab = getActiveTab(location.pathname);
 
@@ -31,7 +42,7 @@ const MobileBottomTabs: React.FC = () => {
 
   return (
     <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--glass-bg)] backdrop-blur-2xl border-t border-[var(--glass-border)] safe-area-bottom">
-      <div className="flex items-center justify-around px-1 pt-1.5 pb-1">
+      <div className="flex items-stretch px-1 pt-1.5 pb-1">
         {TAB_CONFIG.map(tab => {
           const isActive = displayTab === tab.path;
           const Icon = tab.icon;
@@ -44,17 +55,24 @@ const MobileBottomTabs: React.FC = () => {
               onPointerDown={() => prefetchForTabPath(tab.path)}
               onClick={() => setPendingTab(tab.path)}
               onFocus={() => prefetchForTabPath(tab.path)}
-              className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors duration-150 no-underline min-w-[52px] ${
-                isActive
-                  ? 'text-[var(--color-primary)]'
-                  : 'text-[var(--color-text-muted)]'
-              }`}
+              className="mobile-tab"
+              data-active={isActive ? '' : undefined}
+              aria-label={tab.label}
             >
-              <Icon size={20} strokeWidth={isActive ? 2.2 : 1.8} />
-              <span className="text-[11px] font-medium leading-none">{tab.label}</span>
+              <span className="mobile-tab__pill">
+                {tab.path === BROWSE_PATHS.genres
+                  ? <BrowseTabIcon section={browseSectionOf(location.pathname) ?? 'genres'} active={isActive} />
+                  : <Icon size={22} strokeWidth={isActive ? 2.2 : 1.8} aria-hidden="true" />}
+              </span>
             </NavLink>
           );
         })}
+        <GlobalSearchSlot variant="tab" />
+        <UserMenu
+          variant="tab"
+          onOpenSettings={onOpenSettings}
+          scanner={{ visible: isScannerVisible, onToggle: onToggleScanner }}
+        />
       </div>
     </nav>
   );

@@ -67,6 +67,7 @@ import {
 import { isPathAllowed, pathToBuffer, addToSessionHistory } from '../state';
 import { getHubCollections } from '../services/recommendation.service';
 import { getNextInfinityTrackForUser } from '../services/infinityRequest.service';
+import { clearRecentSearches, forgetRecentSearch, getRecentSearches, rememberRecentSearch } from '../services/recentSearches.service';
 import { generateCustomHubPlaylist, queueLlmHubRefreshForUser, runLlmHubRegeneration } from '../services/hubRefresh.service';
 import { ThinRequestError } from '../services/aiPlaylistSupport';
 import {
@@ -86,6 +87,7 @@ import {
 import {
   appKeyCreateSchema,
   listenerPreferencesSchema,
+  recentSearchRequestSchema,
   nextRecommendationSchema,
   pairingExchangeSchema,
   pairingRequestSchema,
@@ -649,6 +651,32 @@ router.get('/me/recently-played', async (req, res) => {
   const page = databasePage(rows.map((row) => ({ ...row, id: row.trackId })), pagination.limit, (row) => row.playedKey);
   const tracks = await getApiV1TracksByIds(userId, page.items.map((row) => row.trackId));
   res.json({ data: tracks, page: page.page, meta: { requestId: req.requestId } });
+});
+
+// "Your last searches": the results the user chose from searches, newest
+// first, at most 30, the same on every device (services/recentSearches.service.ts).
+// Each answer is the list as it now stands, every result as it is now.
+router.get('/me/recent-searches', async (req, res) => {
+  dataResponse(req, res, { searches: await getRecentSearches(req.apiV1!.userId) });
+});
+
+router.post('/me/recent-searches', async (req, res) => {
+  const input = parseBody(recentSearchRequestSchema, req, res);
+  if (!input) return;
+  dataResponse(req, res, { searches: await rememberRecentSearch(req.apiV1!.userId, input) });
+});
+
+// ?type=&id= forgets that one result; with neither, all of them.
+router.delete('/me/recent-searches', async (req, res) => {
+  const userId = req.apiV1!.userId;
+  if (req.query.type === undefined && req.query.id === undefined) {
+    return dataResponse(req, res, { searches: await clearRecentSearches(userId) });
+  }
+  const parsed = recentSearchRequestSchema.safeParse({ type: req.query.type, id: req.query.id });
+  if (!parsed.success) {
+    return sendApiV1Error(req, res, 400, 'VALIDATION_FAILED', 'Give both type and id of one result, or neither.', parsed.error.flatten());
+  }
+  dataResponse(req, res, { searches: await forgetRecentSearch(userId, parsed.data) });
 });
 
 router.get('/catalog/revision', async (req, res) => {

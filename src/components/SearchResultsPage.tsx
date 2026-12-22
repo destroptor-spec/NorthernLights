@@ -1,6 +1,8 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Building2, Disc3, MoreHorizontal, Music2, Play, RefreshCw, Search, UserRound } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams, type NavigateOptions, type To } from 'react-router-dom';
+import { artistEntryFromLink, rememberSearch, type RecentSearchEntry } from '../utils/recentSearches';
+import { coverUrlFor } from '../utils/coverUrl';
 import { usePlayerStore } from '../store';
 import { TrackInfo } from '../utils/fileSystem';
 import { AuroraApiError, auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
@@ -73,7 +75,7 @@ export function hydrateRankedResults(
             continue;
         }
         if (row.type === 'artist' && typeof row.item.name === 'string') {
-            results.push({ type: 'artist', relevance: row.relevance, item: { id: row.item.id, name: row.item.name, image_url: row.item.imageUrl } });
+            results.push({ type: 'artist', relevance: row.relevance, item: { id: row.item.id, name: row.item.name, image_url: row.item.imageUrl || row.item.artworkUrl } });
             continue;
         }
         if (row.type === 'label' && typeof row.item.name === 'string') {
@@ -84,7 +86,7 @@ export function hydrateRankedResults(
             results.push({
                 type: 'album',
                 relevance: row.relevance,
-                item: { id: row.item.id, title: row.item.title, artist_name: row.item.artistName, image_url: row.item.imageUrl },
+                item: { id: row.item.id, title: row.item.title, artist_name: row.item.artistName, image_url: coverUrlFor(row.item.artworkId) || row.item.imageUrl },
             });
         }
     }
@@ -111,6 +113,7 @@ const SearchResultRow = memo(({
     onContextMenu,
     artistLinkMap,
     knownArtistKeys,
+    onPicked,
 }: {
     result: RankedResult;
     recordingDetail?: string;
@@ -118,8 +121,15 @@ const SearchResultRow = memo(({
     onContextMenu: (track: TrackInfo, x: number, y: number) => void;
     artistLinkMap: ReadonlyMap<string, string>;
     knownArtistKeys: Set<string>;
+    /** A result was chosen: it joins "Your last searches". */
+    onPicked: (entry: RecentSearchEntry | null) => void;
 }) => {
-    const navigate = useNavigate();
+    const routerNavigate = useNavigate();
+    // Open what was chosen, and remember it.
+    const open = (entry: RecentSearchEntry, to: To, options?: NavigateOptions) => {
+        onPicked(entry);
+        void routerNavigate(to, options);
+    };
     // Only track results have a menu; the hook runs for every row (hook order).
     const menuTrigger = useContextMenuTrigger((x, y) => {
         if (result.type === 'track') onContextMenu(result.item, x, y);
@@ -130,7 +140,7 @@ const SearchResultRow = memo(({
         return (
             <button
                 type="button"
-                onClick={() => navigate(`/library/artist/${encodeURIComponent(artist.id)}`, { state: { backLabel: 'Back to Search' } })}
+                onClick={() => open({ type: 'artist', id: artist.id, name: artist.name, imageUrl: artist.image_url || undefined }, `/library/artist/${encodeURIComponent(artist.id)}`, { state: { backLabel: 'Back to Search' } })}
                 onPointerEnter={prefetchArtistDetail}
                 onPointerDown={prefetchArtistDetail}
                 onFocus={prefetchArtistDetail}
@@ -153,7 +163,7 @@ const SearchResultRow = memo(({
         return (
             <button
                 type="button"
-                onClick={() => navigate(labelPath(label.id), { state: { backLabel: 'Back to Search' } })}
+                onClick={() => open({ type: 'label', id: label.id, name: label.name }, labelPath(label.id), { state: { backLabel: 'Back to Search' } })}
                 className="search-page-result-row"
             >
                 <span className="search-page-result-art search-page-result-art--label" aria-hidden="true">
@@ -173,12 +183,13 @@ const SearchResultRow = memo(({
         const title = album.title || 'Unknown Album';
         const artist = album.artist_name || 'Unknown Artist';
         const artistLink = resolveArtistLink(artist, artistLinkMap);
+        const albumEntry: RecentSearchEntry = { type: 'album', id: album.id, title, artist, artUrl: album.image_url || undefined };
         return (
             <div className="search-page-result-row">
                 <button
                     type="button"
                     aria-label={`Open album ${title}`}
-                    onClick={() => navigate(`/library/album/${encodeURIComponent(album.id)}`, { state: { backLabel: 'Back to Search' } })}
+                    onClick={() => open(albumEntry, `/library/album/${encodeURIComponent(album.id)}`, { state: { backLabel: 'Back to Search' } })}
                     onPointerEnter={prefetchAlbumDetail}
                     onPointerDown={prefetchAlbumDetail}
                     onFocus={prefetchAlbumDetail}
@@ -195,7 +206,7 @@ const SearchResultRow = memo(({
                 <span className="search-page-result-copy">
                     <button
                         type="button"
-                        onClick={() => navigate(`/library/album/${encodeURIComponent(album.id)}`, { state: { backLabel: 'Back to Search' } })}
+                        onClick={() => open(albumEntry, `/library/album/${encodeURIComponent(album.id)}`, { state: { backLabel: 'Back to Search' } })}
                         onPointerEnter={prefetchAlbumDetail}
                         onPointerDown={prefetchAlbumDetail}
                         onFocus={prefetchAlbumDetail}
@@ -206,6 +217,7 @@ const SearchResultRow = memo(({
                     <span className="search-page-result-meta">
                         {artistLink ? (
                             <Link
+                                onClick={() => onPicked(artistEntryFromLink(artistLink, artist))}
                                 to={artistLink}
                                 state={{ backLabel: 'Back to Search' }}
                                 onPointerEnter={prefetchArtistDetail}
@@ -253,7 +265,7 @@ const SearchResultRow = memo(({
                     disabled={!canOpenAlbum}
                     onClick={() => {
                         if (!track.albumId) return;
-                        navigate(`/library/album/${encodeURIComponent(track.albumId)}?track=${encodeURIComponent(track.id)}`, {
+                        open({ type: 'track', id: track.id, track }, `/library/album/${encodeURIComponent(track.albumId)}?track=${encodeURIComponent(track.id)}`, {
                             state: { backLabel: 'Back to Search' },
                         });
                     }}
@@ -273,6 +285,7 @@ const SearchResultRow = memo(({
                                 {artistIndex > 0 && ' · '}
                                 {artistLink ? (
                                     <Link
+                                        onClick={() => onPicked(artistEntryFromLink(artistLink, artistName))}
                                         to={artistLink}
                                         state={{ backLabel: 'Back to Search' }}
                                         onPointerEnter={prefetchArtistDetail}
@@ -404,9 +417,14 @@ export const SearchResultsPage: React.FC = () => {
         return () => observer.disconnect();
     }, [error, loadPage, loading, nextCursor]);
 
+    const userId = usePlayerStore(state => state.currentUser?.id);
+    const handlePicked = useCallback((entry: RecentSearchEntry | null) => {
+        if (entry) rememberSearch(userId, entry, getAuthHeader());
+    }, [getAuthHeader, userId]);
     const handlePlay = useCallback((track: TrackInfo) => {
+        handlePicked({ type: 'track', id: track.id, track });
         setPlaylist([track], 0);
-    }, [setPlaylist]);
+    }, [handlePicked, setPlaylist]);
 
     const handleContextMenu = useCallback((track: TrackInfo, x: number, y: number) => {
         openContextMenu(track, x, y);
@@ -457,6 +475,7 @@ export const SearchResultsPage: React.FC = () => {
                             onContextMenu={handleContextMenu}
                             artistLinkMap={artistLinkMap}
                             knownArtistKeys={knownArtistKeys}
+                            onPicked={handlePicked}
                         />
                     ))}
 

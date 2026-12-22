@@ -5,10 +5,10 @@ import { usePlayerStore } from '../store/index';
 import { usePlayerPlacement } from '../hooks/usePlayerPlacement';
 import { useScrollRestoration } from '../hooks/useScrollRestoration';
 import { ListenLink } from './ListenLink';
-import { AlbumDetail, ArtistDetail, PlaylistDetail, LibraryHome, Hub, Playlists, SearchResultsPage } from '../utils/routePrefetch';
+import { AlbumDetail, ArtistDetail, PlaylistDetail, LibraryHome, BrowseHome, Hub, Playlists, SearchResultsPage } from '../utils/routePrefetch';
+import { BrowsePager } from './browse/BrowsePager';
 
-// Library → Genres: Aurora's genres and styles.
-const BrowseHome = React.lazy(() => import('./browse/BrowseHome').then(module => ({ default: module.BrowseHome })));
+// Browse → Genres: Aurora's genres and styles.
 const BrowseGenrePage = React.lazy(() => import('./browse/BrowseGenrePage').then(module => ({ default: module.BrowseGenrePage })));
 const BrowseStylePage = React.lazy(() => import('./browse/BrowseStylePage').then(module => ({ default: module.BrowseStylePage })));
 const BrowseUnsorted = React.lazy(() => import('./browse/BrowseUnsorted').then(module => ({ default: module.BrowseUnsorted })));
@@ -110,30 +110,32 @@ export const MainContent: React.FC = () => {
             </Routes>
           </React.Suspense>
         ) : (
-          <React.Suspense fallback={<RouteFallback />}>
-            <Routes>
-              <Route path="/" element={<Navigate to="/library" replace />} />
-              <Route path="/invite/:token" element={<InviteRegister />} />
-              <Route path="/listen/:token" element={<ListenLink />} />
-              <Route path="/library" element={<Hub />} />
-              <Route path="/library/artists" element={<LibraryHome section="artists" />} />
-              <Route path="/library/artist/:artistId" element={<ArtistDetail />} />
-              <Route path="/library/label/:labelId" element={<LabelDetail />} />
-              <Route path="/library/albums" element={<LibraryHome section="albums" />} />
-              <Route path="/library/album/:albumId" element={<AlbumDetail />} />
-              <Route path="/library/genres" element={<BrowseHome />} />
-              {/* The old genre pages: bookmarks land on Genres. */}
-              <Route path="/library/genre/:genreId" element={<Navigate to="/library/genres" replace />} />
-              <Route path="/library/browse/genre/:genre" element={<BrowseGenrePage />} />
-              <Route path="/library/browse/style/:styleId" element={<BrowseStylePage />} />
-              <Route path="/library/browse/unsorted" element={<BrowseUnsorted />} />
-              <Route path="/library/rays/:trackId" element={<React.Suspense fallback={<RaysLoading />}><TrackRays /></React.Suspense>} />
-              <Route path="/search" element={<SearchResultsPage />} />
-              <Route path="/playlists" element={<Playlists />} />
-              <Route path="/playlists/:playlistId" element={<PlaylistDetail />} />
-              <Route path="*" element={<Navigate to="/library" replace />} />
-            </Routes>
-          </React.Suspense>
+          <BrowsePager>
+            <React.Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/" element={<Navigate to="/library" replace />} />
+                <Route path="/invite/:token" element={<InviteRegister />} />
+                <Route path="/listen/:token" element={<ListenLink />} />
+                <Route path="/library" element={<Hub />} />
+                <Route path="/library/artists" element={<LibraryHome section="artists" />} />
+                <Route path="/library/artist/:artistId" element={<ArtistDetail />} />
+                <Route path="/library/label/:labelId" element={<LabelDetail />} />
+                <Route path="/library/albums" element={<LibraryHome section="albums" />} />
+                <Route path="/library/album/:albumId" element={<AlbumDetail />} />
+                <Route path="/library/genres" element={<BrowseHome />} />
+                {/* The old genre pages: bookmarks land on Genres. */}
+                <Route path="/library/genre/:genreId" element={<Navigate to="/library/genres" replace />} />
+                <Route path="/library/browse/genre/:genre" element={<BrowseGenrePage />} />
+                <Route path="/library/browse/style/:styleId" element={<BrowseStylePage />} />
+                <Route path="/library/browse/unsorted" element={<BrowseUnsorted />} />
+                <Route path="/library/rays/:trackId" element={<React.Suspense fallback={<RaysLoading />}><TrackRays /></React.Suspense>} />
+                <Route path="/search" element={<SearchResultsPage />} />
+                <Route path="/playlists" element={<Playlists />} />
+                <Route path="/playlists/:playlistId" element={<PlaylistDetail />} />
+                <Route path="*" element={<Navigate to="/library" replace />} />
+              </Routes>
+            </React.Suspense>
+          </BrowsePager>
         )}
       </div>
     </div>

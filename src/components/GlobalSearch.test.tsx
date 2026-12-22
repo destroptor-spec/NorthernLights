@@ -86,6 +86,89 @@ describe('GlobalSearch navigation', () => {
     document.body.style.overflow = '';
   });
 
+  it("as the phone's bottom-bar tab it opens the full-screen search at any width, and reads as open on /search", () => {
+    render(
+      <MemoryRouter initialEntries={['/search?q=nto']}>
+        <GlobalSearch variant="tab" />
+      </MemoryRouter>,
+    );
+    const tab = screen.getByRole('button', { name: 'Search' });
+    expect(tab.className).toBe('mobile-tab');
+    expect(tab.hasAttribute('data-active')).toBe(true);
+    fireEvent.click(tab);
+    const dialog = screen.getByRole('dialog', { name: 'Library search' });
+    // It grows out of the button: the circle's centre and radius are set.
+    expect(dialog.style.getPropertyValue('--search-x')).toMatch(/px$/);
+    expect(dialog.style.getPropertyValue('--search-r')).toMatch(/px$/);
+    // The field is at the bottom, after the results.
+    expect(dialog.lastElementChild?.contains(screen.getByRole('searchbox', { name: 'Search library' }))).toBe(true);
+    expect(dialog.firstElementChild?.className).toBe('global-search-mobile-results');
+  });
+
+  it('remembers the result chosen (not the words typed), and lists it under "Your last searches" before typing', async () => {
+    const { resetRecentSearchesCache } = require('../utils/recentSearches') as typeof import('../utils/recentSearches');
+    localStorage.clear();
+    resetRecentSearchesCache();
+    mockStoreState.currentUser = { id: 'u1', username: 'listener', role: 'user' };
+    const chase = { id: 'artist-cs', name: 'Chase & Status', imageUrl: 'https://img/cs.jpg', artworkUrl: null, genres: [], artistType: null, area: null, lifeSpanBegin: null };
+    // The server keeps the chosen results; everything else is the search.
+    let kept: Array<{ type: string; id: string }> = [];
+    const posted: unknown[] = [];
+    (globalThis.fetch as jest.Mock).mockImplementation(async (url: string, init: RequestInit = {}) => {
+      if (!String(url).startsWith('/api/v1/me/recent-searches')) return v1Ok({ artists: [chase], albums: [], tracks: [], labels: [] });
+      const query = new URL(String(url), 'http://x').searchParams;
+      if (init.method === 'POST') {
+        const ref = JSON.parse(String(init.body));
+        posted.push(ref);
+        kept = [ref, ...kept.filter(old => old.id !== ref.id)];
+      }
+      if (init.method === 'DELETE') kept = query.get('id') === null ? [] : kept.filter(old => old.id !== query.get('id'));
+      return v1Ok({ searches: kept.map(() => ({ type: 'artist', item: chase })) });
+    });
+    render(
+      <MemoryRouter initialEntries={['/library']}>
+        <GlobalSearch variant="tab" />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(screen.queryByText('Your last searches')).toBeNull();
+
+    // Typing alone, or "See all results", records nothing.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Chase and' } });
+    fireEvent.click(await screen.findByRole('link', { name: /See all results/ }));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
+    expect(posted).toEqual([]);
+
+    // Choosing the artist records the artist.
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Chase and ' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Chase & Status/ }));
+    expect(screen.getByTestId('location').textContent).toBe('/library/artist/artist-cs');
+    expect(posted).toEqual([{ type: 'artist', id: 'artist-cs' }]);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
+
+    // Before typing, it is listed as the artist, with its picture.
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('Your last searches')).toBeTruthy();
+    const list = screen.getByRole('list');
+    expect(list.textContent).toContain('Chase & Status');
+    expect(list.textContent).toContain('Artist');
+    expect(list.textContent).not.toContain('Chase and');
+    expect(list.querySelector('img')?.getAttribute('src')).toBe('https://img/cs.jpg');
+
+    // Choosing it again opens the artist and moves it up; × forgets it.
+    fireEvent.click(screen.getByRole('button', { name: /^Chase & Status/ }));
+    expect(posted).toHaveLength(2);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Chase & Status from your last searches' }));
+    expect(screen.queryByText('Your last searches')).toBeNull();
+    expect(screen.getByText('Search artists, albums & tracks')).toBeTruthy();
+    await act(async () => { await Promise.resolve(); });
+    expect(kept).toEqual([]);
+  });
+
   it('opens the dedicated results route only when the search is submitted', () => {
     renderGlobalSearch();
     fireEvent.click(screen.getByText('Search'));

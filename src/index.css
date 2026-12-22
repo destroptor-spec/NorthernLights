@@ -8677,6 +8677,118 @@ a.rays-chip:focus-visible {
   background: rgba(255, 255, 255, 0.12);
 }
 
+/* ─── Desktop nav: Hub, Playlists, Browse ───
+   Tabs are header pills; the open one wears the emerald tint. Browse is one
+   pill that opens Genres and, on any Browse page, widens to hold Albums and
+   Artists too, with the open one on a marker that slides between them (the
+   queue tabs' track-and-marker, in the header's shape). */
+.nav-tab {
+  justify-content: center;
+  padding: 0 1.25rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), transform 150ms var(--ease-out);
+}
+.nav-tab:active {
+  transform: scale(0.96);
+}
+.nav-tab[aria-current="page"],
+.dark .nav-tab[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 32%, transparent);
+  color: var(--color-primary);
+}
+.nav-browse {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 0;
+  cursor: default;
+}
+/* Open, the pill is a track: hovering it doesn't light it all up. */
+.nav-browse[data-open],
+.nav-browse[data-open]:hover {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: var(--color-border);
+}
+.dark .nav-browse[data-open],
+.dark .nav-browse[data-open]:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.nav-browse__segment {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 1.25rem;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 200ms var(--ease-out);
+}
+.nav-browse__segment:hover {
+  color: var(--color-text-primary);
+}
+.nav-browse__segment[aria-current="page"] {
+  color: var(--color-primary);
+}
+.nav-browse__segment:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -4px;
+  border-radius: var(--radius-pill);
+}
+.nav-browse__more {
+  display: grid;
+  grid-template-columns: 0fr;
+  height: 100%;
+  transition: grid-template-columns 420ms var(--ease-out);
+}
+.nav-browse[data-open] .nav-browse__more {
+  grid-template-columns: 1fr;
+}
+.nav-browse__more-inner {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+}
+.nav-browse__more .nav-browse__segment {
+  padding: 0 1.1rem;
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateX(-6px);
+  transition: color 200ms var(--ease-out), opacity 160ms var(--ease-out), filter 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.nav-browse[data-open] .nav-browse__more .nav-browse__segment {
+  opacity: 1;
+  filter: none;
+  transform: none;
+  transition: color 200ms var(--ease-out), opacity 320ms var(--ease-out) 90ms, filter 320ms var(--ease-out) 90ms, transform 420ms var(--ease-out) 90ms;
+}
+.nav-browse[data-open] .nav-browse__more .nav-browse__segment + .nav-browse__segment {
+  transition-delay: 0s, 150ms, 150ms, 150ms;
+}
+.nav-browse__marker {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: var(--w, 0);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  opacity: 0;
+  transform: translateX(var(--x, 0));
+  transition: transform 420ms var(--ease-out), width 420ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+.nav-browse[data-open] .nav-browse__marker {
+  opacity: 1;
+}
+.nav-browse__marker[data-snap] {
+  transition: opacity 200ms var(--ease-out);
+}
+
 .global-search-pill {
   position: relative;
   display: flex;
@@ -9295,32 +9407,44 @@ a.rays-chip:focus-visible {
 
 .global-search-mobile-overlay {
   position: fixed;
-  inset: 0;
+  left: 0;
+  right: 0;
+  /* The visible part of the screen (above the keyboard), from GlobalSearch. */
+  top: var(--search-vv-top, 0px);
+  height: var(--search-vv-height, 100dvh);
   z-index: 200;
   display: flex;
   flex-direction: column;
   background: var(--color-background);
-  animation: global-search-mobile-in 220ms var(--ease-out) both;
+  /* A circle grows out of the Search button (--search-x/y, radius --search-r)
+     and shrinks back into it on close. */
+  animation: global-search-circle-in 440ms cubic-bezier(0.45, 0, 0.15, 1) both;
 }
 
 .global-search-mobile-overlay--closing {
   pointer-events: none;
-  animation: global-search-mobile-out 180ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  /* The open, played backwards: same curve reversed. */
+  animation: global-search-circle-out 380ms cubic-bezier(0.85, 0, 0.55, 1) both;
 }
 
-.global-search-mobile-header {
+/* The field, at the bottom in the thumb's reach; above the keyboard while
+   it is up, above the home indicator while it isn't. */
+.global-search-mobile-bar {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: calc(0.75rem + var(--safe-area-top)) 1rem 0.75rem;
-  border-bottom: 1px solid var(--glass-border);
+  padding: 0.75rem 1rem calc(0.75rem + var(--safe-area-bottom));
   background: color-mix(in srgb, var(--glass-bg) 86%, transparent);
   backdrop-filter: blur(24px);
-  animation: global-search-mobile-header-in 260ms var(--ease-out) both;
+  animation: global-search-mobile-bar-in 320ms var(--ease-out) 60ms both;
 }
 
-.global-search-mobile-overlay--closing .global-search-mobile-header {
-  animation: global-search-mobile-header-out 160ms cubic-bezier(0.5, 0, 0.75, 0) both;
+.global-search-mobile-overlay[data-keyboard] .global-search-mobile-bar {
+  padding-bottom: 0.75rem;
+}
+
+.global-search-mobile-overlay--closing .global-search-mobile-bar {
+  animation: global-search-mobile-bar-out 160ms cubic-bezier(0.5, 0, 0.75, 0) 120ms both;
 }
 
 .global-search-mobile-field {
@@ -9392,14 +9516,79 @@ a.rays-chip:focus-visible {
 
 .global-search-mobile-results {
   flex: 1;
-  padding: 1rem;
+  min-height: 0;
+  /* Reversed, so the results sit on the field and grow upwards, and the
+     scroll starts at the bottom. */
+  display: flex;
+  flex-direction: column-reverse;
+  padding: calc(1rem + var(--safe-area-top)) 1rem 0.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
+/* Bottom up: "See all results" nearest the field, then the first group
+   (artists) above it and the rest further up; each group reads top-down. */
+.global-search-mobile-stack {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.global-search-mobile-stack > .btn {
+  margin: 0.75rem 0 0;
+}
+
+.global-search-mobile-stack .global-search-results-list {
+  flex-direction: column-reverse;
+}
+
+/* "Your last searches": before typing, the results this user chose from
+   earlier searches, newest first, under their heading. A short list sits on
+   the field; a long one (up to 30) scrolls, starting at its heading. */
+.global-search-mobile-results--recent,
+.global-search-mobile-results--recent > .global-search-mobile-stack {
+  flex-direction: column;
+}
+.global-search-mobile-results--recent > .global-search-mobile-stack {
+  margin-top: auto;
+}
+.global-search-recent {
+  animation: global-search-results-in 220ms var(--ease-out) both;
+}
+.global-search-recent__title {
+  margin: 0 0.5rem 0.5rem;
+}
+.global-search-recent__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.global-search-recent__row {
+  display: flex;
+  align-items: center;
+}
+.global-search-recent__result {
+  flex: 1;
+  min-width: 0;
+}
+.global-search-recent__remove {
+  display: flex;
+  flex: 0 0 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+.global-search-recent__remove:hover,
+.global-search-recent__remove:focus-visible {
+  color: var(--color-text-primary);
+  background: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+}
+
 .global-search-empty {
   display: flex;
-  height: 100%;
+  padding: 2.5rem 0 1.5rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -9468,38 +9657,30 @@ a.rays-chip:focus-visible {
   }
 }
 
-@keyframes global-search-mobile-in {
+@keyframes global-search-circle-in {
   from {
-    opacity: 0;
-    transform: translate3d(1.2rem, -1.2rem, 0) scale(0.96);
-    border-radius: 2rem;
+    clip-path: circle(0px at var(--search-x, 50%) var(--search-y, 100%));
   }
 
   to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    border-radius: 0;
+    clip-path: circle(var(--search-r, 150%) at var(--search-x, 50%) var(--search-y, 100%));
   }
 }
 
-@keyframes global-search-mobile-out {
+@keyframes global-search-circle-out {
   from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    border-radius: 0;
+    clip-path: circle(var(--search-r, 150%) at var(--search-x, 50%) var(--search-y, 100%));
   }
 
   to {
-    opacity: 0;
-    transform: translate3d(1rem, -1rem, 0) scale(0.97);
-    border-radius: 2rem;
+    clip-path: circle(0px at var(--search-x, 50%) var(--search-y, 100%));
   }
 }
 
-@keyframes global-search-mobile-header-in {
+@keyframes global-search-mobile-bar-in {
   from {
     opacity: 0;
-    transform: translateY(-0.45rem);
+    transform: translateY(0.6rem);
   }
 
   to {
@@ -9508,7 +9689,7 @@ a.rays-chip:focus-visible {
   }
 }
 
-@keyframes global-search-mobile-header-out {
+@keyframes global-search-mobile-bar-out {
   from {
     opacity: 1;
     transform: translateY(0);
@@ -9516,7 +9697,7 @@ a.rays-chip:focus-visible {
 
   to {
     opacity: 0;
-    transform: translateY(-0.35rem);
+    transform: translateY(0.4rem);
   }
 }
 
@@ -9549,7 +9730,9 @@ a.rays-chip:focus-visible {
   .global-search-results-list,
   .global-search-mobile-overlay,
   .global-search-mobile-overlay--closing,
-  .global-search-mobile-header,
+  .global-search-mobile-bar,
+  .global-search-mobile-overlay--closing .global-search-mobile-bar,
+  .global-search-recent,
   .global-search-empty {
     animation: none;
   }
@@ -13089,6 +13272,188 @@ button.connect-line:disabled {
 .queue-row:focus-within .queue-row-text {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 28px));
   mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 28px));
+}
+
+/* ─── The phone's bottom bar: Hub, Playlists, Browse, Search, Profile ───
+   Five equal tabs, so Browse sits in the centre. The phone has no header:
+   the app starts under the status bar. */
+@media (max-width: 767px) {
+  .app-main {
+    padding-top: var(--safe-area-top);
+  }
+}
+.mobile-tab-slot,
+.global-search-root--tab {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+.mobile-tab {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  /* No side padding: flex-basis 0 plus padding would make the links wider
+     than the wrapped Search and Profile tabs, and Browse off-centre. */
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms var(--ease-out);
+}
+.mobile-tab[data-active],
+.mobile-tab[aria-expanded="true"] {
+  color: var(--color-text-primary);
+}
+/* Icons only. The chosen tab's icon sits on a pill a little wider than tall,
+   which snaps open from its centre when the tab is chosen (scale only, so it
+   stays on the compositor) and folds back quickly when another is. */
+.mobile-tab__pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 2rem;
+  isolation: isolate;
+  transition: transform 150ms var(--ease-out);
+}
+.mobile-tab__pill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-text-primary) 13%, transparent);
+  opacity: 0;
+  transform: scaleX(0.35);
+  transition: transform 140ms var(--ease-out), opacity 120ms var(--ease-out);
+}
+.mobile-tab[data-active] .mobile-tab__pill::before,
+.mobile-tab[aria-expanded="true"] .mobile-tab__pill::before {
+  opacity: 1;
+  transform: scaleX(1);
+  transition: transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 120ms var(--ease-out);
+}
+.mobile-tab:focus-visible {
+  outline: none;
+}
+.mobile-tab:focus-visible .mobile-tab__pill {
+  border-radius: var(--radius-pill);
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.mobile-tab:active .mobile-tab__pill {
+  transform: scale(0.92);
+}
+.mobile-tab__pill > svg,
+.mobile-tab__flip,
+.mobile-tab__avatar {
+  position: relative;
+  z-index: 0;
+}
+/* Browse's icon turns on its vertical axis to the view it now shows. */
+.mobile-tab__flip {
+  display: inline-flex;
+  backface-visibility: hidden;
+}
+/* Browse's swipe ring: the pill's outline, drawn from the top centre round
+   both sides as a swipe nears going through (BrowseTabIcon). */
+.mobile-tab__pill > .mobile-tab__ring {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.mobile-tab__ring path {
+  fill: none;
+  stroke: var(--color-text-primary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.mobile-tab__avatar {
+  display: inline-flex;
+  border-radius: 999px;
+}
+.mobile-tab__avatar .user-avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 0.62rem;
+}
+.mobile-tab__badge {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 2px var(--color-bg-primary);
+}
+
+/* ─── Browse on a phone: Artists, Genres, Albums ───
+   The queue tabs' look with a marker that follows the swipe (--browse-index
+   from the route, --browse-drag from the finger). The page moves by transform
+   only; will-change only while a finger is on it. */
+.browse-pager__tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0.75rem 1rem 0;
+  padding: 4px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-text-primary) 5%, transparent);
+}
+.browse-pager__tabs .queue-tab {
+  position: relative;
+  z-index: 1;
+  padding: 8px;
+  font-size: 0.85rem;
+}
+.browse-pager__tabs .queue-tab[aria-selected="true"] {
+  background: none;
+}
+.browse-pager__marker {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 16px) / 3);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--color-text-primary) 9%, transparent);
+  transform: translateX(calc((var(--browse-index, 0) + var(--browse-drag, 0)) * (100% + 4px)));
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.browse-pager[data-dragging] .browse-pager__marker {
+  transition: none;
+}
+.browse-pager.is-active .browse-pager__page {
+  touch-action: pan-y pinch-zoom;
+}
+.browse-pager[data-dragging] .browse-pager__page {
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-tab__pill,
+  .mobile-tab__pill::before,
+  .mobile-tab[data-active] .mobile-tab__pill::before,
+  .mobile-tab[aria-expanded="true"] .mobile-tab__pill::before,
+  .browse-pager__marker,
+  .nav-browse__marker,
+  .nav-browse__more,
+  .nav-browse__more .nav-browse__segment,
+  .nav-browse[data-open] .nav-browse__more .nav-browse__segment {
+    transition: none;
+  }
 }
 
 /* The sidebar's tabs, at its foot: Queue (default) and Recently played. */
