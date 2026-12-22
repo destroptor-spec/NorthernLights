@@ -177,6 +177,28 @@ test('a genre page opened with filters in its address starts narrowed', async ()
   expect(within(screen.getByRole('region', { name: 'Active filters' })).getByText('Female')).toBeTruthy();
 });
 
+test('a genre page shows two full rows of style boxes at every width, the rest in the index', async () => {
+  const original = window.matchMedia;
+  const widths: Array<[number, number]> = [[1440, 8], [1100, 6], [800, 4], [390, 6]];
+  try {
+    for (const [width, boxes] of widths) {
+      window.matchMedia = ((query: string) => ({
+        matches: width >= Number(/min-width: (\d+)px/.exec(query)?.[1] ?? Infinity),
+        addEventListener: () => {}, removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      const { unmount } = renderAt('/library/browse/genre/Electronic');
+      const grid = within(await screen.findByRole('region', { name: 'Biggest styles' }));
+      expect(grid.getAllByRole('link')).toHaveLength(boxes);
+      // Every style is somewhere: the boxes, then the index.
+      const index = screen.getByRole('list');
+      expect(within(index).queryAllByRole('link').filter(a => a.textContent?.startsWith('Style'))).toHaveLength(8 - boxes);
+      unmount();
+    }
+  } finally {
+    window.matchMedia = original;
+  }
+});
+
 test('a genre page lists its labels after the artists, each opening the label narrowed to the genre', async () => {
   renderAt('/library/browse/genre/Electronic');
   const labels = within(await screen.findByRole('region', { name: 'Labels' }));

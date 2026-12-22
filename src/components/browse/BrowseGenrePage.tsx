@@ -14,10 +14,20 @@ import {
   useBrowsePlayer,
 } from './browseParts';
 import { BrowseFilters, PlaySelectionButton, isNarrowed, useBrowseNarrowing } from './BrowseFilters';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import type { BrowseGenreDetail } from '../../../shared/api/v1';
 
 /** The biggest styles get tiles; every style is listed in the index below. */
-const FEATURED_STYLES = 6;
+/**
+ * How many styles show as boxes: two full rows at every width (4 × 2 on a wide desktop, 3 × 2 on a
+ * narrower one, 2 × 2 on a tablet, 2 × 3 on a phone); the rest are in the index below.
+ */
+function useFeaturedStyleCount(): number {
+  const wide = useMediaQuery('(min-width: 1280px)');
+  const desktop = useMediaQuery('(min-width: 1024px)');
+  const tablet = useMediaQuery('(min-width: 768px)');
+  return wide ? 8 : desktop ? 6 : tablet ? 4 : 6;
+}
 /** Index rows before "Show all", so albums and artists stay in reach. */
 const INDEX_PREVIEW = 18;
 
@@ -33,6 +43,7 @@ export const BrowseGenrePage: React.FC = () => {
   const [error, setError] = useState<{ message: string; missing: boolean } | null>(null);
   const { busy, playFilter, playAlbum } = useBrowsePlayer();
   const [showAllStyles, setShowAllStyles] = useState(false);
+  const featuredCount = useFeaturedStyleCount();
   const [narrowing, setNarrowing] = useBrowseNarrowing();
   const narrowed = isNarrowed(narrowing);
   // While a new narrowing loads, the page keeps what it shows, dimmed; a new genre starts over.
@@ -63,8 +74,8 @@ export const BrowseGenrePage: React.FC = () => {
   const filter = useMemo(() => ({ genre, ...narrowing }), [genre, narrowing]);
   const query = narrowingQuery(narrowing);
   const backLabel = `Back to ${genre}`;
-  const featured = detail?.styles.slice(0, FEATURED_STYLES) || [];
-  const indexed = detail?.styles.slice(FEATURED_STYLES) || [];
+  const featured = detail?.styles.slice(0, featuredCount) || [];
+  const indexed = detail?.styles.slice(featuredCount) || [];
   const indexShown = showAllStyles ? indexed : indexed.slice(0, INDEX_PREVIEW);
 
   return (
@@ -121,7 +132,7 @@ export const BrowseGenrePage: React.FC = () => {
           {featured.length > 0 && (
             <section className="browse-section" aria-label="Biggest styles">
               <h2 className="browse-section__title">Styles</h2>
-              <div className="browse-card-grid">
+              <div className="browse-card-grid browse-card-grid--styles">
                 {featured.map(style => (
                   <AuroraCard
                     key={style.id}
@@ -137,9 +148,9 @@ export const BrowseGenrePage: React.FC = () => {
             </section>
           )}
 
-          {(detail.styles.length > FEATURED_STYLES || detail.noStyleTrackCount > 0) && (
+          {(detail.styles.length > featuredCount || detail.noStyleTrackCount > 0) && (
             <section className="browse-section" aria-label="Every style">
-              <h2 className="browse-section__title">{detail.styles.length > FEATURED_STYLES ? 'Every style' : 'Without a style'}</h2>
+              <h2 className="browse-section__title">{detail.styles.length > featuredCount ? 'Every style' : 'Without a style'}</h2>
               <ul className="browse-index">
                 {indexShown.map(style => (
                   <li key={style.id}>

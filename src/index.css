@@ -1725,6 +1725,13 @@ a:focus-visible > .genre-card .genre-card__label {
   .browse-card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+/* A genre's biggest styles: two full rows at every width (the page shows 8,
+   6, 4 or 6 of them to match): 2 columns on phones and tablets, 3 on a
+   narrower desktop, 4 on a wide one. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .browse-card-grid--styles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* The card and its Play button side by side (a button can't sit in a link). */
 .browse-card-wrap {
   position: relative;
