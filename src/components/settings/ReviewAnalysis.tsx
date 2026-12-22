@@ -27,6 +27,8 @@ export function useReviewAnalysis(
   const [analysis, setAnalysis] = useState<ReviewAnalysis | null>(() => remembered.get(cacheKey) ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Counts answers that arrived on this visit to the question (0: none yet, or remembered): they animate in. */
+  const [arrival, setArrival] = useState(0);
   const controller = useRef<AbortController | null>(null);
   const addToast = usePlayerStore(state => state.addToast);
 
@@ -34,6 +36,7 @@ export function useReviewAnalysis(
     setAnalysis(remembered.get(cacheKey) ?? null);
     setError(null);
     setLoading(false);
+    setArrival(0);
     // Another question, or the panel closed: the request is no longer wanted.
     return () => { controller.current?.abort(); controller.current = null; };
   }, [cacheKey]);
@@ -49,6 +52,7 @@ export function useReviewAnalysis(
       if (current.signal.aborted) return;
       remembered.set(cacheKey, result);
       setAnalysis(result);
+      setArrival(count => count + 1);
     } catch (e) {
       if (current.signal.aborted) return;
       // MusicBrainz busy or down: no suggestion at all, rather than one made without the lookups it needed.
@@ -65,7 +69,7 @@ export function useReviewAnalysis(
     }
   }, [analyze, cacheKey, addToast]);
 
-  return { analysis, loading, error, run };
+  return { analysis, loading, error, arrival, run };
 }
 
 /**
@@ -102,34 +106,44 @@ const CONFIDENCE_LABEL: Record<ReviewAnalysis['confidence'], string> = {
   low: 'Low confidence',
 };
 
-/** The AI's answer above the outcomes, or why there is none. */
+/**
+ * The AI's answer above the outcomes, or why there is none. An answer that
+ * just arrived folds open and rises in; "Analyze again" replays only the rise,
+ * and a remembered answer is simply there.
+ */
 export const AnalysisCard: React.FC<{
   analysis: ReviewAnalysis | null;
   error: string | null;
+  /** `useReviewAnalysis`'s `arrival`: above 0, the answer just arrived. */
+  arrival?: number;
   /** The suggested outcome's label. */
   outcomeLabel: (outcomeId: string) => string;
-}> = ({ analysis, error, outcomeLabel }) => {
+}> = ({ analysis, error, arrival = 0, outcomeLabel }) => {
   if (error) return <p className="entity-review-error" role="alert">{error}</p>;
   if (!analysis) return null;
   return (
-    <section className="entity-review-analysis" aria-label="AI suggestion">
-      <p className="entity-review-analysis__head">
-        <Sparkles size={13} aria-hidden="true" />
-        <span className="entity-review-analysis__title">
-          {analysis.outcomeId ? `Suggestion: ${outcomeLabel(analysis.outcomeId)}` : 'Not enough to go on'}
-        </span>
-        {analysis.outcomeId && <span className="entity-review-tag">{CONFIDENCE_LABEL[analysis.confidence]}</span>}
-      </p>
-      {analysis.reasons.length > 0 && (
-        <ul className="entity-review-analysis__reasons">
-          {analysis.reasons.map((reason, index) => <li key={index}>{reason}</li>)}
-        </ul>
-      )}
-      <p className="entity-review-analysis__note">
-        {analysis.withoutLookups
-          ? 'Answered without lookups: this AI server takes no tools. AI can be wrong. Check before applying.'
-          : 'AI can be wrong. Check before applying.'}
-      </p>
-    </section>
+    <div className="entity-review-analysis-fold" data-arrived={arrival > 0 || undefined}>
+      <div className="entity-review-analysis-fold__inner">
+        <section key={arrival} className="entity-review-analysis" aria-label="AI suggestion">
+          <p className="entity-review-analysis__head">
+            <Sparkles size={13} aria-hidden="true" />
+            <span className="entity-review-analysis__title">
+              {analysis.outcomeId ? `Suggestion: ${outcomeLabel(analysis.outcomeId)}` : 'Not enough to go on'}
+            </span>
+            {analysis.outcomeId && <span className="entity-review-tag">{CONFIDENCE_LABEL[analysis.confidence]}</span>}
+          </p>
+          {analysis.reasons.length > 0 && (
+            <ul className="entity-review-analysis__reasons">
+              {analysis.reasons.map((reason, index) => <li key={index}>{reason}</li>)}
+            </ul>
+          )}
+          <p className="entity-review-analysis__note">
+            {analysis.withoutLookups
+              ? 'Answered without lookups: this AI server takes no tools. AI can be wrong. Check before applying.'
+              : 'AI can be wrong. Check before applying.'}
+          </p>
+        </section>
+      </div>
+    </div>
   );
 };

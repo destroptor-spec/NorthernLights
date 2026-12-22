@@ -13713,12 +13713,60 @@ button.connect-line:disabled {
   margin-right: auto;
 }
 
+/* The AI speaking: an emerald bubble that stands out from the question's
+   own text and choices (the one fill in an open question that isn't something
+   to pick; DESIGN.md "Cards"). A rounder shape and an emerald wash fading
+   across it, no ring, so it never reads as a chosen answer. */
 .entity-review-analysis {
   display: grid;
   gap: 6px;
-  /* Plain text in the open question (no cards in cards, DESIGN.md); the
-     sparkle and the small heading say it's the AI's. */
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-primary) 20%, var(--color-surface-variant)),
+    color-mix(in srgb, var(--color-primary) 5%, var(--color-surface-variant)) 70%
+  );
   font-size: 0.82rem;
+}
+
+.entity-review-analysis .entity-review-tag {
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-text-secondary);
+}
+
+/* An answer that just arrived: the bubble folds open (so the choices below
+   move down smoothly) and rises in; "Analyze again" replays only the rise.
+   A remembered answer is simply there. */
+.entity-review-analysis-fold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+
+.entity-review-analysis-fold__inner {
+  min-height: 0;
+  /* Nothing in the bubble draws outside it, so it can stay clipped. */
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entity-review-analysis-fold[data-arrived] {
+    animation: entity-review-analysis-fold 240ms var(--ease-out);
+  }
+  .entity-review-analysis-fold[data-arrived] .entity-review-analysis {
+    animation: entity-review-analysis-rise 320ms var(--ease-out) both;
+  }
+}
+
+@keyframes entity-review-analysis-fold {
+  from { grid-template-rows: 0fr; }
+  to { grid-template-rows: 1fr; }
+}
+
+@keyframes entity-review-analysis-rise {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
 }
 
 .entity-review-analysis__head {

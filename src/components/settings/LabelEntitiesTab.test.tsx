@@ -154,6 +154,20 @@ describe('Analyze with AI', () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/decide'))).toBe(false);
   });
 
+  test('an answer that just arrived animates in; a remembered one is simply there', async () => {
+    usePlayerStore.setState({ aiConfigured: true } as never);
+    analyzeReply = response({ outcomeId: 'keep', confidence: 'high', reasons: [] });
+    const first = render(<LabelEntitiesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze with AI' }));
+    const bubble = await screen.findByRole('region', { name: 'AI suggestion' });
+    expect(bubble.closest('.entity-review-analysis-fold')!.hasAttribute('data-arrived')).toBe(true);
+    first.unmount();
+
+    render(<LabelEntitiesTab />);
+    const again = await screen.findByRole('region', { name: 'AI suggestion' });
+    expect(again.closest('.entity-review-analysis-fold')!.hasAttribute('data-arrived')).toBe(false);
+  });
+
   test('says so when it answered without lookups', async () => {
     usePlayerStore.setState({ aiConfigured: true } as never);
     analyzeReply = response({ outcomeId: 'split', confidence: 'low', reasons: ['Two known labels.'], withoutLookups: true });
