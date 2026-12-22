@@ -2,11 +2,15 @@
 
 ## [Unreleased]
 
+### Updating
+- **`compose.yaml` gives the database 256 MB of shared memory** (`shm_size: 256m` on the `db` service). `aurora-update` keeps the `compose.yaml` you have, so take the new one from the bundle, or add that line under `db:` yourself, then `docker compose up -d db`. Without it Aurora still works: Browse's genre and style pages no longer need much shared memory.
+
 ### Features
 - **Analyze with AI for labels:** questions in Settings → Library entities → Labels have the **Analyze with AI** button too. The AI gets the label names, what MusicBrainz says about them (owners, renames, area, label code), a few of their releases and what each answer does to the label pages. It can look labels up on MusicBrainz: search, and details with owners and imprints. A regional branch, imprint or sub-label (Atlantic Records UK of Atlantic) counts as a label of its own and is never suggested for a merge into its parent. As for artists, it only suggests.
 - **The AI's suggestion stands out:** the answer shows in an emerald bubble above the choices and folds in when it arrives. While the AI is asked, the whole question card pulses, and Apply and Skip wait for its answer. Analyze again folds the old suggestion away until the new one comes.
 
 ### Fixes
+- **Big genres' pages load again:** a genre or style page with many tracks (Electronic in a large library) could show "Could not load this genre." (or "…style.") Its nine questions to the database ran at once, and together they used more shared memory than a database container has by default (64 MB). They now run three at a time, and the questions over a whole genre or style (its labels, decades, countries, vocals and moods, Play and Shuffle) no longer build their working tables in shared memory, so several pages loading at once stay well within 64 MB; they take a few tens of milliseconds longer on a big genre. The database also gets 256 MB of shared memory in the Compose bundle and in the database container Aurora runs itself. A database you run yourself in a container: see the Production Guide.
 - **Toasts show above Settings:** a message raised while Settings was open (MusicBrainz busy, Undo after a review answer) sat behind the Settings window's backdrop. Toasts now show above it and every other dialog.
 - **No AI suggestion when MusicBrainz can't be asked:** when MusicBrainz is still busy after Aurora's retries, or doesn't answer, Analyze with AI now stops and shows "MusicBrainz is busy. Try again later." instead of letting the AI answer without the lookup it asked for. A suggestion from an AI server that takes no tools says it was answered without lookups.
 - **New AI tools aren't off on servers that saved their tool switches:** Settings → GenAI used to keep only the tools that were on, so a tool added later started off. The new MusicBrainz label lookups start on, as they would on a new server.
