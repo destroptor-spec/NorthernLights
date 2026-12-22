@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePlayerStore } from '../store';
 import { Search as SearchIcon, X, Play, MoreHorizontal, ChevronDown, Building2 } from 'lucide-react';
-import { artistEntryFromLink, clearRecentSearches, forgetSearch, refreshRecentSearches, rememberSearch, useRecentSearches, type RecentSearchEntry } from '../utils/recentSearches';
+import { artistEntryFromLink, forgetSearch, refreshRecentSearches, rememberSearch, useRecentSearches, type RecentSearchEntry } from '../utils/recentSearches';
 import { coverUrlFor } from '../utils/coverUrl';
 import { TrackInfo } from '../utils/fileSystem';
 import { auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
@@ -278,19 +278,15 @@ const recentSearchName = (entry: RecentSearchEntry) =>
     entry.type === 'album' ? entry.title : entry.type === 'track' ? (entry.track.title || 'track') : entry.name;
 
 /** "Your last searches": the results chosen from earlier searches, newest first, each as it looks in the search. */
-const RecentSearchList = ({ entries, onClear, onForget, actions }: {
+const RecentSearchList = ({ entries, onForget, actions }: {
     entries: readonly RecentSearchEntry[];
-    onClear: () => void;
     onForget: (entry: RecentSearchEntry) => void;
     actions: RowActions;
 }) => (
     <section className="global-search-recent" aria-labelledby="global-search-recent-title">
-        <div className="global-search-recent__head">
-            <h4 id="global-search-recent-title" className="text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)]">
-                Your last searches
-            </h4>
-            <button type="button" className="global-search-recent__clear" onClick={onClear}>Clear</button>
-        </div>
+        <h4 id="global-search-recent-title" className="global-search-recent__title text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)]">
+            Your last searches
+        </h4>
         <ul className="global-search-recent__list">
             {entries.map(entry => (
                 <li key={`${entry.type}:${entry.id}`} className="global-search-recent__row">
@@ -687,10 +683,6 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
                             <RecentSearchList
                                 entries={recentSearches}
                                 actions={rowActions}
-                                onClear={() => {
-                                    clearRecentSearches(userId, usePlayerStore.getState().getAuthHeader());
-                                    mobileInputRef.current?.focus();
-                                }}
                                 onForget={entry => forgetSearch(userId, entry, usePlayerStore.getState().getAuthHeader())}
                             />
                         ) : (

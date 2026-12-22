@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { addRecentSearch, removeRecentSearch, type RecentSearchRef } from '../../shared/recentSearches';
 import type { RecentSearch } from '../../shared/api/v1';
 import {
-  artistEntryFromLink, clearRecentSearches, forgetSearch, refreshRecentSearches, rememberSearch, resetRecentSearchesCache,
+  artistEntryFromLink, forgetSearch, refreshRecentSearches, rememberSearch, resetRecentSearchesCache,
   toRecentSearchEntry, useRecentSearches, type RecentSearchEntry,
 } from './recentSearches';
 
@@ -54,7 +54,7 @@ it('reads the results from the server when the search opens, as the search shows
   expect(calls).toEqual([{ method: 'GET', url: '/api/v1/me/recent-searches', body: undefined }]);
 });
 
-it('shows a chosen result at once and sends its type and id: remember, forget one, clear', async () => {
+it('shows a chosen result at once and sends its type and id: remember, forget', async () => {
   const { result } = renderHook(() => useRecentSearches('u1'));
   act(() => rememberSearch('u1', CHASE, AUTH));
   expect(result.current).toEqual([CHASE]);
@@ -66,11 +66,7 @@ it('shows a chosen result at once and sends its type and id: remember, forget on
   expect(result.current.map(entry => entry.id)).toEqual(['l1']);
   await flush();
   expect(calls[2]).toMatchObject({ method: 'DELETE', url: '/api/v1/me/recent-searches?type=artist&id=a1' });
-  act(() => clearRecentSearches('u1', AUTH));
-  expect(result.current).toEqual([]);
-  await flush();
-  expect(calls[3]).toMatchObject({ method: 'DELETE', url: '/api/v1/me/recent-searches' });
-  expect(server).toEqual([]);
+  expect(server).toEqual([{ type: 'label', id: 'l1' }]);
 });
 
 it("doesn't let a slower, older answer undo a newer change", async () => {

@@ -103,12 +103,6 @@ export const forgetSearch = (userId: string | null | undefined, ref: RecentSearc
   void send(userId, auth, `${PATH}?type=${encodeURIComponent(ref.type)}&id=${encodeURIComponent(ref.id)}`, { method: 'DELETE' });
 };
 
-export const clearRecentSearches = (userId: string | null | undefined, auth: Auth): void => {
-  if (!userId) return;
-  write(userId, EMPTY);
-  void send(userId, auth, PATH, { method: 'DELETE' });
-};
-
 /** This user's last searches, newest first; follows changes from anywhere in the app. */
 export const useRecentSearches = (userId: string | null | undefined): readonly RecentSearchEntry[] => {
   const subscribe = useCallback((onChange: () => void) => {

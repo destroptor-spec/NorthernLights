@@ -9305,25 +9305,8 @@ a.rays-chip:focus-visible {
 .global-search-recent {
   animation: global-search-results-in 220ms var(--ease-out) both;
 }
-.global-search-recent__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+.global-search-recent__title {
   margin: 0 0.5rem 0.5rem;
-}
-.global-search-recent__clear {
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-pill);
-  color: var(--color-text-secondary);
-  font-size: 0.8rem;
-  font-weight: 500;
-  transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
-}
-.global-search-recent__clear:hover,
-.global-search-recent__clear:focus-visible {
-  color: var(--color-text-primary);
-  background: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
 }
 .global-search-recent__list {
   display: flex;
