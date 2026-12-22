@@ -372,7 +372,7 @@ const FacetMenuContent: React.FC<{
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder={`Find in ${facetLabel.toLowerCase()}`}
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[var(--color-surface)] border border-[var(--glass-border)] text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-primary)]"
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg filter-menu-field text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)]"
               style={{ fontStyle: search ? 'normal' : 'italic' }}
             />
           </div>
@@ -393,7 +393,7 @@ const FacetMenuContent: React.FC<{
         ))}
       </ContextMenuList>
       {selected.length > 0 && (
-        <div className="px-2 py-1.5 border-t border-[var(--glass-border)]">
+        <div className="px-2 py-1.5">
           <button
             onClick={() => { selected.forEach(s => onToggle(s)); }}
             className="w-full py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)] transition-colors hover:text-[var(--aurora-pink)]"

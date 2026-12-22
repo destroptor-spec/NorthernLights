@@ -4047,15 +4047,21 @@ a.rays-chip:focus-visible {
 }
 
 /* ────────────────────────────────────────────────────────────────────────
-   Library filter rack: "icons floating in atmosphere".
-   Facet selectors collapse to icon-only tiles; active state blooms with
-   emerald aurora light; the count rides as a luminous pip; labels appear
-   on hover as a body-font micro-tooltip. The chip strip below the rack reads
-   as a typographic line, not as form chrome.
+   Library filter rack (Artists, Albums): icon tiles on the same soft fill
+   as the header's pills and global search, no hairlines, no glow. A facet
+   in use is tinted emerald; labels appear on hover as a micro-tooltip. The
+   filters in use sit below as small filled chips.
    ──────────────────────────────────────────────────────────────────── */
 
 .filter-zone {
+  --filter-fill: rgba(0, 0, 0, 0.05);
+  --filter-fill-hover: rgba(0, 0, 0, 0.1);
   margin-bottom: 24px;
+}
+
+.dark .filter-zone {
+  --filter-fill: rgba(255, 255, 255, 0.06);
+  --filter-fill-hover: rgba(255, 255, 255, 0.12);
 }
 
 .filter-zone--mobile {
@@ -4071,30 +4077,8 @@ a.rays-chip:focus-visible {
   flex-wrap: wrap;
 }
 
-/* Dawn-light gather above the icon row. Stays within the rack's footprint
-   so the page-container padding doesn't clip a hard edge; the mask fade
-   does the softening. */
-.filter-rack::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  background:
-    radial-gradient(50% 110% at 18% 0%, rgba(5, 150, 105, 0.05), transparent 70%),
-    radial-gradient(42% 100% at 75% 100%, rgba(20, 184, 166, 0.04), transparent 75%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
-          mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
-}
-
-.dark .filter-rack::before {
-  background:
-    radial-gradient(50% 110% at 18% 0%, rgba(34, 201, 131, 0.08), transparent 70%),
-    radial-gradient(42% 100% at 75% 100%, rgba(45, 212, 191, 0.05), transparent 75%);
-}
-
-/* Icon tile primitive. Transparent at rest, glass on hover, aurora bloom
-   when active. */
+/* Icon tile primitive: the soft fill at rest, a little more on hover or
+   while its menu is open, emerald-tinted while its filter is in use. */
 .filter-icon-btn {
   position: relative;
   display: inline-flex;
@@ -4103,40 +4087,14 @@ a.rays-chip:focus-visible {
   width: 38px;
   height: 38px;
   border-radius: 12px;
-  border: 1px solid transparent;
+  border: 0;
   color: var(--color-text-secondary);
-  background: transparent;
+  background: var(--filter-fill);
   cursor: pointer;
   isolation: isolate;
   transition:
     color 200ms var(--ease-out),
-    background-color 200ms var(--ease-out),
-    border-color 240ms var(--ease-out),
-    box-shadow 240ms var(--ease-out);
-}
-
-/* Bloom reveal layer. Lives behind the icon, fades + scales in when the
-   button becomes active so the gradient never has to interpolate. */
-.filter-icon-btn::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    radial-gradient(70% 80% at 50% 60%, rgba(5, 150, 105, 0.16), rgba(5, 150, 105, 0.02) 72%);
-  opacity: 0;
-  transform: scale(0.72);
-  transform-origin: 50% 60%;
-  transition:
-    opacity 240ms var(--ease-out),
-    transform 280ms var(--ease-out);
-  pointer-events: none;
-  z-index: -1;
-}
-
-.dark .filter-icon-btn::before {
-  background:
-    radial-gradient(70% 80% at 50% 60%, rgba(34, 201, 131, 0.22), rgba(34, 201, 131, 0.02) 72%);
+    background-color 200ms var(--ease-out);
 }
 
 .filter-icon-btn > * {
@@ -4155,10 +4113,10 @@ a.rays-chip:focus-visible {
   white-space: nowrap;
 }
 
-.filter-icon-btn:hover {
+.filter-icon-btn:hover,
+.filter-icon-btn[aria-expanded="true"] {
   color: var(--color-text-primary);
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
+  background: var(--filter-fill-hover);
 }
 
 .filter-icon-btn:focus-visible {
@@ -4166,31 +4124,16 @@ a.rays-chip:focus-visible {
   outline-offset: 2px;
 }
 
-.filter-icon-btn[aria-expanded="true"] {
-  color: var(--color-text-primary);
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
-}
-
-.filter-icon-btn--active {
+.filter-icon-btn--active,
+.filter-icon-btn--active:hover,
+.filter-icon-btn--active[aria-expanded="true"] {
   color: var(--color-primary);
-  border-color: rgba(5, 150, 105, 0.28);
-  box-shadow:
-    0 0 16px -6px rgba(5, 150, 105, 0.45),
-    inset 0 0 0 1px rgba(5, 150, 105, 0.08);
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
 }
 
-.filter-icon-btn--active::before {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.dark .filter-icon-btn--active {
-  color: var(--aurora-extra-glow);
-  border-color: rgba(34, 201, 131, 0.26);
-  box-shadow:
-    0 0 22px -4px rgba(34, 201, 131, 0.42),
-    inset 0 0 0 1px rgba(34, 201, 131, 0.08);
+.filter-icon-btn--active:hover,
+.filter-icon-btn--active[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--color-primary) 24%, transparent);
 }
 
 .filter-icon-btn:active {
@@ -4239,8 +4182,7 @@ a.rays-chip:focus-visible {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-text-primary);
-  background: var(--color-background);
-  border: 1px solid var(--glass-border);
+  background: var(--color-surface);
   border-radius: 8px;
   padding: 5px 9px;
   white-space: nowrap;
@@ -4263,14 +4205,9 @@ a.rays-chip:focus-visible {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Vertical breath between facet bank and sort/query bank. */
+/* Room between the facets and the sort and query buttons (space, not a line). */
 .filter-rack__breath {
-  width: 1px;
-  height: 18px;
-  background: var(--glass-border);
-  opacity: 0.55;
-  margin: 0 4px;
-  align-self: center;
+  width: 8px;
 }
 
 /* Sort widget: keeps the current value readable in body-font italic so users
@@ -4283,14 +4220,13 @@ a.rays-chip:focus-visible {
   height: 38px;
   padding: 0 12px 0 11px;
   border-radius: 12px;
-  border: 1px solid transparent;
-  background: transparent;
+  border: 0;
+  background: var(--filter-fill);
   color: var(--color-text-secondary);
   cursor: pointer;
   transition:
     color 200ms var(--ease-out),
-    background-color 200ms var(--ease-out),
-    border-color 200ms var(--ease-out);
+    background-color 200ms var(--ease-out);
   font-family: var(--font-body);
   font-style: italic;
   font-size: 12px;
@@ -4301,8 +4237,7 @@ a.rays-chip:focus-visible {
 .filter-sort-btn:hover,
 .filter-sort-btn[aria-expanded="true"] {
   color: var(--color-text-primary);
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
+  background: var(--filter-fill-hover);
 }
 
 .filter-sort-btn:focus-visible {
@@ -4310,24 +4245,22 @@ a.rays-chip:focus-visible {
   outline-offset: 2px;
 }
 
-/* Typographic chip strip. No pills. Words separated by middots; X
-   reveals on hover and shifts toward the pink red-shift. */
+/* The filters in use: small chips on the rack's fill; X turns pink on hover. */
 .filter-strip {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  row-gap: 4px;
-  padding: 6px 4px 4px;
+  gap: 6px;
+  padding: 8px 0 4px;
   min-height: 28px;
   font-family: var(--font-body);
-  font-style: italic;
   font-size: 12px;
   letter-spacing: 0.015em;
   color: var(--color-text-muted);
 }
 
 .filter-strip__lede {
-  margin-right: 10px;
+  margin-right: 4px;
   font-weight: 600;
   font-style: normal;
   font-size: 10px;
@@ -4341,39 +4274,30 @@ a.rays-chip:focus-visible {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 0;
-  margin-right: 14px;
+  gap: 4px;
+  padding: 3px 4px 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--filter-fill);
   color: var(--color-text-secondary);
-  transition: color 180ms var(--ease-out);
+  transition: color 180ms var(--ease-out), background-color 180ms var(--ease-out);
   animation: filter-strip-in 260ms var(--ease-out) both;
   animation-delay: calc(var(--stagger, 0) * 36ms);
 }
 
-.filter-strip__item + .filter-strip__item::before {
-  content: "·";
-  position: absolute;
-  left: -9px;
-  top: 50%;
-  transform: translateY(-52%);
-  color: var(--color-text-muted);
-  opacity: 0.45;
-  font-style: normal;
-}
-
 .filter-strip__item:hover {
   color: var(--color-text-primary);
+  background: var(--filter-fill-hover);
 }
 
 .filter-strip__remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  margin-left: 1px;
-  opacity: 0.35;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  opacity: 0.45;
   color: currentColor;
   background: transparent;
   cursor: pointer;
@@ -4420,6 +4344,17 @@ a.rays-chip:focus-visible {
 @keyframes filter-strip-in {
   from { opacity: 0; transform: translateY(-2px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+/* The search field in a facet menu: a fill, no hairline; emerald ring on focus. */
+.filter-menu-field {
+  border: 0;
+  background: var(--color-surface-variant);
+}
+
+.filter-menu-field:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 55%, transparent);
 }
 
 /* Facet popover entrance + emerald-glow selected state. */
@@ -4517,7 +4452,6 @@ a.rays-chip:focus-visible {
   }
   .filter-tip { opacity: 1; transform: none; }
   .filter-direction-arrow { transition: none; }
-  .filter-icon-btn::before { transition: none; }
 }
 
 /* ─── KEYBOARD HINT ─── */
