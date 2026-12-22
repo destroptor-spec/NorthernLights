@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePlayerStore } from '../store';
 import { Search as SearchIcon, X, Play, MoreHorizontal, ChevronDown, Building2, History } from 'lucide-react';
-import { clearRecentSearches, forgetSearch, rememberSearch, useRecentSearches } from '../utils/recentSearches';
+import { clearRecentSearches, forgetSearch, refreshRecentSearches, rememberSearch, useRecentSearches } from '../utils/recentSearches';
 import { TrackInfo } from '../utils/fileSystem';
 import { auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
 import { toPlayableTracks } from '../utils/playableTracks';
@@ -381,6 +381,7 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
             setOrigin({ '--search-x': `${Math.round(x)}px`, '--search-y': `${Math.round(y)}px`, '--search-r': `${Math.ceil(radius)}px` } as React.CSSProperties);
         }
         setIsExpanded(true);
+        if (isMobile) void refreshRecentSearches(usePlayerStore.getState().currentUser?.id, usePlayerStore.getState().getAuthHeader());
     };
 
     useLayoutEffect(() => {
@@ -546,7 +547,7 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
     // ── shared handlers ───────────────────────────────────────────────────────
     // Choosing a result makes the search one of "Your last searches".
     const handlePicked = useCallback(() => {
-        rememberSearch(userId, rawQuery);
+        rememberSearch(userId, rawQuery, usePlayerStore.getState().getAuthHeader());
         handleClose();
     }, [handleClose, rawQuery, userId]);
     const handleArtistClick = useCallback((artistId: string) => {
@@ -654,7 +655,7 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
                                         Your last searches
                                     </h4>
                                     <button type="button" className="global-search-recent__clear" onClick={() => {
-                                        clearRecentSearches(userId);
+                                        clearRecentSearches(userId, usePlayerStore.getState().getAuthHeader());
                                         mobileInputRef.current?.focus();
                                     }}>Clear</button>
                                 </div>
@@ -669,7 +670,7 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
                                                 <span className="truncate">{term}</span>
                                             </button>
                                             <button type="button" aria-label={`Remove “${term}” from your last searches`} className="global-search-recent__remove"
-                                                onClick={() => forgetSearch(userId, term)}>
+                                                onClick={() => forgetSearch(userId, term, usePlayerStore.getState().getAuthHeader())}>
                                                 <X size={16} />
                                             </button>
                                         </li>

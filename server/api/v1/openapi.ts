@@ -34,6 +34,8 @@ import {
   genreSchema,
   hubRegenerationSchema,
   listenerPreferencesSchema,
+  recentSearchRequestSchema,
+  recentSearchesSchema,
   meSchema,
   nextRecommendationSchema,
   lyricsSchema,
@@ -108,6 +110,7 @@ const schemas = {
   PlaybackOutputCredential: registry.register('PlaybackOutputCredential', playbackOutputCredentialSchema),
   PlaybackOutputReportResult: registry.register('PlaybackOutputReportResult', playbackOutputReportResultSchema),
   Preferences: registry.register('ListenerPreferences', listenerPreferencesSchema),
+  RecentSearches: registry.register('RecentSearches', recentSearchesSchema),
   Lyrics: registry.register('TrackLyrics', lyricsSchema),
   StreamFormat: registry.register('StreamFormat', streamFormatSchema),
   BrowseGenres: registry.register('BrowseGenres', browseGenresSchema),
@@ -295,6 +298,9 @@ path({ method: 'post', path: '/recommendations/next', summary: 'Choose the next 
 path({ method: 'put', path: '/tracks/{id}/loved', summary: 'Set track loved state', tags: ['Listening'], security: authed, request: { params: idParams, body: { required: true, content: json(z.object({ loved: z.boolean() })) } }, responses: ok(unknownObject) });
 path({ method: 'put', path: '/tracks/{id}/rating', summary: 'Set track rating', tags: ['Listening'], security: authed, request: { params: idParams, body: { required: true, content: json(z.object({ rating: z.number().int().min(0).max(5) })) } }, responses: ok(unknownObject) });
 path({ method: 'post', path: '/playback/reports', summary: 'Idempotently report playback activity', tags: ['Listening'], security: authed, request: { body: { required: true, content: json(playbackReportSchema) } }, responses: ok(unknownObject) });
+path({ method: 'get', path: '/me/recent-searches', summary: '"Your last searches": what the user searched and then chose a result from, newest first, the same on every device (at most 8)', tags: ['Listening'], security: authed, responses: ok(schemas.RecentSearches) });
+path({ method: 'post', path: '/me/recent-searches', summary: 'Remember a search the user chose a result from: it goes first, once (an earlier spelling, case aside, goes)', tags: ['Listening'], security: authed, request: { body: { required: true, content: json(recentSearchRequestSchema) } }, responses: ok(schemas.RecentSearches) });
+path({ method: 'delete', path: '/me/recent-searches', summary: 'Forget one search (`term`, exactly as listed) or, without `term`, all of them', tags: ['Listening'], security: authed, request: { query: z.object({ term: z.string().min(1).optional() }) }, responses: ok(schemas.RecentSearches) });
 path({ method: 'get', path: '/preferences', summary: 'Get listener preferences', tags: ['Listening'], security: authed, responses: ok(schemas.Preferences) });
 path({ method: 'patch', path: '/preferences', summary: 'Update listener preferences', tags: ['Listening'], security: authed, request: { body: { required: true, content: json(listenerPreferencesSchema.partial()) } }, responses: ok(schemas.Preferences) });
 path({ method: 'post', path: '/tracks/{id}/playback', summary: 'Resolve playback sources and loudness', tags: ['Playback'], security: authed, request: { params: idParams, body: { required: true, content: json(playbackDescriptorRequestSchema) } }, responses: ok(schemas.PlaybackDescriptor) });

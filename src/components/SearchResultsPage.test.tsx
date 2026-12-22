@@ -114,9 +114,12 @@ describe('SearchResultsPage', () => {
     }));
     renderSearch();
     await screen.findByText('NTO');
-    expect(localStorage.getItem('aurora.recentSearches.u1')).toBeNull();
+    const remembered = () => (globalThis.fetch as jest.Mock).mock.calls
+      .filter(([url, init]) => String(url) === '/api/v1/me/recent-searches' && init?.method === 'POST')
+      .map(([, init]) => JSON.parse(init.body).term);
+    expect(remembered()).toEqual([]);
     fireEvent.click(screen.getByText('NTO'));
-    expect(JSON.parse(localStorage.getItem('aurora.recentSearches.u1') || '[]')).toEqual(['NTO']);
+    expect(remembered()).toEqual(['NTO']);
   });
 
   it('asks for record labels too and shows one as a Record label, apart from a same-name artist', async () => {

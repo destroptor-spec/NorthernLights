@@ -415,7 +415,7 @@ export const SearchResultsPage: React.FC = () => {
     }, [error, loadPage, loading, nextCursor]);
 
     const userId = usePlayerStore(state => state.currentUser?.id);
-    const handlePicked = useCallback(() => rememberSearch(userId, query), [query, userId]);
+    const handlePicked = useCallback(() => rememberSearch(userId, query, getAuthHeader()), [getAuthHeader, query, userId]);
     const handlePlay = useCallback((track: TrackInfo) => {
         handlePicked();
         setPlaylist([track], 0);

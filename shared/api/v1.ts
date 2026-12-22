@@ -612,6 +612,15 @@ export const nextRecommendationSchema = z.object({
   settings: infinitySettingsSchema.default({}),
 }).strict().meta({ id: 'NextRecommendationRequest' });
 
+/** "Your last searches": what the user searched and chose a result from, newest first, on any device. */
+export const recentSearchesSchema = z.object({
+  searches: z.array(z.string()),
+}).meta({ id: 'RecentSearches' });
+
+export const recentSearchRequestSchema = z.object({
+  term: z.string().trim().min(1).max(200),
+}).strict().meta({ id: 'RecentSearchRequest' });
+
 export const listenerPreferencesSchema = z.object({
   streamingQuality: z.enum(['auto', '64k', '128k', '160k', '320k', 'source']),
   prebufferPolicy: z.enum(['off', 'conservative', 'aggressive']),
@@ -1133,4 +1142,5 @@ export type ArtworkLinks = z.infer<typeof artworkLinksSchema>;
 export type ArtistImageLookups = z.infer<typeof artistImageLookupSchema>;
 export type ArtistImageLookupStatus = ArtistImageLookups['artists'][number]['status'];
 export type ListenerPreferences = z.infer<typeof listenerPreferencesSchema>;
+export type RecentSearches = z.infer<typeof recentSearchesSchema>;
 export type NextRecommendationRequest = z.input<typeof nextRecommendationSchema>;

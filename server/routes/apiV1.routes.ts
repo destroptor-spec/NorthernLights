@@ -67,6 +67,7 @@ import {
 import { isPathAllowed, pathToBuffer, addToSessionHistory } from '../state';
 import { getHubCollections } from '../services/recommendation.service';
 import { getNextInfinityTrackForUser } from '../services/infinityRequest.service';
+import { clearRecentSearches, forgetRecentSearch, getRecentSearches, rememberRecentSearch } from '../services/recentSearches.service';
 import { generateCustomHubPlaylist, queueLlmHubRefreshForUser, runLlmHubRegeneration } from '../services/hubRefresh.service';
 import { ThinRequestError } from '../services/aiPlaylistSupport';
 import {
@@ -86,6 +87,7 @@ import {
 import {
   appKeyCreateSchema,
   listenerPreferencesSchema,
+  recentSearchRequestSchema,
   nextRecommendationSchema,
   pairingExchangeSchema,
   pairingRequestSchema,
@@ -648,6 +650,28 @@ router.get('/me/recently-played', async (req, res) => {
   const page = databasePage(rows.map((row) => ({ ...row, id: row.trackId })), pagination.limit, (row) => row.playedKey);
   const tracks = await getApiV1TracksByIds(userId, page.items.map((row) => row.trackId));
   res.json({ data: tracks, page: page.page, meta: { requestId: req.requestId } });
+});
+
+// "Your last searches": the searches the user chose a result from, newest
+// first, the same on every device (services/recentSearches.service.ts).
+router.get('/me/recent-searches', async (req, res) => {
+  dataResponse(req, res, { searches: await getRecentSearches(req.apiV1!.userId) });
+});
+
+router.post('/me/recent-searches', async (req, res) => {
+  const input = parseBody(recentSearchRequestSchema, req, res);
+  if (!input) return;
+  dataResponse(req, res, { searches: await rememberRecentSearch(req.apiV1!.userId, input.term) });
+});
+
+// ?term= forgets that one search; without it, all of them.
+router.delete('/me/recent-searches', async (req, res) => {
+  const term = typeof req.query.term === 'string' ? req.query.term : null;
+  if (Array.isArray(req.query.term) || term === '') {
+    return sendApiV1Error(req, res, 400, 'VALIDATION_FAILED', 'term must be one search, as listed.');
+  }
+  const userId = req.apiV1!.userId;
+  dataResponse(req, res, { searches: term === null ? await clearRecentSearches(userId) : await forgetRecentSearch(userId, term) });
 });
 
 router.get('/catalog/revision', async (req, res) => {

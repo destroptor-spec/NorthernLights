@@ -110,7 +110,15 @@ describe('GlobalSearch navigation', () => {
     localStorage.clear();
     resetRecentSearchesCache();
     mockStoreState.currentUser = { id: 'u1', username: 'listener', role: 'user' };
-    (globalThis.fetch as jest.Mock).mockResolvedValue(groupedTrackResponse());
+    // The server keeps the list; everything else is the search.
+    let kept: string[] = [];
+    (globalThis.fetch as jest.Mock).mockImplementation(async (url: string, init: RequestInit = {}) => {
+      if (!String(url).startsWith('/api/v1/me/recent-searches')) return groupedTrackResponse();
+      const term = new URL(String(url), 'http://x').searchParams.get('term');
+      if (init.method === 'POST') kept = [JSON.parse(String(init.body)).term, ...kept];
+      if (init.method === 'DELETE') kept = term === null ? [] : kept.filter(old => old !== term);
+      return v1Ok({ searches: kept });
+    });
     render(
       <MemoryRouter initialEntries={['/library']}>
         <GlobalSearch variant="tab" />
@@ -133,9 +141,10 @@ describe('GlobalSearch navigation', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Play Exact Track' }));
     expect(mockStoreState.setPlaylist).toHaveBeenCalled();
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
+    expect(kept).toEqual(['exact']);
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
-    expect(screen.getByText('Your last searches')).toBeTruthy();
+    expect(await screen.findByText('Your last searches')).toBeTruthy();
 
     // A last search fills the field; × forgets it.
     fireEvent.click(screen.getByRole('button', { name: 'exact' }));
@@ -144,6 +153,8 @@ describe('GlobalSearch navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove “exact” from your last searches' }));
     expect(screen.queryByText('Your last searches')).toBeNull();
     expect(screen.getByText('Search artists, albums & tracks')).toBeTruthy();
+    await act(async () => { await Promise.resolve(); });
+    expect(kept).toEqual([]);
   });
 
   it('opens the dedicated results route only when the search is submitted', () => {

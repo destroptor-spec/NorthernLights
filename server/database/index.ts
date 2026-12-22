@@ -6559,6 +6559,37 @@ export async function setUserSetting(userId: string, key: string, value: any) {
   userSettingCache.set(`${userId}:${key}`, { value: value === undefined ? null : value, expires: Date.now() + SYSTEM_SETTING_TTL_MS });
 }
 
+/**
+ * Change one user setting from its current value, under a row lock, so two
+ * devices changing it at once both count. Returns the new value.
+ */
+export async function updateUserSetting<T>(userId: string, key: string, change: (current: unknown) => T): Promise<T> {
+  const db = await initDB();
+  const client = await db.connect();
+  let next: T;
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO user_settings (user_id, key, value) VALUES ($1, $2, 'null') ON CONFLICT (user_id, key) DO NOTHING`,
+      [userId, key],
+    );
+    const res = await client.query('SELECT value FROM user_settings WHERE user_id = $1 AND key = $2 FOR UPDATE', [userId, key]);
+    let current: unknown = null;
+    const raw = (res.rows[0] as any)?.value;
+    if (raw) { try { current = JSON.parse(raw); } catch { current = null; } }
+    next = change(current);
+    await client.query('UPDATE user_settings SET value = $3 WHERE user_id = $1 AND key = $2', [userId, key, JSON.stringify(next)]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+  userSettingCache.set(`${userId}:${key}`, { value: next, expires: Date.now() + SYSTEM_SETTING_TTL_MS });
+  return next;
+}
+
 // ==========================================
 // CONCERTS / JAMBASE
 // ==========================================
