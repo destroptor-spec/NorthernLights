@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Building2 } from 'lucide-react';
 import { ReviewPanel } from './ReviewPanel';
+import { AnalysisCard, AnalyzeButton, useChooseSuggestion, useReviewAnalysis } from './ReviewAnalysis';
+import type { ReviewAnalysis } from '../../../shared/reviewAnalysis';
 import type { LabelPagePreview, LabelReviewEntry as Entry, LabelReviewKind, LabelReviewPreview } from '../../../shared/labelReview';
 
 export const LABEL_REVIEW_QUESTION: Record<LabelReviewKind, string> = {
@@ -64,10 +66,15 @@ export const LabelReviewEntry: React.FC<{
   onSkip: () => void;
   canSkip: boolean;
   autoFocus?: boolean;
-}> = ({ entry, loadPreview, busy, onApply, onSkip, canSkip, autoFocus }) => {
+  /** Asks the AI about this question; absent when no AI is set up. */
+  analyze?: (entry: Entry, signal: AbortSignal, fresh: boolean) => Promise<ReviewAnalysis>;
+}> = ({ entry, loadPreview, busy, onApply, onSkip, canSkip, autoFocus, analyze }) => {
   const [preview, setPreview] = useState<LabelReviewPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
+  const ask = useCallback((signal: AbortSignal, fresh: boolean) => analyze!(entry, signal, fresh), [analyze, entry]);
+  const ai = useReviewAnalysis(entry, 'label', ask);
+  const suggested = ai.analysis?.outcomeId ?? null;
 
   useEffect(() => {
     let live = true;
@@ -80,6 +87,8 @@ export const LabelReviewEntry: React.FC<{
     return () => { live = false; };
   }, [entry, loadPreview]);
 
+  useChooseSuggestion(suggested, entry.outcomes, setChosen);
+  const outcomeLabel = (id: string) => entry.outcomes.find(outcome => outcome.id === id)?.label || id;
   const pagesFor = (outcomeId: string) => preview?.outcomes.find(o => o.id === outcomeId)?.pages || [];
 
   return (
@@ -111,11 +120,16 @@ export const LabelReviewEntry: React.FC<{
           )}
         </div>
       )}
+      analysis={analyze ? <AnalysisCard analysis={ai.analysis} error={ai.error} arrival={ai.arrival} outcomeLabel={outcomeLabel} /> : undefined}
+      analyzing={ai.loading}
+      extraActions={analyze ? <AnalyzeButton loading={ai.loading} again={ai.again} disabled={busy} onClick={() => void ai.run()} /> : undefined}
       outcomes={entry.outcomes.map(outcome => {
         const pages = pagesFor(outcome.id);
         return {
           id: outcome.id,
-          label: outcome.label,
+          label: suggested === outcome.id
+            ? <>{outcome.label} <span className="entity-review-tag entity-review-tag--added">Suggested</span></>
+            : outcome.label,
           body: pages.length
             ? <ul className="entity-review-pages">{pages.map(page => <PagePreview key={page.labelId ?? `new:${page.name}`} page={page} />)}</ul>
             : <p className="entity-review-page__tracks">The label pages stay as they are.</p>,

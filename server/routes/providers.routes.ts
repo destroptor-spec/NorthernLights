@@ -18,8 +18,6 @@ import {
   getArtistData,
   getAlbumData,
   getAlbumImage,
-  getGenreImage,
-  getGenreInfo,
   getLyrics,
   testLastFm,
   clearExternalCache,
@@ -808,30 +806,6 @@ router.get('/providers/album/media-image', requireAuth, async (req, res) => {
   } catch (err: any) {
     console.error('[ExternalMeta] media-image error:', err.message);
     res.status(502).json({ error: 'Failed to fetch disc art' });
-  }
-});
-
-router.get('/providers/external/genre-image', requireAuth, async (req, res) => {
-  try {
-    const genre = req.query.genre as string;
-    if (!genre) return res.status(400).json({ error: 'Missing genre parameter' });
-    const imageUrl = await getGenreImage(genre);
-    res.json({ imageUrl: imageUrl || null });
-  } catch (err: any) {
-    console.error('[ExternalMeta] genre-image error:', err.message);
-    res.status(502).json({ error: 'Failed to fetch genre image' });
-  }
-});
-
-router.get('/providers/external/genre-info', requireAuth, async (req, res) => {
-  try {
-    const genre = req.query.genre as string;
-    if (!genre) return res.status(400).json({ error: 'Missing genre parameter' });
-    const info = await getGenreInfo(genre);
-    res.json(info || {});
-  } catch (err: any) {
-    console.error('[ExternalMeta] genre-info error:', err.message);
-    res.status(502).json({ error: 'Failed to fetch genre info' });
   }
 });
 

@@ -53,10 +53,24 @@ export function planTrackCredits(
 ): PlannedCredit[] {
   const planned: PlannedCredit[] = [];
   const seen = new Set<string>();
-  // A name review split stands for its parts, each with its own calls.
-  const credits = parseLabelCredits(values, { knownKeys }).flatMap((credit) => {
-    const parts = credit.outcome === 'label' ? decisions.get(labelMatchKey(credit.part))?.parts : null;
-    return parts?.length ? parts.map((part) => ({ ...credit, part, split: true })) : [{ ...credit, split: false }];
+  // A name review answer on a whole tag value stands before the parser: a split gives the parts
+  // named, and "a label" ("One label" on a split question) keeps it whole, even once the library
+  // knows its parts as labels of their own. An answer on a piece the parser made stands for that piece.
+  const credits = values.flatMap((value) => {
+    const parsed = parseLabelCredits([value], { knownKeys });
+    const whole = typeof value === 'string' ? decisions.get(labelMatchKey(value)) : undefined;
+    const raw = typeof value === 'string' ? value.replace(/\u0000/g, ';').trim() : '';
+    if (whole?.parts?.length) {
+      return whole.parts.map((part) => ({ raw, part, outcome: 'label' as const, rule: 'tag' as LabelCreditRule, split: true }));
+    }
+    const keptWhole = whole && whole.outcome === 'label' && whole.source === 'review' && !whole.labelId;
+    if (keptWhole && !(parsed.length === 1 && labelMatchKey(parsed[0].part) === labelMatchKey(value))) {
+      return [{ raw, part: raw, outcome: 'label' as const, rule: 'tag' as LabelCreditRule, split: true }];
+    }
+    return parsed.flatMap((credit) => {
+      const parts = credit.outcome === 'label' ? decisions.get(labelMatchKey(credit.part))?.parts : null;
+      return parts?.length ? parts.map((part) => ({ ...credit, part, split: true })) : [{ ...credit, split: false }];
+    });
   });
   for (const credit of credits) {
     const key = labelMatchKey(credit.part);

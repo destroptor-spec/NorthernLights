@@ -9,10 +9,8 @@ import { RateLimitError, ProviderError, isRateLimitError, isProviderError } from
 import {
   getCachedArtist,
   getCachedAlbum,
-  getCachedGenre,
   upsertArtistCache,
   upsertAlbumCache,
-  upsertGenreCache,
   clearExternalCache,
   isCacheFresh,
   type ArtistCacheExtras,
@@ -23,8 +21,6 @@ import {
   lastFmAlbumInfo,
   lastFmArtistTopTags,
   lastFmArtistTopTracks,
-  lastFmTagTopAlbums,
-  lastFmTagInfo,
   extractLastFmImage,
   testLastFm,
 } from './providers/lastfm';
@@ -1036,88 +1032,6 @@ export async function getAlbumImage(
   if (!wasRateLimited) {
     await upsertAlbumCache(albumName, artistName, null, null);
   }
-  return undefined;
-}
-
-/**
- * Fetch genre representative image from Last.fm.
- */
-export async function getGenreImage(
-  genreName: string
-): Promise<string | undefined> {
-  if (!genreName) return undefined;
-
-  const cached = await getCachedGenre(genreName);
-  if (cached && isCacheFresh(cached.last_updated) && cached.image_url) {
-    return cached.image_url;
-  }
-
-  const apiKey = await lastFmProKey();
-  if (!apiKey) return undefined;
-
-  try {
-    const albums = await lastFmTagTopAlbums(genreName, apiKey);
-    if (albums) {
-      if (albums.album && albums.album.length > 0) {
-        const imageUrl = extractLastFmImage(albums.album[0].image);
-        if (imageUrl) {
-          await upsertGenreCache(
-            genreName,
-            imageUrl,
-            cached?.description || null
-          );
-          return imageUrl;
-        }
-      }
-    }
-  } catch (e) {
-    console.warn('[Metadata] Failed fetching genre image:', e);
-  }
-
-  return undefined;
-}
-
-/**
- * Fetch genre info (description) from Last.fm.
- */
-export async function getGenreInfo(
-  genreName: string
-): Promise<{ imageUrl?: string; summary?: string } | undefined> {
-  if (!genreName) return undefined;
-
-  const cached = await getCachedGenre(genreName);
-  if (
-    cached &&
-    isCacheFresh(cached.last_updated) &&
-    (cached.description || cached.image_url)
-  ) {
-    return {
-      imageUrl: cached.image_url || undefined,
-      summary: cached.description || undefined,
-    };
-  }
-
-  const apiKey = await lastFmProKey();
-  if (!apiKey) return undefined;
-
-  try {
-    const tag = await lastFmTagInfo(genreName, apiKey);
-    const summary = tag?.wiki?.summary
-      ? cleanHtml(tag.wiki.summary.split('<a href')[0].trim())
-      : undefined;
-    const result: { imageUrl?: string; summary?: string } = {};
-    if (summary && summary.length > 0) result.summary = summary;
-
-    await upsertGenreCache(
-      genreName,
-      cached?.image_url || null,
-      result.summary || null
-    );
-    return result.summary ? result : undefined;
-  } catch (e) {
-    console.warn('[Metadata] Failed fetching genre info:', e);
-  }
-
   return undefined;
 }
 

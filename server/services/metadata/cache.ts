@@ -156,42 +156,6 @@ export async function upsertAlbumCache(
   }
 }
 
-export async function getCachedGenre(name: string): Promise<any | null> {
-  const db = await initDB();
-  const res = await db.query('SELECT * FROM genres WHERE name = $1', [name]);
-  return res.rows[0] || null;
-}
-
-export async function upsertGenreCache(
-  name: string,
-  imageUrl: string | null,
-  description: string | null,
-  updateLastUpdated = true
-): Promise<void> {
-  const db = await initDB();
-  const now = Math.floor(Date.now() / 1000);
-  if (updateLastUpdated) {
-    await db.query(
-      `INSERT INTO genres (id, name, image_url, description, last_updated)
-       VALUES (gen_random_uuid(), $1, $2, $3, $4)
-       ON CONFLICT (name) DO UPDATE SET
-         image_url = COALESCE($2, genres.image_url),
-         description = COALESCE($3, genres.description),
-         last_updated = $4`,
-      [name, imageUrl, description, now]
-    );
-  } else {
-    await db.query(
-      `INSERT INTO genres (id, name, image_url, description, last_updated)
-       VALUES (gen_random_uuid(), $1, $2, $3, 0)
-       ON CONFLICT (name) DO UPDATE SET
-         image_url = COALESCE($2, genres.image_url),
-         description = COALESCE($3, genres.description)`,
-      [name, imageUrl, description]
-    );
-  }
-}
-
 export async function clearExternalCache(): Promise<void> {
   const db = await initDB();
   await db.query('UPDATE artists SET last_updated = 0, image_url = NULL, artwork_url = NULL, bio = NULL WHERE last_updated > 0 OR image_url IS NOT NULL OR artwork_url IS NOT NULL OR bio IS NOT NULL');

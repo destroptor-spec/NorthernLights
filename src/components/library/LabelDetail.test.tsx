@@ -68,7 +68,7 @@ beforeEach(() => {
   });
   global.fetch = fetchMock as unknown as typeof fetch;
   setPlaylist.mockClear();
-  usePlayerStore.setState({ addToast: jest.fn(), setPlaylist, hasPopularTracks: true, newBrowseEnabled: true } as never);
+  usePlayerStore.setState({ addToast: jest.fn(), setPlaylist, hasPopularTracks: true } as never);
 });
 afterEach(() => { global.fetch = originalFetch; });
 
