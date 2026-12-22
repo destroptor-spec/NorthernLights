@@ -76,6 +76,9 @@ export function getContainerRuntime(): { runtime: 'podman' | 'docker'; bin: stri
   return containerRuntime ? { runtime: containerRuntime, bin: containerRuntimeBin || containerRuntime } : null;
 }
 
+/** The managed database container's /dev/shm (as deploy/compose.yaml's db service). */
+export const DB_SHM_SIZE = '256m';
+
 export interface ContainerConfig {
   name: string;
   image: string;
@@ -313,6 +316,10 @@ export async function createContainer(config: ContainerConfig): Promise<CreateRe
 
     // Name
     podmanArgs.push('--name', containerName);
+
+    // Shared memory: Postgres's parallel queries use /dev/shm, 64 MB in a container by default;
+    // a big library's pages ran out of it. deploy/compose.yaml gives the database the same.
+    podmanArgs.push(`--shm-size=${DB_SHM_SIZE}`);
 
     // Ports
     const ports = config.ports && Object.keys(config.ports).length > 0 ? config.ports : { [port]: port };

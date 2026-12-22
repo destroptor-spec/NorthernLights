@@ -198,6 +198,7 @@ import {
   listBrowseLabelRows,
   browseLabelItem,
   type BrowseFilter,
+  type BrowseNarrowing,
 } from '../services/browse.service';
 import { getLabelPopularTracks } from '../services/popularTracks.service';
 import { labelRadioGate, labelRadioTitle, labelRadioTrackIds } from '../services/labelRadio.service';
@@ -898,15 +899,30 @@ router.get('/browse/genres', async (req, res) => {
   dataResponse(req, res, await listBrowseGenres(await initDB(), { includeHidden: req.query.hidden === 'true' }));
 });
 
+/** The decade, country, vocals and mood a genre or style page is narrowed to, or null after answering 400. */
+function browseNarrowing(req: Request, res: Response): BrowseNarrowing | null {
+  const parsed = browseFilterQuery.pick({ decade: true, country: true, vocals: true, mood: true }).safeParse(req.query);
+  if (!parsed.success) {
+    sendApiV1Error(req, res, 400, 'INVALID_BROWSE_FILTER', 'The browse filter is invalid.');
+    return null;
+  }
+  const { decade, country, vocals, mood } = parsed.data;
+  return { decade, country, vocals, mood };
+}
+
 router.get('/browse/genres/:genre', async (req, res) => {
-  const detail = await getBrowseGenre(await initDB(), routeParam(req, 'genre'), browseLoaders);
+  const narrowing = browseNarrowing(req, res);
+  if (!narrowing) return;
+  const detail = await getBrowseGenre(await initDB(), routeParam(req, 'genre'), browseLoaders, narrowing);
   if (!detail) return sendApiV1Error(req, res, 404, 'GENRE_NOT_FOUND', 'Genre not found.');
   dataResponse(req, res, detail);
 });
 
 router.get('/browse/styles/:id', async (req, res) => {
+  const narrowing = browseNarrowing(req, res);
+  if (!narrowing) return;
   const id = Number(routeParam(req, 'id'));
-  const detail = Number.isInteger(id) && id > 0 ? await getBrowseStyle(await initDB(), id, browseLoaders) : null;
+  const detail = Number.isInteger(id) && id > 0 ? await getBrowseStyle(await initDB(), id, browseLoaders, narrowing) : null;
   if (!detail) return sendApiV1Error(req, res, 404, 'STYLE_NOT_FOUND', 'Style not found.');
   dataResponse(req, res, detail);
 });

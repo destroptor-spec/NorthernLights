@@ -2171,6 +2171,11 @@
               "trackCount"
             ]
           },
+          "selectionTrackCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "With decade, country, vocals or mood: how many of its tracks match. The styles, albums, artists and labels are narrowed the same way; decades, countries, vocals and moods stay the whole page's choices."
+          },
           "styles": {
             "type": "array",
             "items": {
@@ -2385,6 +2390,11 @@
         "properties": {
           "style": {
             "$ref": "#/components/schemas/BrowseStyleRef"
+          },
+          "selectionTrackCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "With decade, country, vocals or mood: how many of its tracks match. The styles, albums, artists and labels are narrowed the same way; decades, countries, vocals and moods stay the whole page's choices."
           },
           "albums": {
             "type": "array",
@@ -9569,6 +9579,7 @@
     "/browse/genres/{genre}": {
       "get": {
         "summary": "A genre: its styles, albums, artists and decades",
+        "description": "Narrow it with decade, country, vocals and mood: the styles, albums, artists and labels then count only matching tracks, and selectionTrackCount says how many match.",
         "tags": [
           "Browse"
         ],
@@ -9585,6 +9596,66 @@
             "required": true,
             "name": "genre",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "1990 for the 1990s."
+            },
+            "required": false,
+            "description": "1990 for the 1990s.",
+            "name": "decade",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2,
+              "description": "An ISO country code, e.g. \"GB\"."
+            },
+            "required": false,
+            "description": "An ISO country code, e.g. \"GB\".",
+            "name": "country",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "female",
+                "male"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "vocals",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "chill",
+                "party",
+                "uplifting",
+                "melancholic",
+                "dark",
+                "atmospheric",
+                "romantic",
+                "energetic",
+                "funky"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "mood",
+            "in": "query"
           }
         ],
         "responses": {
@@ -9620,7 +9691,7 @@
             }
           },
           "400": {
-            "description": "Invalid request",
+            "description": "INVALID_BROWSE_FILTER: a decade, country, vocals or mood that isn't one",
             "content": {
               "application/json": {
                 "schema": {
@@ -9685,6 +9756,7 @@
     "/browse/styles/{id}": {
       "get": {
         "summary": "A style: its albums, artists and decades",
+        "description": "Narrow it with decade, country, vocals and mood, as a genre.",
         "tags": [
           "Browse"
         ],
@@ -9702,6 +9774,66 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "1990 for the 1990s."
+            },
+            "required": false,
+            "description": "1990 for the 1990s.",
+            "name": "decade",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2,
+              "description": "An ISO country code, e.g. \"GB\"."
+            },
+            "required": false,
+            "description": "An ISO country code, e.g. \"GB\".",
+            "name": "country",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "female",
+                "male"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "vocals",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "chill",
+                "party",
+                "uplifting",
+                "melancholic",
+                "dark",
+                "atmospheric",
+                "romantic",
+                "energetic",
+                "funky"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "mood",
+            "in": "query"
           }
         ],
         "responses": {
@@ -9737,7 +9869,7 @@
             }
           },
           "400": {
-            "description": "Invalid request",
+            "description": "INVALID_BROWSE_FILTER: a decade, country, vocals or mood that isn't one",
             "content": {
               "application/json": {
                 "schema": {
@@ -9857,6 +9989,53 @@
             "required": false,
             "description": "1990 for the 1990s.",
             "name": "decade",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2,
+              "description": "An ISO country code, e.g. \"GB\"."
+            },
+            "required": false,
+            "description": "An ISO country code, e.g. \"GB\".",
+            "name": "country",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "female",
+                "male"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "vocals",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "chill",
+                "party",
+                "uplifting",
+                "melancholic",
+                "dark",
+                "atmospheric",
+                "romantic",
+                "energetic",
+                "funky"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "mood",
             "in": "query"
           },
           {
@@ -10081,6 +10260,53 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 2,
+              "maxLength": 2,
+              "description": "An ISO country code, e.g. \"GB\"."
+            },
+            "required": false,
+            "description": "An ISO country code, e.g. \"GB\".",
+            "name": "country",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "female",
+                "male"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "vocals",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "chill",
+                "party",
+                "uplifting",
+                "melancholic",
+                "dark",
+                "atmospheric",
+                "romantic",
+                "energetic",
+                "funky"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "mood",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "true",
                 "false"
@@ -10277,6 +10503,53 @@
             "required": false,
             "description": "1990 for the 1990s.",
             "name": "decade",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2,
+              "description": "An ISO country code, e.g. \"GB\"."
+            },
+            "required": false,
+            "description": "An ISO country code, e.g. \"GB\".",
+            "name": "country",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "female",
+                "male"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "vocals",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "chill",
+                "party",
+                "uplifting",
+                "melancholic",
+                "dark",
+                "atmospheric",
+                "romantic",
+                "energetic",
+                "funky"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "mood",
             "in": "query"
           },
           {
@@ -10501,6 +10774,53 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 2,
+              "maxLength": 2,
+              "description": "An ISO country code, e.g. \"GB\"."
+            },
+            "required": false,
+            "description": "An ISO country code, e.g. \"GB\".",
+            "name": "country",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "female",
+                "male"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "vocals",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "chill",
+                "party",
+                "uplifting",
+                "melancholic",
+                "dark",
+                "atmospheric",
+                "romantic",
+                "energetic",
+                "funky"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "mood",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "true",
                 "false"
@@ -10716,6 +11036,53 @@
             "required": false,
             "description": "1990 for the 1990s.",
             "name": "decade",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2,
+              "description": "An ISO country code, e.g. \"GB\"."
+            },
+            "required": false,
+            "description": "An ISO country code, e.g. \"GB\".",
+            "name": "country",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "female",
+                "male"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "vocals",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "chill",
+                "party",
+                "uplifting",
+                "melancholic",
+                "dark",
+                "atmospheric",
+                "romantic",
+                "energetic",
+                "funky"
+              ],
+              "description": "By the artists' tags."
+            },
+            "required": false,
+            "description": "By the artists' tags.",
+            "name": "mood",
             "in": "query"
           },
           {

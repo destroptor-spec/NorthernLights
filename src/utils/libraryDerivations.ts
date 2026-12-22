@@ -13,6 +13,7 @@ import {
   type EnrichedAlbum,
   type FilterState,
 } from './filterState';
+import type { GenreFacetData } from './genreFacet';
 
 // Library-wide derivations (whole-library passes: grouping tracks by album,
 // enriching album metadata, extracting facet values) are expensive and were
@@ -109,14 +110,14 @@ export const getLibraryArtists = singleSlotMemo(
 // Facets count the artists the page lists; Credits counts every artist,
 // since choosing a role is how credited-only artists come in.
 export const getArtistFacetValues = singleSlotMemo(
-  (artists: ArtistInfo[]) => {
+  (artists: ArtistInfo[], genres: GenreFacetData | null = null) => {
     const listed = getLibraryArtists(artists);
-    return ARTIST_FACETS.map((f) => f.extractValues(f.key === CREDITS_FACET_KEY ? artists : listed));
+    return ARTIST_FACETS.map((f) => f.extractValues(f.key === CREDITS_FACET_KEY ? artists : listed, { genres }));
   }
 );
 
 export const getAlbumFacetValues = singleSlotMemo(
-  (albums: EnrichedAlbum[]) => ALBUM_FACETS.map((f) => f.extractValues(albums))
+  (albums: EnrichedAlbum[], genres: GenreFacetData | null = null) => ALBUM_FACETS.map((f) => f.extractValues(albums, { genres }))
 );
 
 // Facet-filter + query-filter + sort pipelines. These lived as in-component
@@ -126,17 +127,17 @@ export const getAlbumFacetValues = singleSlotMemo(
 // by entity-array + filter-object identity — both stable until a scan/edit or a
 // filter change) make a repeat navigation an O(1) reference check.
 export const getFilteredArtists = singleSlotMemo(
-  (artists: ArtistInfo[], filters: FilterState): ArtistInfo[] => {
+  (artists: ArtistInfo[], filters: FilterState, genres: GenreFacetData | null = null): ArtistInfo[] => {
     const base = includesCreditedArtists(filters) ? artists : getLibraryArtists(artists);
-    let result = applyFacetFilters(base, filters.facets, ARTIST_FACETS);
+    let result = applyFacetFilters(base, filters.facets, ARTIST_FACETS, { genres });
     if (filters.queryResultIds) result = applyQueryResultFilter(result, filters.queryResultIds);
     return applySort(result, filters.sort, filters.sortDirection, 'name');
   }
 );
 
 export const getFilteredAlbums = singleSlotMemo(
-  (albums: EnrichedAlbum[], filters: FilterState): EnrichedAlbum[] => {
-    let result = applyFacetFilters(albums, filters.facets, ALBUM_FACETS);
+  (albums: EnrichedAlbum[], filters: FilterState, genres: GenreFacetData | null = null): EnrichedAlbum[] => {
+    let result = applyFacetFilters(albums, filters.facets, ALBUM_FACETS, { genres });
     if (filters.queryResultIds) result = applyQueryResultFilter(result, filters.queryResultIds);
     return applySort(result, filters.sort, filters.sortDirection, 'title');
   }

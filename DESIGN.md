@@ -31,6 +31,7 @@ Core brand roles:
 - `--aurora-pink`: rare red-shift accent for destructive or error states.
 - `--aurora-play-gradient`: the play button signature.
 - `--color-primary-fill` and `--color-on-primary`: a filled emerald surface (primary and Play buttons, active chips, checked boxes) and the text or icon on it. White on the deeper green in light, night on the bright green in dark; both meet WCAG AA. Never put white on `--color-primary`: it is 2.2:1 in dark.
+- `--color-error-fill` (hover `--color-error-fill-hover`): a filled danger surface that carries a white label at AA (4.8:1) in both themes, such as the library filters' Clear all. `--color-error` is for text and outlines: white on it is 2.8:1 in dark.
 - `--color-tour-fill`: the "On tour" sticker only, a muted rose under a white label (4.6:1 in both themes). Rose 500 (`--color-accent` in dark) is 3.7:1 under white, so never put white text on the accent.
 - `--glass-bg`, `--glass-border`, `--glass-blur`, `--glass-shadow`: material system.
 
@@ -71,7 +72,7 @@ Use glass only when it supports hierarchy:
 - Borders are hairline and low-alpha, and belong to glass chrome (player, sidebar, header pills, menus, modals).
 - Cards (About cards, Hub tiles, concert tickets, rails) are a lifted surface, `--color-surface`, set apart from the page by tone. They don't need a hairline; drop it on cards that have one. In dark mode the surface is mixed about 6% toward white (menus 10%), with `--color-surface-variant` (about 8%) for fills inside a card and `--color-surface-hover` for a card under the pointer.
 - Shadows are soft lift or emerald glow, never hard separators.
-- No cards in cards. A section is either one card with plain content inside it (rows told apart by spacing, notes as muted text with an icon, a status as one coloured line) or a heading with a list of cards under it. Inside a card, a fill is only for what you click, pick or drag (answer choices, items to reorder, a row under the pointer) and for fields.
+- No cards in cards. A section is either one card with plain content inside it (rows told apart by spacing, notes as muted text with an icon, a status as one coloured line) or a heading with a list of cards under it. Inside a card, a fill is only for what you click, pick or drag (answer choices, items to reorder, a row under the pointer), for fields, and for the AI speaking: its suggestion on a review question is an emerald-tinted bubble that folds open and rises in when the answer arrives.
 
 If a panel needs high readability, use the existing surface variant instead of increasing blur and opacity until the glass becomes muddy.
 
@@ -116,7 +117,7 @@ Do not create feature-specific banners for Cast health, preload status, or playb
 
 ### Dropdowns
 
-One dropdown everywhere a choice is made from a list (`src/components/Dropdown.tsx`): never a native `<select>` or `<datalist>`, whose open list the system draws in its own look. The field is filled (`--color-surface-variant`, no hairline) with a chevron; the list opens in the menus' glass (`--menu-bg` over a strong blur), the chosen option marked with a check, the highlighted one on `--color-surface-hover`. `Dropdown` is a choice from fixed options; `ComboboxInput` is a text field with the same list for a name you may type (a model, an artist, a style). Keyboard as in a native select: arrows, Home/End, letters jump, Enter chooses, Escape closes. Still native: the smart playlist builder's compact condition row (`QueryBuilderModal`), to move over with that row's fields.
+One dropdown everywhere a choice is made from a list (`src/components/Dropdown.tsx`): never a native `<select>` or `<datalist>`, whose open list the system draws in its own look. The field is filled (`--color-surface-variant`, no hairline) with a chevron; the list opens in the menus' glass (`--menu-bg` over a strong blur), the chosen option marked with a check, the highlighted one on `--color-surface-hover`. `Dropdown` is a choice from fixed options; `ComboboxInput` is a text field with the same list for a name you may type (a model, an artist, a style). Keyboard as in a native select: arrows, Home/End, letters jump, Enter chooses, Escape closes.
 
 ### Progress And Sliders
 

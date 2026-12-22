@@ -10,7 +10,12 @@ export interface ReviewAnalysis {
   confidence: ReviewAnalysisConfidence;
   /** One to three short reasons, in the AI's words. */
   reasons: string[];
+  /** Lookups were on, but the AI server took no tools: it answered from what it was told. */
+  withoutLookups?: boolean;
 }
 
 /** The answer when no AI is set up (Settings → GenAI). */
 export const REVIEW_ANALYSIS_NOT_CONFIGURED = 'AI_NOT_CONFIGURED';
+
+/** The answer when a lookup the AI asked for couldn't be made (MusicBrainz busy or down): shown as a toast, nothing suggested. */
+export const REVIEW_ANALYSIS_LOOKUP_UNAVAILABLE = 'LOOKUP_UNAVAILABLE';

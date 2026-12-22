@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { SlidersHorizontal, ChevronDown, X, ArrowDownAZ, ArrowUp, Search, Check } from 'lucide-react';
+import { SlidersHorizontal, ChevronDown, X, ArrowDownAZ, ArrowUp, Search, Check, FunnelX } from 'lucide-react';
 import {
   ContextMenuPortal,
   ContextMenuFrame,
@@ -15,7 +15,7 @@ import {
   ALBUM_DEFAULT_FILTER_STATE,
 } from '../../utils/filterState';
 import { useFilterActions } from '../../hooks/useFilterActions';
-import { useGenreTaxonomy } from '../../hooks/useGenreTaxonomy';
+import { loadGenreFacetData, useGenreFacetData } from '../../hooks/useGenreFacetData';
 import { GenreFacetMenu } from './GenreFacetMenu';
 import type { SortOption } from '../../store/index';
 
@@ -50,9 +50,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
   const facets = view === 'artists' ? ARTIST_FACETS : ALBUM_FACETS;
 
-  // MBDB-derived genre hierarchy (optional import). When unavailable, the genre
-  // facet falls back to the flat list. Session-cached, so calling it here is cheap.
-  const genreTaxonomy = useGenreTaxonomy();
+  // Aurora's genres and styles for the Genre menu, read when it first opens.
+  const genreData = useGenreFacetData(view);
 
   const {
     handleFacetToggle,
@@ -115,7 +114,11 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             <div key={facet.key} className="relative">
               <button
                 ref={el => { facetRefs.current[facet.key] = el; }}
-                onClick={() => { setOpenFacet(isOpen ? null : facet.key); setTooltip(null); }}
+                onClick={() => {
+                  if (!isOpen && facet.key === 'genre') loadGenreFacetData(view);
+                  setOpenFacet(isOpen ? null : facet.key);
+                  setTooltip(null);
+                }}
                 onMouseEnter={e => showTip(facet.key, facet.label, isActive ? `${selected.length} selected` : undefined, e.currentTarget)}
                 onMouseLeave={() => hideTip(facet.key)}
                 onFocus={e => showTip(facet.key, facet.label, isActive ? `${selected.length} selected` : undefined, e.currentTarget)}
@@ -140,13 +143,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                 menuAlign="left"
               >
                 {({ isMobile }) => (
-                  facet.key === 'genre' && genreTaxonomy.available ? (
+                  facet.key === 'genre' ? (
                     <GenreFacetMenu
                       isMobile={isMobile}
                       facetLabel={facet.label}
                       values={values}
                       selected={selected}
-                      paths={genreTaxonomy.paths}
+                      keys={genreData?.keys ?? null}
                       onToggle={(v) => handleFacetToggle(facet.key, v)}
                     />
                   ) : (
@@ -237,39 +240,42 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           <SlidersHorizontal size={16} strokeWidth={1.75} />
           <span className="filter-icon-btn__label">Query</span>
         </button>
+
+        {hasFilters && (
+          <button
+            onClick={handleClearAll}
+            className="filter-clear-btn"
+            type="button"
+          >
+            <FunnelX size={15} strokeWidth={1.75} aria-hidden />
+            <span>Clear all</span>
+          </button>
+        )}
       </div>
 
-      {(activeChips.length > 0 || hasFilters) && (
+      {activeChips.length > 0 && (
         <div className="filter-strip" role="region" aria-label="Active filters">
-          {activeChips.length > 0 && (
-            <span className="filter-strip__lede">listening with</span>
-          )}
-          {activeChips.map(({ facetKey, value }, i) => (
+          <span className="filter-strip__lede">listening with</span>
+          {activeChips.map(({ facetKey, value }, i) => {
+            const label = facets.find(f => f.key === facetKey)?.formatValue?.(value) ?? value;
+            return (
             <span
               key={`${facetKey}-${value}`}
               className="filter-strip__item"
               style={{ ['--stagger' as any]: i }}
             >
-              <span>{value}</span>
+              <span>{label}</span>
               <button
                 onClick={() => handleRemoveChip(facetKey, value)}
                 className="filter-strip__remove"
-                aria-label={`Remove ${value} filter`}
+                aria-label={`Remove ${label} filter`}
                 type="button"
               >
                 <X size={11} strokeWidth={2.25} />
               </button>
             </span>
-          ))}
-          {hasFilters && (
-            <button
-              onClick={handleClearAll}
-              className="filter-strip__clear"
-              type="button"
-            >
-              Clear all
-            </button>
-          )}
+            );
+          })}
         </div>
       )}
 
@@ -278,7 +284,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   );
 };
 
-const FilterTip: React.FC<{ label: string; sub?: string; rect: DOMRect }> = ({ label, sub, rect }) => {
+export const FilterTip: React.FC<{ label: string; sub?: string; rect: DOMRect }> = ({ label, sub, rect }) => {
   const [pos, setPos] = useState<{ top: number; left: number; w: number }>({ top: 0, left: 0, w: 0 });
   const ref = useRef<HTMLDivElement>(null);
 
@@ -306,11 +312,13 @@ const FilterTip: React.FC<{ label: string; sub?: string; rect: DOMRect }> = ({ l
 // taxonomy depth in the hierarchical genre view.
 const FacetOptionRow: React.FC<{
   value: string;
+  /** What the row says, when not the value itself. */
+  label?: string;
   count: number;
   selected: boolean;
   onToggle: (value: string) => void;
   indent?: number;
-}> = ({ value, count, selected, onToggle, indent = 0 }) => (
+}> = ({ value, label, count, selected, onToggle, indent = 0 }) => (
   <button
     role="option"
     aria-selected={selected}
@@ -330,21 +338,23 @@ const FacetOptionRow: React.FC<{
       {selected && <Check size={10} strokeWidth={3} />}
     </span>
     <span className="truncate flex-1" style={{ fontStyle: selected ? 'italic' : 'normal' }}>
-      {value}
+      {label ?? value}
     </span>
     <span className="text-[10px] text-[var(--color-text-muted)] tabular-nums" style={{ opacity: 0.7 }}>
-      {count}
+      {count.toLocaleString()}
     </span>
   </button>
 );
 
-const FacetMenuContent: React.FC<{
+export const FacetMenuContent: React.FC<{
   isMobile: boolean;
   facetLabel: string;
   values: { value: string; count: number }[];
   selected: string[];
   onToggle: (value: string) => void;
-}> = ({ isMobile, facetLabel, values, selected, onToggle }) => {
+  /** How a value reads (and is searched), when not as it is. */
+  formatValue?: (value: string) => string;
+}> = ({ isMobile, facetLabel, values, selected, onToggle, formatValue }) => {
   const [search, setSearch] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -352,8 +362,9 @@ const FacetMenuContent: React.FC<{
     if (!isMobile) searchRef.current?.focus();
   }, [isMobile]);
 
+  const shown = (value: string) => formatValue?.(value) ?? value;
   const filtered = search
-    ? values.filter(v => v.value.toLowerCase().includes(search.toLowerCase()))
+    ? values.filter(v => shown(v.value).toLowerCase().includes(search.toLowerCase()))
     : values;
 
   return (
@@ -372,7 +383,7 @@ const FacetMenuContent: React.FC<{
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder={`Find in ${facetLabel.toLowerCase()}`}
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[var(--color-surface)] border border-[var(--glass-border)] text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-primary)]"
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg filter-menu-field text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)]"
               style={{ fontStyle: search ? 'normal' : 'italic' }}
             />
           </div>
@@ -386,6 +397,7 @@ const FacetMenuContent: React.FC<{
           <FacetOptionRow
             key={v.value}
             value={v.value}
+            label={formatValue ? shown(v.value) : undefined}
             count={v.count}
             selected={selected.includes(v.value)}
             onToggle={onToggle}
@@ -393,7 +405,7 @@ const FacetMenuContent: React.FC<{
         ))}
       </ContextMenuList>
       {selected.length > 0 && (
-        <div className="px-2 py-1.5 border-t border-[var(--glass-border)]">
+        <div className="px-2 py-1.5">
           <button
             onClick={() => { selected.forEach(s => onToggle(s)); }}
             className="w-full py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)] transition-colors hover:text-[var(--aurora-pink)]"

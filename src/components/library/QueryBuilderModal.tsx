@@ -1,15 +1,23 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import {
   ARTIST_QUERY_METADATA_TYPES,
   ALBUM_QUERY_METADATA_TYPES,
-  QueryGroup,
+  type QueryGroup,
   type QueryMetadataType,
-  QueryCondition,
+  type QueryCondition,
   createGroupId,
+  formatTagList,
+  isCompleteCondition,
+  isListOperator,
+  parseTagList,
+  operatorLabel,
+  queryDecades,
 } from '../../utils/filterState';
 import { usePlayerStore } from '../../store/index';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { ComboboxInput, Dropdown } from '../Dropdown';
 
 interface QueryBuilderModalProps {
   view: 'artists' | 'albums';
@@ -19,282 +27,341 @@ interface QueryBuilderModalProps {
   initialGroups: QueryGroup[] | null;
 }
 
-const EMPTY_CONDITION: QueryCondition = {
-  metadataType: '',
-  operator: '',
-  value: '',
+const EMPTY_CONDITION: QueryCondition = { metadataType: '', operator: '', value: '' };
+const newGroup = (): QueryGroup => ({ id: createGroupId(), conditions: [{ ...EMPTY_CONDITION }] });
+
+/** The library's values for a field, read once per visit (GET /api/filter/values/:view/:field). */
+const libraryValues = new Map<string, Promise<string[]>>();
+
+function useLibraryValues(view: 'artists' | 'albums', meta: QueryMetadataType | undefined): { values: string[]; loading: boolean } {
+  const key = meta?.libraryValues ? `${view}/${meta.key}` : null;
+  const [state, setState] = useState<{ key: string | null; values: string[] }>({ key: null, values: [] });
+  useEffect(() => {
+    if (!key) return;
+    let current = true;
+    let request = libraryValues.get(key);
+    if (!request) {
+      request = fetch(`/api/filter/values/${key}`, { headers: usePlayerStore.getState().getAuthHeader() })
+        .then(res => (res.ok ? res.json() : { values: [] }))
+        .then((body: { values?: { value: string }[] }) => (body.values ?? []).map(entry => entry.value))
+        .catch(() => []);
+      libraryValues.set(key, request);
+      // A failed read is asked again next time the field is chosen.
+      void request.then(values => { if (values.length === 0) libraryValues.delete(key); });
+    }
+    void request.then(values => { if (current) setState({ key, values }); });
+    return () => { current = false; };
+  }, [key]);
+  return { values: state.key === key ? state.values : [], loading: key !== null && state.key !== key };
+}
+
+/**
+ * The Artists and Albums advanced query: groups of conditions. Within a group
+ * any condition is enough; every group must match. The server runs it
+ * (server/routes/filter.routes.ts).
+ */
+export const QueryBuilderModal: React.FC<QueryBuilderModalProps> = ({ isOpen, ...props }) => {
+  if (!isOpen) return null;
+  return <QueryBuilderDialog {...props} />;
 };
 
-export const QueryBuilderModal: React.FC<QueryBuilderModalProps> = ({
-  view,
-  isOpen,
-  onClose,
-  onApply,
-  initialGroups,
-}) => {
-  const [groups, setGroups] = useState<QueryGroup[]>(
-    initialGroups && initialGroups.length > 0
-      ? initialGroups
-      : [{ id: createGroupId(), conditions: [{ ...EMPTY_CONDITION }] }]
-  );
-  const modalRef = useRef<HTMLDivElement>(null);
+const QueryBuilderDialog: React.FC<Omit<QueryBuilderModalProps, 'isOpen'>> = ({ view, onClose, onApply, initialGroups }) => {
+  const [groups, setGroups] = useState<QueryGroup[]>(() =>
+    initialGroups && initialGroups.length > 0 ? initialGroups : [newGroup()]);
+  const titleId = useId();
+  const descriptionId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const firstFieldRef = useRef<HTMLDivElement>(null);
+  const focusTarget = useRef<HTMLElement | null>(null);
+  // One close for the dialog's life: the focus hook restores focus whenever it changes.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const close = useCallback(() => closeRef.current(), []);
+  useDialogFocus(dialogRef, focusTarget, close);
 
   const metadataTypes = view === 'artists' ? ARTIST_QUERY_METADATA_TYPES : ALBUM_QUERY_METADATA_TYPES;
+  const noun = view === 'artists' ? 'Artists' : 'Albums';
 
   useEffect(() => {
-    if (isOpen) {
-      setGroups(
-        initialGroups && initialGroups.length > 0
-          ? initialGroups
-          : [{ id: createGroupId(), conditions: [{ ...EMPTY_CONDITION }] }]
-      );
-    }
-  }, [isOpen, initialGroups]);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, []);
 
+  // First focus: the first field (its dropdown button).
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (isOpen) document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen, onClose]);
+    firstFieldRef.current?.querySelector<HTMLElement>('button, input')?.focus();
+  }, []);
 
-  useEffect(() => {
-    if (isOpen) {
-      const prev = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      return () => { document.body.style.overflow = prev; };
-    }
-  }, [isOpen]);
-
-  const updateCondition = useCallback((groupId: string, condIdx: number, updates: Partial<QueryCondition>) => {
-    setGroups(prev => prev.map(g => {
-      if (g.id !== groupId) return g;
-      const newConditions = g.conditions.map((c, i) => {
-        if (i !== condIdx) return c;
-        const next = { ...c, ...updates };
-        if (updates.metadataType !== undefined && updates.metadataType !== c.metadataType) {
-          // A field with one operator ("Credited as" → equals) takes it at once.
-          const meta = metadataTypes.find(m => m.key === updates.metadataType);
-          next.operator = meta?.operators.length === 1 ? meta.operators[0] : '';
-          next.value = '';
-        }
-        return next;
-      });
-      return { ...g, conditions: newConditions };
+  const updateCondition = useCallback((groupId: string, index: number, updates: Partial<QueryCondition>) => {
+    setGroups(prev => prev.map(group => {
+      if (group.id !== groupId) return group;
+      return {
+        ...group,
+        conditions: group.conditions.map((condition, i) => {
+          if (i !== index) return condition;
+          const next = { ...condition, ...updates };
+          if (updates.metadataType !== undefined && updates.metadataType !== condition.metadataType) {
+            // A new field starts at its first operator, with no value.
+            const meta = metadataTypes.find(m => m.key === updates.metadataType);
+            next.operator = meta?.operators[0] ?? '';
+            next.value = '';
+          } else if (updates.operator !== undefined && isListOperator(updates.operator) !== isListOperator(condition.operator)) {
+            // Tags: "contains" text becomes the list's first name, and back.
+            next.value = isListOperator(updates.operator)
+              ? formatTagList(parseTagList(condition.value))
+              : parseTagList(condition.value)[0] ?? '';
+          }
+          return next;
+        }),
+      };
     }));
   }, [metadataTypes]);
 
-  const addCondition = useCallback((groupId: string) => {
-    setGroups(prev => prev.map(g => {
-      if (g.id !== groupId) return g;
-      return { ...g, conditions: [...g.conditions, { ...EMPTY_CONDITION }] };
-    }));
-  }, []);
+  const addCondition = (groupId: string) => setGroups(prev => prev.map(group =>
+    group.id === groupId ? { ...group, conditions: [...group.conditions, { ...EMPTY_CONDITION }] } : group));
 
-  const removeCondition = useCallback((groupId: string, condIdx: number) => {
-    setGroups(prev => prev.map(g => {
-      if (g.id !== groupId) return g;
-      const newConditions = g.conditions.filter((_, i) => i !== condIdx);
-      if (newConditions.length === 0) return { ...g, conditions: [{ ...EMPTY_CONDITION }] };
-      return { ...g, conditions: newConditions };
-    }));
-  }, []);
+  const removeCondition = (groupId: string, index: number) => setGroups(prev => {
+    const next = prev.map(group => group.id === groupId ? { ...group, conditions: group.conditions.filter((_, i) => i !== index) } : group)
+      .filter(group => group.conditions.length > 0);
+    return next.length > 0 ? next : [newGroup()];
+  });
 
-  const addGroup = useCallback(() => {
-    setGroups(prev => [...prev, { id: createGroupId(), conditions: [{ ...EMPTY_CONDITION }] }]);
-  }, []);
+  const removeGroup = (groupId: string) => setGroups(prev => {
+    const next = prev.filter(group => group.id !== groupId);
+    return next.length > 0 ? next : [newGroup()];
+  });
 
-  const removeGroup = useCallback((groupId: string) => {
-    setGroups(prev => {
-      const next = prev.filter(g => g.id !== groupId);
-      if (next.length === 0) return [{ id: createGroupId(), conditions: [{ ...EMPTY_CONDITION }] }];
-      return next;
-    });
-  }, []);
+  const complete = useMemo(() => groups
+    .map(group => ({ ...group, conditions: group.conditions.filter(c => isCompleteCondition(c, metadataTypes)) }))
+    .filter(group => group.conditions.length > 0), [groups, metadataTypes]);
+  const startedOver = !(initialGroups && initialGroups.length > 0);
 
-  const handleApply = useCallback(() => {
-    const cleaned = groups.map(g => ({
-      ...g,
-      conditions: g.conditions.filter(c => c.metadataType && c.operator && (c.value || c.metadataType === 'image_url')),
-    })).filter(g => g.conditions.length > 0);
-    onApply(cleaned);
-    onClose();
-  }, [groups, onApply, onClose]);
-
-  if (!isOpen) return null;
+  const apply = () => {
+    onApply(complete);
+    close();
+  };
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center p-0 md:p-4"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-[10000] flex items-stretch justify-center md:items-center md:p-4" onClick={close}>
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
       <div
-        ref={modalRef}
-        className="relative z-10 w-full max-w-2xl h-full max-h-full rounded-none border-0 md:h-auto md:max-h-[85vh] md:rounded-2xl md:border flex flex-col bg-[var(--color-background)] border-[var(--glass-border)] shadow-2xl overflow-hidden"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        className="query-builder dialog-panel animate-slide-up"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between p-5 border-b border-[var(--glass-border)]">
+        <div className="query-builder__head">
           <div>
-            <h2 className="text-lg font-bold text-[var(--color-text-primary)]">Build query</h2>
-            <p className="text-sm text-[var(--color-text-muted)] mt-0.5">
-              {view === 'artists' ? 'Artists' : 'Albums'} matching all groups
+            <h2 id={titleId} className="text-lg font-bold text-[var(--color-text-primary)]">Advanced query</h2>
+            <p id={descriptionId} className="text-sm text-[var(--color-text-secondary)] mt-1">
+              {noun} that match every group. In a group, one condition is enough.
             </p>
           </div>
-          <button
-            onClick={onClose}
-            className="text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors p-1 rounded-lg focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
-            aria-label="Close"
-          >
-            <X size={18} />
+          <button type="button" onClick={close} aria-label="Close" className="settings-row-more">
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {groups.map((group, gIdx) => (
-            <div key={group.id} className="space-y-2">
-              {gIdx > 0 && (
-                <div className="flex items-center gap-2 py-1">
-                  <div className="flex-1 h-px bg-[var(--glass-border)]" />
-                  <span className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">and</span>
-                  <div className="flex-1 h-px bg-[var(--glass-border)]" />
-                </div>
-              )}
-              <div className="rounded-xl border border-[var(--glass-border)] bg-surface-variant/30 p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
-                    Group {gIdx + 1}
-                  </span>
+        <div className="query-builder__body">
+          {groups.map((group, groupIndex) => (
+            <React.Fragment key={group.id}>
+              {groupIndex > 0 && <p className="query-builder__and" aria-hidden="true">and</p>}
+              <section className="query-builder__group" aria-label={`Group ${groupIndex + 1}`}>
+                {group.conditions.map((condition, index) => (
+                  <React.Fragment key={index}>
+                    {index > 0 && <p className="query-builder__or" aria-hidden="true">or</p>}
+                    <ConditionRow
+                      view={view}
+                      condition={condition}
+                      metadataTypes={metadataTypes}
+                      fieldRef={groupIndex === 0 && index === 0 ? firstFieldRef : undefined}
+                      onChange={updates => updateCondition(group.id, index, updates)}
+                      onRemove={() => removeCondition(group.id, index)}
+                      canRemove={group.conditions.length > 1 || groups.length > 1 || condition.metadataType !== ''}
+                    />
+                  </React.Fragment>
+                ))}
+                <div className="query-builder__group-actions">
+                  <button type="button" onClick={() => addCondition(group.id)} className="query-builder__action">
+                    <Plus size={14} aria-hidden="true" />
+                    Or another condition
+                  </button>
                   {groups.length > 1 && (
-                    <button
-                      onClick={() => removeGroup(group.id)}
-                      className="text-[var(--color-text-muted)] hover:text-[var(--color-accent)] transition-colors p-1 rounded focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
-                      aria-label="Remove group"
-                    >
-                      <Trash2 size={14} />
+                    <button type="button" onClick={() => removeGroup(group.id)} className="query-builder__action" aria-label={`Remove group ${groupIndex + 1}`}>
+                      <Trash2 size={14} aria-hidden="true" />
+                      Remove group
                     </button>
                   )}
                 </div>
-                {group.conditions.map((cond, cIdx) => (
-                  <ConditionRow
-                    key={cIdx}
-                    condition={cond}
-                    metadataTypes={metadataTypes}
-                    onChange={(updates) => updateCondition(group.id, cIdx, updates)}
-                    onRemove={() => removeCondition(group.id, cIdx)}
-                    canRemove={group.conditions.length > 1}
-                    showOr={cIdx > 0}
-                  />
-                ))}
-                <button
-                  onClick={() => addCondition(group.id)}
-                  className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-primary)] transition-colors py-1"
-                >
-                  <Plus size={12} />
-                  Add condition
-                </button>
-              </div>
-            </div>
+              </section>
+            </React.Fragment>
           ))}
-          <button
-            onClick={addGroup}
-            className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)] transition-colors py-1"
-          >
-            <Plus size={14} />
-            Add group
+          <button type="button" onClick={() => setGroups(prev => [...prev, newGroup()])} className="query-builder__action query-builder__add-group">
+            <Plus size={14} aria-hidden="true" />
+            And another group
           </button>
         </div>
 
-        <div className="flex items-center gap-3 p-5 border-t border-[var(--glass-border)]">
-          <button onClick={handleApply} className="btn btn-primary flex-1">
-            Apply
+        <div className="query-builder__foot">
+          <button type="button" onClick={apply} className="btn btn-primary flex-1 disabled:opacity-50 disabled:cursor-not-allowed" disabled={startedOver && complete.length === 0}>
+            {complete.length === 0 && !startedOver ? 'Clear query' : 'Apply'}
           </button>
-          <button onClick={onClose} className="btn btn-ghost flex-1">
-            Cancel
-          </button>
+          <button type="button" onClick={close} className="btn btn-ghost flex-1">Cancel</button>
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 };
 
 const ConditionRow: React.FC<{
+  view: 'artists' | 'albums';
   condition: QueryCondition;
   metadataTypes: QueryMetadataType[];
+  fieldRef?: React.RefObject<HTMLDivElement | null>;
   onChange: (updates: Partial<QueryCondition>) => void;
   onRemove: () => void;
   canRemove: boolean;
-  showOr: boolean;
-}> = ({ condition, metadataTypes, onChange, onRemove, canRemove, showOr }) => {
-  const selectedMeta = metadataTypes.find(m => m.key === condition.metadataType);
-  const operators = selectedMeta?.operators || [];
+}> = ({ view, condition, metadataTypes, fieldRef, onChange, onRemove, canRemove }) => {
+  const meta = metadataTypes.find(m => m.key === condition.metadataType);
+  const { values, loading } = useLibraryValues(view, meta);
 
-  const isBoolean = condition.metadataType === 'image_url' &&
-    (condition.operator === 'is' || condition.operator === 'is not');
+  const fieldOptions = useMemo(() => metadataTypes.map(m => ({ value: m.key, label: m.label })), [metadataTypes]);
+  const operatorOptions = useMemo(
+    () => (meta?.operators ?? []).map(operator => ({ value: operator, label: operatorLabel(meta, operator) })),
+    [meta],
+  );
+  const choices = useMemo(() => {
+    if (!meta) return [];
+    if (meta.value === 'decade') return queryDecades();
+    if (meta.options) return meta.options;
+    const fromLibrary = values.map(value => ({ value, label: meta.formatValue ? meta.formatValue(value) : value }));
+    // A value saved in an earlier query stays choosable, even when the library no longer has it.
+    if (condition.value && !values.includes(condition.value)) {
+      fromLibrary.unshift({ value: condition.value, label: meta.formatValue ? meta.formatValue(condition.value) : condition.value });
+    }
+    return fromLibrary.sort((a, b) => (meta.key === 'release_country' ? a.label.localeCompare(b.label) : 0));
+  }, [meta, values, condition.value]);
+  // A decade typed into an older query ("1995") shows as its decade.
+  const decadeValue = meta?.value === 'decade' && condition.value ? String(Math.floor(Number(condition.value) / 10) * 10) : condition.value;
 
   return (
-    <div className="flex items-center gap-2">
-      {showOr && (
-        <span className="text-xs font-semibold text-[var(--color-text-muted)] w-6 text-center">or</span>
-      )}
-      {!showOr && <span className="w-6" />}
-      <select
-        value={condition.metadataType}
-        onChange={e => onChange({ metadataType: e.target.value })}
-        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[var(--color-surface)] border border-[var(--glass-border)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-primary/40"
-        aria-label="Metadata type"
-      >
-        <option value="">Select field</option>
-        {metadataTypes.map(m => (
-          <option key={m.key} value={m.key}>{m.label}</option>
-        ))}
-      </select>
-      <select
-        value={condition.operator}
-        onChange={e => onChange({ operator: e.target.value })}
-        disabled={!condition.metadataType}
-        className="w-28 px-2.5 py-1.5 rounded-lg bg-[var(--color-surface)] border border-[var(--glass-border)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-primary/40"
-        aria-label="Operator"
-      >
-        <option value="">Operator</option>
-        {operators.map(o => (
-          <option key={o} value={o}>{o}</option>
-        ))}
-      </select>
-      {!isBoolean && selectedMeta?.options ? (
-        <select
-          value={condition.value}
-          onChange={e => onChange({ value: e.target.value })}
-          disabled={!condition.operator}
-          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[var(--color-surface)] border border-[var(--glass-border)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-primary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-primary/40"
-          aria-label="Value"
-        >
-          <option value="">Select</option>
-          {selectedMeta.options.map(o => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-      ) : !isBoolean && (
-        <input
-          type="text"
-          value={condition.value}
-          onChange={e => onChange({ value: e.target.value })}
-          disabled={!condition.operator}
-          placeholder="Value"
-          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[var(--color-surface)] border border-[var(--glass-border)] text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-primary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-primary/40"
-          aria-label="Value"
+    <div className="query-builder__row" data-valueless={meta?.value === 'none' || undefined}>
+      <div ref={fieldRef} className="query-builder__field">
+        <Dropdown
+          value={condition.metadataType}
+          options={fieldOptions}
+          onChange={metadataType => onChange({ metadataType })}
+          placeholder="Choose a field"
+          aria-label="Field"
         />
+      </div>
+      <Dropdown
+        className="query-builder__operator"
+        value={condition.operator}
+        options={operatorOptions}
+        onChange={operator => onChange({ operator })}
+        placeholder="…"
+        aria-label="Operator"
+        disabled={!meta}
+      />
+      {meta?.value !== 'none' && (
+        <div className="query-builder__value">
+          {!meta || meta.value === 'text' || meta.value === 'number' ? (
+            <input
+              type="text"
+              inputMode={meta?.value === 'number' ? 'numeric' : undefined}
+              value={condition.value}
+              onChange={e => onChange({ value: meta?.value === 'number' ? e.target.value.replace(/[^0-9]/g, '') : e.target.value })}
+              disabled={!meta}
+              placeholder={meta?.value === 'number' ? 'Number' : 'Value'}
+              className="dropdown-input"
+              aria-label="Value"
+            />
+          ) : meta.value === 'tags' && isListOperator(condition.operator) ? (
+            <TagListValue value={condition.value} onChange={value => onChange({ value })} suggestions={values} busy={loading} />
+          ) : meta.value === 'suggest' || meta.value === 'tags' ? (
+            <ComboboxInput
+              value={condition.value}
+              onChange={value => onChange({ value })}
+              suggestions={values}
+              maxShown={50}
+              busy={loading}
+              placeholder={`Any ${meta.label.toLowerCase()}`}
+              aria-label="Value"
+            />
+          ) : (
+            <Dropdown
+              value={decadeValue}
+              options={choices}
+              onChange={value => onChange({ value })}
+              placeholder="Choose"
+              busy={loading && choices.length === 0}
+              aria-label="Value"
+            />
+          )}
+        </div>
       )}
       {canRemove && (
-        <button
-          onClick={onRemove}
-          className="text-[var(--color-text-muted)] hover:text-[var(--color-accent)] transition-colors p-1 rounded focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
-          aria-label="Remove condition"
-        >
-          <X size={14} />
+        <button type="button" onClick={onRemove} className="settings-row-more query-builder__remove" aria-label="Remove condition">
+          <X size={16} aria-hidden="true" />
         </button>
+      )}
+    </div>
+  );
+};
+
+/** Tags for "any of" / "not any of": chips, and a field to pick or type more (Enter adds, Backspace on an empty field takes the last back). */
+const TagListValue: React.FC<{
+  value: string;
+  onChange: (value: string) => void;
+  suggestions: string[];
+  busy: boolean;
+}> = ({ value, onChange, suggestions, busy }) => {
+  const tags = parseTagList(value);
+  const [draft, setDraft] = useState('');
+  const chosen = new Set(tags.map(tag => tag.toLowerCase()));
+  const offered = suggestions.filter(tag => !chosen.has(tag.toLowerCase()));
+
+  const add = (name: string) => {
+    const tag = name.trim();
+    setDraft('');
+    if (!tag || chosen.has(tag.toLowerCase())) return;
+    onChange(formatTagList([...tags, tag]));
+  };
+  const remove = (index: number) => onChange(formatTagList(tags.filter((_, i) => i !== index)));
+
+  return (
+    <div className="query-builder__tags">
+      <ComboboxInput
+        value={draft}
+        onChange={setDraft}
+        onPick={add}
+        suggestions={offered}
+        maxShown={50}
+        busy={busy}
+        placeholder={tags.length ? 'Another tag' : 'Pick or type tags'}
+        aria-label="Add a tag"
+        onKeyDown={event => {
+          if (event.key === 'Enter' && draft.trim()) { event.preventDefault(); add(draft); }
+          else if (event.key === 'Backspace' && draft === '' && tags.length) remove(tags.length - 1);
+        }}
+      />
+      {tags.length > 0 && (
+        <ul className="query-builder__chips" aria-label="Tags">
+          {tags.map((tag, index) => (
+            <li key={tag} className="query-builder__chip">
+              <span>{tag}</span>
+              <button type="button" onClick={() => remove(index)} aria-label={`Remove ${tag}`}>
+                <X size={12} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

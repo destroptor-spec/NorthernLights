@@ -806,6 +806,8 @@ export const browseDescriptorCountSchema = z.object({
 
 export const browseGenreDetailSchema = z.object({
   genre: z.object({ name: z.string(), hidden: z.boolean(), trackCount: z.number().int().nonnegative() }),
+  selectionTrackCount: z.number().int().nonnegative().optional()
+    .describe('With decade, country, vocals or mood: how many of its tracks match. The styles, albums, artists and labels are narrowed the same way; decades, countries, vocals and moods stay the whole page\'s choices.'),
   styles: z.array(browseStyleRefSchema).describe('Every style with tracks, most tracks first.'),
   noStyleTrackCount: z.number().int().nonnegative().describe('Tracks in the genre without a specific style.'),
   albums: z.array(browseAlbumSchema),
@@ -821,6 +823,8 @@ export const browseGenreDetailSchema = z.object({
 
 export const browseStyleDetailSchema = z.object({
   style: browseStyleRefSchema,
+  selectionTrackCount: z.number().int().nonnegative().optional()
+    .describe('With decade, country, vocals or mood: how many of its tracks match. The styles, albums, artists and labels are narrowed the same way; decades, countries, vocals and moods stay the whole page\'s choices.'),
   albums: z.array(browseAlbumSchema),
   artists: z.array(browseArtistSchema),
   labels: z.array(browseLabelSchema)

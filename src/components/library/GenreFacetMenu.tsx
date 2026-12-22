@@ -1,68 +1,59 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Check, Minus, ArrowRight, ChevronLeft, X } from 'lucide-react';
+import { Search, Check, Minus, ArrowRight, ChevronLeft, X, Loader2 } from 'lucide-react';
 import { ContextMenuFrame } from '../ContextMenu';
+import type { GenreFacetKey } from '../../utils/genreFacet';
 
-// ─── Genre taxonomy tree ──────────────────────────────────────────────────────
-// Built from the flat facet values + the MBDB dot-path taxonomy. Each node is a
-// path segment; a node is *selectable* when it maps to a real library genre
-// value, and may have children regardless. Mirrors the genres view: root =
-// first segment, depth = segment count.
+// ─── Genre › style tree ───────────────────────────────────────────────────────
+// Aurora's genres and styles (see utils/genreFacet): a genre is a root, its
+// styles its children. A node is *selectable* when the listed artists or albums
+// have it; a genre none of them has outright still opens to its styles.
 
 interface GenreNode {
-  key: string;        // lowercased full path, unique
-  name: string;       // segment label (lowercased, from the path)
-  value?: string;     // real facet value (original casing) when selectable
+  key: string;        // the facet key: genre name or style label, unique
+  name: string;       // what the row says
+  genre?: string;     // a style's genre, shown beside it in search results
+  value?: string;     // the facet value when selectable
   count?: number;
   children: GenreNode[];
 }
 
-const displayName = (n: GenreNode) => n.value ?? n.name;
+const displayName = (n: GenreNode) => n.name;
 
 function buildTree(
   values: { value: string; count: number }[],
-  paths: Record<string, string>,
-): { roots: GenreNode[]; loose: GenreNode[] } {
-  const index = new Map<string, GenreNode>();
-  const rootMap = new Map<string, GenreNode>();
-  const loose: GenreNode[] = [];
-
-  const ensurePath = (segments: string[]): GenreNode => {
-    let parent: GenreNode | null = null;
-    let keyAcc = '';
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i];
-      keyAcc = i === 0 ? seg : `${keyAcc}.${seg}`;
-      let node = index.get(keyAcc);
-      if (!node) {
-        node = { key: keyAcc, name: seg, children: [] };
-        index.set(keyAcc, node);
-        if (parent) parent.children.push(node);
-        else rootMap.set(keyAcc, node);
-      }
-      parent = node;
+  keys: GenreFacetKey[],
+): { roots: GenreNode[]; all: GenreNode[] } {
+  const byKey = new Map(keys.map(k => [k.key, k]));
+  const roots = new Map<string, GenreNode>();
+  const all: GenreNode[] = [];
+  const root = (genre: string) => {
+    let node = roots.get(genre);
+    if (!node) {
+      node = { key: genre, name: genre, children: [] };
+      roots.set(genre, node);
     }
-    return parent as GenreNode;
+    return node;
   };
 
   for (const v of values) {
-    const path = paths[v.value.toLowerCase()];
-    if (!path) {
-      loose.push({ key: `__loose__${v.value.toLowerCase()}`, name: v.value, value: v.value, count: v.count, children: [] });
-      continue;
+    const k = byKey.get(v.value);
+    if (!k) continue;
+    if (k.style === null) {
+      const node = root(k.genre);
+      node.value = v.value;
+      node.count = v.count;
+      all.push(node);
+    } else {
+      const node: GenreNode = { key: k.key, name: k.style, genre: k.genre, value: v.value, count: v.count, children: [] };
+      root(k.genre).children.push(node);
+      all.push(node);
     }
-    const leaf = ensurePath(path.split('.'));
-    leaf.value = v.value;
-    leaf.count = v.count;
   }
 
-  const sortRec = (nodes: GenreNode[]) => {
-    nodes.sort((a, b) => displayName(a).localeCompare(displayName(b)));
-    nodes.forEach(n => sortRec(n.children));
-  };
-  const roots = [...rootMap.values()];
-  sortRec(roots);
-  loose.sort((a, b) => a.name.localeCompare(b.name));
-  return { roots, loose };
+  const byName = (a: GenreNode, b: GenreNode) => a.name.localeCompare(b.name);
+  const sorted = [...roots.values()].sort(byName);
+  sorted.forEach(n => n.children.sort(byName));
+  return { roots: sorted, all };
 }
 
 // ─── Row ──────────────────────────────────────────────────────────────────────
@@ -90,7 +81,9 @@ const GenreRow: React.FC<{
   state: 'on' | 'partial' | 'off';
   onToggle: (value: string) => void;
   onDrill: (node: GenreNode) => void;
-}> = ({ node, state, onToggle, onDrill }) => {
+  /** Search results: a style says which genre it's in. */
+  showGenre?: boolean;
+}> = ({ node, state, onToggle, onDrill, showGenre = false }) => {
   const hasChildren = node.children.length > 0;
   const selectable = !!node.value;
 
@@ -108,6 +101,9 @@ const GenreRow: React.FC<{
           : <span className="w-4 h-4 flex-shrink-0" aria-hidden />}
         <span className="truncate flex-1" style={{ fontStyle: state === 'on' ? 'italic' : 'normal' }}>
           {displayName(node)}
+          {showGenre && node.genre && (
+            <span className="ml-2 text-xs text-[var(--color-text-muted)]" style={{ fontStyle: 'normal' }}>{node.genre}</span>
+          )}
         </span>
         {selectable && node.count != null && (
           <span className="text-[10px] text-[var(--color-text-muted)] tabular-nums" style={{ opacity: 0.7 }}>
@@ -118,7 +114,7 @@ const GenreRow: React.FC<{
       {hasChildren && (
         <button
           onClick={() => onDrill(node)}
-          aria-label={`Open ${displayName(node)} sub-genres`}
+          aria-label={`Open ${displayName(node)} styles`}
           className="my-1.5 mr-1.5 flex items-center px-2.5 rounded-lg bg-white/10 text-[var(--color-text-secondary)] transition-colors hover:bg-white/20 hover:text-[var(--color-text-primary)] active:bg-white/25"
         >
           <ArrowRight size={16} />
@@ -135,14 +131,11 @@ export const GenreFacetMenu: React.FC<{
   facetLabel: string;
   values: { value: string; count: number }[];
   selected: string[];
-  paths: Record<string, string>;
+  /** The genres and styles; null while they're read. */
+  keys: GenreFacetKey[] | null;
   onToggle: (value: string) => void;
-}> = ({ isMobile, facetLabel, values, selected, paths, onToggle }) => {
-  const { roots, loose } = useMemo(() => buildTree(values, paths), [values, paths]);
-  const rootLevel = useMemo(
-    () => [...roots, ...loose].sort((a, b) => displayName(a).localeCompare(displayName(b))),
-    [roots, loose],
-  );
+}> = ({ isMobile, facetLabel, values, selected, keys, onToggle }) => {
+  const { roots: rootLevel, all } = useMemo(() => buildTree(values, keys ?? []), [values, keys]);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const anyDescendantSelected = useMemo(() => {
@@ -180,15 +173,15 @@ export const GenreFacetMenu: React.FC<{
   };
 
   const searchResults = searching
-    ? values
-        .filter(v => v.value.toLowerCase().includes(search.toLowerCase().trim()))
-        .sort((a, b) => a.value.localeCompare(b.value))
+    ? all
+        .filter(n => n.name.toLowerCase().includes(search.toLowerCase().trim()))
+        .sort((a, b) => a.name.localeCompare(b.name) || (a.genre ?? '').localeCompare(b.genre ?? ''))
     : [];
 
   return (
     <ContextMenuFrame isMobile={isMobile} widthClassName="w-72">
       {/* Header — back button + parent name when drilled in, else the facet label. */}
-      <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[var(--glass-border)] flex-shrink-0">
+      <div className="flex items-center gap-2 px-3 py-2.5 flex-shrink-0">
         {parent && (
           <button
             onClick={back}
@@ -207,7 +200,7 @@ export const GenreFacetMenu: React.FC<{
       </div>
 
       {/* Search — root level only; searching flattens to matches across the tree. */}
-      {!parent && values.length > 5 && (
+      {!parent && all.length > 5 && (
         <div className="px-2 pt-2 flex-shrink-0">
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
@@ -217,7 +210,7 @@ export const GenreFacetMenu: React.FC<{
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder={`Find in ${facetLabel.toLowerCase()}`}
-              className="w-full pl-8 pr-8 py-1.5 rounded-lg bg-[var(--color-surface)] border border-[var(--glass-border)] text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-primary)]"
+              className="w-full pl-8 pr-8 py-1.5 rounded-lg filter-menu-field text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)]"
               style={{ fontStyle: search ? 'normal' : 'italic' }}
             />
             {search && (
@@ -234,17 +227,22 @@ export const GenreFacetMenu: React.FC<{
       )}
 
       <div className="overflow-y-auto max-h-[min(50vh,288px)]">
-        {searching ? (
+        {keys === null ? (
+          <div className="flex justify-center py-6 text-[var(--color-text-muted)]">
+            <Loader2 size={18} className="animate-spin" aria-label="Loading genres" />
+          </div>
+        ) : searching ? (
           searchResults.length === 0 ? (
             <div className="px-4 py-5 text-center text-sm italic text-[var(--color-text-muted)]">nothing here</div>
           ) : (
-            searchResults.map(v => (
+            searchResults.map(node => (
               <GenreRow
-                key={v.value}
-                node={{ key: v.value, name: v.value, value: v.value, count: v.count, children: [] }}
-                state={selectedSet.has(v.value) ? 'on' : 'off'}
+                key={node.key}
+                node={{ ...node, children: [] }}
+                state={selectedSet.has(node.key) ? 'on' : 'off'}
                 onToggle={onToggle}
                 onDrill={drill}
+                showGenre
               />
             ))
           )
@@ -258,7 +256,7 @@ export const GenreFacetMenu: React.FC<{
       </div>
 
       {selected.length > 0 && (
-        <div className="px-2 py-1.5 border-t border-[var(--glass-border)] flex-shrink-0">
+        <div className="px-2 py-1.5 flex-shrink-0">
           <button
             onClick={() => { selected.forEach(s => onToggle(s)); }}
             className="w-full py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)] transition-colors hover:text-[var(--aurora-pink)]"

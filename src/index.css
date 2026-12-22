@@ -42,6 +42,9 @@
   --color-accent: #E11D48; /* Rose 600 */
   --color-tour-fill: #C34D5A; /* muted rose, white label 4.6:1 */
   --color-error: #FF3B30;
+  /* A danger fill that carries a white label at AA (4.8:1), in both themes. */
+  --color-error-fill: #DC2626;
+  --color-error-fill-hover: #B91C1C;
   --color-success: #34C759;
 
   /* Gentle gradient spectrum for Oxygen/Nitrogen style */
@@ -204,6 +207,8 @@
   --color-border: rgba(34, 201, 131, 0.08);
   --color-accent: #f43f5e; /* Rose 500 */
   --color-error: #f87171;
+  --color-error-fill: #DC2626;
+  --color-error-fill-hover: #B91C1C;
   --color-success: #34d399;
 
   /* Aurora spectrum */
@@ -1561,6 +1566,13 @@ button :where(span),
   .browse-card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+/* A genre's biggest styles: two full rows at every width (the page shows 8,
+   6, 4 or 6 of them to match): 2 columns on phones and tablets, 3 on a
+   narrower desktop, 4 on a wide one. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .browse-card-grid--styles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* The card and its Play button side by side (a button can't sit in a link). */
 .browse-card-wrap {
   position: relative;
@@ -1687,7 +1699,7 @@ button :where(span),
   margin: 0 0 0.5rem;
   font-size: clamp(2.25rem, 6vw, 4.5rem);
   line-height: 1.02;
-  color: var(--color-primary);
+  color: var(--color-text-primary);
   overflow-wrap: anywhere;
 }
 
@@ -1711,54 +1723,117 @@ button :where(span),
   gap: 0.75rem 1.25rem;
 }
 
-.browse-decades {
+/* The genre or style page's filters: the library's filter tiles under Play. */
+.browse-filter-zone {
+  margin: 1.25rem 0 0;
+}
+
+/* Play on a genre or style page: "Play Electronic", then "Play current
+   selection" while a filter is in use. The old words lift away as the new
+   ones rise in, the pill eases to the new width, and a ring blooms once. */
+.browse-play {
+  position: relative;
+  isolation: isolate;
+}
+
+.browse-play__words {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: bottom;
+  transition: width 420ms var(--ease-out);
+}
+
+.browse-play__measure {
+  display: inline-block;
+  visibility: hidden;
+}
+
+.browse-play__word {
+  position: absolute;
+  inset: 0 auto auto 0;
+  white-space: nowrap;
+}
+
+.browse-play__word[data-state='entering'] {
+  animation: browse-play-word-in 420ms var(--ease-out) both;
+}
+
+.browse-play__word[data-state='leaving'] {
+  animation: browse-play-word-out 300ms var(--ease-out) both;
+}
+
+@keyframes browse-play-word-in {
+  from { opacity: 0; transform: translateY(85%); filter: blur(3px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes browse-play-word-out {
+  from { opacity: 1; transform: none; filter: none; }
+  to   { opacity: 0; transform: translateY(-85%); filter: blur(3px); }
+}
+
+.browse-play__bloom {
+  position: absolute;
+  inset: -6px;
+  z-index: -1;
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(60% 80% at 50% 50%, rgba(34, 201, 131, 0.55), transparent 75%);
+  animation: browse-play-bloom 640ms var(--ease-out);
+}
+
+@keyframes browse-play-bloom {
+  0%   { opacity: 0;   transform: scale(0.92); }
+  35%  { opacity: 0.9; transform: scale(1.04); }
+  100% { opacity: 0;   transform: scale(1.14); }
+}
+
+/* What the filters select. A new selection rises in section by section;
+   while the next one loads, the current one dims and stays put. */
+.browse-results {
+  transition: opacity 220ms var(--ease-out), filter 220ms var(--ease-out);
+}
+
+.browse-results[data-refreshing] {
+  opacity: 0.45;
+  filter: saturate(0.6);
+}
+
+.browse-results > * {
+  animation: browse-results-in 460ms var(--ease-out) both;
+}
+
+.browse-results > :nth-child(2) { animation-delay: 60ms; }
+.browse-results > :nth-child(3) { animation-delay: 120ms; }
+.browse-results > :nth-child(4) { animation-delay: 180ms; }
+.browse-results > :nth-child(n + 5) { animation-delay: 240ms; }
+
+@keyframes browse-results-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.browse-empty--narrowed {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
 }
 
-.browse-decades__label {
-  min-width: 4rem;
-  margin-right: 0.25rem;
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
-}
-
-/* Decade and country toggles under Shuffle; Shuffle says what it's narrowed to. */
-.browse-filters {
-  display: grid;
-  gap: 0.5rem;
-  flex-basis: 100%;
-}
-
-.browse-shuffle__narrow {
-  font-weight: 400;
-  opacity: 0.85;
-}
-
-/* A row: its label in a column of its own, so wrapped toggles line up. On a
-   phone the label sits above its toggles. */
-.browse-filter {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
-  align-items: baseline;
-  gap: 0.375rem;
-}
-
-.browse-filter .browse-decades__label {
-  min-width: 0;
+.browse-empty--narrowed p {
   margin: 0;
 }
 
-.browse-filter__options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-}
-
-@media (max-width: 639px) {
-  .browse-filter { grid-template-columns: minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) {
+  .browse-play__words,
+  .browse-results { transition: none; }
+  .browse-play__word[data-state],
+  .browse-play__bloom,
+  .browse-results > * { animation: none; }
+  .browse-play__word[data-state='leaving'] { visibility: hidden; }
 }
 
 .browse-section {
@@ -3816,15 +3891,21 @@ a.rays-chip:focus-visible {
 }
 
 /* ────────────────────────────────────────────────────────────────────────
-   Library filter rack: "icons floating in atmosphere".
-   Facet selectors collapse to icon-only tiles; active state blooms with
-   emerald aurora light; the count rides as a luminous pip; labels appear
-   on hover as a body-font micro-tooltip. The chip strip below the rack reads
-   as a typographic line, not as form chrome.
+   Library filter rack (Artists, Albums): icon tiles on the same soft fill
+   as the header's pills and global search, no hairlines, no glow. A facet
+   in use is tinted emerald; labels appear on hover as a micro-tooltip. The
+   filters in use sit below as small filled chips.
    ──────────────────────────────────────────────────────────────────── */
 
 .filter-zone {
+  --filter-fill: rgba(0, 0, 0, 0.05);
+  --filter-fill-hover: rgba(0, 0, 0, 0.1);
   margin-bottom: 24px;
+}
+
+.dark .filter-zone {
+  --filter-fill: rgba(255, 255, 255, 0.06);
+  --filter-fill-hover: rgba(255, 255, 255, 0.12);
 }
 
 .filter-zone--mobile {
@@ -3840,30 +3921,8 @@ a.rays-chip:focus-visible {
   flex-wrap: wrap;
 }
 
-/* Dawn-light gather above the icon row. Stays within the rack's footprint
-   so the page-container padding doesn't clip a hard edge; the mask fade
-   does the softening. */
-.filter-rack::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  background:
-    radial-gradient(50% 110% at 18% 0%, rgba(5, 150, 105, 0.05), transparent 70%),
-    radial-gradient(42% 100% at 75% 100%, rgba(20, 184, 166, 0.04), transparent 75%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
-          mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
-}
-
-.dark .filter-rack::before {
-  background:
-    radial-gradient(50% 110% at 18% 0%, rgba(34, 201, 131, 0.08), transparent 70%),
-    radial-gradient(42% 100% at 75% 100%, rgba(45, 212, 191, 0.05), transparent 75%);
-}
-
-/* Icon tile primitive. Transparent at rest, glass on hover, aurora bloom
-   when active. */
+/* Icon tile primitive: the soft fill at rest, a little more on hover or
+   while its menu is open, emerald-tinted while its filter is in use. */
 .filter-icon-btn {
   position: relative;
   display: inline-flex;
@@ -3872,40 +3931,14 @@ a.rays-chip:focus-visible {
   width: 38px;
   height: 38px;
   border-radius: 12px;
-  border: 1px solid transparent;
+  border: 0;
   color: var(--color-text-secondary);
-  background: transparent;
+  background: var(--filter-fill);
   cursor: pointer;
   isolation: isolate;
   transition:
     color 200ms var(--ease-out),
-    background-color 200ms var(--ease-out),
-    border-color 240ms var(--ease-out),
-    box-shadow 240ms var(--ease-out);
-}
-
-/* Bloom reveal layer. Lives behind the icon, fades + scales in when the
-   button becomes active so the gradient never has to interpolate. */
-.filter-icon-btn::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    radial-gradient(70% 80% at 50% 60%, rgba(5, 150, 105, 0.16), rgba(5, 150, 105, 0.02) 72%);
-  opacity: 0;
-  transform: scale(0.72);
-  transform-origin: 50% 60%;
-  transition:
-    opacity 240ms var(--ease-out),
-    transform 280ms var(--ease-out);
-  pointer-events: none;
-  z-index: -1;
-}
-
-.dark .filter-icon-btn::before {
-  background:
-    radial-gradient(70% 80% at 50% 60%, rgba(34, 201, 131, 0.22), rgba(34, 201, 131, 0.02) 72%);
+    background-color 200ms var(--ease-out);
 }
 
 .filter-icon-btn > * {
@@ -3924,10 +3957,10 @@ a.rays-chip:focus-visible {
   white-space: nowrap;
 }
 
-.filter-icon-btn:hover {
+.filter-icon-btn:hover,
+.filter-icon-btn[aria-expanded="true"] {
   color: var(--color-text-primary);
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
+  background: var(--filter-fill-hover);
 }
 
 .filter-icon-btn:focus-visible {
@@ -3935,31 +3968,16 @@ a.rays-chip:focus-visible {
   outline-offset: 2px;
 }
 
-.filter-icon-btn[aria-expanded="true"] {
-  color: var(--color-text-primary);
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
-}
-
-.filter-icon-btn--active {
+.filter-icon-btn--active,
+.filter-icon-btn--active:hover,
+.filter-icon-btn--active[aria-expanded="true"] {
   color: var(--color-primary);
-  border-color: rgba(5, 150, 105, 0.28);
-  box-shadow:
-    0 0 16px -6px rgba(5, 150, 105, 0.45),
-    inset 0 0 0 1px rgba(5, 150, 105, 0.08);
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
 }
 
-.filter-icon-btn--active::before {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.dark .filter-icon-btn--active {
-  color: var(--aurora-extra-glow);
-  border-color: rgba(34, 201, 131, 0.26);
-  box-shadow:
-    0 0 22px -4px rgba(34, 201, 131, 0.42),
-    inset 0 0 0 1px rgba(34, 201, 131, 0.08);
+.filter-icon-btn--active:hover,
+.filter-icon-btn--active[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--color-primary) 24%, transparent);
 }
 
 .filter-icon-btn:active {
@@ -4008,8 +4026,7 @@ a.rays-chip:focus-visible {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-text-primary);
-  background: var(--color-background);
-  border: 1px solid var(--glass-border);
+  background: var(--color-surface);
   border-radius: 8px;
   padding: 5px 9px;
   white-space: nowrap;
@@ -4032,14 +4049,9 @@ a.rays-chip:focus-visible {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Vertical breath between facet bank and sort/query bank. */
+/* Room between the facets and the sort and query buttons (space, not a line). */
 .filter-rack__breath {
-  width: 1px;
-  height: 18px;
-  background: var(--glass-border);
-  opacity: 0.55;
-  margin: 0 4px;
-  align-self: center;
+  width: 8px;
 }
 
 /* Sort widget: keeps the current value readable in body-font italic so users
@@ -4052,14 +4064,13 @@ a.rays-chip:focus-visible {
   height: 38px;
   padding: 0 12px 0 11px;
   border-radius: 12px;
-  border: 1px solid transparent;
-  background: transparent;
+  border: 0;
+  background: var(--filter-fill);
   color: var(--color-text-secondary);
   cursor: pointer;
   transition:
     color 200ms var(--ease-out),
-    background-color 200ms var(--ease-out),
-    border-color 200ms var(--ease-out);
+    background-color 200ms var(--ease-out);
   font-family: var(--font-body);
   font-style: italic;
   font-size: 12px;
@@ -4070,8 +4081,7 @@ a.rays-chip:focus-visible {
 .filter-sort-btn:hover,
 .filter-sort-btn[aria-expanded="true"] {
   color: var(--color-text-primary);
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
+  background: var(--filter-fill-hover);
 }
 
 .filter-sort-btn:focus-visible {
@@ -4079,24 +4089,22 @@ a.rays-chip:focus-visible {
   outline-offset: 2px;
 }
 
-/* Typographic chip strip. No pills. Words separated by middots; X
-   reveals on hover and shifts toward the pink red-shift. */
+/* The filters in use: small chips on the rack's fill; X turns pink on hover. */
 .filter-strip {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  row-gap: 4px;
-  padding: 6px 4px 4px;
+  gap: 6px;
+  padding: 8px 0 4px;
   min-height: 28px;
   font-family: var(--font-body);
-  font-style: italic;
   font-size: 12px;
   letter-spacing: 0.015em;
   color: var(--color-text-muted);
 }
 
 .filter-strip__lede {
-  margin-right: 10px;
+  margin-right: 4px;
   font-weight: 600;
   font-style: normal;
   font-size: 10px;
@@ -4110,39 +4118,30 @@ a.rays-chip:focus-visible {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 0;
-  margin-right: 14px;
+  gap: 4px;
+  padding: 3px 4px 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--filter-fill);
   color: var(--color-text-secondary);
-  transition: color 180ms var(--ease-out);
+  transition: color 180ms var(--ease-out), background-color 180ms var(--ease-out);
   animation: filter-strip-in 260ms var(--ease-out) both;
   animation-delay: calc(var(--stagger, 0) * 36ms);
 }
 
-.filter-strip__item + .filter-strip__item::before {
-  content: "·";
-  position: absolute;
-  left: -9px;
-  top: 50%;
-  transform: translateY(-52%);
-  color: var(--color-text-muted);
-  opacity: 0.45;
-  font-style: normal;
-}
-
 .filter-strip__item:hover {
   color: var(--color-text-primary);
+  background: var(--filter-fill-hover);
 }
 
 .filter-strip__remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  margin-left: 1px;
-  opacity: 0.35;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  opacity: 0.45;
   color: currentColor;
   background: transparent;
   cursor: pointer;
@@ -4160,35 +4159,248 @@ a.rays-chip:focus-visible {
   outline-offset: 1px;
 }
 
-.filter-strip__clear {
-  margin-left: auto;
-  padding: 2px 8px;
+/* Clear all: at the end of the filter row while any filter, query or sort is in use; the
+   danger fill, with its words, since it undoes everything at once. */
+.filter-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px 0 12px;
+  border-radius: 12px;
+  border: 0;
   font-family: var(--font-body);
-  font-style: normal;
-  font-size: 10px;
-  font-weight: 400;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  background: transparent;
-  border: none;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: white;
+  background: var(--color-error-fill);
   cursor: pointer;
-  transition: color 180ms var(--ease-out);
+  animation: filter-strip-in 220ms var(--ease-out) both;
+  transition: background-color 180ms var(--ease-out);
 }
 
-.filter-strip__clear:hover {
-  color: var(--aurora-pink);
+.filter-clear-btn:hover {
+  background: var(--color-error-fill-hover);
 }
 
-.filter-strip__clear:focus-visible {
-  outline: 1px solid var(--aurora-pink);
+.filter-clear-btn:focus-visible {
+  outline: 2px solid var(--color-error-fill);
   outline-offset: 2px;
-  border-radius: 4px;
+}
+
+.filter-clear-btn:active {
+  transform: scale(0.96);
+  transition-duration: 80ms;
 }
 
 @keyframes filter-strip-in {
   from { opacity: 0; transform: translateY(-2px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+/* The search field in a facet menu: a fill, no hairline; emerald ring on focus. */
+.filter-menu-field {
+  border: 0;
+  background: var(--color-surface-variant);
+}
+
+.filter-menu-field:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 55%, transparent);
+}
+
+/* The advanced query (Artists, Albums): a dialog on the menus' surface. Groups
+   of rows, told apart by spacing and an emerald "and" between them; each row
+   a field, an operator in words and a value, all filled fields with no
+   hairline. Full screen on a phone. */
+.query-builder {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 46rem;
+  max-height: 100%;
+  border-radius: 0;
+}
+
+@media (min-width: 768px) {
+  .query-builder {
+    max-height: 85vh;
+    border-radius: 1rem;
+  }
+}
+
+.query-builder__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 24px 8px;
+}
+
+.query-builder__head .settings-row-more {
+  margin: -6px -8px 0 0;
+}
+
+.query-builder__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 16px 24px;
+}
+
+.query-builder__group {
+  display: grid;
+  gap: 8px;
+}
+
+.query-builder__row {
+  display: grid;
+  grid-template-columns: minmax(0, 10fr) minmax(0, 7fr) minmax(0, 12fr) 36px;
+  grid-template-areas: "field op value remove";
+  gap: 8px;
+  align-items: center;
+}
+
+.query-builder__field { grid-area: field; }
+.query-builder__operator { grid-area: op; }
+.query-builder__value { grid-area: value; }
+.query-builder__remove { grid-area: remove; margin-top: 4px; }
+
+/* Yes / no: the operator takes the value's place too. */
+.query-builder__row[data-valueless] .query-builder__operator {
+  grid-column: op-start / value-end;
+}
+
+/* Tags, any of / not any of: the field, then the chosen tags as filled chips. */
+.query-builder__tags {
+  display: grid;
+  gap: 8px;
+}
+
+.query-builder__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.query-builder__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  color: var(--color-text-primary);
+  font-size: 0.8rem;
+}
+
+.query-builder__chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.query-builder__chip button:hover {
+  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+  color: var(--color-text-primary);
+}
+
+.query-builder__chip button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* A row whose value grows (tag chips) keeps its field and operator at the top. */
+.query-builder__row {
+  align-items: start;
+}
+
+.query-builder__or {
+  padding-left: 12px;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.query-builder__and {
+  justify-self: start;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.query-builder__group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: -10px;
+}
+
+/* Add and remove: words, no outline; emerald under the pointer. */
+.query-builder__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.query-builder__action:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-primary);
+}
+
+.query-builder__action:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.query-builder__add-group {
+  justify-self: start;
+  margin-left: -10px;
+}
+
+.query-builder__foot {
+  display: flex;
+  gap: 12px;
+  padding: 16px 24px calc(24px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 640px) {
+  .query-builder__head,
+  .query-builder__body,
+  .query-builder__foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .query-builder__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+    grid-template-areas:
+      "field field remove"
+      "op value .";
+  }
 }
 
 /* Facet popover entrance + emerald-glow selected state. */
@@ -4265,6 +4477,10 @@ a.rays-chip:focus-visible {
   .filter-rack__breath {
     height: 22px;
   }
+  .filter-clear-btn {
+    height: 44px;
+    border-radius: 14px;
+  }
 }
 
 /* Hide tooltip on devices without true hover so it never flashes after
@@ -4286,7 +4502,6 @@ a.rays-chip:focus-visible {
   }
   .filter-tip { opacity: 1; transform: none; }
   .filter-direction-arrow { transition: none; }
-  .filter-icon-btn::before { transition: none; }
 }
 
 /* ─── KEYBOARD HINT ─── */
@@ -5979,6 +6194,40 @@ a.rays-chip:focus-visible {
 
 .entity-review-entry[data-open="true"] {
   background: var(--color-surface-hover);
+}
+
+/* The AI is being asked about this question: an emerald wash breathes over
+   the whole card, behind its content, until the answer comes. Held still
+   for reduced motion. */
+.entity-review-entry:has(.entity-review-entry__panel[data-analyzing]) {
+  position: relative;
+  isolation: isolate;
+}
+
+.entity-review-entry:has(.entity-review-entry__panel[data-analyzing])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-primary) 14%, transparent),
+    color-mix(in srgb, var(--color-primary) 4%, transparent) 70%
+  );
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entity-review-entry:has(.entity-review-entry__panel[data-analyzing])::before {
+    animation: entity-review-analyzing 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes entity-review-analyzing {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 1; }
 }
 
 .entity-review-entry__row {
@@ -13847,12 +14096,86 @@ button.connect-line:disabled {
   margin-right: auto;
 }
 
+/* The AI speaking: an emerald bubble that stands out from the question's
+   own text and choices (the one fill in an open question that isn't something
+   to pick; DESIGN.md "Cards"). A rounder shape and an emerald wash fading
+   across it, no ring, so it never reads as a chosen answer. */
 .entity-review-analysis {
   display: grid;
   gap: 6px;
-  /* Plain text in the open question (no cards in cards, DESIGN.md); the
-     sparkle and the small heading say it's the AI's. */
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-primary) 20%, var(--color-surface-variant)),
+    color-mix(in srgb, var(--color-primary) 5%, var(--color-surface-variant)) 70%
+  );
   font-size: 0.82rem;
+}
+
+.entity-review-analysis .entity-review-tag {
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-text-secondary);
+}
+
+/* An answer that just arrived: the bubble folds open (so the choices below
+   move down smoothly) and rises in; "Analyze again" replays only the rise.
+   A remembered answer is simply there. */
+.entity-review-analysis-fold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+
+.entity-review-analysis-fold__inner {
+  min-height: 0;
+  /* Nothing in the bubble draws outside it, so it can stay clipped. */
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entity-review-analysis-fold[data-arrived] {
+    animation: entity-review-analysis-fold 240ms var(--ease-out);
+  }
+  .entity-review-analysis-fold[data-arrived] .entity-review-analysis {
+    animation: entity-review-analysis-rise 320ms var(--ease-out) both;
+  }
+}
+
+/* Asked again: the old answer folds away and sinks out while the AI is asked. */
+@media (prefers-reduced-motion: no-preference) {
+  .entity-review-analysis-fold[data-leaving] {
+    animation: entity-review-analysis-fold-away 240ms var(--ease-out) both;
+  }
+  .entity-review-analysis-fold[data-leaving] .entity-review-analysis {
+    animation: entity-review-analysis-sink 200ms var(--ease-out) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entity-review-analysis-fold[data-leaving] {
+    display: none;
+  }
+}
+
+@keyframes entity-review-analysis-fold-away {
+  from { grid-template-rows: 1fr; }
+  to { grid-template-rows: 0fr; }
+}
+
+@keyframes entity-review-analysis-sink {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+
+@keyframes entity-review-analysis-fold {
+  from { grid-template-rows: 0fr; }
+  to { grid-template-rows: 1fr; }
+}
+
+@keyframes entity-review-analysis-rise {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
 }
 
 .entity-review-analysis__head {

@@ -165,8 +165,8 @@ Aurora's own 15 genres and 400 styles (docs/Aurora genre and style redesign.md),
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/v1/browse/genres` | Genres with track counts, their 3 biggest styles, up to 4 covers (`artworkIds`), and the unsorted count. `?hidden=true` includes hidden genres (Non-Music). |
-| `GET` | `/api/v1/browse/genres/:genre` | A genre by name: every style with tracks, tracks without a style (`noStyleTrackCount`), the first 24 albums and artists, track counts per decade (by the original release year, else the year, else the artist's era tag), `countries` (where its tracks are from: ISO codes with at least 3 tracks, most first, up to 12), and `vocals` and `moods` by the artists' tags (values with at least 3 tracks). |
-| `GET` | `/api/v1/browse/styles/:id` | A style: the first 24 albums and artists, decades, `countries`, `vocals` and `moods` (as for a genre), and `soundsCloseTo`: the 6 styles whose centroids (the mean audio embedding of their tagged tracks) sit nearest, from any genre; empty until the style has at least 8 tagged tracks by 3 artists. |
+| `GET` | `/api/v1/browse/genres/:genre` | A genre by name: every style with tracks, tracks without a style (`noStyleTrackCount`), the first 24 albums and artists, track counts per decade (by the original release year, else the year, else the artist's era tag), `countries` (where its tracks are from: ISO codes with at least 3 tracks, most first, up to 12), and `vocals` and `moods` by the artists' tags (values with at least 3 tracks). Narrow it with `decade`, `country`, `vocals` and `mood` (as for `/browse/tracks`; 400 `INVALID_BROWSE_FILTER` for a bad one): the styles, `noStyleTrackCount`, albums, artists and labels then count only matching tracks, `selectionTrackCount` says how many match, and the decades, countries, vocals and moods stay the genre's own choices. |
+| `GET` | `/api/v1/browse/styles/:id` | A style: the first 24 albums and artists, decades, `countries`, `vocals` and `moods` (as for a genre), and `soundsCloseTo`: the 6 styles whose centroids (the mean audio embedding of their tagged tracks) sit nearest, from any genre; empty until the style has at least 8 tagged tracks by 3 artists. Narrows like a genre (`soundsCloseTo` doesn't). |
 | `GET` | `/api/v1/browse/tracks` | Tracks, strongest first, cursor-paged (`limit` up to 500). Filter: `genre`, `style`, `noStyle=true` (with `genre`), `decade=1990`, `country=DK` (ISO 3166-1, where the artists are from), `vocals=female|male`, `mood=chill|party|uplifting|melancholic|dark|atmospheric|romantic|energetic|funky`, or `unsorted=true` with an optional `tag`. |
 | `GET` | `/api/v1/browse/mix` | What Shuffle plays, in play order: about a quarter of the genre or style, 15 to 30 tracks (all of one with 15 or fewer), drawn at random from its 300 strongest, at most 2 per artist, the same artist never twice in a row where avoidable. Same filter as `/browse/tracks`. Infinity mode, when on, continues from there. |
 | `GET` | `/api/v1/browse/albums`, `/api/v1/browse/artists` | More albums or artists for `genre` or `style`, cursor-paged; each item has `share` (0–1). |
@@ -967,7 +967,9 @@ Filter library artists using logical group conditions (OR inside a group, AND be
   }
   ```
 
-**Valid Artist Fields**: `genre`, `artist_type`, `area`, `lifespan_begin`, `community_tags`, `image_url`, `listeners`, `name`.
+**Valid Artist Fields**: `name`, `genre` and `style` (the artist's fused genres and styles: at least a fifth of its music), `label` (labels on its own tracks, and those MusicBrainz or Wikidata relate it to), `artist_type`, `area`, `lifespan_begin` (a decade: `equals` 1990 is 1990–1999, `before`, `after`), `credit_role` (`equals` a credit role), `collaboration` (`is` / `is not`, no value), `community_tags` (the providers' tags and genres: `any of` / `none of` a list, or `contains`), `image_url` (`is` / `is not`), `listeners`.
+
+Operators: `contains`, `equals` (any case), `starts with`, `is`, `is not`, `before`, `after`, `greater than`, `less than`, `any of`, `none of`. Genres, styles and labels also take `is not`: none of them matches. Tags take `any of` / `none of` with a JSON array of names as the value (`"[\"trance\",\"house\"]"`, at most 25), matched as whole names in any case.
 
 ### [POST] `/api/filter/albums`
 Filter library albums using logical group conditions.
@@ -992,7 +994,17 @@ Filter library albums using logical group conditions.
   }
   ```
 
-**Valid Album Fields**: `genre`, `release_type`, `year`, `artist_name`, `tags`, `image_url`, `listeners`, `title`.
+**Valid Album Fields**: `title`, `artist_name`, `credit` (anyone credited on a track), `genre` and `style` (the album's fused genres and styles: at least a fifth of it), `label` (labels its tracks' files name), `year` (a decade: `equals`, `before`, `after`; `greater than` / `less than` compare years), `release_type`, `media` (format: CD, Digital Media, 12" Vinyl …), `release_status` (official, promotion, bootleg, withdrawn, pseudo-release), `release_country` (a code: GB, XW for worldwide …), `catalog_number`, `explicit` and `lossless` (`is`: a track is; `is not`: none is), `tags` (`any of` / `none of` a list, or `contains`), `image_url`, `listeners`.
+
+### [GET] `/api/filter/genres/:view`
+The Artists and Albums Genre filter's data (`view` is `artists` or `albums`): each artist's or album's genres and styles that are at least a fifth of it, as the query's `genre` and `style` fields count them. `keys` lists each genre (`key` = its name) or style (`key` = its label, `"Electronic---House"`) once; `members` maps an id to indexes into `keys`.
+```json
+{ "keys": [{ "key": "Electronic", "genre": "Electronic", "style": null }, { "key": "Electronic---House", "genre": "Electronic", "style": "House" }],
+  "members": { "album-uuid-1": [0, 1] } }
+```
+
+### [GET] `/api/filter/values/:view/:field`
+The values a field offers as suggestions in the query builder, most used first (at most 500): `{ "values": [{ "value": "Warp", "count": 12 }] }`. Fields: for `artists` `genre`, `style`, `label`, `area`, `artist_type`, `community_tags`; for `albums` `genre`, `style`, `label`, `release_type`, `media`, `release_country`, `tags`. Any other field answers 404.
 
 ---
 
