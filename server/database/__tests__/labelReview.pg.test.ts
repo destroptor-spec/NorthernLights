@@ -169,6 +169,42 @@ describeDb('the label review queue', () => {
     expect(await releases('Kobalt Music Services Ltd.')).toBe(1);
   });
 
+  it('previews and keeps a joined credit stored whole before the library knew its parts', async () => {
+    const add = async (id: string, album: string, labels: string[]) => {
+      const albumId = (await pool.query(`INSERT INTO albums (title, artist_name) VALUES ($1, 'Someone') RETURNING id`, [album])).rows[0].id;
+      await pool.query(`INSERT INTO tracks (id, title, path, album_id, labels, track_number) VALUES ($1, $1, $1, $2, $3, 1)`, [id, albumId, labels]);
+    };
+    // Stored whole: neither part was a label yet. Then both turn up on their own.
+    await add('dfbr', 'Rough Water', ['Decaydance - Fueled By Ramen']);
+    await catalogue.syncLabelCredits(pool);
+    await add('decay', 'Panic Album', ['Decaydance']);
+    await add('fbr', 'Ramen Album', ['Fueled by Ramen']);
+    await catalogue.syncLabelCredits(pool);
+    expect(await releases('Decaydance - Fueled By Ramen')).toBe(1);
+    expect(await entry('split:decaydance fueled by ramen')).toMatchObject({ splitInto: ['Decaydance', 'Fueled By Ramen'] });
+
+    // The pages as they are now, not as today's parser would read the credit.
+    const preview = await review.getLabelReviewPreview(pool, 'split:decaydance fueled by ramen');
+    expect(preview!.outcomes.find((o) => o.id === 'split')!.pages.map((p) => [p.name, p.status, p.releasesBefore, p.releases])).toEqual([
+      ['Decaydance - Fueled By Ramen', 'removed', 1, 0],
+      ['Decaydance', 'changed', 1, 2],
+      ['Fueled by Ramen', 'changed', 1, 2],
+    ]);
+    expect(preview!.outcomes.find((o) => o.id === 'keep')!.pages).toEqual([]);
+
+    // One label holds across a rebuild, though the parser alone would now split it; undo lets it split.
+    const decisionId = await decide('split:decaydance fueled by ramen', 'keep');
+    await pool.query('UPDATE tracks SET label_credits_version = NULL');
+    await catalogue.syncLabelCredits(pool);
+    expect(await releases('Decaydance - Fueled By Ramen')).toBe(1);
+    expect(await releases('Decaydance')).toBe(1);
+    await review.undoLabelReviewDecision(pool, decisionId);
+    await pool.query('UPDATE tracks SET label_credits_version = NULL');
+    await catalogue.syncLabelCredits(pool);
+    expect(await labelNames()).not.toContain('Decaydance - Fueled By Ramen');
+    expect(await releases('Decaydance')).toBe(2);
+  });
+
   it('logs an answer that changes nothing, so the question isn\'t asked again', async () => {
     await decide('merge:yo yo>yoyo', 'keep');
     expect(await entry('merge:yo yo>yoyo')).toBeUndefined();
