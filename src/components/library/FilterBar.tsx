@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { SlidersHorizontal, ChevronDown, X, ArrowDownAZ, ArrowUp, Search, Check } from 'lucide-react';
+import { SlidersHorizontal, ChevronDown, X, ArrowDownAZ, ArrowUp, Search, Check, FunnelX } from 'lucide-react';
 import {
   ContextMenuPortal,
   ContextMenuFrame,
@@ -240,13 +240,22 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           <SlidersHorizontal size={16} strokeWidth={1.75} />
           <span className="filter-icon-btn__label">Query</span>
         </button>
+
+        {hasFilters && (
+          <button
+            onClick={handleClearAll}
+            className="filter-clear-btn"
+            type="button"
+          >
+            <FunnelX size={15} strokeWidth={1.75} aria-hidden />
+            <span>Clear all</span>
+          </button>
+        )}
       </div>
 
-      {(activeChips.length > 0 || hasFilters) && (
+      {activeChips.length > 0 && (
         <div className="filter-strip" role="region" aria-label="Active filters">
-          {activeChips.length > 0 && (
-            <span className="filter-strip__lede">listening with</span>
-          )}
+          <span className="filter-strip__lede">listening with</span>
           {activeChips.map(({ facetKey, value }, i) => {
             const label = facets.find(f => f.key === facetKey)?.formatValue?.(value) ?? value;
             return (
@@ -267,15 +276,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             </span>
             );
           })}
-          {hasFilters && (
-            <button
-              onClick={handleClearAll}
-              className="filter-strip__clear"
-              type="button"
-            >
-              Clear all
-            </button>
-          )}
         </div>
       )}
 

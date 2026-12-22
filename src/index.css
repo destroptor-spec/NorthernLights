@@ -42,6 +42,9 @@
   --color-accent: #E11D48; /* Rose 600 */
   --color-tour-fill: #C34D5A; /* muted rose, white label 4.6:1 */
   --color-error: #FF3B30;
+  /* A danger fill that carries a white label at AA (4.8:1), in both themes. */
+  --color-error-fill: #DC2626;
+  --color-error-fill-hover: #B91C1C;
   --color-success: #34C759;
 
   /* Gentle gradient spectrum for Oxygen/Nitrogen style */
@@ -204,6 +207,8 @@
   --color-border: rgba(34, 201, 131, 0.08);
   --color-accent: #f43f5e; /* Rose 500 */
   --color-error: #f87171;
+  --color-error-fill: #DC2626;
+  --color-error-fill-hover: #B91C1C;
   --color-success: #34d399;
 
   /* Aurora spectrum */
@@ -4315,30 +4320,39 @@ a.rays-chip:focus-visible {
   outline-offset: 1px;
 }
 
-.filter-strip__clear {
-  margin-left: auto;
-  padding: 2px 8px;
+/* Clear all: at the end of the filter row while any filter, query or sort is in use; the
+   danger fill, with its words, since it undoes everything at once. */
+.filter-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px 0 12px;
+  border-radius: 12px;
+  border: 0;
   font-family: var(--font-body);
-  font-style: normal;
-  font-size: 10px;
-  font-weight: 400;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  background: transparent;
-  border: none;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: white;
+  background: var(--color-error-fill);
   cursor: pointer;
-  transition: color 180ms var(--ease-out);
+  animation: filter-strip-in 220ms var(--ease-out) both;
+  transition: background-color 180ms var(--ease-out);
 }
 
-.filter-strip__clear:hover {
-  color: var(--aurora-pink);
+.filter-clear-btn:hover {
+  background: var(--color-error-fill-hover);
 }
 
-.filter-strip__clear:focus-visible {
-  outline: 1px solid var(--aurora-pink);
+.filter-clear-btn:focus-visible {
+  outline: 2px solid var(--color-error-fill);
   outline-offset: 2px;
-  border-radius: 4px;
+}
+
+.filter-clear-btn:active {
+  transform: scale(0.96);
+  transition-duration: 80ms;
 }
 
 @keyframes filter-strip-in {
@@ -4623,6 +4637,10 @@ a.rays-chip:focus-visible {
   }
   .filter-rack__breath {
     height: 22px;
+  }
+  .filter-clear-btn {
+    height: 44px;
+    border-radius: 14px;
   }
 }
 

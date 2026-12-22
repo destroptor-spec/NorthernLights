@@ -31,6 +31,7 @@ Core brand roles:
 - `--aurora-pink`: rare red-shift accent for destructive or error states.
 - `--aurora-play-gradient`: the play button signature.
 - `--color-primary-fill` and `--color-on-primary`: a filled emerald surface (primary and Play buttons, active chips, checked boxes) and the text or icon on it. White on the deeper green in light, night on the bright green in dark; both meet WCAG AA. Never put white on `--color-primary`: it is 2.2:1 in dark.
+- `--color-error-fill` (hover `--color-error-fill-hover`): a filled danger surface that carries a white label at AA (4.8:1) in both themes, such as the library filters' Clear all. `--color-error` is for text and outlines: white on it is 2.8:1 in dark.
 - `--color-tour-fill`: the "On tour" sticker only, a muted rose under a white label (4.6:1 in both themes). Rose 500 (`--color-accent` in dark) is 3.7:1 under white, so never put white text on the accent.
 - `--glass-bg`, `--glass-border`, `--glass-blur`, `--glass-shadow`: material system.
 
