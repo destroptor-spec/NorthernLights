@@ -103,6 +103,22 @@ describe('SearchResultsPage', () => {
     expect(screen.getByTestId('location').textContent).toBe('/library/album/album-1?track=track-1');
   });
 
+  it('a result chosen here makes the search one of "Your last searches"', async () => {
+    const { resetRecentSearchesCache } = require('../utils/recentSearches') as typeof import('../utils/recentSearches');
+    localStorage.clear();
+    resetRecentSearchesCache();
+    mockStoreState.currentUser = { id: 'u1', username: 'listener', role: 'user' };
+    (globalThis.fetch as jest.Mock).mockResolvedValue(v1Ok({
+      results: [{ type: 'artist', relevance: 100, item: { id: 'artist-1', name: 'NTO', trackCount: 3, albumCount: 1 } }],
+      nextCursor: null,
+    }));
+    renderSearch();
+    await screen.findByText('NTO');
+    expect(localStorage.getItem('aurora.recentSearches.u1')).toBeNull();
+    fireEvent.click(screen.getByText('NTO'));
+    expect(JSON.parse(localStorage.getItem('aurora.recentSearches.u1') || '[]')).toEqual(['NTO']);
+  });
+
   it('asks for record labels too and shows one as a Record label, apart from a same-name artist', async () => {
     (globalThis.fetch as jest.Mock).mockResolvedValue(v1Ok({
       results: [

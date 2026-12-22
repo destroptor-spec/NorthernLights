@@ -105,6 +105,47 @@ describe('GlobalSearch navigation', () => {
     expect(dialog.firstElementChild?.className).toBe('global-search-mobile-results');
   });
 
+  it('remembers a search once a result is chosen, and lists it as "Your last searches" before typing', async () => {
+    const { resetRecentSearchesCache } = require('../utils/recentSearches') as typeof import('../utils/recentSearches');
+    localStorage.clear();
+    resetRecentSearchesCache();
+    mockStoreState.currentUser = { id: 'u1', username: 'listener', role: 'user' };
+    (globalThis.fetch as jest.Mock).mockResolvedValue(groupedTrackResponse());
+    render(
+      <MemoryRouter initialEntries={['/library']}>
+        <GlobalSearch variant="tab" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(screen.queryByText('Your last searches')).toBeNull();
+
+    // Typing alone, or "See all results", doesn't count.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'exa' } });
+    fireEvent.click(await screen.findByRole('link', { name: /See all results/ }));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    // On /search the field starts with that search; emptied, nothing is listed yet.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+    expect(screen.queryByText('Your last searches')).toBeNull();
+
+    // Choosing a result does.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'exact ' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Play Exact Track' }));
+    expect(mockStoreState.setPlaylist).toHaveBeenCalled();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+    expect(screen.getByText('Your last searches')).toBeTruthy();
+
+    // A last search fills the field; × forgets it.
+    fireEvent.click(screen.getByRole('button', { name: 'exact' }));
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('exact');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove “exact” from your last searches' }));
+    expect(screen.queryByText('Your last searches')).toBeNull();
+    expect(screen.getByText('Search artists, albums & tracks')).toBeTruthy();
+  });
+
   it('opens the dedicated results route only when the search is submitted', () => {
     renderGlobalSearch();
     fireEvent.click(screen.getByText('Search'));

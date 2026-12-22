@@ -9292,6 +9292,76 @@ a.rays-chip:focus-visible {
   flex-direction: column-reverse;
 }
 
+/* "Your last searches": before typing, the searches this user followed
+   through, newest first, under their heading, sitting on the field. */
+.global-search-recent {
+  animation: global-search-results-in 220ms var(--ease-out) both;
+}
+.global-search-recent__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0.5rem 0.5rem;
+}
+.global-search-recent__clear {
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+.global-search-recent__clear:hover,
+.global-search-recent__clear:focus-visible {
+  color: var(--color-text-primary);
+  background: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+}
+.global-search-recent__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.global-search-recent__row {
+  display: flex;
+  align-items: center;
+}
+.global-search-recent__term {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  border-radius: 0.75rem;
+  color: var(--color-text-primary);
+  font-size: 0.95rem;
+  text-align: left;
+}
+.global-search-recent__term svg {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+.global-search-recent__term:active {
+  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+}
+.global-search-recent__remove {
+  display: flex;
+  flex: 0 0 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+.global-search-recent__remove:hover,
+.global-search-recent__remove:focus-visible {
+  color: var(--color-text-primary);
+  background: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+}
+
 .global-search-empty {
   display: flex;
   padding: 2.5rem 0 1.5rem;
@@ -9438,6 +9508,7 @@ a.rays-chip:focus-visible {
   .global-search-mobile-overlay--closing,
   .global-search-mobile-bar,
   .global-search-mobile-overlay--closing .global-search-mobile-bar,
+  .global-search-recent,
   .global-search-empty {
     animation: none;
   }

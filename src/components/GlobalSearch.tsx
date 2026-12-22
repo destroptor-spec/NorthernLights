@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useCallback, useLayoutEffect, useMe
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePlayerStore } from '../store';
-import { Search as SearchIcon, X, Play, MoreHorizontal, ChevronDown, Building2 } from 'lucide-react';
+import { Search as SearchIcon, X, Play, MoreHorizontal, ChevronDown, Building2, History } from 'lucide-react';
+import { clearRecentSearches, forgetSearch, rememberSearch, useRecentSearches } from '../utils/recentSearches';
 import { TrackInfo } from '../utils/fileSystem';
 import { auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
 import { toPlayableTracks } from '../utils/playableTracks';
@@ -300,7 +301,7 @@ export function mapQuickSearchResults(data: { artists?: ArtistSummary[]; albums?
 
 // The parent keys this component by the trimmed input. Changing the term
 // unmounts its actions immediately, even during the next request's debounce.
-function SearchPreview({ query, ...actions }: Omit<ResultsProps, keyof SearchMatches>) {
+function SearchPreview({ query, onSeeAll, ...actions }: Omit<ResultsProps, keyof SearchMatches> & { onSeeAll: () => void }) {
     const [matches, setMatches] = useState<SearchMatches | null>(null);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
@@ -322,7 +323,7 @@ function SearchPreview({ query, ...actions }: Omit<ResultsProps, keyof SearchMat
 
     return (
         <>
-            <Link to={`/search?q=${encodeURIComponent(query)}`} onClick={actions.onNavigate}
+            <Link to={`/search?q=${encodeURIComponent(query)}`} onClick={onSeeAll}
                 className="btn btn-ghost btn-sm w-full mb-2"><span className="truncate">See all results for “{query}”</span></Link>
             {failed ? (
                 <div className="search-page-load-state" role="alert">
@@ -344,6 +345,8 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
     const setPlaylist = usePlayerStore(state => state.setPlaylist);
     const openContextMenu = usePlayerStore(state => state.openContextMenu);
     const artists = usePlayerStore(state => state.artists);
+    const userId = usePlayerStore(state => state.currentUser?.id);
+    const recentSearches = useRecentSearches(userId);
     const knownArtistKeys = useKnownArtistKeys();
     const navigate = useNavigate();
     const location = useLocation();
@@ -541,26 +544,31 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
     const artistLinkMap = useMemo(() => buildArtistLinkMap(artists), [artists]);
 
     // ── shared handlers ───────────────────────────────────────────────────────
+    // Choosing a result makes the search one of "Your last searches".
+    const handlePicked = useCallback(() => {
+        rememberSearch(userId, rawQuery);
+        handleClose();
+    }, [handleClose, rawQuery, userId]);
     const handleArtistClick = useCallback((artistId: string) => {
         navigate(`/library/artist/${artistId}`);
-        handleClose();
-    }, [handleClose, navigate]);
+        handlePicked();
+    }, [handlePicked, navigate]);
     const handleAlbumClick = useCallback((albumId: string) => {
         navigate(`/library/album/${albumId}`);
-        handleClose();
-    }, [handleClose, navigate]);
+        handlePicked();
+    }, [handlePicked, navigate]);
     const handleTrackPlay = useCallback((track: TrackInfo) => {
         if (!track) return;
         setPlaylist([track], 0);
-        handleClose();
-    }, [handleClose, setPlaylist]);
+        handlePicked();
+    }, [handlePicked, setPlaylist]);
     const handleTrackOpen = useCallback((track: TrackInfo) => {
         if (!track.albumId) return;
         navigate(`/library/album/${encodeURIComponent(track.albumId)}?track=${encodeURIComponent(track.id)}`, {
             state: { backLabel: 'Back to Search' },
         });
-        handleClose();
-    }, [handleClose, navigate]);
+        handlePicked();
+    }, [handlePicked, navigate]);
     const handleSubmit = useCallback((event: React.FormEvent) => {
         event.preventDefault();
         const term = query.trim();
@@ -572,8 +580,8 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
     const preview = hasQuery && !isClosing && (
         <SearchPreview key={rawQuery} query={rawQuery} onArtistClick={handleArtistClick}
             onAlbumClick={handleAlbumClick} onTrackPlay={handleTrackPlay} onTrackOpen={handleTrackOpen}
-            artistLinkMap={artistLinkMap} knownArtistKeys={knownArtistKeys} onNavigate={handleClose}
-            openContextMenu={openContextMenu} />
+            artistLinkMap={artistLinkMap} knownArtistKeys={knownArtistKeys} onNavigate={handlePicked}
+            onSeeAll={handleClose} openContextMenu={openContextMenu} />
     );
     // The dropdown is portalled past the app shell. Keep Tab order continuous
     // between the expanded field and its first result action.
@@ -639,7 +647,36 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
                 {/* Results, growing upwards from the field: the first ones nearest the thumb */}
                 <div className="global-search-mobile-results">
                     <div className="global-search-mobile-stack">
-                        {hasQuery ? preview : (
+                        {hasQuery ? preview : recentSearches.length > 0 ? (
+                            <section className="global-search-recent" aria-labelledby="global-search-recent-title">
+                                <div className="global-search-recent__head">
+                                    <h4 id="global-search-recent-title" className="text-xs font-bold tracking-wider uppercase text-[var(--color-text-muted)]">
+                                        Your last searches
+                                    </h4>
+                                    <button type="button" className="global-search-recent__clear" onClick={() => {
+                                        clearRecentSearches(userId);
+                                        mobileInputRef.current?.focus();
+                                    }}>Clear</button>
+                                </div>
+                                <ul className="global-search-recent__list">
+                                    {recentSearches.map(term => (
+                                        <li key={term} className="global-search-recent__row">
+                                            <button type="button" className="global-search-result-row global-search-recent__term" onClick={() => {
+                                                setQuery(term);
+                                                mobileInputRef.current?.focus();
+                                            }}>
+                                                <History size={18} aria-hidden="true" />
+                                                <span className="truncate">{term}</span>
+                                            </button>
+                                            <button type="button" aria-label={`Remove “${term}” from your last searches`} className="global-search-recent__remove"
+                                                onClick={() => forgetSearch(userId, term)}>
+                                                <X size={16} />
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        ) : (
                             <div className="global-search-empty">
                                 <SearchIcon size={40} strokeWidth={1.2} />
                                 <p className="text-sm">Search artists, albums &amp; tracks</p>

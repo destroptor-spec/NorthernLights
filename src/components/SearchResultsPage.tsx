@@ -1,6 +1,7 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Building2, Disc3, MoreHorizontal, Music2, Play, RefreshCw, Search, UserRound } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams, type NavigateOptions, type To } from 'react-router-dom';
+import { rememberSearch } from '../utils/recentSearches';
 import { usePlayerStore } from '../store';
 import { TrackInfo } from '../utils/fileSystem';
 import { AuroraApiError, auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
@@ -111,6 +112,7 @@ const SearchResultRow = memo(({
     onContextMenu,
     artistLinkMap,
     knownArtistKeys,
+    onPicked,
 }: {
     result: RankedResult;
     recordingDetail?: string;
@@ -118,8 +120,14 @@ const SearchResultRow = memo(({
     onContextMenu: (track: TrackInfo, x: number, y: number) => void;
     artistLinkMap: ReadonlyMap<string, string>;
     knownArtistKeys: Set<string>;
+    /** A result was chosen: the search joins "Your last searches". */
+    onPicked: () => void;
 }) => {
-    const navigate = useNavigate();
+    const routerNavigate = useNavigate();
+    const navigate = (to: To, options?: NavigateOptions) => {
+        onPicked();
+        void routerNavigate(to, options);
+    };
     // Only track results have a menu; the hook runs for every row (hook order).
     const menuTrigger = useContextMenuTrigger((x, y) => {
         if (result.type === 'track') onContextMenu(result.item, x, y);
@@ -206,6 +214,7 @@ const SearchResultRow = memo(({
                     <span className="search-page-result-meta">
                         {artistLink ? (
                             <Link
+                                onClick={onPicked}
                                 to={artistLink}
                                 state={{ backLabel: 'Back to Search' }}
                                 onPointerEnter={prefetchArtistDetail}
@@ -273,6 +282,7 @@ const SearchResultRow = memo(({
                                 {artistIndex > 0 && ' · '}
                                 {artistLink ? (
                                     <Link
+                                        onClick={onPicked}
                                         to={artistLink}
                                         state={{ backLabel: 'Back to Search' }}
                                         onPointerEnter={prefetchArtistDetail}
@@ -404,9 +414,12 @@ export const SearchResultsPage: React.FC = () => {
         return () => observer.disconnect();
     }, [error, loadPage, loading, nextCursor]);
 
+    const userId = usePlayerStore(state => state.currentUser?.id);
+    const handlePicked = useCallback(() => rememberSearch(userId, query), [query, userId]);
     const handlePlay = useCallback((track: TrackInfo) => {
+        handlePicked();
         setPlaylist([track], 0);
-    }, [setPlaylist]);
+    }, [handlePicked, setPlaylist]);
 
     const handleContextMenu = useCallback((track: TrackInfo, x: number, y: number) => {
         openContextMenu(track, x, y);
@@ -457,6 +470,7 @@ export const SearchResultsPage: React.FC = () => {
                             onContextMenu={handleContextMenu}
                             artistLinkMap={artistLinkMap}
                             knownArtistKeys={knownArtistKeys}
+                            onPicked={handlePicked}
                         />
                     ))}
 
