@@ -107,24 +107,35 @@ const DETAIL_QUERIES_AT_ONCE = 3;
 export async function getBrowseGenre(
   db: Pool, genre: string,
   load: { albums: (filter: BrowseFilter) => Promise<BrowseGenreDetail['albums']>; artists: (filter: BrowseFilter) => Promise<BrowseGenreDetail['artists']> },
+  narrowing: BrowseNarrowing = {},
 ): Promise<BrowseGenreDetail | null> {
+  const headParams: unknown[] = [genre];
+  const headNarrowing = narrowingSql(narrowing, headParams, 'ts.track_id');
   const head = (await db.query(`
     SELECT g.name, g.hidden,
            (SELECT COUNT(*) FROM track_styles ts WHERE ts.genre = g.name AND ts.style_id IS NULL)::int AS tracks
-    FROM taxonomy_genre g WHERE g.name = $1`, [genre])).rows[0];
+           ${headNarrowing ? `, (SELECT COUNT(*) FROM track_styles ts WHERE ts.genre = g.name AND ts.style_id IS NULL${headNarrowing})::int AS selected` : ''}
+    FROM taxonomy_genre g WHERE g.name = $1`, headParams)).rows[0];
   if (!head) return null;
+  // The narrowing (decade, country, vocals, mood) narrows the styles, albums, artists and labels;
+  // the choices it offers (decades, countries, vocals, moods) stay the whole genre's.
+  const narrowed = { genre, ...narrowing };
+  const styleParams: unknown[] = [genre];
+  const styleNarrowing = narrowingSql(narrowing, styleParams, 'ts.track_id');
+  const noStyleParams: unknown[] = [genre];
+  const noStyleNarrowing = narrowingSql(narrowing, noStyleParams, 'g.track_id');
   const [styles, noStyle, albums, artists, labels, decades, countries, vocals, moods] = await allLimited([
     () => db.query(`
       SELECT ts.genre, ts.style_id, s.name, COUNT(*)::int AS tracks
       FROM track_styles ts JOIN style s ON s.id = ts.style_id
-      WHERE ts.genre = $1 GROUP BY ts.genre, ts.style_id, s.name ORDER BY tracks DESC, s.name`, [genre]),
+      WHERE ts.genre = $1${styleNarrowing} GROUP BY ts.genre, ts.style_id, s.name ORDER BY tracks DESC, s.name`, styleParams),
     () => db.query(`
       SELECT COUNT(*)::int AS n FROM track_styles g
-      WHERE g.genre = $1 AND g.style_id IS NULL
-        AND NOT EXISTS (SELECT 1 FROM track_styles s WHERE s.track_id = g.track_id AND s.genre = g.genre AND s.style_id IS NOT NULL)`, [genre]),
-    () => load.albums({ genre }),
-    () => load.artists({ genre }),
-    () => browseLabels(db, { genre }),
+      WHERE g.genre = $1 AND g.style_id IS NULL${noStyleNarrowing}
+        AND NOT EXISTS (SELECT 1 FROM track_styles s WHERE s.track_id = g.track_id AND s.genre = g.genre AND s.style_id IS NOT NULL)`, noStyleParams),
+    () => load.albums(narrowed),
+    () => load.artists(narrowed),
+    () => browseLabels(db, narrowed),
     () => browseDecades(db, { genre }),
     () => browseCountries(db, { genre }),
     () => browseDescriptors(db, { genre }, 'vocals'),
@@ -132,6 +143,7 @@ export async function getBrowseGenre(
   ] as const, DETAIL_QUERIES_AT_ONCE);
   return {
     genre: { name: head.name, hidden: head.hidden, trackCount: head.tracks },
+    ...(head.selected !== undefined ? { selectionTrackCount: head.selected } : {}),
     styles: styles.rows.map(styleRef),
     noStyleTrackCount: noStyle.rows[0].n,
     albums,
@@ -148,19 +160,25 @@ export async function getBrowseGenre(
 export async function getBrowseStyle(
   db: Pool, styleId: number,
   load: { albums: (filter: BrowseFilter) => Promise<BrowseStyleDetail['albums']>; artists: (filter: BrowseFilter) => Promise<BrowseStyleDetail['artists']> },
+  narrowing: BrowseNarrowing = {},
 ): Promise<BrowseStyleDetail | null> {
+  const headParams: unknown[] = [styleId];
+  const headNarrowing = narrowingSql(narrowing, headParams, 'ts.track_id');
   const style = (await db.query(`
     SELECT s.id AS style_id, s.genre, s.name,
            (SELECT COUNT(*) FROM track_styles ts WHERE ts.style_id = s.id)::int AS tracks
-    FROM style s WHERE s.id = $1`, [styleId])).rows[0];
+           ${headNarrowing ? `, (SELECT COUNT(*) FROM track_styles ts WHERE ts.style_id = s.id${headNarrowing})::int AS selected` : ''}
+    FROM style s WHERE s.id = $1`, headParams)).rows[0];
   if (!style) return null;
   const [albums, artists, labels, decades, countries, vocals, moods, soundsCloseTo] = await allLimited([
-    () => load.albums({ styleId }), () => load.artists({ styleId }), () => browseLabels(db, { styleId }),
+    () => load.albums({ styleId, ...narrowing }), () => load.artists({ styleId, ...narrowing }), () => browseLabels(db, { styleId, ...narrowing }),
     () => browseDecades(db, { styleId }), () => browseCountries(db, { styleId }),
     () => browseDescriptors(db, { styleId }, 'vocals'), () => browseDescriptors(db, { styleId }, 'moods'), () => stylesNearStyle(db, styleId),
   ] as const, DETAIL_QUERIES_AT_ONCE);
   return {
-    style: styleRef(style), albums, artists, labels: labels.items, labelCount: labels.total,
+    style: styleRef(style),
+    ...(style.selected !== undefined ? { selectionTrackCount: style.selected } : {}),
+    albums, artists, labels: labels.items, labelCount: labels.total,
     decades, countries, vocals, moods, soundsCloseTo,
   };
 }
@@ -171,17 +189,31 @@ export async function getBrowseStyle(
  * The track rows a filter selects, as SQL with $-parameters from `params`.
  * Rows carry track_id and a ranking strength.
  */
-function trackSelection(filter: BrowseFilter, params: unknown[]): string {
+/** Narrowing by when, where and how: decade, country, vocals, mood. */
+export type BrowseNarrowing = Pick<BrowseFilter, 'decade' | 'country' | 'vocals' | 'mood'>;
+
+/** Whether a filter narrows by decade, country, vocals or mood. */
+export const isNarrowed = (filter: BrowseNarrowing): boolean =>
+  filter.decade !== undefined || filter.country !== undefined || filter.vocals !== undefined || filter.mood !== undefined;
+
+/**
+ * " AND EXISTS (…)" keeping the tracks (by `trackId`, an SQL column) that match the narrowing, from
+ * track_origin: the decade is the effective one (original year, else year, else the artist's era
+ * tag). Empty when nothing narrows.
+ */
+function narrowingSql(filter: BrowseNarrowing, params: unknown[], trackId: string): string {
   const p = (value: unknown) => { params.push(value); return `$${params.length}`; };
-  // Narrowing by when, where and how (track_origin): the decade is the
-  // effective one (original year, else year, else the artist's era tag).
   const narrow: string[] = [];
   if (filter.decade !== undefined) narrow.push(`o.decade = ${p(filter.decade)}`);
   if (filter.country !== undefined) narrow.push(`o.country = ${p(filter.country)}`);
   if (filter.vocals !== undefined) narrow.push(`${p(filter.vocals)} = ANY(o.vocals)`);
   if (filter.mood !== undefined) narrow.push(`${p(filter.mood)} = ANY(o.moods)`);
-  const decade = narrow.length
-    ? ` AND EXISTS (SELECT 1 FROM track_origin o WHERE o.track_id = t.id AND ${narrow.join(' AND ')})` : '';
+  return narrow.length ? ` AND EXISTS (SELECT 1 FROM track_origin o WHERE o.track_id = ${trackId} AND ${narrow.join(' AND ')})` : '';
+}
+
+function trackSelection(filter: BrowseFilter, params: unknown[]): string {
+  const p = (value: unknown) => { params.push(value); return `$${params.length}`; };
+  const decade = narrowingSql(filter, params, 't.id');
   if (filter.unsorted) {
     const tag = filter.tag !== undefined
       ? ` AND EXISTS (SELECT 1 FROM track_tags tt WHERE tt.track_id = t.id AND tt.tag_key = ${p(tagKey(filter.tag))})` : '';
@@ -323,8 +355,44 @@ async function browseDescriptors(db: Pool, filter: BrowseFilter, column: 'vocals
   return rows.map((r: any) => ({ value: String(r.value), trackCount: r.tracks }));
 }
 
+/**
+ * Albums or artists for a narrowed genre or style ("Electronic from the 1990s"): those with tracks
+ * in the selection, by the selected tracks' summed strength, then how many. `share` is still the
+ * album's or artist's share of the genre or style itself (0 when its profile doesn't list it);
+ * `tracks` counts the selected tracks.
+ */
+async function listNarrowedRows(db: Pool, filter: BrowseFilter, offset: number, limit: number, kind: 'album'): Promise<{ rows: { albumId: string; share: number; tracks: number }[]; hasMore: boolean }>;
+async function listNarrowedRows(db: Pool, filter: BrowseFilter, offset: number, limit: number, kind: 'artist'): Promise<{ rows: { artistId: string; share: number; albums: number }[]; hasMore: boolean }>;
+async function listNarrowedRows(db: Pool, filter: BrowseFilter, offset: number, limit: number, kind: 'album' | 'artist') {
+  const params: unknown[] = [];
+  const sql = trackSelection(filter, params);
+  const profile = kind === 'album' ? 'album_styles' : 'artist_styles';
+  params.push(filter.styleId ?? filter.genre ?? '');
+  const scope = filter.styleId !== undefined ? `p.style_id = $${params.length}` : `p.genre = $${params.length} AND p.style_id IS NULL`;
+  params.push(limit + 1, offset);
+  const rows = (await db.query(`
+    SELECT x.id, x.tracks, x.albums, COALESCE(p.share, 0) AS share
+    FROM (
+      SELECT t.${kind}_id AS id, count(*)::int AS tracks, count(DISTINCT t.album_id)::int AS albums, sum(sel.strength) AS strength
+      FROM (${sql}) sel JOIN tracks t ON t.id = sel.track_id
+      WHERE t.${kind}_id IS NOT NULL
+      GROUP BY t.${kind}_id
+    ) x
+    LEFT JOIN ${profile} p ON p.${kind}_id = x.id AND ${scope}
+    ORDER BY x.strength DESC, x.tracks DESC, x.id
+    LIMIT $${params.length - 1} OFFSET $${params.length}`, params)).rows;
+  const page = rows.slice(0, limit);
+  return {
+    rows: kind === 'album'
+      ? page.map((r: any) => ({ albumId: String(r.id), share: Number(r.share), tracks: r.tracks }))
+      : page.map((r: any) => ({ artistId: String(r.id), share: Number(r.share), albums: r.albums })),
+    hasMore: rows.length > limit,
+  };
+}
+
 /** Albums most in a genre or style: by strength (share × how sure), then size. */
 export async function listBrowseAlbumRows(db: Pool, filter: BrowseFilter, offset: number, limit: number) {
+  if (isNarrowed(filter)) return listNarrowedRows(db, filter, offset, limit, 'album');
   const rows = (await db.query(`
     SELECT album_id, share, tracks FROM album_styles
     WHERE ${filter.styleId !== undefined ? 'style_id = $1' : 'genre = $1 AND style_id IS NULL'}
@@ -335,6 +403,7 @@ export async function listBrowseAlbumRows(db: Pool, filter: BrowseFilter, offset
 
 /** Artists most in a genre or style: by album-weighted share, then albums. */
 export async function listBrowseArtistRows(db: Pool, filter: BrowseFilter, offset: number, limit: number) {
+  if (isNarrowed(filter)) return listNarrowedRows(db, filter, offset, limit, 'artist');
   const rows = (await db.query(`
     SELECT artist_id, share, albums FROM artist_styles
     WHERE ${filter.styleId !== undefined ? 'style_id = $1' : 'genre = $1 AND style_id IS NULL'}

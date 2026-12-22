@@ -13,6 +13,7 @@ jest.mock('../services/browse.service', () => ({
   pickBrowseMix: jest.fn(),
   listBrowseAlbumRows: jest.fn(),
   getBrowseGenre: jest.fn(),
+  getBrowseStyle: jest.fn(),
   getAlbumStyleProfile: jest.fn(async () => ({ entries: [] })),
 }));
 jest.mock('../services/trackRays.service', () => ({ getTrackRays: jest.fn() }));
@@ -25,7 +26,7 @@ jest.mock('../services/apiV1Dto.service', () => ({
 import type { Request, Response } from 'express';
 import router from './apiV1.routes';
 import { getAlbumById } from '../database';
-import { getBrowseGenre, listBrowseAlbumRows, listBrowseTrackIds, pickBrowseMix } from '../services/browse.service';
+import { getBrowseGenre, getBrowseStyle, listBrowseAlbumRows, listBrowseTrackIds, pickBrowseMix } from '../services/browse.service';
 import { getApiV1TracksByIds, mapTrackV1 } from '../services/apiV1Dto.service';
 import { getTrackRays } from '../services/trackRays.service';
 import { getSoundMapView } from '../services/soundMap.service';
@@ -92,6 +93,16 @@ describe('browse albums and genres', () => {
     expect(body(res).data).toEqual([expect.objectContaining({ share: 0.75, trackCount: 9, album: expect.objectContaining({ id: 'a1', title: 'Album a1' }) })]);
     const unsorted = await get('/browse/albums', { unsorted: 'true' });
     expect(unsorted.status).toHaveBeenCalledWith(400);
+  });
+
+  it('narrows a genre or style page by decade, country, vocals and mood, and refuses a bad one', async () => {
+    jest.mocked(getBrowseGenre).mockResolvedValue({ genre: { name: 'Electronic' } } as never);
+    await get('/browse/genres/:genre', { decade: '1990', country: 'gb' }, { genre: 'Electronic' });
+    expect(jest.mocked(getBrowseGenre).mock.calls.at(-1)![3]).toEqual({ decade: 1990, country: 'GB', vocals: undefined, mood: undefined });
+    jest.mocked(getBrowseStyle).mockResolvedValue({ style: { id: 9 } } as never);
+    await get('/browse/styles/:id', { mood: 'party' }, { id: '9' });
+    expect(jest.mocked(getBrowseStyle).mock.calls.at(-1)![3]).toMatchObject({ mood: 'party' });
+    expect((await get('/browse/genres/:genre', { decade: 'soon' }, { genre: 'Electronic' })).status).toHaveBeenCalledWith(400);
   });
 
   it('answers 404 for an unknown genre, style or album', async () => {

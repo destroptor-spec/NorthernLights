@@ -284,7 +284,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   );
 };
 
-const FilterTip: React.FC<{ label: string; sub?: string; rect: DOMRect }> = ({ label, sub, rect }) => {
+export const FilterTip: React.FC<{ label: string; sub?: string; rect: DOMRect }> = ({ label, sub, rect }) => {
   const [pos, setPos] = useState<{ top: number; left: number; w: number }>({ top: 0, left: 0, w: 0 });
   const ref = useRef<HTMLDivElement>(null);
 
@@ -312,11 +312,13 @@ const FilterTip: React.FC<{ label: string; sub?: string; rect: DOMRect }> = ({ l
 // taxonomy depth in the hierarchical genre view.
 const FacetOptionRow: React.FC<{
   value: string;
+  /** What the row says, when not the value itself. */
+  label?: string;
   count: number;
   selected: boolean;
   onToggle: (value: string) => void;
   indent?: number;
-}> = ({ value, count, selected, onToggle, indent = 0 }) => (
+}> = ({ value, label, count, selected, onToggle, indent = 0 }) => (
   <button
     role="option"
     aria-selected={selected}
@@ -336,21 +338,23 @@ const FacetOptionRow: React.FC<{
       {selected && <Check size={10} strokeWidth={3} />}
     </span>
     <span className="truncate flex-1" style={{ fontStyle: selected ? 'italic' : 'normal' }}>
-      {value}
+      {label ?? value}
     </span>
     <span className="text-[10px] text-[var(--color-text-muted)] tabular-nums" style={{ opacity: 0.7 }}>
-      {count}
+      {count.toLocaleString()}
     </span>
   </button>
 );
 
-const FacetMenuContent: React.FC<{
+export const FacetMenuContent: React.FC<{
   isMobile: boolean;
   facetLabel: string;
   values: { value: string; count: number }[];
   selected: string[];
   onToggle: (value: string) => void;
-}> = ({ isMobile, facetLabel, values, selected, onToggle }) => {
+  /** How a value reads (and is searched), when not as it is. */
+  formatValue?: (value: string) => string;
+}> = ({ isMobile, facetLabel, values, selected, onToggle, formatValue }) => {
   const [search, setSearch] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -358,8 +362,9 @@ const FacetMenuContent: React.FC<{
     if (!isMobile) searchRef.current?.focus();
   }, [isMobile]);
 
+  const shown = (value: string) => formatValue?.(value) ?? value;
   const filtered = search
-    ? values.filter(v => v.value.toLowerCase().includes(search.toLowerCase()))
+    ? values.filter(v => shown(v.value).toLowerCase().includes(search.toLowerCase()))
     : values;
 
   return (
@@ -392,6 +397,7 @@ const FacetMenuContent: React.FC<{
           <FacetOptionRow
             key={v.value}
             value={v.value}
+            label={formatValue ? shown(v.value) : undefined}
             count={v.count}
             selected={selected.includes(v.value)}
             onToggle={onToggle}

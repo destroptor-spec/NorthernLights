@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Loader2, Shuffle } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
-import { fetchBrowseGenre, stylePath } from '../../api/browse';
+import { fetchBrowseGenre, narrowingQuery, stylePath } from '../../api/browse';
 import { BackButton } from '../library/BackButton';
 import { AuroraCard } from './AuroraCard';
 import {
@@ -11,9 +11,9 @@ import {
   BrowseLabelGrid,
   BrowseError,
   BrowseGridSkeleton,
-  ShuffleFilters,
   useBrowsePlayer,
 } from './browseParts';
+import { BrowseFilters, PlaySelectionButton, isNarrowed, useBrowseNarrowing } from './BrowseFilters';
 import type { BrowseGenreDetail } from '../../../shared/api/v1';
 
 /** The biggest styles get tiles; every style is listed in the index below. */
@@ -33,19 +33,35 @@ export const BrowseGenrePage: React.FC = () => {
   const [error, setError] = useState<{ message: string; missing: boolean } | null>(null);
   const { busy, playFilter, playAlbum } = useBrowsePlayer();
   const [showAllStyles, setShowAllStyles] = useState(false);
+  const [narrowing, setNarrowing] = useBrowseNarrowing();
+  const narrowed = isNarrowed(narrowing);
+  // While a new narrowing loads, the page keeps what it shows, dimmed; a new genre starts over.
+  const [refreshing, setRefreshing] = useState(false);
+  // What the results show: a new one fades them in again.
+  const [shownKey, setShownKey] = useState('');
+  const shownGenre = useRef<string | null>(null);
+  const request = useRef(0);
 
   const load = useCallback(() => {
+    const id = ++request.current;
     setError(null);
-    setDetail(null);
-    fetchBrowseGenre(usePlayerStore.getState().getAuthHeader(), genre)
-      .then(setDetail)
-      .catch((e: { status?: number }) => setError(e?.status === 404
-        ? { message: `There is no genre called “${genre}”.`, missing: true }
-        : { message: 'Could not load this genre.', missing: false }));
-  }, [genre]);
+    if (shownGenre.current !== genre) { setDetail(null); shownGenre.current = genre; } else setRefreshing(true);
+    fetchBrowseGenre(usePlayerStore.getState().getAuthHeader(), genre, narrowing)
+      .then(next => { if (id === request.current) { setDetail(next); setShownKey(`${genre}${narrowingQuery(narrowing)}`); } })
+      .catch((e: { status?: number }) => {
+        if (id !== request.current) return;
+        setDetail(null);
+        shownGenre.current = null;
+        setError(e?.status === 404
+          ? { message: `There is no genre called “${genre}”.`, missing: true }
+          : { message: 'Could not load this genre.', missing: false });
+      })
+      .finally(() => { if (id === request.current) setRefreshing(false); });
+  }, [genre, narrowing]);
   useEffect(load, [load]);
 
-  const filter = useMemo(() => ({ genre }), [genre]);
+  const filter = useMemo(() => ({ genre, ...narrowing }), [genre, narrowing]);
+  const query = narrowingQuery(narrowing);
   const backLabel = `Back to ${genre}`;
   const featured = detail?.styles.slice(0, FEATURED_STYLES) || [];
   const indexed = detail?.styles.slice(FEATURED_STYLES) || [];
@@ -71,21 +87,36 @@ export const BrowseGenrePage: React.FC = () => {
           <header className="browse-hero">
             <h1 className="browse-hero__title">{detail.genre.name}</h1>
             <p className="browse-hero__meta">
-              {detail.genre.trackCount.toLocaleString()} tracks
-              {detail.styles.length > 0 && ` · ${detail.styles.length} ${detail.styles.length === 1 ? 'style' : 'styles'}`}
+              {detail.selectionTrackCount !== undefined
+                ? `${detail.selectionTrackCount.toLocaleString()} of ${detail.genre.trackCount.toLocaleString()} tracks`
+                : `${detail.genre.trackCount.toLocaleString()} tracks`}
+              {detail.styles.length > 0 && `, ${detail.styles.length} ${detail.styles.length === 1 ? 'style' : 'styles'}`}
             </p>
             <div className="browse-hero__actions">
-              <ShuffleFilters
-                name={detail.genre.name}
-                decades={detail.decades}
-                countries={detail.countries}
-                vocals={detail.vocals}
-                moods={detail.moods}
+              <PlaySelectionButton
+                label={narrowed ? 'Play current selection' : `Play ${detail.genre.name}`}
                 busy={busy === 'genre'}
-                onShuffle={narrow => playFilter('genre', { ...filter, ...narrow })}
+                onClick={() => playFilter('genre', filter)}
               />
             </div>
+            <BrowseFilters
+              name={detail.genre.name}
+              decades={detail.decades}
+              countries={detail.countries}
+              vocals={detail.vocals}
+              moods={detail.moods}
+              narrowing={narrowing}
+              onChange={setNarrowing}
+            />
           </header>
+
+          <div key={shownKey} className="browse-results" data-refreshing={refreshing || undefined} aria-busy={refreshing || undefined}>
+          {narrowed && detail.styles.length === 0 && detail.noStyleTrackCount === 0 && detail.albums.length === 0 && detail.artists.length === 0 && (
+            <div className="browse-empty browse-empty--narrowed">
+              <p>Nothing in {detail.genre.name} matches these filters.</p>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNarrowing({})}>Clear filters</button>
+            </div>
+          )}
 
           {featured.length > 0 && (
             <section className="browse-section" aria-label="Biggest styles">
@@ -96,9 +127,9 @@ export const BrowseGenrePage: React.FC = () => {
                     key={style.id}
                     name={style.name}
                     meta={`${style.trackCount.toLocaleString()} ${style.trackCount === 1 ? 'track' : 'tracks'}`}
-                    to={stylePath(style.id)}
+                    to={`${stylePath(style.id)}${query}`}
                     backLabel={backLabel}
-                    onPlay={() => playFilter(`style:${style.id}`, { style: style.id })}
+                    onPlay={() => playFilter(`style:${style.id}`, { style: style.id, ...narrowing })}
                     busy={busy === `style:${style.id}`}
                   />
                 ))}
@@ -112,7 +143,7 @@ export const BrowseGenrePage: React.FC = () => {
               <ul className="browse-index">
                 {indexShown.map(style => (
                   <li key={style.id}>
-                    <Link to={stylePath(style.id)} state={{ backLabel }} className="browse-index__row">
+                    <Link to={`${stylePath(style.id)}${query}`} state={{ backLabel }} className="browse-index__row">
                       <span className="browse-index__name">{style.name}</span>
                       <span className="browse-index__count">{style.trackCount.toLocaleString()}</span>
                     </Link>
@@ -123,7 +154,7 @@ export const BrowseGenrePage: React.FC = () => {
                     <button
                       type="button"
                       className="browse-index__row browse-index__row--plain"
-                      onClick={() => playFilter('nostyle', { genre, noStyle: true })}
+                      onClick={() => playFilter('nostyle', { genre, noStyle: true, ...narrowing })}
                       disabled={busy === 'nostyle'}
                       aria-label={`Shuffle ${detail.genre.name} without a specific style, ${detail.noStyleTrackCount} tracks`}
                     >
@@ -149,6 +180,7 @@ export const BrowseGenrePage: React.FC = () => {
           <BrowseAlbumGrid filter={filter} initial={detail.albums} title="Albums" backLabel={backLabel} onPlay={playAlbum} />
           <BrowseArtistGrid filter={filter} initial={detail.artists} title="Artists" backLabel={backLabel} name={detail.genre.name} />
           <BrowseLabelGrid filter={filter} initial={detail.labels} total={detail.labelCount} backLabel={backLabel} />
+          </div>
         </>
       )}
     </div>
