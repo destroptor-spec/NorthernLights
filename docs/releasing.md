@@ -58,7 +58,7 @@ On a `v*` tag it:
 - builds the image (`AURORA_COMMIT`, the build date and the version baked in; the version is also the `org.opencontainers.image.version` label);
 - runs `deploy/smoke-test.sh`: the Compose bundle on fresh volumes, `/api/version` matching the tag, setup refused without the setup code and done with it, a scan that analyses a generated track with the real models (not simulated), HLS streaming, and a healthy container;
 - scans it with Trivy 0.76.2 (archive checked against a pinned sha256): a report of everything HIGH and CRITICAL plus secrets in the log, and a gate that fails on a CRITICAL vulnerability that has a fix; it also writes a CycloneDX SBOM;
-- pushes the tested image (the same one, not a rebuild) under its exact version, attests its build provenance, pulls it back by digest and checks that it reports the tag's version;
+- pushes the tested image (the same one, not a rebuild) under its exact version, trying up to four times when ghcr.io refuses a push ("unknown blob"), attests its build provenance, pulls it back by digest and checks that it reports the tag's version. The image carries no BuildKit attestations of its own (`--provenance=false --sbom=false`): its provenance is the attestation above and its SBOM is the release asset;
 - adds a "Server image" section (version, digest, pull and verify commands) to a **draft** GitHub release, creating it if needed (marked pre-release for `-rc`, `-beta`, `-alpha`), and attaches the Compose bundle (`aurora-compose-<version>.tar.gz`: `compose.yaml`, `.env.example` and the `aurora-update` command) and the SBOM. Running it again replaces that section rather than adding a second one.
 
 ## What the Promote release workflow does

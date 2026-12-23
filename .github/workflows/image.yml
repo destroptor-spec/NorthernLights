@@ -70,7 +70,12 @@ jobs:
 
       - name: Build
         run: |
+          # No BuildKit attestations in the image itself: its provenance is attested
+          # below (attest-build-provenance) and its SBOM is attached to the release.
+          # BuildKit's own attestation manifests are extra blobs that ghcr.io has
+          # refused with "unknown blob".
           docker build \
+            --provenance=false --sbom=false \
             --build-arg AURORA_COMMIT=${{ steps.version.outputs.commit }} \
             --build-arg AURORA_BUILD_DATE=${{ steps.version.outputs.date }} \
             --build-arg AURORA_VERSION=${{ steps.version.outputs.version }} \
@@ -121,7 +126,15 @@ jobs:
           # The exact version only. The channel tags (1.2 and 1 for a stable
           # release, rc for a preview) move when the release is promoted.
           docker tag aurora:ci "$IMAGE:$VERSION"
-          docker push "$IMAGE:$VERSION"
+          # ghcr.io sometimes refuses a push with "unknown blob" partway through.
+          # The layers that arrived stay, so another try goes on from there; it is
+          # the same local image every time, so a retry never pushes a rebuild.
+          for attempt in 1 2 3 4; do
+            docker push "$IMAGE:$VERSION" && break
+            if [ "$attempt" = 4 ]; then echo "::error::ghcr.io refused the push 4 times"; exit 1; fi
+            echo "::warning::Push attempt $attempt failed; trying again in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
           digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
           [[ "$digest" == sha256:* ]] || { echo "::error::no digest for $IMAGE:$VERSION"; exit 1; }
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
