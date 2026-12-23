@@ -8,6 +8,7 @@
 - **Aurora's first stable release.** Once it's promoted it is the Latest release, and the `1.0` and `1` image tags point at it. Servers on a preview (`-rc`) are offered it on the Server card; from here on, a server on a stable release is offered stable releases only.
 - **No database changes:** this release adds no schema migrations, so `aurora-update` can go back to rc.12.
 - **`compose.yaml` gives the database 256 MB of shared memory** (`shm_size: 256m` on the `db` service). `aurora-update` keeps the `compose.yaml` you have, so take the new one from the bundle, or add that line under `db:` yourself, then `docker compose up -d db`. Without it Aurora still works: Browse's genre and style pages no longer need much shared memory.
+- **The release image's push retries:** ghcr.io refused 1.0.0's first pushes with "unknown blob". The Image workflow now tries a push up to four times, and the image no longer carries BuildKit's own attestations (its provenance is attested separately, its SBOM is attached to the release).
 
 ### Changes
 - **Artists and Albums filters, cleaned up:** the filter buttons sit on the same soft fill as global search, with no outlines and no green glow behind the row; a filter in use is tinted emerald. The filters in use show below as small chips, each with its own remove button, and the filter menus' search fields and dividers lose their outlines. Clear all sits at the end of the filter row as a red button while any filter, query or sort is in use, instead of in small grey letters below.
