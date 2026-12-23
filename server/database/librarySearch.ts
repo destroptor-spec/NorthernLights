@@ -195,7 +195,11 @@ async function findHits(query: string, window: SearchWindow) {
   )
   SELECT s.*, CASE s.kind
     WHEN 'artist' THEN to_jsonb(a) || jsonb_build_object('image_url', ${artistImageSql('a')})
-    WHEN 'album' THEN to_jsonb(b)
+    WHEN 'album' THEN to_jsonb(b) || jsonb_build_object('art_hash', (
+      -- The albums table has no cover: the album's first track with one gives it, as on album cards.
+      SELECT t.art_hash FROM tracks t
+      WHERE t.album_id = b.id AND COALESCE(t.art_hash, '') <> ''
+      ORDER BY t.track_number NULLS LAST LIMIT 1))
     WHEN 'label' THEN jsonb_build_object('id', l.id, 'name', l.name)
     ELSE jsonb_build_object('id', s.id) END AS item
   FROM selected s
