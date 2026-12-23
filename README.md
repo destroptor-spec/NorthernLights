@@ -30,15 +30,21 @@ The [knowledge base](https://webstack.mintlify.site/) explains how to run and us
 
 ## Screenshots
 
-The Hub is the listener's home: daily mixes, artist radios, and the time-of-day daylist all live here.
+Browse sorts the library into Aurora's own genres and styles, worked out from the files' tags and from how the music sounds.
 
-![Hub](docs/screenshots/NorthernLights-hub.png)
+![Browse: genres](docs/screenshots/aurora-genres.png)
 
-The phone layout adapts the same surfaces — Hub, single album, artist detail, albums grid, and playlists — to a portrait, gesture-driven shell.
+A genre opens its styles, with Play and filters for decade, country, vocals and mood. Album and artist pages bring together the files' own details and what metadata providers add.
 
-| Hub | Album | Artist | Albums | Playlists |
-| :---: | :---: | :---: | :---: | :---: |
-| ![Hub (phone)](docs/screenshots/NorthernLights-hub2.png) | ![Album detail (phone)](docs/screenshots/NorthernLights-singleAlbum.png) | ![Artist detail (phone)](docs/screenshots/NorthernLights-artist.png) | ![Albums grid (phone)](docs/screenshots/NorthernLights-albums.png) | ![Playlists (phone)](docs/screenshots/NorthernLights-playlists.png) |
+| Genre | Album | Artist |
+| :---: | :---: | :---: |
+| ![Electronic genre page](docs/screenshots/aurora-genre.png) | ![Album page: Rumours](docs/screenshots/aurora-album.png) | ![Artist page: Fleetwood Mac](docs/screenshots/aurora-artist.png) |
+
+On a phone the same pages sit under one bottom bar, Browse swipes between Artists, Genres and Albums, and search opens at the bottom, in reach of a thumb.
+
+| Genres | Album | Artist | Albums | Playlists | Search |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| ![Genres (phone)](docs/screenshots/aurora-phone-genres.png) | ![Album (phone)](docs/screenshots/aurora-phone-album.png) | ![Artist (phone)](docs/screenshots/aurora-phone-artist.png) | ![Albums (phone)](docs/screenshots/aurora-phone-albums.png) | ![Playlists (phone)](docs/screenshots/aurora-phone-playlists.png) | ![Search (phone)](docs/screenshots/aurora-phone-search.png) |
 
 Settings cover library scanning, metadata providers, playback, LLM credentials, and user administration.
 
