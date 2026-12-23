@@ -1,5 +1,16 @@
 # Aurora Media Server
 
+<p align="center">
+  <a href="https://github.com/destroptor-spec/NorthernLights/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/destroptor-spec/NorthernLights/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white" alt="CI status"></a>
+  <a href="https://github.com/destroptor-spec/NorthernLights/releases"><img src="https://img.shields.io/github/v/release/destroptor-spec/NorthernLights?include_prereleases&sort=semver&label=release&logo=github" alt="Latest release"></a>
+  <a href="LICENCE.md"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg" alt="License: AGPL-3.0-only"></a>
+  <img src="https://img.shields.io/badge/node-22-5FA04E.svg?logo=nodedotjs&logoColor=white" alt="Node.js 22">
+  <img src="https://img.shields.io/badge/PostgreSQL-pgvector-4169E1.svg?logo=postgresql&logoColor=white" alt="PostgreSQL with pgvector">
+  <a href="https://webstack.mintlify.site/get-started/install"><img src="https://img.shields.io/badge/docker%20%7C%20podman-ready-2496ED.svg?logo=docker&logoColor=white" alt="Docker and Podman ready"></a>
+  <a href="https://webstack.mintlify.site/"><img src="https://img.shields.io/badge/docs-knowledge%20base-0D9373.svg?logo=mintlify&logoColor=white" alt="Knowledge base"></a>
+  <a href="https://webstack.mintlify.site/listener-api/overview"><img src="https://img.shields.io/badge/docs-Listener%20API%20v1-0D9373.svg?logo=mintlify&logoColor=white" alt="Listener API documentation"></a>
+</p>
+
 Aurora is a self-hosted web music player for local libraries. It scans folders on your server, streams your files through a React web app, enriches metadata from external providers, and builds library-aware AI playlists from your own collection.
 
 ## Status
@@ -8,17 +19,32 @@ Current release: see [Releases](https://github.com/destroptor-spec/NorthernLight
 
 Aurora is ready for early self-hosted production use. Expect fast iteration and occasional migrations before the first stable `1.0.0` release.
 
+## Documentation
+
+The [knowledge base](https://webstack.mintlify.site/) explains how to run and use Aurora:
+
+- **Get started:** [Install](https://webstack.mintlify.site/get-started/install) and [First launch](https://webstack.mintlify.site/get-started/first-launch).
+- **Running Aurora:** [Configuration](https://webstack.mintlify.site/server/configuration), [Reverse proxy](https://webstack.mintlify.site/server/reverse-proxy), [Rootless Podman](https://webstack.mintlify.site/server/rootless-podman), [Updates](https://webstack.mintlify.site/server/updates), [Backups and restore](https://webstack.mintlify.site/server/backups), [Move to a new server](https://webstack.mintlify.site/server/moving), [Health and logs](https://webstack.mintlify.site/server/health-and-logs) and [Troubleshooting](https://webstack.mintlify.site/server/troubleshooting).
+- **Using Aurora:** [Library and scanning](https://webstack.mintlify.site/using/library), [Playback](https://webstack.mintlify.site/using/playback), [Hub, radio and AI playlists](https://webstack.mintlify.site/using/discovery), [Connect, Listen together and Cast](https://webstack.mintlify.site/using/devices) and [Integrations](https://webstack.mintlify.site/using/integrations).
+- **Building on Aurora:** the [Listener API](https://webstack.mintlify.site/listener-api/overview) guide, with a [Quickstart](https://webstack.mintlify.site/listener-api/quickstart), and the [API reference](https://webstack.mintlify.site/api-reference/server/get-meta) for every v1 endpoint.
+
 ## Screenshots
 
-The Hub is the listener's home: daily mixes, artist radios, and the time-of-day daylist all live here.
+Browse sorts the library into Aurora's own genres and styles, worked out from the files' tags and from how the music sounds.
 
-![Hub](docs/screenshots/NorthernLights-hub.png)
+![Browse: genres](docs/screenshots/aurora-genres.png)
 
-The phone layout adapts the same surfaces — Hub, single album, artist detail, albums grid, and playlists — to a portrait, gesture-driven shell.
+A genre opens its styles, with Play and filters for decade, country, vocals and mood. Album and artist pages bring together the files' own details and what metadata providers add.
 
-| Hub | Album | Artist | Albums | Playlists |
-| :---: | :---: | :---: | :---: | :---: |
-| ![Hub (phone)](docs/screenshots/NorthernLights-hub2.png) | ![Album detail (phone)](docs/screenshots/NorthernLights-singleAlbum.png) | ![Artist detail (phone)](docs/screenshots/NorthernLights-artist.png) | ![Albums grid (phone)](docs/screenshots/NorthernLights-albums.png) | ![Playlists (phone)](docs/screenshots/NorthernLights-playlists.png) |
+| Genre | Album | Artist |
+| :---: | :---: | :---: |
+| ![Electronic genre page](docs/screenshots/aurora-genre.png) | ![Album page: Rumours](docs/screenshots/aurora-album.png) | ![Artist page: Fleetwood Mac](docs/screenshots/aurora-artist.png) |
+
+On a phone the same pages sit under one bottom bar, Browse swipes between Artists, Genres and Albums, and search opens at the bottom, in reach of a thumb.
+
+| Genres | Album | Artist | Albums | Playlists | Search |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| ![Genres (phone)](docs/screenshots/aurora-phone-genres.png) | ![Album (phone)](docs/screenshots/aurora-phone-album.png) | ![Artist (phone)](docs/screenshots/aurora-phone-artist.png) | ![Albums (phone)](docs/screenshots/aurora-phone-albums.png) | ![Playlists (phone)](docs/screenshots/aurora-phone-playlists.png) | ![Search (phone)](docs/screenshots/aurora-phone-search.png) |
 
 Settings cover library scanning, metadata providers, playback, LLM credentials, and user administration.
 
@@ -40,7 +66,7 @@ docker compose up -d          # or: podman compose up -d
 
 Open `AURORA_URL`. A fresh server asks for its setup code first (`docker compose logs aurora | grep Setup` shows it), then you create the first admin account. To update later, run `./aurora-update <version>` in the same folder: it backs up the database first and goes back if the new version doesn't start.
 
-For rootless Podman, reverse proxies, backups and updates, see [docs/production_guide.md](docs/production_guide.md).
+For rootless Podman, reverse proxies, backups and updates, see the knowledge base: [Rootless Podman](https://webstack.mintlify.site/server/rootless-podman), [Reverse proxy](https://webstack.mintlify.site/server/reverse-proxy), [Backups and restore](https://webstack.mintlify.site/server/backups) and [Updates](https://webstack.mintlify.site/server/updates).
 
 ## Features
 
@@ -138,7 +164,7 @@ Recommended production shape:
 4. Set `TRUSTED_PROXY_MODE` to match your ingress (`cloudflare` behind Cloudflare, `proxy` behind a bare reverse proxy) so login rate limiting sees real client IPs instead of the proxy's.
 5. Keep the daily database export on (Settings → Database → Backups) and copy the exports off the host now and then.
 
-See [docs/production_guide.md](docs/production_guide.md) for concrete commands.
+See [Configuration](https://webstack.mintlify.site/server/configuration) and [Reverse proxy](https://webstack.mintlify.site/server/reverse-proxy) in the knowledge base, or [docs/production_guide.md](docs/production_guide.md), for concrete commands.
 
 ## Updating
 
@@ -147,7 +173,7 @@ cd /opt/aurora
 ./aurora-update <version>     # or --check to see whether it would go ahead
 ```
 
-It checks first, backs up the database, switches the image, and goes back to the old one if the new one doesn't become ready. See "Updates" in the production guide.
+It checks first, backs up the database, switches the image, and goes back to the old one if the new one doesn't become ready. See [Updates](https://webstack.mintlify.site/server/updates) in the knowledge base.
 
 ## Development
 
