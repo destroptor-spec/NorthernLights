@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixes
+- **Albums in search show their covers:** album results in the search and on the results page showed "No art" unless a provider picture was stored for the album. They now show the cover from the album's own files, as album pages and cards do.
+
 ## [v1.0.0] - 2026-12-22
 
 ### Updating
