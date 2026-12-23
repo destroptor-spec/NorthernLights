@@ -30,6 +30,10 @@ The [knowledge base](https://webstack.mintlify.site/) explains how to run and us
 
 ## Screenshots
 
+The Hub opens on a daylist for this time of day, the albums, playlists and artists to jump back into, and, with an AI provider set up, playlists made from your library.
+
+![The Hub](docs/screenshots/aurora-hub.png)
+
 Browse sorts the library into Aurora's own genres and styles, worked out from the files' tags and from how the music sounds.
 
 ![Browse: genres](docs/screenshots/aurora-genres.png)
@@ -42,9 +46,9 @@ A genre opens its styles, with Play and filters for decade, country, vocals and 
 
 On a phone the same pages sit under one bottom bar, Browse swipes between Artists, Genres and Albums, and search opens at the bottom, in reach of a thumb.
 
-| Genres | Album | Artist | Albums | Playlists | Search |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| ![Genres (phone)](docs/screenshots/aurora-phone-genres.png) | ![Album (phone)](docs/screenshots/aurora-phone-album.png) | ![Artist (phone)](docs/screenshots/aurora-phone-artist.png) | ![Albums (phone)](docs/screenshots/aurora-phone-albums.png) | ![Playlists (phone)](docs/screenshots/aurora-phone-playlists.png) | ![Search (phone)](docs/screenshots/aurora-phone-search.png) |
+| Hub | Genres | Album | Artist | Albums | Playlists | Search |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| ![Hub (phone)](docs/screenshots/aurora-phone-hub.png) | ![Genres (phone)](docs/screenshots/aurora-phone-genres.png) | ![Album (phone)](docs/screenshots/aurora-phone-album.png) | ![Artist (phone)](docs/screenshots/aurora-phone-artist.png) | ![Albums (phone)](docs/screenshots/aurora-phone-albums.png) | ![Playlists (phone)](docs/screenshots/aurora-phone-playlists.png) | ![Search (phone)](docs/screenshots/aurora-phone-search.png) |
 
 Settings cover library scanning, metadata providers, playback, LLM credentials, and user administration.
 
