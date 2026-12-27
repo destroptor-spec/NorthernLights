@@ -1,7 +1,7 @@
 ---
 title: "Transfer to another device"
 openapi: "POST /playback-sessions/{id}/transfer"
-description: "Ask another of the user's devices that has Aurora open to take over playback."
+description: "Ask another of the user's devices that has Norsona open to take over playback."
 ---
 <Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
@@ -75,7 +75,7 @@ Every error except `429` uses the envelope `{"error": {"code", "message", "detai
 
 | Status | Code | When, and what to do |
 | --- | --- | --- |
-| `409` | `DEVICE_NOT_CONNECTED` | That device does not have Aurora open (or is a Cast receiver). |
+| `409` | `DEVICE_NOT_CONNECTED` | That device does not have Norsona open (or is a Cast receiver). |
 | `403` | `SESSION_OWNER_ONLY` | Only the session's owner can do this. |
 | `404` | `PLAYBACK_SESSION_NOT_FOUND` | No session with this id that the user can see. |
 | `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |

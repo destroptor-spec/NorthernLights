@@ -17,16 +17,16 @@ Pairing uses a one-time device secret plus a SHA-256 verifier challenge. The hum
     The desktop app creates a verifier and calls unauthenticated `POST /api/v1/pairing/requests` with `clientName`, optional `platform`, and `verifierChallenge`.
   </Step>
   <Step title="Show the code">
-    Aurora returns `requestId`, `requestSecret`, `userCode`, `verificationUri`, expiry, and polling interval. The app keeps both secrets in memory and opens or displays the verification URI.
+    Norsona returns `requestId`, `requestSecret`, `userCode`, `verificationUri`, expiry, and polling interval. The app keeps both secrets in memory and opens or displays the verification URI.
   </Step>
   <Step title="The user approves">
-    The user signs in to Aurora, verifies the client name and code at `/pair?code=…`, and approves it.
+    The user signs in to Norsona, verifies the client name and code at `/pair?code=…`, and approves it.
   </Step>
   <Step title="Poll the exchange">
     The app polls `POST /api/v1/pairing/exchange` at the returned three-second interval with `requestId`, `requestSecret`, and the original verifier. The exchange limit covers the full ten-minute request lifetime.
   </Step>
   <Step title="Receive the app key">
-    Aurora atomically creates the client and returns its app key once. Replaying the exchange fails.
+    Norsona atomically creates the client and returns its app key once. Replaying the exchange fails.
   </Step>
 </Steps>
 
@@ -61,7 +61,7 @@ export async function pair() {
   const startRes = await fetch(`${AURORA_URL}/api/v1/pairing/requests`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ clientName: "Aurora for Desktop", platform: "linux", verifierChallenge }),
+    body: JSON.stringify({ clientName: "Norsona for Desktop", platform: "linux", verifierChallenge }),
   });
   if (startRes.status !== 201) {
     throw new Error(`Could not start pairing (HTTP ${startRes.status})`);

@@ -3,7 +3,7 @@ title: "Create an app key"
 openapi: "POST /app-keys"
 description: "Create an app key by hand in the browser, for a client that cannot run the pairing flow (a script, a headless device)."
 ---
-<Info>Needs a signed-in browser session (the Aurora web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
+<Info>Needs a signed-in browser session (the Norsona web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
 
 <RequestExample>
 
@@ -18,7 +18,7 @@ curl -X POST "https://aurora.example.com/api/v1/app-keys" \
 ```
 
 ```javascript JavaScript
-// Runs in the Aurora web app, where the browser sends the session cookie.
+// Runs in the Norsona web app, where the browser sends the session cookie.
 const res = await fetch(`${AURORA_URL}/api/v1/app-keys`, {
   method: "POST",
   credentials: "include", // the browser session cookie
@@ -48,7 +48,7 @@ const { data } = await res.json();
     "client": {
       "id": "71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368",
       "clientId": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74",
-      "name": "Aurora for Desktop",
+      "name": "Norsona for Desktop",
       "kind": "desktop",
       "platform": "linux",
       "scope": "listener",

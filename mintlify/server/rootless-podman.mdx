@@ -1,6 +1,6 @@
 ---
 title: "Rootless Podman"
-description: "Run Aurora as an ordinary user with rootless Podman, including music only you can read and SELinux hosts."
+description: "Run Norsona as an ordinary user with rootless Podman, including music only you can read and SELinux hosts."
 keywords:
   - "podman"
   - "rootless"
@@ -50,16 +50,16 @@ systemctl --user enable podman-restart.service
 
 ## Music only you can read
 
-Aurora runs as uid 1000 inside the container. Rootless Podman maps that to one of your sub-uids (for example 100999), not to you. So:
+Norsona runs as uid 1000 inside the container. Rootless Podman maps that to one of your sub-uids (for example 100999), not to you. So:
 
 - The named volumes just work.
 - Music readable by others (folders `755`, files `644`, the usual) works as it is.
 - **Music only you can read** (for example mode `700` in your home folder) can't be read. Adding the folder says "Aurora's user (uid 1000) can't read this folder".
 
-For the last case, run Aurora as your own user. Create `compose.override.yaml` next to `compose.yaml`; both Compose tools read it on their own:
+For the last case, run Norsona as your own user. Create `compose.override.yaml` next to `compose.yaml`; both Compose tools read it on their own:
 
 ```yaml compose.override.yaml
-# Rootless Podman: run Aurora as your own user, so it reads what you can.
+# Rootless Podman: run Norsona as your own user, so it reads what you can.
 services:
   aurora:
     userns_mode: "keep-id:uid=1000,gid=1000"
@@ -70,7 +70,7 @@ x-podman:
 ```
 
 <Warning>
-  Decide **before the first start**. The volumes take the owner of whichever mapping created them. If you switch later, Aurora stops at start with "The volume belongs to another user than Aurora's".
+  Decide **before the first start**. The volumes take the owner of whichever mapping created them. If you switch later, Norsona stops at start with "The volume belongs to another user than Aurora's".
 </Warning>
 
 To switch an existing install, fix the owner with the stack down:
@@ -101,13 +101,13 @@ services:
 
 ## Ports and client addresses
 
-- Rootless Podman can't publish ports below 1024, so Aurora stays on 3001. Put the HTTPS proxy on the host itself, or allow low ports with the `net.ipv4.ip_unprivileged_port_start` sysctl.
-- Every client reaches Aurora from the Compose network's gateway address. Rate limits, the sign-in log and "nearby" devices then treat everyone as one client. Behind a [reverse proxy](/server/reverse-proxy) with `TRUSTED_PROXY_MODE=proxy`, Aurora gets the real addresses.
+- Rootless Podman can't publish ports below 1024, so Norsona stays on 3001. Put the HTTPS proxy on the host itself, or allow low ports with the `net.ipv4.ip_unprivileged_port_start` sysctl.
+- Every client reaches Norsona from the Compose network's gateway address. Rate limits, the sign-in log and "nearby" devices then treat everyone as one client. Behind a [reverse proxy](/server/reverse-proxy) with `TRUSTED_PROXY_MODE=proxy`, Norsona gets the real addresses.
 
 ## Combinations that don't work
 
 | Combination | Status |
 | --- | --- |
-| Podman **as root** on a host that also runs Docker | Not supported. Docker's firewall `FORWARD DROP` policy also drops traffic between root Podman's containers, so Aurora can't reach its database ("Connection terminated due to connection timeout"). Use one runtime; after removing Docker, reboot to clear its rules. Rootless Podman next to Docker works. |
+| Podman **as root** on a host that also runs Docker | Not supported. Docker's firewall `FORWARD DROP` policy also drops traffic between root Podman's containers, so Norsona can't reach its database ("Connection terminated due to connection timeout"). Use one runtime; after removing Docker, reboot to clear its rules. Rootless Podman next to Docker works. |
 | Rootless Podman inside an unprivileged LXC container (Proxmox) | Not supported: the LXC has 65,536 user IDs and rootless Podman needs a range beyond them. Run Podman as root there (it is already unprivileged on the Proxmox host). The LXC needs the `nesting` feature; Docker also needs `keyctl`. |
 | Locally built images in OCI format | Podman drops `HEALTHCHECK` from OCI images: build with `--format docker`. Published images keep it. |

@@ -1,6 +1,6 @@
 ---
 title: "Updates"
-description: "Update Aurora with aurora-update: checks first, a backup, the new image, and a way back if it fails."
+description: "Update Norsona with aurora-update: checks first, a backup, the new image, and a way back if it fails."
 keywords:
   - "update"
   - "upgrade"
@@ -8,7 +8,7 @@ keywords:
   - "rollback"
 ---
 
-The bundle's `aurora-update` command moves Aurora to another release with a database backup first, and goes back by itself if the new version doesn't start. It works with Docker Compose and podman-compose, and picks the one that runs this stack.
+The bundle's `aurora-update` command moves Norsona to another release with a database backup first, and goes back by itself if the new version doesn't start. It works with Docker Compose and podman-compose, and picks the one that runs this stack.
 
 ## Update
 
@@ -23,7 +23,7 @@ Releases are listed on [GitHub](https://github.com/destroptor-spec/NorthernLight
 
 ## Knowing when to update
 
-Once a day Aurora asks GitHub which releases are out. When there is a newer one, **Settings → System → Service** shows it with a link to its release notes and the command to run, for example `./aurora-update 1.0.1`. Nothing is installed for you.
+Once a day Norsona asks GitHub which releases are out. When there is a newer one, **Settings → System → Service** shows it with a link to its release notes and the command to run, for example `./aurora-update 1.0.1`. Nothing is installed for you.
 
 - A server on a stable release is offered stable releases only. A server on a preview (`-rc`) is offered newer previews and stable releases.
 - The request is anonymous and sends nothing about your server. GitHub sees the address it comes from, as with any request.
@@ -38,10 +38,10 @@ Once a day Aurora asks GitHub which releases are out. When there is a newer one,
 
 <Steps>
   <Step title="Checks, changing nothing">
-    The database is up and Aurora is ready; the automatic exports aren't failing; there is room for a backup (the database plus 256 MB in `/data`) and for the image; the image pulls; and the new version knows enough of the schema to use this database. Going back to an older release is allowed until a migration has broken older versions.
+    The database is up and Norsona is ready; the automatic exports aren't failing; there is room for a backup (the database plus 256 MB in `/data`) and for the image; the image pulls; and the new version knows enough of the schema to use this database. Going back to an older release is allowed until a migration has broken older versions.
   </Step>
-  <Step title="Stops Aurora">
-    Aurora finishes what it can and stops its jobs, so nothing writes during the backup. Open streams end, and listeners' apps reconnect once it is back. Aurora is away for a minute or two.
+  <Step title="Stops Norsona">
+    Norsona finishes what it can and stops its jobs, so nothing writes during the backup. Open streams end, and listeners' apps reconnect once it is back. Norsona is away for a minute or two.
   </Step>
   <Step title="Exports the database">
     With the current image, labelled `pre-update`, and reads the export back against its manifest.
@@ -50,7 +50,7 @@ Once a day Aurora asks GitHub which releases are out. When there is a newer one,
     `.env` is pointed at the new image (the old one is kept as `.env.before-update`). The new version runs its schema migrations and must report ready within 10 minutes (`--timeout`).
   </Step>
   <Step title="Goes back if it fails">
-    When the old image can still use the database, it goes back to the old image. When a migration has changed the database so the old image can't use it, Aurora stays stopped with `.env` back on the old image, and the command prints the restore. It never restores a backup on its own.
+    When the old image can still use the database, it goes back to the old image. When a migration has changed the database so the old image can't use it, Norsona stays stopped with `.env` back on the old image, and the command prints the restore. It never restores a backup on its own.
   </Step>
 </Steps>
 
@@ -59,9 +59,9 @@ Once a day Aurora asks GitHub which releases are out. When there is a newer one,
 | Status | Meaning |
 | --- | --- |
 | `0` | Updated. |
-| `1` | Not updated; Aurora is as before. |
-| `2` | The new image failed; Aurora is back on the old one. |
-| `3` | Aurora is stopped and needs the restore below. |
+| `1` | Not updated; Norsona is as before. |
+| `2` | The new image failed; Norsona is back on the old one. |
+| `3` | Norsona is stopped and needs the restore below. |
 
 Every run ends with a `result=` line in `aurora-update.log` beside `compose.yaml`; the container log of a failed start is there too.
 
@@ -84,7 +84,7 @@ The import asks before switching and keeps the replaced database as `aurora_prev
 | `--yes` | Don't ask. Needed without a terminal, for example from cron or ssh. |
 | `--no-pull` | Use an image already on this host. `localhost/…` images never pull. |
 | `--timeout SEC` | How long the new version may take to report ready (default 600). |
-| `--force` | Go ahead although Aurora isn't ready now or the automatic exports fail. The update still makes and checks its own backup. |
+| `--force` | Go ahead although Norsona isn't ready now or the automatic exports fail. The update still makes and checks its own backup. |
 
 ## Good to know
 

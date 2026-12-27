@@ -1,8 +1,8 @@
 {
   "theme": "mint",
   "version": 2,
-  "name": "Aurora",
-  "description": "Aurora is a self-hosted music server and web player for your own library. Install it with Docker or Podman, run it, and build apps on its Listener API.",
+  "name": "Norsona",
+  "description": "Norsona is a self-hosted music server and web player for your own library. Install it with Docker or Podman, run it, and build apps on its Listener API.",
   "colors": {
     "primary": "#047857",
     "light": "#22C983",
@@ -61,7 +61,7 @@
             ]
           },
           {
-            "group": "Running Aurora",
+            "group": "Running Norsona",
             "pages": [
               "server/configuration",
               "server/reverse-proxy",
@@ -74,7 +74,7 @@
             ]
           },
           {
-            "group": "Using Aurora",
+            "group": "Using Norsona",
             "pages": [
               "using/library",
               "using/playback",

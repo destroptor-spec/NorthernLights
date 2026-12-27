@@ -1,7 +1,7 @@
 ---
 title: "Prompt users to join"
 openapi: "POST /playback-sessions/{id}/invites/{token}/prompt"
-description: "Pop up a join prompt on other users' open Aurora apps (owner only)."
+description: "Pop up a join prompt on other users' open Norsona apps (owner only)."
 ---
 <Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
@@ -72,7 +72,7 @@ const { data } = await res.json();
 
 ## How to use it
 
-`prompted` counts the users who had Aurora open. They get a `playbackSession.invitePrompt` event.
+`prompted` counts the users who had Norsona open. They get a `playbackSession.invitePrompt` event.
 
 ## Errors
 

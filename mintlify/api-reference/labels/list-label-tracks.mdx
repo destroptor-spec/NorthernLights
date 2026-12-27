@@ -109,7 +109,7 @@ Every error except `429` uses the envelope `{"error": {"code", "message", "detai
 
 | Status | Code | When, and what to do |
 | --- | --- | --- |
-| `400` | `INVALID_CURSOR` | A `cursor` Aurora didn't issue, or a `limit` outside 1–200. |
+| `400` | `INVALID_CURSOR` | A `cursor` Norsona didn't issue, or a `limit` outside 1–200. |
 | `404` | `LABEL_NOT_FOUND` | No label with this id. Labels come from the files: one whose last track is gone after a rescan is removed. |
 | `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
 | `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |

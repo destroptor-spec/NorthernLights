@@ -3,7 +3,7 @@ title: "Rotate an app key"
 openapi: "POST /app-keys/{id}/rotate"
 description: "Replace an app key's secret, keeping its client record. The old secret stops working at once."
 ---
-<Info>Needs a signed-in browser session (the Aurora web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
+<Info>Needs a signed-in browser session (the Norsona web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
 
 <RequestExample>
 
@@ -13,7 +13,7 @@ curl -X POST "https://aurora.example.com/api/v1/app-keys/71c4e8a2-0b3d-4f96-8a15
 ```
 
 ```javascript JavaScript
-// Runs in the Aurora web app, where the browser sends the session cookie.
+// Runs in the Norsona web app, where the browser sends the session cookie.
 const id = "71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368";
 const res = await fetch(`${AURORA_URL}/api/v1/app-keys/${encodeURIComponent(id)}/rotate`, {
   method: "POST",

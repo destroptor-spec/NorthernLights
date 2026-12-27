@@ -41,7 +41,7 @@ Both search endpoints rank exact names and titles first and can match query word
 
 A collaboration ("Macklemore & Ryan Lewis") is an artist of its own, linked to its members. On a member's page, `collaborations` lists the collaborations the artist is in, each with its members in order, and their tracks follow the artist's own in `tracks` (a track's `artistId` says whose it is). On a collaboration's page, `collaborationMembers` lists its members in order. Each entry is `{ id, name, imageUrl }`. `GET /artists/collaborations` lists every collaboration with its members in order, for menus that list a track's artists, so the members can show after the act. See [List collaborations](/api-reference/library/list-artist-collaborations).
 
-`GET /albums/:id` returns `{ album, details, tracks }` and `GET /genres/:id` returns `{ genre, tracks }`. Genres here, a track's `genreId` and Subsonic `getGenres` / `getSongsByGenre` are Aurora's genres and styles (a track's strongest style first, then its genres), derived from the fused results; the file's own tags stay in `genre`. AlbumSummary includes `editionLabel` (for example "Deluxe Edition"), and a Track's `musicBrainz` includes `albumArtistId`, which identifies an artist who appears only as album artist.
+`GET /albums/:id` returns `{ album, details, tracks }` and `GET /genres/:id` returns `{ genre, tracks }`. Genres here, a track's `genreId` and Subsonic `getGenres` / `getSongsByGenre` are Norsona's genres and styles (a track's strongest style first, then its genres), derived from the fused results; the file's own tags stay in `genre`. AlbumSummary includes `editionLabel` (for example "Deluxe Edition"), and a Track's `musicBrainz` includes `albumArtistId`, which identifies an artist who appears only as album artist.
 
 ### Record labels
 
@@ -173,5 +173,5 @@ const { items: jazz } = await listAll("/browse/tracks", { genre: "Jazz" });
 To keep a local copy in step, store `libraryRevision` with it. List again only when `GET /meta` shows a different revision, or when a `library.revision` [event](/listener-api/events) arrives.
 
 <Warning>
-  Pass a cursor back only to the list and filters that produced it, and do not build one yourself. A cursor Aurora cannot read answers `400 INVALID_CURSOR` (`400 INVALID_BROWSE_FILTER` on `/browse/*`): drop it and start from the first page.
+  Pass a cursor back only to the list and filters that produced it, and do not build one yourself. A cursor Norsona cannot read answers `400 INVALID_CURSOR` (`400 INVALID_BROWSE_FILTER` on `/browse/*`): drop it and start from the first page.
 </Warning>
