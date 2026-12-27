@@ -10,7 +10,7 @@ keywords:
   - "resync"
 ---
 
-`GET /api/v1/events` is a user-scoped Server-Sent Events stream for playback-session, playlist, annotation, and library-revision changes. Scanner/auto-walk changes and mutations made through Aurora web or OpenSubsonic publish the same invalidations, so a dedicated client does not stay stale when another surface changes state.
+`GET /api/v1/events` is a user-scoped Server-Sent Events stream for playback-session, playlist, annotation, and library-revision changes. Scanner/auto-walk changes and mutations made through Norsona web or OpenSubsonic publish the same invalidations, so a dedicated client does not stay stale when another surface changes state.
 
 ## Connect
 
@@ -119,7 +119,7 @@ Native clients send the app key in the header and resume with `Last-Event-ID`:
 curl -N \
   -H "Authorization: Bearer $AURORA_APP_KEY" \
   -H "X-Aurora-Client-Id: 3ad0dcad-b445-4b5a-a217-f9de3dd86ad5" \
-  -H "X-Aurora-Client-Name: Aurora Desktop on Linux" \
+  -H "X-Aurora-Client-Name: Norsona Desktop on Linux" \
   -H "Last-Event-ID: 9b2e7c41-5f3a-4d8e-b6a0-1c4f7e2d9a58" \
   "$AURORA_URL/api/v1/events"
 ```
@@ -138,7 +138,7 @@ A `: keepalive` comment arrives every 20 seconds. If nothing, not even a keepali
 
 The server also ends every open stream when it shuts down or restarts, for example during an update. `EventSource` reconnects by itself; a native client should treat the closed stream like a dropped connection and reconnect with backoff, since the server may need a few seconds to come back.
 
-Reconnect with `Last-Event-ID`. If the in-memory replay window no longer includes that ID, Aurora emits `resync.required`; refetch affected resources and sessions.
+Reconnect with `Last-Event-ID`. If the in-memory replay window no longer includes that ID, Norsona emits `resync.required`; refetch affected resources and sessions.
 
 <Note>
   SSE is a cache-invalidation signal, not a complete event-sourced history. Progress events are not part of the replay window, so a client whose last seen event was one of them gets `resync.required`.

@@ -1,6 +1,6 @@
 ---
 title: "Move to a new server"
-description: "Move Aurora, with its accounts, playlists, history and analysis, to another host without rescanning."
+description: "Move Norsona, with its accounts, playlists, history and analysis, to another host without rescanning."
 keywords:
   - "migrate"
   - "move"
@@ -9,7 +9,7 @@ keywords:
   - "import"
 ---
 
-An export carries the whole library state to the new host, so nothing has to be scanned or analysed again. In a restore drill, about 35,000 tracks moved with a 97-second import, and Aurora was ready 16 seconds after starting, with every track still analysed.
+An export carries the whole library state to the new host, so nothing has to be scanned or analysed again. In a restore drill, about 35,000 tracks moved with a 97-second import, and Norsona was ready 16 seconds after starting, with every track still analysed.
 
 <Steps>
   <Step title="Export on the old server">
@@ -78,7 +78,7 @@ An export carries the whole library state to the new host, so nothing has to be 
 Plan free space of about twice the database's size plus twice the export's. Delete `~/import` once the new server runs: the export contains the server's secrets.
 
 <Accordion title="Moving from a source-checkout install (before 1.0.0-rc.8)">
-  Older installs ran from a checkout with PM2 and a `music-postgres` container that Aurora managed. The move is the same, with these differences:
+  Older installs ran from a checkout with PM2 and a `music-postgres` container that Norsona managed. The move is the same, with these differences:
 
   - Export from the checkout: `npm run db:export -- --label move`. The files land in the checkout's `backups/` folder.
   - The cover cache, logs and models are folders in the checkout (`art-cache/`, `logs/`, `server/models/`). Pipe each into the volume with `tar`, as above.

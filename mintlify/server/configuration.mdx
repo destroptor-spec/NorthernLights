@@ -13,8 +13,8 @@ The Compose bundle reads settings from two files beside `compose.yaml`. Most set
 
 | File | Holds | Read by |
 | --- | --- | --- |
-| `.env` | The bundle's own settings, listed below | Compose only: it fills in `compose.yaml` and never reaches Aurora |
-| `aurora.env` | Any other Aurora setting, one `NAME=value` per line. Optional. | The Aurora container |
+| `.env` | The bundle's own settings, listed below | Compose only: it fills in `compose.yaml` and never reaches Norsona |
+| `aurora.env` | Any other Norsona setting, one `NAME=value` per line. Optional. | The Norsona container |
 | `secrets/db_password` | The database password | Both containers, mounted read-only at `/run/aurora/db_password` |
 
 After a change, apply it with:
@@ -31,10 +31,10 @@ docker compose up -d
 
 | Name | Default | What it does |
 | --- | --- | --- |
-| `AURORA_URL` | required | The address people open Aurora at, as typed in the browser: scheme, host and port, no path. Requests from any other address are refused. Also the base of pairing links and OAuth callbacks. |
+| `AURORA_URL` | required | The address people open Norsona at, as typed in the browser: scheme, host and port, no path. Requests from any other address are refused. Also the base of pairing links and OAuth callbacks. |
 | `AURORA_EXTRA_ORIGINS` | none | More addresses that open the same server, comma-separated, for example `http://aurora.lan:3001,http://localhost:3001`. |
 | `MUSIC_DIR` | required | The music folder on the host. Mounted read-only at the same path in the container. |
-| `AURORA_PUBLISH` | `3001` | Where Aurora is published: a port on every address of the host, or `address:port`. Use `127.0.0.1:3001` when a reverse proxy runs on the same host. |
+| `AURORA_PUBLISH` | `3001` | Where Norsona is published: a port on every address of the host, or `address:port`. Use `127.0.0.1:3001` when a reverse proxy runs on the same host. |
 | `TRUSTED_PROXY_MODE` | `direct` | Whose word to take for a client's address (rate limits, the sign-in log, nearby devices): `direct`, `proxy` (Caddy, nginx) or `cloudflare`. See [Reverse proxy](/server/reverse-proxy). |
 | `TZ` | `UTC` | Time zone for logs, the daily export and the daylist, for example `Europe/Copenhagen`. |
 | `LOG_LEVEL` | `info` | `warn`, `info` or `debug`. **Settings → System → Logging** overrides it. |
@@ -98,13 +98,13 @@ Then `docker compose up -d`, and add the folder in **Settings → Library**.
 | `aurora-cache` | `/cache` | HLS segments and temporary files | No, disposable |
 | `aurora-models` | `/models` | The analysis models | No, downloaded again |
 
-The project is named `aurora`, so the volumes on the host are `aurora_aurora-data` and so on. `docker compose down` keeps them; `docker compose down -v` deletes them. The image's root filesystem is read-only, and Aurora runs as uid 1000.
+The project is named `aurora`, so the volumes on the host are `aurora_aurora-data` and so on. `docker compose down` keeps them; `docker compose down -v` deletes them. The image's root filesystem is read-only, and Norsona runs as uid 1000.
 
 ## Analysis models offline
 
-Audio analysis needs 11 model files, about 27 MB: Discogs-EffNet and its classifiers, from the Essentia project, under CC BY-NC-SA 4.0. Aurora downloads them into the `aurora-models` volume on its first start. Each file is pinned by size and SHA-256, so a verified file is never downloaded again.
+Audio analysis needs 11 model files, about 27 MB: Discogs-EffNet and its classifiers, from the Essentia project, under CC BY-NC-SA 4.0. Norsona downloads them into the `aurora-models` volume on its first start. Each file is pinned by size and SHA-256, so a verified file is never downloaded again.
 
-If the download fails, browsing and playback work as usual and analysis waits. **Settings → Library → ML Models** shows the error per file. Aurora tries again after 1, 5 and 15 minutes, then every hour. **Check again** there verifies every file anew.
+If the download fails, browsing and playback work as usual and analysis waits. **Settings → Library → ML Models** shows the error per file. Norsona tries again after 1, 5 and 15 minutes, then every hour. **Check again** there verifies every file anew.
 
 For a server without internet, fetch the files on another machine (it needs `jq`, `curl` and `sha256sum`). Use the manifest of the release you run:
 
@@ -123,4 +123,4 @@ docker compose run --rm --no-deps -v "$PWD/models:/in:ro,z" --entrypoint cp auro
 docker compose restart aurora
 ```
 
-This copies as Aurora's own user, so the files get the right owner. A file that doesn't match the manifest is reported, never used.
+This copies as Norsona's own user, so the files get the right owner. A file that doesn't match the manifest is reported, never used.

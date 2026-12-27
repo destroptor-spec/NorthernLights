@@ -3,7 +3,7 @@ title: "Preview a pairing request"
 openapi: "GET /pairing/requests/{code}"
 description: "For the server's own pairing page: show which app asks to pair before the signed-in user approves it."
 ---
-<Info>Needs a signed-in browser session (the Aurora web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
+<Info>Needs a signed-in browser session (the Norsona web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
 
 <RequestExample>
 
@@ -13,7 +13,7 @@ curl "https://aurora.example.com/api/v1/pairing/requests/WDJB-MJHT" \
 ```
 
 ```javascript JavaScript
-// Runs in the Aurora web app, where the browser sends the session cookie.
+// Runs in the Norsona web app, where the browser sends the session cookie.
 const code = "WDJB-MJHT";
 const res = await fetch(`${AURORA_URL}/api/v1/pairing/requests/${encodeURIComponent(code)}`, {
   credentials: "include", // the browser session cookie
@@ -34,7 +34,7 @@ const { data } = await res.json();
   "data": {
     "requestId": "8e2b6f14-3c9a-4d70-b1e5-0f7a2c9d4e68",
     "userCode": "WDJB-MJHT",
-    "clientName": "Aurora for Desktop",
+    "clientName": "Norsona for Desktop",
     "platform": "linux",
     "status": "pending",
     "expiresAt": "2026-12-09T14:40:00.000Z",

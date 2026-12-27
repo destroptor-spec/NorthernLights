@@ -10,7 +10,7 @@ keywords:
   - "scrobbling"
 ---
 
-Every integration is optional. Aurora plays your library without any of them.
+Every integration is optional. Norsona plays your library without any of them.
 
 ## Metadata providers
 
@@ -27,13 +27,13 @@ Admins set these up in **Settings → Metadata**, and choose under **Provider or
 | YouTube | Music videos on artist pages and as mobile now-playing backgrounds | A YouTube Data API key |
 | Wikipedia, Wikimedia Commons | Record label descriptions and logos, and artists' record labels (Wikidata), by the MusicBrainz entry's links | MusicBrainz switched on; no key |
 
-Record label pages work without any provider: everything but the logo and the About card comes from your files. A label's providers find it by its MusicBrainz id, which Aurora looks up from your files' release ids, slowly in the background for labels on two or more releases and when a page first opens for the rest.
+Record label pages work without any provider: everything but the logo and the About card comes from your files. A label's providers find it by its MusicBrainz id, which Norsona looks up from your files' release ids, slowly in the background for labels on two or more releases and when a page first opens for the rest.
 
 Status badges on the page say whether each provider is configured and answering. Failed providers in the last 15 minutes also show in `/api/version` for admins.
 
 ## Scrobbling
 
-Each listener connects Last.fm or ListenBrainz in **Settings → Scrobbling**. Aurora sends now-playing and scrobbles, and says so when a scrobble fails. Options:
+Each listener connects Last.fm or ListenBrainz in **Settings → Scrobbling**. Norsona sends now-playing and scrobbles, and says so when a scrobble fails. Options:
 
 - **Sync loved/liked songs across all platforms.**
 - **Bridge Subsonic scrobbles**: plays from Subsonic apps are scrobbled too.
@@ -52,16 +52,16 @@ With the YouTube integration on, artist pages show the artist's music videos, an
 
 ## Subsonic apps
 
-Aurora speaks the OpenSubsonic API at `/rest`, so third-party Subsonic apps work.
+Norsona speaks the OpenSubsonic API at `/rest`, so third-party Subsonic apps work.
 
 1. An admin turns on **Settings → System → OpenSubsonic API**. Turning it off blocks every key without deleting them.
 2. Each listener creates a key per app in **Settings → API Keys**, and enters the server's address and that key in the app.
 
 Subsonic apps use only these `aurora_sub_…` keys: password and token/salt authentication are disabled, so your password never goes into a third-party app.
 
-## Aurora's own apps
+## Norsona's own apps
 
-Aurora's own apps, and anything you build, use the [Listener API](/listener-api/overview): they pair with a short code that you confirm in the web app, and get a per-device key you can revoke.
+Norsona's own apps, and anything you build, use the [Listener API](/listener-api/overview): they pair with a short code that you confirm in the web app, and get a per-device key you can revoke.
 
 ## Public playlist links
 

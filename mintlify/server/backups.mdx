@@ -9,7 +9,7 @@ keywords:
   - "pg_dump"
 ---
 
-Back Aurora up with **database exports**, not by copying the database's data folder. An export is a consistent `pg_dump` of the whole database, made while Aurora keeps running, with a manifest that the import verifies. It isn't tied to one PostgreSQL version or disk layout.
+Back Norsona up with **database exports**, not by copying the database's data folder. An export is a consistent `pg_dump` of the whole database, made while Norsona keeps running, with a manifest that the import verifies. It isn't tied to one PostgreSQL version or disk layout.
 
 An export keeps everything that would be slow or impossible to make again: accounts, playlists, listening history, likes, paired apps and, above all, the audio analysis of every track (hours of CPU on a large library). Covers aren't in it; they are rebuilt from the music files.
 
@@ -68,7 +68,7 @@ The cover cache (`art-cache` in `aurora-data`) doesn't need backing up: it rebui
       'mkdir -p /data/backups && cp /in/* /data/backups/ && chown -R 1000:1000 /data/backups && chmod 700 /data/backups && chmod 600 /data/backups/*'
     ```
   </Step>
-  <Step title="Stop Aurora and import">
+  <Step title="Stop Norsona and import">
     ```bash
     docker compose stop aurora
     docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/aurora-….tar --keep-secrets
@@ -83,7 +83,7 @@ The cover cache (`art-cache` in `aurora-data`) doesn't need backing up: it rebui
     - restores into a new database and verifies every table's row count;
     - asks before switching, and keeps the previous database as `<name>_prev_<time>`.
   </Step>
-  <Step title="Start Aurora">
+  <Step title="Start Norsona">
     ```bash
     docker compose up -d
     ```
@@ -95,6 +95,6 @@ The cover cache (`art-cache` in `aurora-data`) doesn't need backing up: it rebui
 | `--keep-secrets` | A restore or a move: sign-ins and paired apps keep working. |
 | `--rotate-secrets` | A test copy: it gets its own JWT secret, app keys are removed and Turnstile is turned off, so its tokens aren't valid on the real server. |
 
-To undo a switch, stop Aurora and rename `<name>_prev_<time>` back to `<name>` in PostgreSQL.
+To undo a switch, stop Norsona and rename `<name>_prev_<time>` back to `<name>` in PostgreSQL.
 
 Plan free space of about **twice the database's size plus twice the export's**: a `.tar` is unpacked beside itself during the import. For scale, a library of about 35,000 tracks has a 1.2 GB database and a 336 MB export, which imported in 97 seconds.

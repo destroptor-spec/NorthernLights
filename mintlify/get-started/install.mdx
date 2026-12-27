@@ -1,6 +1,6 @@
 ---
-title: "Install Aurora"
-description: "Run Aurora and its database from the Compose bundle on a Linux server with Docker or Podman."
+title: "Install Norsona"
+description: "Run Norsona and its database from the Compose bundle on a Linux server with Docker or Podman."
 keywords:
   - "install"
   - "docker compose"
@@ -8,13 +8,13 @@ keywords:
   - "self-hosted"
 ---
 
-Aurora runs as one container image, `ghcr.io/destroptor-spec/aurora`, next to its own PostgreSQL/pgvector database. Each [GitHub release](https://github.com/destroptor-spec/NorthernLights/releases) carries a Compose bundle, `aurora-compose-<version>.tar.gz`, that starts both. It contains three files:
+Norsona runs as one container image, `ghcr.io/destroptor-spec/aurora`, next to its own PostgreSQL/pgvector database. Each [GitHub release](https://github.com/destroptor-spec/NorthernLights/releases) carries a Compose bundle, `aurora-compose-<version>.tar.gz`, that starts both. It contains three files:
 
 | File | What it is |
 | --- | --- |
 | `compose.yaml` | The two services, set to this release's image |
 | `.env.example` | The settings you fill in: the address, the music folder, the port |
-| `aurora-update` | The command that [updates Aurora](/server/updates) with a backup first |
+| `aurora-update` | The command that [updates Norsona](/server/updates) with a backup first |
 
 The Compose bundle is the only supported way to run a server. A source checkout is for development.
 
@@ -24,7 +24,7 @@ You need:
 
 - **A Linux x86-64 host.** There is no arm64 image yet.
 - **Docker with Compose, or Podman** with `podman-compose` or Docker Compose. Tested with Docker 29 and Podman 5.4 and 6.2; Docker before 27 and Podman before 5 aren't tested.
-- **Your music in a folder on that host.** Aurora mounts it read-only.
+- **Your music in a folder on that host.** Norsona mounts it read-only.
 - **Internet on the first start**, to download the analysis models (about 27 MB). Without it, see [Analysis models offline](/server/configuration#analysis-models-offline).
 
 Size the host for your library. Audio analysis is the heavy part, and runs once per track:
@@ -78,7 +78,7 @@ Size the host for your library. Audio analysis is the heavy part, and runs once 
     MUSIC_DIR=/srv/music
     ```
 
-    - **`AURORA_URL`** must be exactly what people type in the browser. Aurora refuses requests from any other address ("This address is not allowed"). If people use more than one address, list the others, comma-separated, in `AURORA_EXTRA_ORIGINS`. Behind an HTTPS proxy, this is the proxy's `https://` address; see [Reverse proxy](/server/reverse-proxy).
+    - **`AURORA_URL`** must be exactly what people type in the browser. Norsona refuses requests from any other address ("This address is not allowed"). If people use more than one address, list the others, comma-separated, in `AURORA_EXTRA_ORIGINS`. Behind an HTTPS proxy, this is the proxy's `https://` address; see [Reverse proxy](/server/reverse-proxy).
     - **`MUSIC_DIR`** is mounted read-only at the same path inside the container. Track IDs are made from file paths, so pick the path you will keep. For more than one music folder, see [Several music folders](/server/configuration#several-music-folders).
 
     The rest of `.env` is optional and described in [Configuration](/server/configuration).
@@ -96,7 +96,7 @@ Size the host for your library. Audio analysis is the heavy part, and runs once 
     The file is readable by the containers' own users; the `secrets` folder keeps everyone else out. Back it up together with `.env`.
   </Step>
 
-  <Step title="Start Aurora">
+  <Step title="Start Norsona">
     <Tabs>
       <Tab title="Docker">
         ```bash
@@ -120,11 +120,11 @@ Size the host for your library. Audio analysis is the heavy part, and runs once 
     curl -fsS http://localhost:3001/api/ready    # {"ready":true,"checks":{…}}
     ```
 
-    `/api/ready` answers `200` once Aurora can serve listeners and `503` with the reason until then.
+    `/api/ready` answers `200` once Norsona can serve listeners and `503` with the reason until then.
   </Step>
 
   <Step title="Get the setup code">
-    A fresh server won't let anyone create the first account without its one-time **setup code**, so nobody who reaches it before you can claim it. Aurora prints the code, and a link that fills it in, to its log:
+    A fresh server won't let anyone create the first account without its one-time **setup code**, so nobody who reaches it before you can claim it. Norsona prints the code, and a link that fills it in, to its log:
 
     ```bash
     docker compose logs aurora | grep Setup     # or: podman compose logs aurora | grep Setup
@@ -141,7 +141,7 @@ Size the host for your library. Audio analysis is the heavy part, and runs once 
   </Step>
 
   <Step title="Run the setup wizard">
-    Open `AURORA_URL` (or the link from the log) and follow [First launch](/get-started/first-launch): create the admin account, download the analysis models and point Aurora at your music.
+    Open `AURORA_URL` (or the link from the log) and follow [First launch](/get-started/first-launch): create the admin account, download the analysis models and point Norsona at your music.
   </Step>
 </Steps>
 
@@ -163,7 +163,7 @@ Both containers have `restart: always`.
   loginctl enable-linger "$USER"
   ```
 
-After a restart Aurora picks up library work that was cut short: an unfinished folder walk runs again, then tracks without analysis or loudness are done.
+After a restart Norsona picks up library work that was cut short: an unfinished folder walk runs again, then tracks without analysis or loudness are done.
 
 ## What runs where
 
@@ -177,13 +177,13 @@ flowchart LR
   A --> V3[aurora-models: analysis models]
 ```
 
-- The database has **no published port**: only Aurora reaches it, on the project's own network. Its data is in the `aurora-db` volume.
+- The database has **no published port**: only Norsona reaches it, on the project's own network. Its data is in the `aurora-db` volume.
 - `docker compose down` keeps every volume. `docker compose down -v` **deletes** them, your database included.
 - Back up `aurora-data` and the database with exports; `aurora-cache` and `aurora-models` are rebuilt when lost. See [Backups](/server/backups).
 
 ## Licence
 
-Aurora is free software under the [GNU AGPL-3.0-only](https://github.com/destroptor-spec/NorthernLights/blob/main/LICENCE.md): if you run a modified Aurora for other people over a network, you must offer them its source code. Releases up to and including 1.0.0-rc.9 were published under the MIT License. The image also carries third-party software under its own terms, notably Essentia (AGPL-3.0) and ffmpeg. The analysis models it downloads are from the Essentia project, under CC BY-NC-SA 4.0 (non-commercial).
+Norsona is free software under the [GNU AGPL-3.0-only](https://github.com/destroptor-spec/NorthernLights/blob/main/LICENCE.md): if you run a modified Norsona for other people over a network, you must offer them its source code. Releases up to and including 1.0.0-rc.9 were published under the MIT License. The image also carries third-party software under its own terms, notably Essentia (AGPL-3.0) and ffmpeg. The analysis models it downloads are from the Essentia project, under CC BY-NC-SA 4.0 (non-commercial).
 
 ## Next steps
 
@@ -192,6 +192,6 @@ Aurora is free software under the [GNU AGPL-3.0-only](https://github.com/destrop
     Create the admin account, prepare analysis and scan your music.
   </Card>
   <Card title="Reverse proxy" icon="lock" href="/server/reverse-proxy">
-    Put Aurora behind HTTPS with Caddy, nginx or Cloudflare.
+    Put Norsona behind HTTPS with Caddy, nginx or Cloudflare.
   </Card>
 </CardGroup>

@@ -1,6 +1,6 @@
 ---
 title: "First launch"
-description: "Claim a fresh Aurora server, prepare audio analysis, scan your music and turn on the optional services."
+description: "Claim a fresh Norsona server, prepare audio analysis, scan your music and turn on the optional services."
 keywords:
   - "setup"
   - "setup code"
@@ -21,7 +21,7 @@ Once the containers are up ([Install](/get-started/install)), open `AURORA_URL` 
     This account is the server's owner and administrator: it manages the library, the users and the system settings.
 
     <Accordion title="The wizard says the setup code is wrong">
-      The code changes every time Aurora restarts, so a code from an earlier log is no longer valid. Read the newest one:
+      The code changes every time Norsona restarts, so a code from an earlier log is no longer valid. Read the newest one:
 
       ```bash
       docker compose logs --since 10m aurora | grep Setup
@@ -32,20 +32,20 @@ Once the containers are up ([Install](/get-started/install)), open `AURORA_URL` 
   </Step>
 
   <Step title="Analysis: download the models (recommended)">
-    Aurora listens to every track with Discogs-EffNet, and small classifiers read its styles, danceability, acoustic or electronic sound, vocals and moods. Genres from the sound, recommendations, radio and AI playlists all build on it.
+    Norsona listens to every track with Discogs-EffNet, and small classifiers read its styles, danceability, acoustic or electronic sound, vocals and moods. Genres from the sound, recommendations, radio and AI playlists all build on it.
 
     Usually the models have already downloaded on the first start, and the step shows every file as ready: select **Continue**. Otherwise select **Download models** (11 files, about 27 MB).
 
-    You can **Skip for now**: Aurora still imports playable tracks and their tags, and analysis waits until the models are downloaded in **Settings → Library → ML Models**. A server without internet can get them by hand; see [Analysis models offline](/server/configuration#analysis-models-offline).
+    You can **Skip for now**: Norsona still imports playable tracks and their tags, and analysis waits until the models are downloaded in **Settings → Library → ML Models**. A server without internet can get them by hand; see [Analysis models offline](/server/configuration#analysis-models-offline).
   </Step>
 
   <Step title="Library: add your music">
-    Enter the music folder **as Aurora sees it**. With the Compose bundle that is the `MUSIC_DIR` path from `.env` (for example `/srv/music`), because the bundle mounts it at the same path inside the container.
+    Enter the music folder **as Norsona sees it**. With the Compose bundle that is the `MUSIC_DIR` path from `.env` (for example `/srv/music`), because the bundle mounts it at the same path inside the container.
 
-    The folder must exist and be readable by Aurora. Finish the wizard, and the first scan starts in the background.
+    The folder must exist and be readable by Norsona. Finish the wizard, and the first scan starts in the background.
 
     <Accordion title="Aurora's user (uid 1000) can't read this folder">
-      Aurora runs as uid 1000 inside the container. Music readable by others (folders `755`, files `644`) works as it is. Under rootless Podman, a folder only you can read (for example mode `700` in your home folder) needs the `keep-id` override in [Rootless Podman](/server/rootless-podman). On SELinux hosts the bundle's `:z` mount option already relabels the folder.
+      Norsona runs as uid 1000 inside the container. Music readable by others (folders `755`, files `644`) works as it is. Under rootless Podman, a folder only you can read (for example mode `700` in your home folder) needs the `keep-id` override in [Rootless Podman](/server/rootless-podman). On SELinux hosts the bundle's `:z` mount option already relabels the folder.
     </Accordion>
   </Step>
 </Steps>
@@ -58,7 +58,7 @@ The scan runs in three phases, and you can browse and play while it runs:
 2. **Metadata**: reads the tags and the embedded covers. Tracks appear in the library after this phase.
 3. **Analysis**: listens to each track (three 15-second windows) and measures its loudness. This is the slow, CPU-heavy part, and runs only once per track.
 
-Progress is shown in **Settings → Library**. Genres and styles need nothing from you: Aurora works them out from your files' tags and from the analysis as it goes.
+Progress is shown in **Settings → Library**. Genres and styles need nothing from you: Norsona works them out from your files' tags and from the analysis as it goes.
 
 <Tip>
   Analysis is CPU- and memory-heavy. On a small server, start with **Balanced** or **Background** CPU usage in **Settings → System**. A stop or restart during analysis loses nothing: the work resumes on the next start.
@@ -75,7 +75,7 @@ Signed in as an admin, `/api/version` also reports runtime, database, model and 
 
 ## Turn on what you need
 
-Everything below is optional. Aurora plays your music without any of it.
+Everything below is optional. Norsona plays your music without any of it.
 
 | Feature | Where | What it needs |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ Everything below is optional. Aurora plays your music without any of it.
 | Chromecast | Works out of the box | HTTPS that the Chromecast can reach; see [Reverse proxy](/server/reverse-proxy). |
 
 <Note>
-  Aurora's own apps connect through the [Listener API](/listener-api/overview) and pair with a code; Subsonic apps use a dedicated `aurora_sub_…` key, never your password.
+  Norsona's own apps connect through the [Listener API](/listener-api/overview) and pair with a code; Subsonic apps use a dedicated `aurora_sub_…` key, never your password.
 </Note>
 
 ## Next steps

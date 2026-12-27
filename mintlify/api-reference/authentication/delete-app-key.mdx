@@ -3,7 +3,7 @@ title: "Revoke an app key"
 openapi: "DELETE /app-keys/{id}"
 description: "Revoke an app key. The first call revokes it (it stays in the list with `revokedAt` set and answers `status: \"revoked\"`); calling it again on a revoked key removes it from the list (`status: \"deleted\"`)."
 ---
-<Info>Needs a signed-in browser session (the Aurora web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
+<Info>Needs a signed-in browser session (the Norsona web app's cookie). App keys and scoped tokens get `403 WEB_SESSION_REQUIRED`.</Info>
 
 <RequestExample>
 
@@ -13,7 +13,7 @@ curl -X DELETE "https://aurora.example.com/api/v1/app-keys/71c4e8a2-0b3d-4f96-8a
 ```
 
 ```javascript JavaScript
-// Runs in the Aurora web app, where the browser sends the session cookie.
+// Runs in the Norsona web app, where the browser sends the session cookie.
 const id = "71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368";
 const res = await fetch(`${AURORA_URL}/api/v1/app-keys/${encodeURIComponent(id)}`, {
   method: "DELETE",

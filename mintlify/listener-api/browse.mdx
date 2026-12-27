@@ -1,7 +1,7 @@
 ---
 title: "Browse: Genre → Style"
 sidebarTitle: "Browse"
-description: "Browse the library by Aurora's own genres and styles."
+description: "Browse the library by Norsona's own genres and styles."
 keywords:
   - "browse"
   - "genre"
@@ -13,7 +13,7 @@ keywords:
   - "mood"
 ---
 
-Aurora has its own 15 genres and 400 styles, assigned from each track's file tags, its sound and, when the server has them, artist tags. See [Aurora genre and style redesign](https://github.com/destroptor-spec/NorthernLights/blob/main/docs/Aurora%20genre%20and%20style%20redesign.md) for the taxonomy.
+Norsona has its own 15 genres and 400 styles, assigned from each track's file tags, its sound and, when the server has them, artist tags. See [Aurora genre and style redesign](https://github.com/destroptor-spec/NorthernLights/blob/main/docs/Aurora%20genre%20and%20style%20redesign.md) for the taxonomy.
 
 A style name can exist under two genres ("Trip Hop" in Electronic and Hip Hop), so styles are addressed by numeric id. Every list is ranked: tracks by how strongly they belong, albums by how much of the album is in the genre or style, artists by the same with each of their albums counted once.
 
@@ -60,7 +60,7 @@ A style name can exist under two genres ("Trip Hop" in Electronic and Hip Hop), 
 - `otherArtists`: the other billed artists, the featured artists and the remixers, in that order, each once with its `role` (`artist`, `featured`, `remixer`) and the same profile as `artist`; only artists in the library, at most 10, stored images only;
 - `otherAlbums` with the same recording (each with `artworkId`).
 
-Credits carry a stored artist `imageUrl` when the library has one; Aurora makes no provider lookup per credited person.
+Credits carry a stored artist `imageUrl` when the library has one; Norsona makes no provider lookup per credited person.
 
 ## From a genre to music playing
 
@@ -92,4 +92,4 @@ Then claim the session's output to play it on this device: see [Play a session o
 
 ## Errors
 
-A filter that names nothing, or a cursor that is not one Aurora issued, is `400 INVALID_BROWSE_FILTER`; an unknown genre or style is `404 GENRE_NOT_FOUND` / `STYLE_NOT_FOUND`. Rankings change whenever the server recomputes genres (after scans and reviews), so a cursor reflects the order when it was issued.
+A filter that names nothing, or a cursor that is not one Norsona issued, is `400 INVALID_BROWSE_FILTER`; an unknown genre or style is `404 GENRE_NOT_FOUND` / `STYLE_NOT_FOUND`. Rankings change whenever the server recomputes genres (after scans and reviews), so a cursor reflects the order when it was issued.

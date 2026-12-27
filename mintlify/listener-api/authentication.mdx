@@ -15,7 +15,7 @@ Authenticated calls send either a web JWT or app key as a bearer token, plus sta
 ```http
 Authorization: Bearer aurora_app_...
 X-Aurora-Client-Id: 3ad0dcad-b445-4b5a-a217-f9de3dd86ad5
-X-Aurora-Client-Name: Aurora Desktop on Linux
+X-Aurora-Client-Name: Norsona Desktop on Linux
 ```
 
 ## App keys
@@ -83,7 +83,7 @@ export async function aurora(path, { method = "GET", query, body, token = appKey
     headers: {
       Authorization: `Bearer ${token}`,
       "X-Aurora-Client-Id": clientId,
-      "X-Aurora-Client-Name": "Aurora for Desktop on Linux",
+      "X-Aurora-Client-Name": "Norsona for Desktop on Linux",
       ...(body !== undefined && { "Content-Type": "application/json" }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),

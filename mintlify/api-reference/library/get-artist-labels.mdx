@@ -5,7 +5,7 @@ description: "An artist's record labels: those of its own releases in the librar
 ---
 <Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
-The labels of the artist's own releases come from the files, so they are there without any provider. When MusicBrainz is on, Aurora adds what MusicBrainz (founder, personal label, recording contracts) and Wikidata (record labels) relate the artist to, for labels in the library only, matched by MusicBrainz id. The first request may take a few seconds; what the providers say is kept 90 days.
+The labels of the artist's own releases come from the files, so they are there without any provider. When MusicBrainz is on, Norsona adds what MusicBrainz (founder, personal label, recording contracts) and Wikidata (record labels) relate the artist to, for labels in the library only, matched by MusicBrainz id. The first request may take a few seconds; what the providers say is kept 90 days.
 
 - **`relations`**: `founder`, `own` (the artist's personal label) and `signed`, with years for a contract when known. Show them with the label ("Founder · Liquicity", "Signed 2014–2016 · Polar").
 - **`names`**: link a label inside the artist's bio only where one of these names appears, and only a name that belongs to one label. Never link a label the list doesn't have, and leave a name alone when it is part of a longer proper name ("Polar Festival").

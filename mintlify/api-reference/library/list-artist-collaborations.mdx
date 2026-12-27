@@ -84,7 +84,7 @@ const membersByCollab = new Map(data.collaborations.map((c) => [c.id, c.members]
 
 A collaboration is an artist of its own, linked to the artists in it. This endpoint returns all of them in one list, sorted by name, with no paging. Each collaboration's `members` are in order. Only collaborations with at least one member are listed.
 
-Use it where you list a track's artists, for example a Go to Artist menu: after a collaboration, show its members, each linking to [Get an artist](/api-reference/library/get-artist) by `id`. The list changes only when the library does, so read it once when the menu first opens and keep it for a few minutes. The Aurora web app keeps it for five.
+Use it where you list a track's artists, for example a Go to Artist menu: after a collaboration, show its members, each linking to [Get an artist](/api-reference/library/get-artist) by `id`. The list changes only when the library does, so read it once when the menu first opens and keep it for a few minutes. The Norsona web app keeps it for five.
 
 ## Errors
 
