@@ -110,7 +110,7 @@ For a server without internet, fetch the files on another machine (it needs `jq`
 
 ```bash
 mkdir models && cd models
-docker run --rm --entrypoint cat ghcr.io/destroptor-spec/aurora:1.0.0-rc.9 \
+docker run --rm --entrypoint cat ghcr.io/destroptor-spec/aurora:1.0.0 \
   /app/server/data/models.manifest.json > ../models.manifest.json
 jq -r '.files[].url' ../models.manifest.json | xargs -n1 curl -fsSLO
 jq -r '.files[] | "\(.sha256)  \(.filename)"' ../models.manifest.json | sha256sum -c
