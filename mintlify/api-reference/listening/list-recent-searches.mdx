@@ -1,0 +1,102 @@
+---
+title: "List recent searches"
+openapi: "GET /me/recent-searches"
+description: "The results the user chose from searches, newest first, the same on every device."
+---
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://aurora.example.com/api/v1/me/recent-searches" \
+  -H "Authorization: Bearer $AURORA_APP_KEY" \
+  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${AURORA_URL}/api/v1/me/recent-searches`, {
+  headers: {
+    Authorization: `Bearer ${appKey}`,
+    "X-Aurora-Client-Id": clientId,
+  },
+});
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "searches": [
+      {
+        "type": "album",
+        "item": {
+          "id": "9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44",
+          "title": "Polar Night",
+          "artistName": "Borealis",
+          "year": 2024,
+          "genres": [
+            "Electronic",
+            "Ambient"
+          ],
+          "releaseType": "album",
+          "trackCount": 11,
+          "artworkId": "4f9a1c0e7b2d58e36a0c9f1b7e4d2a85",
+          "imageUrl": "https://assets.fanart.tv/fanart/music/borealis-thumb.jpg",
+          "compilation": false,
+          "editionLabel": null,
+          "addedAt": "2026-11-02T09:15:00.000Z"
+        }
+      },
+      {
+        "type": "artist",
+        "item": {
+          "id": "3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1",
+          "name": "Borealis",
+          "imageUrl": "https://assets.fanart.tv/fanart/music/borealis-thumb.jpg",
+          "artworkUrl": "/api/v1/artwork/4f9a1c0e7b2d58e36a0c9f1b7e4d2a85?sig=Sx8k2Lq0",
+          "genres": [
+            "Electronic",
+            "Ambient"
+          ],
+          "artistType": "Group",
+          "area": "Oslo",
+          "lifeSpanBegin": "2011"
+        }
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Show this list as "Your last searches" when the search field is empty. It holds at most 30 results: artists, albums, tracks and record labels, each as `{type, item}`, newest first. Each `item` is the result as it is now, in the same shape a search returns. Results that have left the library are left out. The list follows the user to every device.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Remember a chosen result](/api-reference/listening/add-recent-search)
+- [Forget one or all](/api-reference/listening/delete-recent-searches)
+- [Search the library](/api-reference/search/search)
