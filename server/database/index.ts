@@ -3137,7 +3137,10 @@ export async function recomputeIsVaPseudo(artistId?: string | null): Promise<voi
   if (artistId) {
     await db.query(`UPDATE artists SET is_va_pseudo = (${predicate}) WHERE id = $1`, [artistId]);
   } else {
-    await db.query(`UPDATE artists SET is_va_pseudo = (${predicate})`);
+    // Only the rows whose flag is wrong. This runs at every start, and writing
+    // every row also changed the catalog revision (getCatalogRevision reads
+    // xmin), so each client fetched the whole catalog again after a restart.
+    await db.query(`UPDATE artists SET is_va_pseudo = (${predicate}) WHERE is_va_pseudo IS DISTINCT FROM (${predicate})`);
   }
 }
 

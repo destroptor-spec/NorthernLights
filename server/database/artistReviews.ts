@@ -183,20 +183,36 @@ function duplicateEntry(candidate: ArtistDuplicateCandidate): ArtistReviewEntry 
 // ("Simon and Garfunkel" into "Simon & Garfunkel"). Tracks still credit the
 // name as the files spell it, so they count what it would get back.
 async function getMergedCollabEntries(db: Pool): Promise<ArtistReviewEntry[]> {
+  // The tracks crediting each name are counted in one pass over the tracks: a
+  // count per name read them all again for every merged name (4 s on 36k).
   const rows = (await db.query(`
-    SELECT d.id, d.name, d.mbid, d.image_url,
-           c.id AS into_id, c.name AS into_name, c.mbid AS into_mbid, c.image_url AS into_image_url,
-           (SELECT COUNT(*)::int FROM tracks t WHERE t.artists ILIKE '%' || to_json(d.name)::text || '%'
-               OR lower(btrim(t.artist)) = lower(d.name)) AS track_count,
-           (SELECT COUNT(*)::int FROM tracks t WHERE t.artist_id = c.id) AS into_track_count
-    FROM artists d JOIN artists c ON c.id = d.merged_into AND c.merged_into IS NULL
-    WHERE (d.name ~* '\\s(&|\\+|and)\\s' OR d.name LIKE '%,%')
-      AND NOT EXISTS (SELECT 1 FROM artist_duplicate_reviews r WHERE r.candidate_key = $1 || d.id::text)
-      AND NOT EXISTS (
-        SELECT 1 FROM artist_duplicate_reviews r
-        WHERE r.decision = 'merged' AND r.artist_ids ? d.id::text
-          AND r.created_at >= COALESCE((SELECT applied_at FROM schema_migrations WHERE id = 7), NOW())
-      )
+    WITH merged AS MATERIALIZED (
+      SELECT d.id, d.name, d.mbid, d.image_url,
+             c.id AS into_id, c.name AS into_name, c.mbid AS into_mbid, c.image_url AS into_image_url
+      FROM artists d JOIN artists c ON c.id = d.merged_into AND c.merged_into IS NULL
+      WHERE (d.name ~* '\\s(&|\\+|and)\\s' OR d.name LIKE '%,%')
+        AND NOT EXISTS (SELECT 1 FROM artist_duplicate_reviews r WHERE r.candidate_key = $1 || d.id::text)
+        AND NOT EXISTS (
+          SELECT 1 FROM artist_duplicate_reviews r
+          WHERE r.decision = 'merged' AND r.artist_ids ? d.id::text
+            AND r.created_at >= COALESCE((SELECT applied_at FROM schema_migrations WHERE id = 7), NOW())
+        )
+    ), credited AS (
+      SELECT n.name, COUNT(*)::int AS tracks
+      FROM tracks t
+      CROSS JOIN LATERAL (
+        SELECT lower(btrim(t.artist)) AS name
+        UNION
+        SELECT lower(credit) FROM jsonb_array_elements_text(
+          CASE WHEN btrim(t.artists) LIKE '[%' THEN t.artists::jsonb ELSE '[]'::jsonb END
+        ) AS credit
+      ) n
+      WHERE n.name IN (SELECT lower(name) FROM merged)
+      GROUP BY n.name
+    )
+    SELECT m.*, COALESCE(cr.tracks, 0) AS track_count,
+           (SELECT COUNT(*)::int FROM tracks t WHERE t.artist_id = m.into_id) AS into_track_count
+    FROM merged m LEFT JOIN credited cr ON cr.name = lower(m.name)
   `, [MERGED_COLLAB_KEY_PREFIX])).rows;
 
   const asked = rows.flatMap((row: any) => {
