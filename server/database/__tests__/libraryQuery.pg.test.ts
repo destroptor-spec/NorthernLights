@@ -204,4 +204,22 @@ describeDb('the library advanced query', () => {
     expect((await fetch(`${base}/values/albums/constructor`)).status).toBe(404);
     expect((await fetch(`${base}/values/songs/style`)).status).toBe(404);
   });
+
+  it('keeps the catalog revision over a restart, and still corrects a wrong Various Artists flag', async () => {
+    const { recomputeIsVaPseudo } = await import('../index');
+    const { getCatalogRevision } = await import('../../services/apiV1Dto.service');
+    const flagged = async () => (await pool.query('SELECT name FROM artists WHERE is_va_pseudo ORDER BY name')).rows.map(row => row.name);
+    await pool.query(`INSERT INTO artists (name, is_va_pseudo) VALUES ('Various Artists', FALSE)`);
+    await pool.query(`UPDATE artists SET is_va_pseudo = TRUE WHERE name = 'Macklemore'`);
+    await pool.query(`UPDATE artists SET is_va_pseudo = NULL WHERE name = 'Ryan Lewis'`);
+
+    await recomputeIsVaPseudo();
+    expect(await flagged()).toEqual(['Various Artists']);
+    expect((await pool.query('SELECT 1 FROM artists WHERE is_va_pseudo IS NULL')).rowCount).toBe(0);
+
+    // Every start runs it: with nothing to correct, clients keep their saved catalog.
+    const revision = await getCatalogRevision();
+    await recomputeIsVaPseudo();
+    expect(await getCatalogRevision()).toBe(revision);
+  });
 });
