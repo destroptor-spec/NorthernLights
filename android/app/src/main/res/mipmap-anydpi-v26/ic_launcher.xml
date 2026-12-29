@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon_background" />
+    <!-- The web app's own icon, sized so the part it keeps safe is the part Android shows. -->
+    <foreground>
+        <inset android:drawable="@drawable/icon" android:inset="16%" />
+    </foreground>
+</adaptive-icon>

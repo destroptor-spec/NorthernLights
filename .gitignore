@@ -64,3 +64,10 @@ __pycache__/
 
 # Compiled server (npm run build:server)
 dist-server/
+
+# Android app (android/): build output and the test harness's own server
+android/**/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/harness/.state/

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Continues Android's own start picture until the first web screen is drawn. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/background">
+    <ImageView android:layout_width="160dp" android:layout_height="160dp" android:layout_gravity="center"
+        android:importantForAccessibility="no" android:src="@mipmap/ic_launcher" />
+</FrameLayout>

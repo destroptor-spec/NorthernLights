@@ -33,6 +33,7 @@ import { readAlbumHeroState, type AlbumHeroState } from '../../utils/heroState';
 import { getLinkLabel, isArtistPageUrl } from '../../utils/linkLabels';
 import type { AlbumDetail as AlbumDetailResponse, AlbumRecordingPlaces } from '../../../shared/api/v1';
 import { CoverImg } from '../CoverImg';
+import { useCloseOnBack } from '../../utils/backLayers';
 
 type AlbumDetailMeta = Omit<AlbumDetailResponse, 'tracks'>;
 
@@ -408,6 +409,8 @@ const ManageEditionsModal: React.FC<ManageEditionsModalProps> = ({
         );
         return sameArtist.slice(0, 20);
     }, [allAlbums, editions, sourceArtist, query]);
+
+    useCloseOnBack(open, onClose);
 
     const handleMerge = async (targetAlbumId: string) => {
         if (busy) return;

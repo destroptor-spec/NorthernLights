@@ -12,7 +12,7 @@ import { buildTrackUrls } from '../utils/trackUrls';
 import type { TrackInfo } from '../utils/fileSystem';
 import { ARTIST_DEFAULT_FILTER_STATE, ALBUM_DEFAULT_FILTER_STATE } from '../utils/filterState';
 import { extractMetadata } from '../utils/fileSystem';
-import { playbackManager, PlaybackState } from '../utils/PlaybackManager';
+import { browserPlayer, playbackManager, PlaybackState } from '../utils/PlaybackManager';
 import { castManager } from '../utils/CastManager';
 import { cloneTrackForQueue, ensureQueueEntryIds, hasNextTrack, rekeyLegacyQueueEntryIds } from '../utils/queue';
 import { addToQueueIndex, queuedAfterMove } from '../utils/queueSections';
@@ -183,6 +183,7 @@ let pendingPlayWhere: { remote: RemoteAction | null; local: () => Promise<void> 
 // measurement time to land. All async work is generation-guarded so a skip
 // abandons stale updates.
 function applyLoudnessForTrack(get: () => PlayerState, track: TrackInfo, generation: number): void {
+  if (playbackManager.managesQueue) return; // it measures and adjusts by itself
   const s = get();
   if (!s.loudnessNormEnabled) { playbackManager.setLoudnessGainDb(null); return; }
   const settings = { enabled: true, targetLufs: s.loudnessTargetLufs, preampDb: s.loudnessPreampDb };
@@ -1079,6 +1080,8 @@ export interface PlayerState {
   sleepTimerEndsAt: number | null;
   startSleepTimer: (minutes: number) => void;
   cancelSleepTimer: () => void;
+  /** In the Android app: where Android sends the sound now. Null in a browser. */
+  nativeOutput: { name: string; kind: 'phone' | 'bluetooth' | 'other' } | null;
   selectAudioOutput: () => Promise<void>;
   setAudioOutputDevice: (deviceId: string) => Promise<void>;
   ensureAudioOutputAccess: () => Promise<void>;
@@ -1228,10 +1231,12 @@ export const usePlayerStore = create<PlayerState>()(
           }
           // When unmuted, VOLUME_LEVEL_CHANGED fires with the restored value
         },
-        onTrackChange: (index) => {
-          // Receiver auto-advanced to next track in the queue — sync sender UI
+        onTrackChange: (index, how) => {
+          // The receiver, or Aurora's Android player, moved through the queue itself — sync the UI
           const state = get();
-          if (index !== state.currentIndex && index >= 0 && index < state.playlist.length) {
+          if ((index !== state.currentIndex || how?.restarted) && index >= 0 && index < state.playlist.length) {
+            const left = state.currentIndex !== null ? state.playlist[state.currentIndex] : null;
+            if (how?.skipped && left && !state._scrobbleEligible && !serverCountsListens(state)) state.recordSkip(left.id);
             setPlaybackTimeState({ currentTime: 0, duration: state.playlist[index].duration || 0 });
             set({
               currentIndex: index,
@@ -1251,7 +1256,12 @@ export const usePlayerStore = create<PlayerState>()(
         },
         onBufferingChange: (isBuffering) => {
           set({ isBuffering });
-        }
+        },
+        onSleepTimerEnded: () => {
+          clearSleepTimers();
+          set({ sleepTimerEndsAt: null });
+          get().addToast('Sleep timer ended playback.', 'info');
+        },
       });
 
       // Wire up CastManager state changes to the store
@@ -1452,6 +1462,7 @@ export const usePlayerStore = create<PlayerState>()(
       };
 
       const prewarmNextFromState = (state: PlayerState, currentIndex: number | null = state.currentIndex) => {
+        if (playbackManager.managesQueue) return; // it loads ahead by itself
         const nextIndex = currentIndex !== null ? currentIndex + 1 : null;
         const nextTrack = nextIndex !== null ? state.playlist[nextIndex] : null;
         const isActuallyCasting = castManager.isConnected();
@@ -3435,7 +3446,7 @@ export const usePlayerStore = create<PlayerState>()(
               // with the current token above). Set loudness gain before playUrl so
               // a freshly-wired gain node initializes at the right value (no click).
               applyLoudnessForTrack(get, playable, generation);
-              await playbackManager.playUrl(playable.url, playable.rawUrl || '', playable.title, playable.artist || ((playable.artists as string[])?.join(', ')), playable.artUrl, playable.album, playable.format);
+              await playbackManager.playUrl(playable.url, playable.rawUrl || '', playable.title, playable.artist || ((playable.artists as string[])?.join(', ')), playable.artUrl, playable.album, playable.format, { playlist, index });
             } else if (track.fileHandle) {
                // Fallback for local file handles
                await playbackManager.playFile(track.fileHandle);
@@ -3754,6 +3765,7 @@ export const usePlayerStore = create<PlayerState>()(
           set({ volume: v });
         },
 
+        nativeOutput: null,
         sleepTimerEndsAt: null,
         startSleepTimer: (minutes: number) => {
           // One timer at a time: a running one is cancelled first, never replaced.
@@ -3766,6 +3778,11 @@ export const usePlayerStore = create<PlayerState>()(
           }
           const totalMs = minutes * 60000;
           set({ sleepTimerEndsAt: Date.now() + totalMs });
+          if (playbackManager.managesQueue) {
+            // Android barely runs a hidden page's timers, so the player keeps this one.
+            playbackManager.setSleepTimer(Date.now() + totalMs, SLEEP_FADE_MS);
+            return;
+          }
           const fadeStartDelay = Math.max(0, totalMs - SLEEP_FADE_MS);
           sleepTimerTimeout = setTimeout(() => {
             const startVol = get().volume;
@@ -3785,6 +3802,7 @@ export const usePlayerStore = create<PlayerState>()(
         },
         cancelSleepTimer: () => {
           clearSleepTimers();
+          playbackManager.setSleepTimer(null, 0);
           playbackManager.setVolume(get().volume); // restore if cancelled mid-fade
           set({ sleepTimerEndsAt: null });
         },
@@ -3796,7 +3814,7 @@ export const usePlayerStore = create<PlayerState>()(
             return;
           }
 
-          const output = await playbackManager.selectAudioOutputDevice(undefined);
+          const output = await browserPlayer!.selectAudioOutputDevice(undefined);
           if (output.error) {
             state.addToast(output.error, 'error');
           } else if (output.active) {
@@ -3814,8 +3832,8 @@ export const usePlayerStore = create<PlayerState>()(
           }
 
           const output = deviceId
-            ? await playbackManager.selectAudioOutputDevice(deviceId)
-            : await playbackManager.clearAudioOutputDevice();
+            ? await browserPlayer!.selectAudioOutputDevice(deviceId)
+            : await browserPlayer!.clearAudioOutputDevice();
           if (output.error) {
             state.addToast(output.error, 'error');
           } else if (output.active) {

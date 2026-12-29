@@ -1,0 +1,12 @@
+<resources>
+    <!-- The background and primary colours of src/index.css. -->
+    <color name="background_dark">#030208</color>
+    <color name="background_light">#F2F5F8</color>
+    <color name="background">@color/background_light</color>
+    <color name="text">#0F172A</color>
+    <color name="text_muted">#475569</color>
+    <color name="field">#FFFFFF</color>
+    <color name="primary">#047857</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="icon_background">#0A1418</color>
+</resources>

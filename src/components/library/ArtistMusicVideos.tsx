@@ -5,6 +5,7 @@ import { useLastSeenJson } from '../../hooks/useLastSeen';
 import { Video, Play, X, AlertTriangle } from 'lucide-react';
 import { HorizontalScrollRail } from '../HorizontalScrollRail';
 import { CoverImg } from '../CoverImg';
+import { useCloseOnBack } from '../../utils/backLayers';
 
 // Route external thumbnails through the server image proxy (same convention as
 // AlbumArt / AlbumCoverDisc) so the browser never hits ytimg.com directly.
@@ -115,6 +116,7 @@ const VideoModal: React.FC<{ video: MusicVideo; onClose: () => void }> = ({ vide
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    useCloseOnBack(true, onClose);
     // Esc to close + focus trap + focus restore, matching ConfirmModal.
     useEffect(() => {
         const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;

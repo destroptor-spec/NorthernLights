@@ -2,7 +2,7 @@ import { CastManager } from '../CastManager';
 import { CastPlaybackConfirmation } from '../castPlaybackConfirmation';
 
 const pauseLocal = jest.fn();
-jest.mock('../PlaybackManager', () => ({ playbackManager: { getLocalAudioElement: () => ({ pause: pauseLocal }) } }));
+jest.mock('../PlaybackManager', () => ({ browserPlayer: { getLocalAudioElement: () => ({ pause: pauseLocal }) }, playbackManager: {} }));
 jest.mock('../../store', () => ({ usePlayerStore: { getState: () => ({ playlist: [], currentIndex: 0 }), setState: jest.fn() } }));
 
 type Internals = {

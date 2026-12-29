@@ -8,6 +8,7 @@ import { useCastStatus } from '../hooks/useCastStatus';
 import { isFollowedOutputPlaying } from '../utils/sessionFollow';
 import { getAuroraClientId } from '../api/auroraApi';
 import { isPhoneOrTablet } from '../utils/deviceName';
+import { nativeBridge } from '../utils/nativeBridge';
 import { ContextMenuFrame, ContextMenuPortal } from './ContextMenu';
 import { useListenTogetherStore } from '../store/listenTogether';
 import { joinNearby, leaveSharedSession, openSharedSession, refreshNearby, refreshOwn } from '../utils/listenTogether';
@@ -166,6 +167,8 @@ export const ConnectMenuContent: React.FC<{ onDone: () => void }> = ({ onDone })
   const outputChoosable = audioOutputSupported
     && audioOutputPermission !== 'unavailable' && audioOutputPermission !== 'unsupported'
     && !isPhoneOrTablet();
+  // In the Android app the row opens Android's own list of speakers and headphones.
+  const nativeOutput = usePlayerStore((s) => s.nativeOutput);
   const audioOutputActive = usePlayerStore((s) => s.audioOutputActive);
   const audioOutputDeviceLabel = usePlayerStore((s) => s.audioOutputDeviceLabel);
   const defaultOutputLabel = usePlayerStore((s) => s.audioOutputDevices.find((device) => device.isDefault)?.label);
@@ -202,7 +205,7 @@ export const ConnectMenuContent: React.FC<{ onDone: () => void }> = ({ onDone })
 
   const controlsFollowed = !!follow && remoteControlOutputId === follow.outputId;
   const castDevice = castConnected ? castManager.getCastDeviceName() || 'Cast device' : null;
-  const outputName = audioOutputActive ? audioOutputDeviceLabel || 'Selected output' : defaultOutputLabel || 'System default';
+  const outputName = nativeOutput ? nativeOutput.name : audioOutputActive ? audioOutputDeviceLabel || 'Selected output' : defaultOutputLabel || 'System default';
 
   // A choice is acted on at once, but the card stays about a second, frozen
   // as it was, with the choice lit, before it closes (Andreas, 2026-10-24:
@@ -394,8 +397,8 @@ export const ConnectMenuContent: React.FC<{ onDone: () => void }> = ({ onDone })
         </div>
       )}
 
-      {/* Only where an output can be chosen (outputChoosable). */}
-      {outputChoosable && !castConnected && (
+      {/* Only where an output can be chosen (outputChoosable, or the Android app). */}
+      {(nativeOutput || outputChoosable) && !castConnected && (
         <button
           type="button"
           className="connect-output"
@@ -403,7 +406,8 @@ export const ConnectMenuContent: React.FC<{ onDone: () => void }> = ({ onDone })
           onClick={() => {
             // Opens Settings: no confirmation needed, it goes somewhere.
             onDone();
-            usePlayerStore.getState().openSettingsAt('Playback', 'output');
+            if (nativeOutput) nativeBridge?.send({ type: 'chooseOutput' });
+            else usePlayerStore.getState().openSettingsAt('Playback', 'output');
           }}
         >
           <Speaker size={15} aria-hidden="true" className="shrink-0" />

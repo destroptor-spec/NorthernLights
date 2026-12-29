@@ -24,6 +24,7 @@ import { getPlaybackTimeSnapshot, setPlaybackTimeState } from './store/playbackT
 import { describeThisDevice } from './utils/deviceName';
 import { logPlaybackInfo } from './utils/playbackDebug';
 import { prefetchForLocation } from './utils/routePrefetch';
+import { noteFirstScreen } from './utils/nativeApp';
 import { readStoredCatalog } from './utils/catalogSnapshot';
 import { setArtistImageLookupAuth } from './utils/artistImageLookups';
 
@@ -312,7 +313,7 @@ if (rootElement) {
   };
   const pageReady = playerState.authToken
     ? Promise.all([prefetchForLocation(pathname, userId), showStoredLists()]) : Promise.resolve();
-  void Promise.race([pageReady, new Promise((resolve) => { setTimeout(resolve, 500); })]).then(() => root.render(
+  void Promise.race([pageReady, new Promise((resolve) => { setTimeout(resolve, 500); })]).then(() => { root.render(
     <React.StrictMode>
       <ErrorBoundary>
         <OriginAccessGate>
@@ -322,5 +323,5 @@ if (rootElement) {
         </OriginAccessGate>
       </ErrorBoundary>
     </React.StrictMode>
-  ));
+  ); noteFirstScreen(); });
 }

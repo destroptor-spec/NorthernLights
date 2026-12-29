@@ -4,6 +4,7 @@ import SoftAurora from './SoftAurora';
 import { useAuthConfig } from '../hooks/useAuthConfig';
 import { useTurnstile } from '../hooks/useTurnstile';
 import type { AuthAttemptResult } from '../store/index';
+import { nativeBridge } from '../utils/nativeBridge';
 
 interface LoginPageProps {
   onLogin: (username: string, password: string, rememberDevice: boolean, turnstileToken?: string, newPassword?: string) => Promise<AuthAttemptResult>;
@@ -328,6 +329,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </>
             )}
           </button>
+          {/* The Android app has no address bar to correct a wrong server in. */}
+          {nativeBridge && (
+            <button type="button" className="btn btn-ghost btn-sm w-full mt-3" onClick={() => nativeBridge?.send({ type: 'changeServer' })}>
+              Change server
+            </button>
+          )}
         </form>
       </div>
     </div>

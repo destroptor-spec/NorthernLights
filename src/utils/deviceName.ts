@@ -1,6 +1,9 @@
 // A short, human name for this browser ("Chrome on Android"), used where
 // another of the user's devices shows which device is playing.
 export function describeThisDevice(userAgent: string = typeof navigator === 'undefined' ? '' : navigator.userAgent): string {
+  // Aurora's Android app adds the phone's own name.
+  const app = /AuroraAndroid\/\S+ \((.+)\)$/.exec(userAgent);
+  if (app) return app[1];
   const browser = /Edg\//.test(userAgent) ? 'Edge'
     : /OPR\//.test(userAgent) ? 'Opera'
       : /Firefox\//.test(userAgent) ? 'Firefox'
