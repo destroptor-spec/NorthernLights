@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { usePlayerStore } from '../store/index';
 import { usePlaybackTimeStore } from '../store/playbackTime';
 import { formatTime } from '../utils/formatTime';
+import { barsFor } from '../utils/waveform';
+import { useWaveform } from '../hooks/useWaveform';
 
 const KEYBOARD_SEEK_STEP_S = 5;   // Arrow keys
 const KEYBOARD_SEEK_PAGE_S = 10;  // PageUp / PageDown
@@ -10,36 +12,15 @@ const INTRO_DURATION_MS = 520; // total intro sweep duration
 function easeOutCubic(t: number): number { return 1 - Math.pow(1 - t, 3); }
 
 interface WaveformProgressBarProps {
-    audioUrl: string;
+    trackId: string;
     duration: number;
     onSeek: (time: number) => void;
     dbDuration?: number;       // Fallback duration from DB when stream reports Infinity
-    allowWaveformDecode?: boolean; // Set to false for live-transcoded streams to skip fetch+decode
 }
 
 function clampProgress(value: number): number {
     if (!Number.isFinite(value)) return 0;
     return Math.max(0, Math.min(1, value));
-}
-
-// Extract peaks from audio buffer
-function extractPeaks(buffer: AudioBuffer, numBars: number): Float32Array {
-    const channelData = buffer.getChannelData(0); // mono / left channel
-    const samplesPerBar = Math.max(1, Math.floor(channelData.length / numBars));
-    const peaks = new Float32Array(numBars);
-
-    for (let i = 0; i < numBars; i++) {
-        let max = 0;
-        const start = i * samplesPerBar;
-        const end = Math.min(start + samplesPerBar, channelData.length);
-        for (let j = start; j < end; j++) {
-            const abs = Math.abs(channelData[j]);
-            if (abs > max) max = abs;
-        }
-        peaks[i] = max;
-    }
-
-    return peaks;
 }
 
 function setCanvasSize(canvas: HTMLCanvasElement, width: number, height: number, dpr: number): void {
@@ -90,7 +71,7 @@ function drawPlaceholder(
 // fully drawn, bars at the front scale up from 0 → full from their vertical centre.
 function drawWaveformLayer(
     canvas: HTMLCanvasElement,
-    peaks: Float32Array,
+    points: number[],
     dpr: number,
     isDark: boolean,
     variant: 'base' | 'progress',
@@ -102,6 +83,7 @@ function drawWaveformLayer(
     resetCanvas(ctx, canvas, dpr);
     const width = canvas.width / dpr;
     const height = canvas.height / dpr;
+    const peaks = barsFor(points, width);
     const numBars = peaks.length;
     const barWidth = width / numBars;
     const gap = Math.max(1, barWidth * 0.25);
@@ -144,11 +126,10 @@ function drawWaveformLayer(
 }
 
 const WaveformProgressBarComponent: React.FC<WaveformProgressBarProps> = ({
-    audioUrl,
+    trackId,
     duration: rawDuration,
     onSeek,
     dbDuration,
-    allowWaveformDecode = true,
 }) => {
     // For transcoded streams, the audio element reports Infinity duration.
     // Fall back to the DB-stored duration (in seconds) in that case.
@@ -163,13 +144,8 @@ const WaveformProgressBarComponent: React.FC<WaveformProgressBarProps> = ({
     const progressCanvasRef = useRef<HTMLCanvasElement>(null);
     const progressLayerRef = useRef<HTMLDivElement>(null);
     const durationRef = useRef(duration);
-    const [peaks, setPeaks] = useState<Float32Array | null>(null);
-    const [loading, setLoading] = useState(false);
-    const lastUrlRef = useRef<string>('');
-    // Retain the decoded audio buffer so we can re-extract peaks at new
-    // bucket counts when the container is resized, without re-fetching.
-    const decodedBufferRef = useRef<AudioBuffer | null>(null);
-    const lastBarCountRef = useRef<number>(0);
+    // Null until it arrives, and for a track without one: a plain bar.
+    const peaks = useWaveform(trackId);
     // Intro animation state
     const introAnimRef = useRef<number | null>(null);
     const introStartRef = useRef<number | null>(null);
@@ -281,65 +257,6 @@ const WaveformProgressBarComponent: React.FC<WaveformProgressBarProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [peaks, reducedMotion]);
 
-    // Load and decode audio when URL changes. Skip for live transcoded streams.
-    useEffect(() => {
-        if (!allowWaveformDecode) {
-            setLoading(false);
-            setPeaks(null);
-            decodedBufferRef.current = null;
-            lastBarCountRef.current = 0;
-            lastUrlRef.current = ''; // Reset so switching back to a decodable URL works
-            return;
-        }
-        if (!audioUrl || audioUrl === lastUrlRef.current) return;
-        lastUrlRef.current = audioUrl;
-        decodedBufferRef.current = null;
-        lastBarCountRef.current = 0;
-        setPeaks(null);
-        setLoading(true);
-
-        const abortCtrl = new AbortController();
-
-        (async () => {
-            try {
-                const res = await fetch(audioUrl, { signal: abortCtrl.signal });
-                const arrayBuffer = await res.arrayBuffer();
-                if (abortCtrl.signal.aborted) return;
-
-                const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 22050 });
-                const decoded = await audioCtx.decodeAudioData(arrayBuffer);
-                audioCtx.close();
-                if (abortCtrl.signal.aborted) return;
-
-                decodedBufferRef.current = decoded;
-                const width = containerRef.current?.offsetWidth || 600;
-                const numBars = Math.max(24, Math.floor(width / 3));
-                lastBarCountRef.current = numBars;
-                setPeaks(extractPeaks(decoded, numBars));
-            } catch (e) {
-                if ((e as any)?.name !== 'AbortError') {
-                    console.warn('Waveform decode failed:', e);
-                }
-            } finally {
-                setLoading(false);
-            }
-        })();
-
-        return () => abortCtrl.abort();
-    }, [audioUrl, allowWaveformDecode]);
-
-    // When the container width changes significantly (e.g. dock/undock),
-    // re-extract peaks at the new bucket count. The decoded buffer is kept
-    // in a ref so this is essentially free — no fetch, no re-decode.
-    const reextractPeaksForWidth = useCallback((widthPx: number) => {
-        const decoded = decodedBufferRef.current;
-        if (!decoded) return;
-        const numBars = Math.max(24, Math.floor(widthPx / 3));
-        if (Math.abs(numBars - lastBarCountRef.current) < 6) return; // ignore noise
-        lastBarCountRef.current = numBars;
-        setPeaks(extractPeaks(decoded, numBars));
-    }, []);
-
     useEffect(() => {
         drawStaticLayers();
     }, [drawStaticLayers]);
@@ -348,25 +265,12 @@ const WaveformProgressBarComponent: React.FC<WaveformProgressBarProps> = ({
         const container = containerRef.current;
         if (!container) return;
 
-        let frame: number | null = null;
-        const observer = new ResizeObserver(() => {
-            // Re-extract peaks first (state update triggers a redraw via the
-            // drawStaticLayers effect), then defensively redraw for the
-            // common case where bucket count is stable.
-            const width = container.offsetWidth || container.clientWidth;
-            if (width > 0) reextractPeaksForWidth(width);
-            if (frame !== null) cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => {
-                frame = null;
-                drawStaticLayers();
-            });
-        });
+        // Called before the browser paints the new size: the bars are drawn anew
+        // for it, more or fewer of them, and never stretch.
+        const observer = new ResizeObserver(() => drawStaticLayers());
         observer.observe(container);
-        return () => {
-            observer.disconnect();
-            if (frame !== null) cancelAnimationFrame(frame);
-        };
-    }, [drawStaticLayers, reextractPeaksForWidth]);
+        return () => observer.disconnect();
+    }, [drawStaticLayers]);
 
     const handleClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
         const container = containerRef.current;
@@ -467,20 +371,6 @@ const WaveformProgressBarComponent: React.FC<WaveformProgressBarProps> = ({
                     }}
                 />
             </div>
-            {loading && (
-                <div style={{
-                    position: 'absolute',
-                    inset: 0,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    pointerEvents: 'none',
-                }}>
-                    <span style={{ fontSize: '0.65rem', color: isDark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.25)', letterSpacing: '0.1em' }}>
-                        Loading waveform...
-                    </span>
-                </div>
-            )}
         </div>
     );
 };

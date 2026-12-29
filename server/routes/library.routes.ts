@@ -10,6 +10,7 @@ import { ChildProcessPool, workerScript } from '../workers/processPool';
 import { parseAudioFile } from '../utils/parseAudioFile';
 import { addDirectory, addTrack, addTrackFeatures, getTracksWithoutFeatures, getTracksWithSimulatedFeatures, getSimulatedFeatureTracks, getAllTracks, getDirectories, getDirectoryEntries, renameDirectory, removeDirectory, removeTracksByDirectory, getOrCreateArtist, getOrCreateAlbum, getOrCreateGenre, getAllArtists, getAllAlbums, getAllGenres, getPathsWithMeta, countTracksByArtHash, deleteTracksByPaths, getTracksForMoveMatching, moveTrackPaths, purgeOrphanedEntities, recordUnparsedTrack, purgeOrphanedTracks, getSystemSetting, getPrimaryArtistName, setSystemSetting, setTrackCredits, alignArtistMbidsWithTracks, runArtistCreditSplitInBackground, setTrackLoudness, getTracksWithoutLoudness, getTracksWithFailedLoudness } from '../database';
 import { measureLoudness } from '../services/loudness.service';
+import { keepWaveform, WaveformBuilder } from '../services/waveform.service';
 import { cleanupOrphanArt } from '../services/artCache';
 import { scanStatus, scanClients, broadcastScanStatus } from '../state';
 import { requireAdmin } from '../middleware/auth';
@@ -928,12 +929,15 @@ async function processLoudnessBatch(tracks: { id: string; filePath: Buffer; titl
         scanStatus.activeWorkers = activeMap.size;
         broadcastScanStatus();
         try {
-          const result = await measureLoudness(track.filePath.toString('utf8'));
+          const waveform = new WaveformBuilder();
+          const result = await measureLoudness(track.filePath.toString('utf8'), chunk => waveform.add(chunk));
           // (null, null) records a failure sentinel so it isn't retried forever,
           // but a measurement the shutdown killed is measured again next time.
           if (result || !isShuttingDown()) {
             await setTrackLoudness(track.id, result?.lufs ?? null, result?.truePeakDbfs ?? null);
           }
+          // A failed read is left to the waveform's own background work.
+          if (result) await keepWaveform(track.id, waveform.finish());
         } catch (err) {
           console.error(`[Loudness] batch job failed for "${track.title}":`, err);
         } finally {
@@ -1343,6 +1347,7 @@ async function syncWalk(dirPath: string, options: { unattended?: boolean }): Pro
     // Pictures after the split, so joined credits it removes aren't looked up.
     void runArtistCreditSplitInBackground().then(enrichArtistImagesInBackground);
     void import('../services/artistCollabEnrichment.service').then(m => m.scheduleCollabBackfill());
+    void import('../services/waveform.service').then(m => m.scheduleWaveformBackfill());
   }
 
   const totalDuration = ((Date.now() - totalStartTime) / 1000).toFixed(1);

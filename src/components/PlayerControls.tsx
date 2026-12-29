@@ -234,10 +234,6 @@ const InlineWaveformImpl: React.FC = () => {
   const currentTrack = currentIndex !== null ? playlist[currentIndex] : null;
   const [placement] = usePlayerPlacement();
 
-  const isTranscoded =
-    currentTrack?.format?.toUpperCase().includes('WMA') ||
-    currentTrack?.path?.toLowerCase().endsWith('.wma');
-
   const dbDuration = currentTrack?.duration;
   const displayDuration =
     (!isFinite(duration) || duration === 0) && dbDuration ? dbDuration : duration;
@@ -247,12 +243,6 @@ const InlineWaveformImpl: React.FC = () => {
   }, []);
   // A guest below Playback Control can't seek: the bar only shows where it is.
   const mayTransport = useGuestMay('transport');
-
-  // The WaveformProgressBar internally handles container resize via
-  // ResizeObserver, so dock/undock will redraw the existing peaks at the
-  // new width without a full remount + re-decode (which previously broke
-  // rendering when combined with strict-mode double-mount).
-  const audioUrl = currentTrack?.rawUrl || currentTrack?.url || '';
 
   // A start in progress shows the normal bar (the play button spins); only
   // a start that failed after its retry replaces it.
@@ -267,11 +257,10 @@ const InlineWaveformImpl: React.FC = () => {
       <div className={`player-waveform-canvas${mayTransport ? '' : ' seek-locked'}`}>
         {currentTrack?.url ? (
           <WaveformProgressBar
-            audioUrl={audioUrl}
+            trackId={currentTrack.id}
             duration={displayDuration}
             onSeek={handleSeek}
             dbDuration={dbDuration}
-            allowWaveformDecode={!isTranscoded}
           />
         ) : (
           <div className="player-waveform-empty" />

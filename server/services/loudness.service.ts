@@ -3,6 +3,7 @@ import { spawn } from 'child_process';
 import { initDB, setTrackLoudness, getUserSetting, getSystemSetting } from '../database';
 import { isPathAllowed } from '../state';
 import { isShuttingDown, trackChild } from '../shutdown';
+import { WAVEFORM_SAMPLE_RATE } from './waveform.service';
 
 // ─── Loudness measurement (EBU R128 via ffmpeg) ───────────────────────
 // The library is untagged for loudness, so we compute it. This is a separate,
@@ -19,8 +20,10 @@ const MEASURE_TIMEOUT_MS = 120_000;
  * stderr — one JSON.parse, no locale-sensitive line regexes). Never throws;
  * resolves to null on any failure (spawn error, non-zero exit, timeout,
  * unparseable output, silent/non-finite result, or a disallowed path).
+ * `onSound` also gets the decoded sound (16-bit mono, WAVEFORM_SAMPLE_RATE), so
+ * a new song's waveform comes out of the same read.
  */
-export async function measureLoudness(fsPath: string): Promise<{ lufs: number; truePeakDbfs: number } | null> {
+export async function measureLoudness(fsPath: string, onSound?: (chunk: Buffer) => void): Promise<{ lufs: number; truePeakDbfs: number } | null> {
   if (!fsPath) return null;
   try {
     if (!(await isPathAllowed(Buffer.from(fsPath, 'utf8')))) {
@@ -53,8 +56,12 @@ export async function measureLoudness(fsPath: string): Promise<{ lufs: number; t
     try {
       child = trackChild(spawn(
         'ffmpeg',
-        ['-hide_banner', '-nostats', '-i', fsPath, '-af', 'loudnorm=print_format=json', '-f', 'null', '-'],
-        { stdio: ['ignore', 'ignore', 'pipe'] },
+        onSound
+          ? ['-hide_banner', '-nostats', '-i', fsPath,
+            '-filter_complex', `[0:a:0]asplit[a][b];[a]loudnorm=print_format=json[l];[b]aresample=${WAVEFORM_SAMPLE_RATE},aformat=channel_layouts=mono[w]`,
+            '-map', '[l]', '-f', 'null', '-', '-map', '[w]', '-f', 's16le', 'pipe:1']
+          : ['-hide_banner', '-nostats', '-i', fsPath, '-af', 'loudnorm=print_format=json', '-f', 'null', '-'],
+        { stdio: ['ignore', onSound ? 'pipe' : 'ignore', 'pipe'] },
       ));
     } catch (error) {
       return finish(null, `Unable to start ffmpeg: ${String(error)}`);
@@ -65,6 +72,7 @@ export async function measureLoudness(fsPath: string): Promise<{ lufs: number; t
       finish(null, `Timed out after ${MEASURE_TIMEOUT_MS}ms`);
     }, MEASURE_TIMEOUT_MS);
 
+    if (onSound) child.stdout!.on('data', onSound);
     child.stderr!.on('data', (d: Buffer) => {
       stderr += d.toString();
       // Bound memory on a pathological/long run; the JSON summary is at the end.
