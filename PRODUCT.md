@@ -36,7 +36,7 @@ The web app and installable PWA remain first-class listeners. Server setup and a
 
 Android is the first native target and iOS follows. Follow the mobile PWA's navigation and listening experience, with reliable background playback, system media controls and deliberate offline downloads. Standalone Google TV, Android TV and Apple TV apps are optional and come later. A TV listener should be able to start music without a phone.
 
-Keep the cost of a new feature low by sharing listening rules, types and design tokens across clients. Adapt controls to touch, keyboard and remote input. Keep the existing web views. The [listener architecture proposal](docs/universal-listener.md) describes the trials and release criteria.
+Keep the cost of a new feature low by sharing listening rules, types and design tokens across clients. Adapt controls to touch, keyboard and remote input. Keep the existing web views, and show them in the phone apps wherever they feel good enough there. The [listener architecture proposal](docs/universal-listener.md) describes the trials and release criteria.
 
 ## Brand Personality
 

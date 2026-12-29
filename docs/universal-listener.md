@@ -1,6 +1,6 @@
 # Aurora Universal Listener Architecture
 
-**29 December 2026. Direction agreed. Stack proposed for trial. Implementation pending.**
+**29 December 2026. Direction agreed: a Kotlin app that shows Aurora's web screens. Implementation pending.**
 
 ## Why build a native app
 
@@ -53,7 +53,7 @@ The numbers are proposals until the reference apps are measured. Finish with a s
 
 ### What this asks of the server
 
-Without a library on the phone, every new screen depends on the server's answer time. Settle this before gate 2.
+Without a library on the phone, every new screen depends on the server's answer time. Settle this alongside gates 1 and 2.
 
 - **Answer times.** Measure the Hub, album, artist, label, playlist, Rays and search endpoints with a 100,000-track library. Proposed budget: 95% of answers within 100 ms at the server, before network time. Fix the slow ones there, where every listener benefits.
 
@@ -82,9 +82,9 @@ Without a library on the phone, every new screen depends on the server's answer 
 | Decision | Direction |
 | --- | --- |
 | Scope | Android first. iPhone follows once Android has proven the app and licensing is clear. TV is optional and comes last. |
-| Web | Keep React, Vite, Tailwind and the existing web views. Share logic, types and design tokens. Do not share views with the PWA. |
-| Technology | Trial standard React Native with Expo development builds, TypeScript and Zustand. Gate 2 decides whether it stays. |
-| Playback | Prove audio on a real phone before building screens. Start with a maintained library. Isolate any Kotlin or Swift work behind player interfaces. |
+| Web | Keep React, Vite, Tailwind and the existing web views. The app shows the same screens, so most interface changes are made once. |
+| Technology | A Kotlin app for Android. Kotlin owns everything below the screens. The web screens run inside it and control it. Gate 2 decides whether they feel good enough, and which screens to rebuild in Kotlin with Jetpack Compose. |
+| Playback | Google's Media3 (ExoPlayer) in Kotlin, proven on a real phone first. Never the web player inside the app: Android can pause or stop it with the screen off. |
 | Offline | Intentional downloads are a phone release goal, tested before the remaining screens are built. |
 | Distribution | Private builds first. Resolve licensing and the App Store route before starting iOS work, including a private prototype. |
 | Connection | Start with HTTPS and browser-approved pairing. Defer LAN HTTP and private certificates. |
@@ -98,31 +98,180 @@ A change to where an album enters the queue should require one rule and one set 
 | Aurora server | Library, permissions, search ranking, Hub, recommendations, radio, transcoding, synchronized sessions and scrobbling |
 | Shared TypeScript | Listener API client, types, queue and Infinity decisions, fetch-ahead and cache rules, session reconciliation, action availability and tests |
 | Shared design tokens | Colors, type scale, spacing and motion from the [design system](../DESIGN.md), with CSS and native representations |
-| Native views | Screens, lists, menus and gestures, shared between Android and iPhone |
-| Existing web views | Browser links, keyboard controls, responsive layouts, accessibility and desktop administration |
-| Platform integrations | Player, cache, system controls, Cast sender, credentials, storage and download jobs |
+| Web views | Every screen, in the PWA and in the app. Settings and administration always stay here |
+| Kotlin | Player, the queue while the phone is locked, notification and system controls, audio focus, Bluetooth and other outputs, downloads, credentials, Cast sender and, later, Android Auto and widgets |
+| Kotlin screens | Only those that miss the feel bar as web screens. Now Playing, the mini player and the queue are the likely ones |
 
 Keep the existing directories. Extract shared modules as real consumers appear. Feature code should ask whether an action is available. The integration layer knows the operating system, server capabilities and permissions.
 
 The mobile PWA remains the reference for navigation, features and look: Hub, Playlists, Browse, Search, Profile, the mini player, Now Playing and Connect.
 
-At revision `9c3affe`, 141 non-test TSX files under `src/` total 36,094 lines, plus 14,208 lines in [index.css](../src/index.css). The existing HTML, Tailwind utilities and global classes [need adaptation for native rendering](https://docs.expo.dev/workflow/web/). An across-the-board web migration would introduce significant work before demonstrating savings.
+### Why not Kotlin screens throughout
+
+At `7a27a79` the listener has about 27,000 lines of screens outside Settings, plus 14,000 lines of CSS. In the 60 days before 29 December 2026, 62 of 169 merged pull requests touched listener screens or styling, about one a day. With Kotlin screens throughout, most of those would be made twice and checked on a phone.
+
+The features that need Kotlin sit below the screens: playback, downloads, Android Auto, widgets, Cast and headset handling. A full Kotlin app stays possible, and the work below the screens carries over to it.
+
+React Native is no longer planned. It would also need its own screens. Its best-known player, [Track Player](https://github.com/doublesymmetry/react-native-track-player), requires a paid licence for commercial use from version 5, which would need checking against Aurora's AGPL licence.
 
 ## Order of work
 
-1. **Gate 0.** Queue and Infinity extraction, shipped in the PWA.
-2. **Gate 1.** Android audio. Design the download contract and do the server work above alongside.
-3. **Gate 2.** The deep dive on Android, held to the feel targets.
-4. **Gate 3.** Offline on Android.
+1. **Gate 1.** The Kotlin player on a real phone.
+2. **Gate 2.** The web screens in the app, held to the feel targets.
+3. **Gate 3.** Queue and Infinity rules outside the browser store, and running while the phone is locked.
+4. **Gate 4.** Offline on Android.
 5. **The rest of the Android app,** including Connect and Cast.
 6. **iPhone.**
 7. **TV,** if still wanted.
 
+Gates 1 and 2 come first because they settle the two largest risks: the audio and the feel. Until they pass, the only change to the PWA is the player interface in gate 2. Measure Symfonium and Spotify on the phone during gate 1, since gate 2 is judged against them. Do the server work above and design the download contract alongside.
+
 The time limits are proposed. Record the commit, devices, versions and results of each gate. If evidence is missing at the deadline, follow the gate's stop outcome.
 
-## Gate 0 · Can the queue and Infinity run outside the browser store?
+## Gate 1 · Can the Kotlin player carry Aurora's audio?
+
+**Limit: 10 engineering days.** Build a minimal Kotlin app with one plain test screen and a Media3 player in a media playback service. Use one physical mid-range phone. Pair over HTTPS with a revocable app key and play real Aurora streams with sync off. Locked playback with sync on has its own check under Connect.
+
+The player takes a list of upcoming tracks and holds enough of them to keep playing while the rest of the app sleeps. Keep its interface small (set the queue, play, pause, seek, skip, report state), so web screens, Kotlin screens or Android Auto can all drive it.
+
+| Test | Proposed pass condition |
+| --- | --- |
+| Start time | Meets the playback rows of the feel table. Record direct and HLS separately. |
+| Adaptive bitrate | On Auto, the player chooses as described below and passes every network case there. |
+| Fixed quality | Each fixed setting and Source play as chosen, including FLAC and high-resolution files. |
+| Locked hour | One 60-minute locked run with a track over 20 minutes, from a queue prepared in advance. No skipped entries or double plays. |
+| Media expiry | Fetch an uncached segment after minute 15, then separately pause for 16 minutes and seek beyond the buffer. Playback resumes without restarting the song. |
+| HLS session expiry | Pause for at least 40 minutes with no media requests, then resume beyond the buffer. The player loads a fresh manifest and returns to the position within 2 seconds of it. |
+| Gapless | Listen to three continuous albums, direct and over HLS. No audible gap or overlap. |
+| Loudness | Aurora's loudness adjustment sounds the same as in the PWA. |
+| Notification and controls | Title, artwork, progress, previous, next and pause work from the notification, the lock screen and a Bluetooth headset. |
+| Output switching | Passes every case under [Choosing where the sound comes out](#choosing-where-the-sound-comes-out). |
+| Interruption | A call pauses the music and it returns afterwards. A headset disconnect pauses and never starts the speaker. |
+
+### How Auto chooses the bitrate
+
+The player reads the phone's situation and keeps judging it while it plays. No single signal is enough: full bars on a crowded mast can be slow, and strong Wi-Fi says nothing about the internet connection behind it. What actually arrives, and how much music is already buffered, decide. The rest sets the starting point and warns early.
+
+| Signal | Used for |
+| --- | --- |
+| Measured download speed and response time from the Aurora server | The main choice, updated with every segment |
+| Seconds of music buffered, and how fast that shrinks | Stepping down before the music stops, and stepping up only with a safe reserve |
+| Connection type (Wi-Fi, 5G, 4G, 3G, wired) and Android's own speed estimate | The first song, and the moment the network changes |
+| Cell or Wi-Fi signal strength, and whether it is falling | Early warning: buffer further ahead and hold back from stepping up. Never a reason to step up |
+| Recent results on the same kind of connection | A better first guess than a fixed number. Kept on the phone, without network names or location |
+| Metered connection, roaming, Data Saver and the listener's own limit | A ceiling that speed cannot override |
+
+Rules:
+
+- **Down fast, up slowly.** One good segment is not enough to step up, so quality does not swing back and forth.
+- **Keep a deep buffer.** Music is small, so load minutes ahead when the connection is good and ride through tunnels and lifts. Load less ahead on a metered connection.
+- **A network change starts a new estimate.** The buffer covers the switch from Wi-Fi to mobile data.
+- **Do not confuse a slow server with a slow network.** Aurora creates the streams while the song starts, and audio segments are small, so early measurements can be misleading. Leave out time spent waiting for the server where it can be told apart.
+- **Choose again for the next song.** A prepared next track must not lock in a quality from an older network.
+
+Start with Media3's own bandwidth measurement and adaptive selection. Its [bandwidth meter](https://developer.android.com/reference/kotlin/androidx/media3/exoplayer/upstream/DefaultBandwidthMeter) already starts from the connection type and can reset when the network changes, and since [Media3 1.11](https://developer.android.com/jetpack/androidx/releases/media3) an app can supply its own first estimate. Add the other signals where the tests show they help. Check which of them Android gives without asking the listener for location or phone permissions, and leave out any that need it.
+
+Today the web player starts from the browser's speed estimate, or 500 kbps without one, then follows measured speed, and stays at 64 kbps with Data Saver on. The app should do at least as well.
+
+Record each choice with its reason (signals, buffer, chosen bitrate) in a local test log, so a bad decision can be explained. Test each case three times:
+
+| Case | Proposed pass condition |
+| --- | --- |
+| Good Wi-Fi, first song | Reaches the highest Auto stream within 30 seconds |
+| Slow mobile data, first song | Starts within the feel table's limit and does not stop |
+| Strong signal, slow connection | Follows the real speed, not the signal |
+| Walking from Wi-Fi to mobile data and back | No stop and no audible jump in time |
+| Signal fading to nothing for 60 seconds | Music continues from the buffer, then quality recovers by itself |
+| Speed swinging up and down for 10 minutes | No stops, and no more than one quality change a minute on average |
+| Data Saver, roaming or a listener's limit | Never exceeds the ceiling |
+
+**Open decision.** Auto offers 64, 128, 160 and 320 kbps (fewer when the source file is smaller). It never reaches the original lossless file, which is the separate Source setting. Decide whether Auto should use Source on good, unmetered Wi-Fi. Switching from Source to a lower stream mid-song is a different kind of change from switching between the four, so start by choosing it per song.
+
+### Choosing where the sound comes out
+
+Switching between the phone, Bluetooth headphones, a speaker and the car belongs in Connect, next to the listener's other devices and Cast.
+
+**Today.** In a desktop browser, Aurora can send its sound to another output through [AudioOutputManager](../src/utils/AudioOutputManager.ts). Most browsers ask for microphone access before they name the outputs, the choice sits in Settings, and Aurora forgets it when the device disconnects. On phones and tablets [Connect](../src/components/ConnectMenu.tsx) leaves the row out, because the system routes the sound there.
+
+**In the app.** Kotlin follows Android's audio outputs, and Connect shows the result:
+
+1. **Always show where it plays.** The Output row names the current device with a fitting icon and changes the moment the sound moves, also when the listener switched outside Aurora.
+2. **Tapping it opens Android's own output switcher** over Aurora, through [AndroidX MediaRouter](https://developer.android.com/reference/androidx/mediarouter/app/SystemOutputSwitcherDialogController). It is the panel the listener knows from the media notification. The call reports whether the panel opened. If it did not, open Android's Bluetooth settings.
+3. **Then try Aurora's own list.** Android's MediaRouter lets an app [see the system's outputs and move its playback](https://developer.android.com/reference/android/media/MediaRouter2). If this works well on the test phone, list the connected devices directly in Connect and keep the system panel behind "More". If not, the system panel stays the way to switch.
+4. **Pairing stays in Android.** Aurora links to Bluetooth settings and never scans for devices itself. Check on the phone whether paired but disconnected devices can be offered, since Android's documentation is unclear about it.
+5. **Ask for no permission up front.** Naming and switching between connected outputs should not need Android's Bluetooth permission. Confirm this on the phone.
+
+An output is not another Aurora device: moving the sound to headphones does not hand over the playback session. Cast devices join the same system panel once the app uses Google's Cast SDK (Android 13 and later), so check then that Connect and the panel agree.
+
+Test each case three times, with one pair of headphones and one Bluetooth speaker:
+
+| Case | Proposed pass condition |
+| --- | --- |
+| Switch while playing: phone, headphones, speaker and back | Sound moves within 2 seconds, from the same position, with no restart. Connect names the right device |
+| Switch from Android's own panel or by turning on a headset | Connect follows within 1 second |
+| Headphones switched off or out of range | Music pauses and never starts on the phone's speaker |
+| Headphones back again | They become the output, and music starts only when the listener asks |
+| Switch with the screen locked, then unlock | The right device is shown |
+| Volume buttons, and Aurora's own volume if shown | Change the device that plays |
+| Switch just before the next track | The next track starts on the new device, still gapless |
+| A car's Bluetooth | Title, artwork and controls appear, and nothing plays by itself |
+
+**The PWA.** A phone browser cannot offer this, so it stays an advantage of the app. On desktop, improve what exists as a separate change: choose the output in Connect instead of Settings, remember a device that disconnects, and return to it when it comes back.
+
+**Media lifetime.** The [descriptor](../server/routes/apiV1.routes.ts#L1661) issues a 15-minute token. The [HLS routes](../server/routes/media.routes.ts#L419) propagate it into rendition and segment URLs. A long song can therefore fail mid-track. Measure an unmodified descriptor first. Compare the existing [scoped media token](../server/routes/apiV1.routes.ts#L621) options of 1 hour and 12 hours before designing a new renewal protocol. Minting a token does not change an already loaded playlist. Verify that the player loads a fresh authorized manifest and that subsequent segment requests use the intended lifetime. Keep credentials out of logs and persisted queues. Choose the shortest workable lifetime and document the exposure and revocation tradeoff.
+
+**Session lifetime.** The token is only one of two expiries. The server also removes an [HLS session](../server/services/hlsStream.service.ts#L30) after 30 minutes without a request, checking every 5 minutes. Segment requests then return 404 even with a valid token, so a longer token alone cannot cover a long pause. Loading the manifest again creates a new session. The player needs to treat a missing session like an expired token: resolve the source again and return to the saved position.
+
+**Stop** if a test still fails at the deadline, and record which one. The screens cannot make up for a weak player, so do not start gate 2 until the cause is known: Aurora's streams, the Media3 setup or the phone.
+
+## Gate 2 · Do the web screens feel right in the app?
+
+**Prerequisite: gate 1. Limit: 10 engineering days, plus 5 to rebuild one screen in Kotlin if needed.** This gate decides how much of the interface can stay web. Show Aurora's web screens inside the Kotlin app and let them control the gate 1 player. Test this path on the same phone:
+
+**Hub → play a playlist → Rays → artist → label → Label Radio → back to the Hub**
+
+Include an album, the mini player, Now Playing and the queue.
+
+### What to build
+
+1. **One player interface in the web app.** The store calls [PlaybackManager](../src/utils/PlaybackManager.ts) directly. Put the calls the app needs behind an interface, with the browser player and the Kotlin player as its two versions. Screens must not know which one they use.
+2. **A narrow bridge.** Only the paired Aurora server's own pages may reach it, never another address or an embedded page. It carries player commands and state, not credentials. The Kotlin player keeps its own app key.
+3. **State that survives.** Kotlin holds what is playing. When Android removes the screens to save memory, they come back showing the right track and position.
+4. **The Output row in Connect.** Show it where the app says an output can be chosen, instead of testing for a phone or tablet.
+5. **System behavior.** Back, the status bar, the keyboard, safe areas and theme act as in any Android app.
+
+Load the screens from the paired server for this trial, so they always match its version. Decide before gate 4 whether the app must carry its own copy to open offline, and how that copy stays compatible with older servers.
+
+Start with a plain Android WebView. Use Capacitor only if it clearly saves work. Leave Cast out of this gate: Chrome's web Cast does not work inside an app, so Cast needs Google's Android SDK later.
+
+**Pass** when:
+
+- Every row of the feel table is met on this path, with music playing, except first-time pages limited by a server answer time already on the list above.
+- After the first launch, no loading screen, skeleton, spinner or layout jump appears, including on a slow mobile connection and on pages never opened before. Record the screen and check it frame by frame. The PWA still shows a skeleton after 300 ms on a page never opened before, so this needs work.
+- The path is tested twice: with an empty cache, and again with a warm one.
+- The cache stays within its size limit, and clearing it loses nothing but speed.
+- Back returns to the exact position on every screen.
+- Lock the phone for 30 minutes during playback, then unlock. The screens show the right track, position and queue within 300 ms.
+- The PWA behaves as before, and no screen contains a separate version for the app.
+- In the side-by-side test, the Hub, an album and Now Playing feel as good as in Symfonium and Spotify.
+
+### If a screen misses the bar
+
+Profile first: slow server answers or poor fetch-ahead would follow the app to any stack. If the web screen itself is the cause, rebuild the worst one in Kotlin and compare the two in the hand.
+
+| Result | Then |
+| --- | --- |
+| All screens pass | Keep every screen web. |
+| Only Now Playing, the mini player or the queue miss | Build those in Kotlin. Everything else stays web. |
+| Ordinary pages miss too: the Hub, albums or long lists | **Stop** and choose again, with the cost of full Kotlin screens recorded above. |
+
+Do not lower the bar to keep the web screens. For every screen rebuilt, record the time it took and what must now be changed twice.
+
+## Gate 3 · Can the queue and Infinity run while the phone is locked?
 
 **Limit — 7 engineering days. Deliver the extraction through the normal PWA release process.**
+
+The web screens may sleep while the phone is locked, so they cannot be what decides the next track. The rules must run without them. First extract them from the browser store, then run them in the app with no screen open. Compare two ways: Kotlin runs the same TypeScript, or Kotlin has its own version checked by the same test cases. Prefer the first if it is reliable, since a rule is then changed once.
 
 [Add album to queue](../src/components/library/AlbumContextMenu.tsx) loads the tracks on demand. [addTracksToQueue](../src/store/index.ts#L3132) in the 4,020-line store selects the insertion path, issues Cast commands, prewarms, persists and schedules the toast and undo. The store imports the browser player. [queueSections.ts](../src/utils/queueSections.ts) and [shuffleQueue.ts](../src/utils/shuffleQueue.ts) already contain reusable calculations.
 
@@ -147,52 +296,11 @@ This measures edit scope and order only. It gives no historical labor estimate o
 4. Move the Infinity top-up decision the same way: when to ask, what to send as history, seeds and exclusions, and whether the answer still applies when it arrives. With sync on, the server keeps Infinity for the session output. With sync off, the playing device does, so a phone must be able to run this with no screen mounted.
 5. Repeat the baseline experiment and revert the experimental rule. Ship only the behavior-preserving extraction in the PWA.
 
-**Pass** when all 16 cases match, the trial touches one shared production module and zero platform files, and the shared tests run without DOM, browser player or Cast SDK imports. Require shared Infinity tests for a low queue, a late answer, Infinity switched off mid-request and a failed request. Require passing queue, store and album menu regressions plus one local and one connected-Cast PWA add/undo check, with restored order and no duplicate toast. This protects the existing PWA integration. Native Cast and receiver autonomy have a later trial. Follow the [normal release process](releasing.md) for the PWA. The engineering time limit excludes release scheduling.
+**Pass** when all 16 cases match, the trial touches one shared production module and zero platform files, and the shared tests run without DOM, browser player or Cast SDK imports. Require shared Infinity tests for a low queue, a late answer, Infinity switched off mid-request and a failed request. Require passing queue, store and album menu regressions plus one local and one connected-Cast PWA add/undo check, with restored order and no duplicate toast. This protects the existing PWA integration. Native Cast and receiver autonomy have a later trial. On the phone, let the queue run low with Infinity on during a 60-minute locked run with sync off: music continues with no skipped entries, double plays or missed top-ups. Follow the [normal release process](releasing.md) for the PWA. The engineering time limit excludes release scheduling.
 
-**Stop** if the PWA regresses or the edit still requires a platform branch. Keep useful characterization tests, retain the working PWA path and revise the boundary before starting native feature work.
+**Stop** if the PWA regresses or the edit still requires a platform branch. Keep useful characterization tests, retain the working PWA path and revise the boundary before building the rest of the app.
 
-## Gate 1 · Can an Android phone play reliably?
-
-**Limit — 7 engineering days.** Use one physical mid-range phone and a minimal test player. Pair over HTTPS with a revocable app key and test real Aurora streams with sync off. Locked playback with sync on has its own check under Connect.
-
-[Expo Audio](https://docs.expo.dev/versions/latest/sdk/audio/) describes gapless playlists. The documentation reviewed did not explicitly cover HLS, so check fixed and adaptive HLS first, then direct playback.
-
-| Test | Proposed pass condition |
-| --- | --- |
-| Start time | Meets the playback rows of the feel table. Record direct and HLS separately. |
-| Locked hour | One 60-minute locked run with a track over 20 minutes. Let the queue run low with Infinity on. Music continues with no skipped entries or double plays. |
-| Media expiry | Fetch an uncached segment after minute 15, then separately pause for 16 minutes and seek beyond the buffer. Playback resumes without restarting the song. |
-| HLS session expiry | Pause for at least 40 minutes with no media requests, then resume beyond the buffer. The player loads a fresh manifest and returns to the position within 2 seconds of it. |
-| Gapless | Listen to three continuous albums. No audible gap or overlap. |
-| Controls and interruption | Lock-screen controls, a call and a headset disconnect all behave. A disconnect never starts the speaker. |
-
-**Media lifetime.** The [descriptor](../server/routes/apiV1.routes.ts#L1661) issues a 15-minute token. The [HLS routes](../server/routes/media.routes.ts#L419) propagate it into rendition and segment URLs. A long song can therefore fail mid-track. Measure an unmodified descriptor first. Compare the existing [scoped media token](../server/routes/apiV1.routes.ts#L621) options of 1 hour and 12 hours before designing a new renewal protocol. Minting a token does not change an already loaded playlist. Verify that the player loads a fresh authorized manifest and that subsequent segment requests use the intended lifetime. Keep credentials out of logs and persisted queues. Choose the shortest workable lifetime and document the exposure and revocation tradeoff.
-
-**Session lifetime.** The token is only one of two expiries. The server also removes an [HLS session](../server/services/hlsStream.service.ts#L30) after 30 minutes without a request, checking every 5 minutes. Segment requests then return 404 even with a valid token, so a longer token alone cannot cover a long pause. Loading the manifest again creates a new session. The player needs to treat a missing session like an expired token: resolve the source again and return to the saved position.
-
-**Stop** building screens if this fails. Try a narrow player adapter for the failing operation within the same limit. At the deadline, choose another library or a Kotlin player built on Android's own media libraries.
-
-## Gate 2 · Does the deep dive feel right?
-
-**Prerequisite — server answer times within budget. Limit — 15 engineering days.** This gate decides the stack. Build one real path on the same phone, with fetch-ahead and the browsing cache underneath:
-
-**Hub → play a playlist → Rays → artist → label → Label Radio → back to the Hub**
-
-Include the mini player, Now Playing and the queue. The Rays signature, radar and sound map will probably need drawing again for native. Record the time each screen takes, because these screens predict the cost of the rest of the app.
-
-**Pass** when:
-
-- Every row of the feel table is met on this path, with music playing.
-- After the first launch, no loading screen, skeleton, spinner or layout jump appears, including on a slow mobile connection and on pages never opened before. Record the screen and check it frame by frame.
-- The path is tested twice: with an empty cache, and again with a warm one.
-- The cache stays within its size limit, and clearing it loses nothing but speed.
-- Back returns to the exact position on every screen.
-- The queue and Infinity use the shared rules unchanged.
-- In the side-by-side test, it feels as good as Symfonium and Spotify.
-
-**Stop** if the bar is missed. Profile first: slow server answers or poor fetch-ahead would follow the app to any stack. If the remaining problem is React Native, rebuild the slowest screen in Kotlin with Jetpack Compose, in at most 5 engineering days, and compare the two. Choose Kotlin if it is clearly better, and accept that iPhone would then need its own views and a new plan for the shared rules. Do not lower the bar to keep the stack.
-
-## Gate 3 · Can an Android phone play saved music offline?
+## Gate 4 · Can an Android phone play saved music offline?
 
 **Prerequisite — an agreed, implemented download contract. Limit — 5 engineering days for verification.** The server currently advertises `offlineDownloads: false`. Before testing, define format and quality, resume and validation, per-account storage, encryption, quotas, playlist changes, sign-out, revocation and maximum disconnected lifetime. A disconnected device cannot immediately observe revocation.
 
@@ -230,7 +338,7 @@ The [command handler](../server/services/playbackSession.service.ts#L737) can re
 
 ## iPhone
 
-Start after gates 1 to 3 pass on Android and the review below is done. Repeat gates 1 and 3 on a physical iPhone, and hold the gate 2 path to the same bar against Spotify and a leading Subsonic client on that phone. Shared rules carry over. iOS background limits, audio sessions and Cast need their own work.
+Start after gates 1 to 4 pass on Android and the review below is done. The web screens and shared rules carry over. The Kotlin work does not: the player, downloads, output switching, system controls and Cast need a Swift version, and so does any screen rebuilt in Kotlin, unless [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) proves good enough to share it. Repeat gates 1, 3 and 4 on a physical iPhone, and hold the gate 2 path to the same bar against Spotify and a leading Subsonic client on that phone. Check early that Apple's review accepts an app built around web screens.
 
 ### Licence and distribution, before any iOS work
 
@@ -248,7 +356,7 @@ AGPL section 7 allows a copyright holder to add permissions for code they own. A
 
 Cast already covers Google TV and Android TV, so a standalone app adds the most on Apple TV. Start only once the phones are maintained comfortably.
 
-[Expo's TV guide](https://docs.expo.dev/guides/building-for-tv/) describes phones and TVs in one project through [React Native TV](https://github.com/react-native-tvos/react-native-tvos), a community fork used in place of React Native. Do not adopt it for phones beforehand. Trial one album rail and album screen with the remote alone, and check that the phone build is unaffected. If the phones move to Kotlin, reconsider this route.
+The phone app's player can be the base for Android TV. The web screens are not made for a remote, and Apple TV cannot show web screens in an app, so plan separate TV screens. Trial one album rail and album screen with the remote alone, and check that the phone build is unaffected.
 
 ## API and release work
 
@@ -258,6 +366,6 @@ Build on [Listener API v1](API.md) and [playback sessions](playback_sessions.md)
 - Type the generic discovery, pairing, Hub and ranked search responses in [OpenAPI](openapi/aurora-v1.json). Define native local playback alongside the existing `browser`, `cast` and `receiver` output kinds without breaking installed clients.
 - Audit PWA-only filters, concerts, videos, preferences and receiver configuration. Add listener coverage where needed.
 - Preserve the server's sync policy. Count session listens through output reports and isolated listens through idempotent playback reports. Test takeover, restart and [Listen together](listen-together.md) separately from the local audio trial.
-- Build from one source tree. Check current and previous supported client/server combinations and release signed builds independently. Defer desktop installers, Tizen, webOS, Android Auto and CarPlay.
+- Build from one source tree. Check current and previous supported client/server combinations and release signed builds independently. Defer desktop installers, Tizen, webOS, Android Auto and CarPlay. Keep the gate 1 player usable without any screen, since Android Auto draws its own.
 
 **Evidence so far** — The queue baseline is an isolated simulation. Repository and documentation checks establish the starting point. The reference apps have not been measured. Server answer times have a first measurement at 36,000 tracks, not yet at 100,000. The PWA extraction, licence clearance, native builds and all device gates remain outstanding.
