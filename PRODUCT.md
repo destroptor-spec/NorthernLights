@@ -12,7 +12,9 @@ The canonical user owns thousands to hundreds of thousands of local tracks acros
 
 Secondary users are household members or invited listeners. They should get a clean music app, not an admin console. They benefit from the same playback, queue, Cast, and discovery work, but the product is not optimized around multi-tenant operations.
 
-Aurora is not for users who primarily want a cloud streaming catalog, social music feeds, DJ tooling, generic media-server browsing, native mobile apps, or deep audiophile DSP.
+Some listeners primarily use a phone and expect music to keep playing with the screen locked or the network unavailable. Others want to browse and play their library on a TV using only its remote.
+
+Aurora is not for users who primarily want a cloud streaming catalog, social music feeds, DJ tooling, generic media-server browsing, or deep audiophile DSP.
 
 ## Product Purpose
 
@@ -28,6 +30,14 @@ Success looks like this:
 - Recommendations only surface music the user owns, unless an enrichment surface clearly says otherwise.
 - The interface feels intentionally designed, not like a generic self-hosted admin tool.
 
+## First-party listeners
+
+The web app and installable PWA remain first-class listeners. Server setup and administration stay on the web. All first-party listeners use the same Aurora server and library.
+
+Android is the first native target and iOS follows. Follow the mobile PWA's navigation and listening experience, with reliable background playback, system media controls and deliberate offline downloads. Standalone Google TV, Android TV and Apple TV apps are optional and come later. A TV listener should be able to start music without a phone.
+
+Keep the cost of a new feature low by sharing listening rules, types and design tokens across clients. Adapt controls to touch, keyboard and remote input. Keep the existing web views. The [listener architecture proposal](docs/universal-listener.md) describes the trials and release criteria.
+
 ## Brand Personality
 
 Aurora is premium, calm, and luminous.
@@ -41,7 +51,7 @@ Reference traits:
 - Apple Music for editorial hierarchy and confidence.
 - iOS Air glass for frosted light-mode material.
 - Roon and Sonos S2 for premium playback trust.
-- High-end TV music UIs for the Cast receiver.
+- High-end TV music UIs for the Cast receiver and standalone TV listener.
 
 ## Anti-references
 
@@ -67,7 +77,9 @@ The product should always make it easy to start or continue a session. Browsing 
 
 ### 3. Playback Has One Owner Per Surface
 
-Desktop player controls own desktop playback. The mobile mini player and mobile now-playing screen own mobile playback. The Cast receiver owns TV playback. Cast state is reflected inside those existing surfaces, never by adding a second mini player, a Cast control modal, or a persistent Cast status banner.
+Desktop player controls own the desktop experience. The mini player and Now Playing share that role on phones. A standalone TV app owns playback started locally on the TV. The Cast receiver owns playback sent to it through Cast.
+
+Each synchronized session has at most one active output. Opening or reconnecting a listener must never take playback away from that output. Show remote and Cast state in the existing player controls. Do not add a second mini player, a Cast control modal or a persistent Cast status banner. If the output cannot be reached, say so and let the listener choose where to play.
 
 ### 4. Reliability Is Product Design
 
@@ -80,6 +92,8 @@ A feature that works but feels generic is not done. Typography, spacing, motion,
 ### 6. Fast Enough To Feel Free
 
 Playback transitions, queue actions, Hub generation, and Cast commands should feel immediate. Background work should be prewarmed, cached, streamed, or deferred so the listening flow is not interrupted.
+
+Native apps must feel as fluent as Symfonium and Spotify on the same phone. The library stays on the server. Apps fetch ahead and cache what is browsed, so after the first launch screens open without loading screens, skeletons or content that jumps. This outranks feature count and shared code.
 
 ### 7. Ownership Stays Visible
 
@@ -106,7 +120,7 @@ Reduced motion should preserve comprehension. If motion communicates connecting,
 
 - Cloud streaming catalog integrations as a primary library source.
 - Video, podcasts, audiobooks, or generic media-server scope.
-- Native iOS or Android apps while the PWA can carry the experience.
+- Duplicating server administration in phone or TV apps.
 - Generic plugin systems that fragment product quality.
 - Full DJ tooling, room correction, upsampling, or audiophile DSP suites.
 - Social feeds, public profiles, telemetry, analytics, or usage tracking.
@@ -116,4 +130,4 @@ Reduced motion should preserve comprehension. If motion communicates connecting,
 
 A feature is not shipped until it works across the relevant playback routes, preserves the existing design system, handles loading and error states, respects reduced motion and keyboard access, and does not introduce a parallel UI pattern for an existing job.
 
-For playback-related work, browser local playback, HLS quality behavior, Cast sender control, and custom receiver behavior all count as part of the same feature.
+Check every supported route a playback change affects, including browser playback, HLS quality, Cast sender and custom receiver behavior. For native releases, verify phone playback with the screen locked, offline listening and TV remote navigation on the relevant devices.

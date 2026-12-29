@@ -12,7 +12,7 @@ The first supported deployment is one Linux host running an Aurora application c
 
 `MUST` requirements block the relevant milestone. `SHOULD` requirements may be deferred only with a recorded reason and consequence. Targets below are proposed release gates, not measured current performance.
 
-This document complements [API.md](API.md), [playback_sessions.md](playback_sessions.md), [database_export_import.md](database_export_import.md), and [production_guide.md](production_guide.md). Existing API and playback contracts remain authoritative until an explicitly documented migration changes them. [PRODUCT.md](../PRODUCT.md) currently defers native apps while the PWA serves the experience; server readiness fits that direction and does not promise an app release.
+This document complements [API.md](API.md), [playback_sessions.md](playback_sessions.md), [database_export_import.md](database_export_import.md), and [production_guide.md](production_guide.md). Existing API and playback contracts remain authoritative until an explicitly documented migration changes them. [PRODUCT.md](../PRODUCT.md) sets the direction for first-party listeners. The [listener architecture proposal](universal-listener.md) covers native app delivery separately from server readiness.
 
 ## 2. Starting point and gaps (November 2026)
 
