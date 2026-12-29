@@ -265,6 +265,12 @@ export const streamFormatSchema = z.object({
   }),
 }).meta({ id: 'StreamFormat' });
 
+export const waveformSchema = z.object({
+  trackId: z.string(),
+  peaks: z.array(z.number().int().min(0).max(255)).nullable()
+    .describe('The highest sample (0–255) in each of 1,200 equal parts of the track; draw the highest of those a bar covers. Null when the file has no readable sound.'),
+}).meta({ id: 'Waveform' });
+
 export const QUEUE_ENTRY_ADDED_BY = ['user', 'infinity'] as const;
 const queueEntryAddedBySchema = z.enum(QUEUE_ENTRY_ADDED_BY)
   .describe('infinity: an Infinity pick (by the server, or a client that chose it itself). user: anything else. Clients show Infinity picks apart until they play.');
@@ -1098,6 +1104,7 @@ export const trackRaysSchema = z.object({
 }).meta({ id: 'TrackRays' });
 
 export type TrackRays = z.infer<typeof trackRaysSchema>;
+export type Waveform = z.infer<typeof waveformSchema>;
 export type StreamFormat = z.infer<typeof streamFormatSchema>;
 export type BrowseStyleRef = z.infer<typeof browseStyleRefSchema>;
 export type BrowseGenre = z.infer<typeof browseGenreSchema>;

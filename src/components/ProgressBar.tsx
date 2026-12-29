@@ -15,13 +15,6 @@ const ProgressBarImpl = () => {
 
   const currentTrack = currentIndex !== null ? playlist[currentIndex] : null;
 
-  // WMA files are transcoded on-the-fly (WMA → MP3 in /api/stream) so the
-  // waveform decoder can't get a finite-length buffer for peaks. music-metadata
-  // labels the container as "ASF/Windows Media" (no literal "WMA"), so match
-  // both. `path` is base64 on the client, so don't try to test its extension.
-  const fmt = currentTrack?.format?.toUpperCase() || '';
-  const isTranscoded = fmt.includes('WMA') || fmt.includes('ASF');
-
   const dbDuration = currentTrack?.duration; // duration in seconds from DB scan
   const displayDuration = (!isFinite(duration) || duration === 0) && dbDuration
     ? dbDuration
@@ -46,11 +39,10 @@ const ProgressBarImpl = () => {
       <span className="progress-time">{formatTime(currentTime)}</span>
       {currentTrack?.url ? (
         <WaveformProgressBar
-          audioUrl={currentTrack.rawUrl || currentTrack.url}
+          trackId={currentTrack.id}
           duration={displayDuration}
           onSeek={handleSeek}
           dbDuration={dbDuration}
-          allowWaveformDecode={!isTranscoded}
         />
       ) : (
         // Fallback plain bar if no URL

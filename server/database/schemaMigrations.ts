@@ -208,6 +208,23 @@ export const NUMBERED_MIGRATIONS: Migration[] = [
       ALTER TABLE directories ADD COLUMN IF NOT EXISTS name TEXT;
     `,
   },
+  {
+    id: 9,
+    name: 'track waveforms',
+    sql: `
+      -- The player bar's waveform (services/waveform.service.ts), one byte a
+      -- point. A row without peaks: that file can't be read, don't try again
+      -- until it changes (file_mtime) or the version does.
+      CREATE TABLE IF NOT EXISTS track_waveforms (
+        track_id   TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+        peaks      BYTEA,
+        levels     BYTEA,
+        file_mtime BIGINT,
+        version    SMALLINT NOT NULL,
+        made_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `,
+  },
 ];
 
 /** The baseline's number (database/index.ts runs it as migration 1). */

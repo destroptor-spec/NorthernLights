@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Updating
+- **One new table:** `track_waveforms` (schema migration 9), about 110 MB for 36,000 tracks. After the update Aurora makes the waveforms of the songs you have in the background, those played last first, on at most half a CPU core; it goes on where it was after a restart. A song played before its turn gets its waveform then.
+
+### Changes
+- **The waveform no longer downloads the song:** the player used to fetch and decode the whole original file for its waveform, on every play. The server now makes it once, and the player gets a few kilobytes, kept on the device. It shows sooner, works for WMA files too, and the next song's is ready when it starts. Bars keep their width when the window is resized: there are more or fewer of them.
+
 ### Fixes
 - **Albums in search show their covers:** album results in the search and on the results page showed "No art" unless a provider picture was stored for the album. They now show the cover from the album's own files, as album pages and cards do.
 

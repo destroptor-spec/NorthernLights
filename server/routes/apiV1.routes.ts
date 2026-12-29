@@ -1,3 +1,4 @@
+import { getWaveformPeaks, WaveformUnavailableError } from '../services/waveform.service';
 import { trackStream } from '../shutdown';
 import { SEARCH_MAX_LIMIT, SEARCH_PAGE_SIZE, parseSearchTypes, type SearchResultType } from '../../shared/librarySearch';
 import { Router, type Request, type Response } from 'express';
@@ -1290,6 +1291,21 @@ router.get('/tracks/:id/stream-format', async (req, res) => {
     };
   }
   dataResponse(req, res, { trackId: id, source, output });
+});
+
+// The player bar's waveform, about 1.5 KB. Made now when the background work hasn't reached it.
+router.get('/tracks/:id/waveform', async (req, res) => {
+  const id = routeParam(req, 'id');
+  try {
+    const peaks = await getWaveformPeaks(id);
+    if (peaks === undefined) return sendApiV1Error(req, res, 404, 'TRACK_NOT_FOUND', 'Track not found.');
+    // Kept by the browser, so it is there at once the next time.
+    if (peaks) res.setHeader('Cache-Control', 'private, max-age=604800');
+    dataResponse(req, res, { trackId: id, peaks: peaks && [...peaks] });
+  } catch (error) {
+    if (error instanceof WaveformUnavailableError) return sendApiV1Error(req, res, 404, 'MEDIA_NOT_FOUND', 'The track media is unavailable.');
+    throw error;
+  }
 });
 
 /** A search limit from the query string, clamped to 1–100; `fallback` when absent or unusable. */

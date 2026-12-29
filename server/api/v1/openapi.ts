@@ -78,6 +78,7 @@ import {
   trackSchema,
   userSchema,
   streamFormatSchema,
+  waveformSchema,
 } from '../../../shared/api/v1';
 
 const registry = new OpenAPIRegistry();
@@ -115,6 +116,7 @@ const schemas = {
   Preferences: registry.register('ListenerPreferences', listenerPreferencesSchema),
   RecentSearches: registry.register('RecentSearches', recentSearchesSchema),
   Lyrics: registry.register('TrackLyrics', lyricsSchema),
+  Waveform: registry.register('Waveform', waveformSchema),
   StreamFormat: registry.register('StreamFormat', streamFormatSchema),
   BrowseGenres: registry.register('BrowseGenres', browseGenresSchema),
   BrowseGenreDetail: registry.register('BrowseGenreDetail', browseGenreDetailSchema),
@@ -232,6 +234,7 @@ path({ method: 'get', path: '/genres/{id}', summary: 'Get a genre and tracks', t
 path({ method: 'get', path: '/tracks/{id}', summary: 'Get one path-free track resource', tags: ['Library'], security: authed, request: { params: idParams }, responses: ok(schemas.Track) });
 path({ method: 'get', path: '/tracks/{id}/rays', summary: '"Aurora rays from {title}": credits, genres and styles with their sources, sound, album and artist context, other albums with the recording', tags: ['Library'], security: authed, request: { params: idParams }, responses: ok(schemas.TrackRays) });
 path({ method: 'get', path: '/tracks/{id}/stream-format', summary: "A track's source audio (codec, sample rate, bit depth) and what an HLS stream of it carries at a quality", tags: ['Playback'], security: authed, request: { params: idParams, query: z.object({ quality: z.string().optional().describe('64k, 128k, 160k, 320k, source or auto (default 128k).'), codec: z.enum(['aac', 'mp3', 'ac3', 'eac3']).optional() }) }, responses: ok(schemas.StreamFormat) });
+path({ method: 'get', path: '/tracks/{id}/waveform', summary: "The track's waveform for a player bar", description: 'Made once by the server and stored. The first request for a track can take a moment.', tags: ['Playback'], security: authed, request: { params: idParams }, responses: ok(schemas.Waveform) });
 path({ method: 'get', path: '/tracks/{id}/lyrics', summary: 'Get embedded synced or unsynced lyrics', tags: ['Library'], security: authed, request: { params: idParams }, responses: ok(schemas.Lyrics) });
 const searchTypesQuery = z.string().optional().describe('What to search, comma-separated: artist, album, track, label. Default artist,album,track: record labels only when named (the response then has labels: [{id, name}], and ranked results type label).');
 path({ method: 'get', path: '/search', summary: 'Search the listener library', tags: ['Library'], security: authed, request: { query: z.object({ q: z.string().min(1), limit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), artistLimit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), albumLimit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), trackLimit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), labelLimit: z.coerce.number().int().min(1).max(SEARCH_MAX_LIMIT).optional(), types: searchTypesQuery }) }, responses: ok(unknownObject) });

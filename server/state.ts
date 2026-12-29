@@ -98,6 +98,12 @@ export async function initDatabaseConnection(retries = 15, initialDelay = 1000) 
       Promise.all([import('./services/soundIndexWarmup.service'), import('./database')])
         .then(async ([m, d]) => m.startSoundIndexWarmup(await d.initDB()))
         .catch((e: any) => console.error('[Sound index] Reading it into memory failed (non-fatal):', e?.message || e));
+      // The player's waveforms for tracks without one, slowly.
+      setTimeout(() => {
+        import('./services/waveform.service')
+          .then(m => m.scheduleWaveformBackfill())
+          .catch((e: any) => console.error('[Waveform] Background work failed to start (non-fatal):', e?.message || e));
+      }, 60 * 1000).unref();
       // Genre & style taxonomy: seeding, track-tag backfill and tag mapping run
       // in the background so they never delay startup.
       import('./services/genreTaxonomy')
