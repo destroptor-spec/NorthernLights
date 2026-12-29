@@ -19,6 +19,7 @@ import { AuroraCover, systemPlaylistCover, wrappedCoverLabel, type AuroraCoverVa
 import type { PlaylistHeroState } from '../../utils/heroState';
 import { HorizontalScrollRail } from '../HorizontalScrollRail';
 import CreatePlaylistModal from './CreatePlaylistModal';
+import { CoverImg } from '../CoverImg';
 
 // ─── Playlist Card ────────────────────────────────────────────────────────────
 
@@ -89,13 +90,13 @@ const PlaylistCard: React.FC<{
         ) : systemCover ? (
           <AuroraCover variant={systemCover.variant} seed={systemCover.seed} label={systemCover.label} sublabel={systemCover.sublabel} />
         ) : coverImageUrl ? (
-          <img src={coverImageUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+          <CoverImg src={coverImageUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
         ) : covers.length > 1 ? (
           <div className="grid h-full w-full grid-cols-2 grid-rows-2 gap-px">
             {[0, 1, 2, 3].map((i) => {
               const url = covers[i];
               return url ? (
-                <img key={i} src={sizeArt(url)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                <CoverImg key={i} src={sizeArt(url)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
               ) : (
                 <div key={i} className="flex items-center justify-center bg-[var(--color-surface-variant)]">
                   <Disc3 className="w-5 h-5 text-[var(--color-text-muted)] opacity-30" />
@@ -104,7 +105,7 @@ const PlaylistCard: React.FC<{
             })}
           </div>
         ) : covers.length === 1 ? (
-          <img src={sizeArt(covers[0])} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+          <CoverImg src={sizeArt(covers[0])} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-[var(--color-surface-variant)]">
             <Disc3 className="w-10 h-10 text-[var(--color-text-muted)] opacity-40" />

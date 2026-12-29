@@ -33,6 +33,7 @@ import {
   IconRepeatOne,
   IconVolume,
 } from './icons/PlayerIcons';
+import { CoverImg } from './CoverImg';
 
 // ──────────────────────────────────────────────────────────────────────────
 // Visual primitives shared inside the bar
@@ -441,7 +442,7 @@ export const PlayerControls: React.FC = () => {
       {/* LEFT: cover + metadata + signal chain */}
       <div className="player-left">
         {currentTrack?.artUrl ? (
-          <img
+          <CoverImg
             src={currentTrack.artUrl}
             alt=""
             className="player-cover"

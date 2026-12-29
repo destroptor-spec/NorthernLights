@@ -17,6 +17,7 @@ import { ContextMenuTarget } from './ContextMenuTarget';
 import { labelPath } from '../api/labels';
 import { SEARCH_RESULT_TYPES } from '../../shared/librarySearch';
 import { buildArtistLinkMap, getTrackArtistDisplayNames, resolveArtistLink, resolveTrackArtistLink } from '../utils/artistLinks';
+import { CoverImg } from './CoverImg';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -58,7 +59,7 @@ const ArtistRow = ({ artist, onArtistClick, history }: { artist: ArtistMatch; on
     <button type="button" onClick={() => onArtistClick(artist)} className={ROW_CLASS}>
         <div className="w-10 h-10 rounded-full overflow-hidden bg-primary/20 flex items-center justify-center flex-shrink-0 text-[var(--color-primary)] font-bold">
             {artist.imageUrl
-                ? <img src={artist.imageUrl} alt="" loading="lazy" decoding="async" className="artist-initial-image" />
+                ? <CoverImg src={artist.imageUrl} alt="" loading="lazy" decoding="async" className="artist-initial-image" />
                 : <ArtistInitial name={artist.name} className="text-base" />}
         </div>
         <span className="flex flex-col min-w-0">
@@ -79,7 +80,7 @@ const AlbumRow = ({ album, actions, history }: { album: AlbumMatch; actions: Row
                 className="w-10 h-10 flex-shrink-0 rounded-md overflow-hidden"
             >
                 {album.artUrl ? (
-                    <img src={album.artUrl} className="w-full h-full object-cover shadow-sm" alt="" />
+                    <CoverImg src={album.artUrl} className="w-full h-full object-cover shadow-sm" alt="" />
                 ) : (
                     <span className="w-full h-full bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-center">
                         <span className="text-[var(--color-text-muted)] text-[8px] uppercase">No Art</span>

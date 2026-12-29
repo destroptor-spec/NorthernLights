@@ -12,6 +12,7 @@ import { ConnectButton } from './ConnectMenu';
 import { castManager } from '../utils/CastManager';
 import { prefetchPalette, NOW_PLAYING_PALETTE_QUALITY } from '../hooks/useDominantColor';
 import { IconNext, IconPause, IconPlay } from './icons/PlayerIcons';
+import { CoverImg } from './CoverImg';
 
 const MobileMiniPlayer = () => {
   const playlist = usePlayerStore((s) => s.playlist);
@@ -145,7 +146,7 @@ const MobileMiniPlayer = () => {
           {/* Album Art */}
           <div className="mobile-mini-art">
             {currentTrack.artUrl ? (
-              <img
+              <CoverImg
                 src={currentTrack.artUrl}
                 alt=""
                 className="w-full h-full object-cover"

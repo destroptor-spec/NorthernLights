@@ -545,7 +545,10 @@ const App: React.FC = () => {
   // Only while the server answers: offline, or with a server that doesn't
   // answer, we can't verify health/setup at all, so spinning here would hang
   // forever. Fall through to the cached app (or login) instead.
-  if ((isDatabaseStarting || dbConnected === null || (dbConnected === true && needsSetup === null)) && canReachServer) {
+  // Nor for someone signed in, whose server was set up long ago: the app opens
+  // and the checks run behind it (a database that is down still shows above).
+  const stillChecking = !authToken && (dbConnected === null || (dbConnected === true && needsSetup === null));
+  if ((isDatabaseStarting || stillChecking) && canReachServer) {
       const showStartingLabel = isDatabaseStarting;
       const showConnectingLabel = dbConnected === null;
       const showSetupLabel = dbConnected === true && needsSetup === null;

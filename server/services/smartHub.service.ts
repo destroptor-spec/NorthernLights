@@ -1,4 +1,4 @@
-import { initDB, getPlaylistTracks, getSystemSetting, getUserSetting, setUserSetting } from '../database';
+import { initDB, getFirstCovers, getPlaylistTracks, getSystemSetting, getUserSetting, setUserSetting } from '../database';
 import { extractJson, getAiProvider } from './ai';
 import { withTransaction } from '../utils/db';
 import { christmasExclusionSql } from '../utils/seasonalFilter';
@@ -305,6 +305,8 @@ export interface JumpTile {
   title: string;
   subtitle: string;
   imageUrl: string | null;
+  /** An album's or playlist's cover; null when it has none. Artists have imageUrl. */
+  artHash?: string | null;
   lastPlayedAt: number;
 }
 
@@ -406,7 +408,13 @@ export async function computeJumpBackIn(userId: string, limit = 12): Promise<Jum
   }
 
   tiles.sort((a, b) => b.lastPlayedAt - a.lastPlayedAt);
-  return tiles.slice(0, limit);
+  const shown = tiles.slice(0, limit);
+  // With their covers, so the Hub needn't wait for the album and playlist lists.
+  const idsOf = (type: JumpTile['type']) => shown.filter((tile) => tile.type === type).map((tile) => tile.id);
+  const covers = await getFirstCovers(idsOf('album'), idsOf('playlist'));
+  return shown.map((tile) => (tile.type === 'artist' ? tile : {
+    ...tile, artHash: (tile.type === 'album' ? covers.albums : covers.playlists).get(tile.id) ?? null,
+  }));
 }
 
 // ─── Artist Radio Candidates ───────────────────────────────

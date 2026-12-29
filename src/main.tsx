@@ -23,6 +23,7 @@ import { CastStatusStream } from './utils/castStatusStream';
 import { getPlaybackTimeSnapshot, setPlaybackTimeState } from './store/playbackTime';
 import { describeThisDevice } from './utils/deviceName';
 import { logPlaybackInfo } from './utils/playbackDebug';
+import { prefetchForLocation } from './utils/routePrefetch';
 import { setArtistImageLookupAuth } from './utils/artistImageLookups';
 
 // The session's queue as playable tracks, each keeping its session entry ID.
@@ -296,7 +297,10 @@ if (rootElement) {
   playerState.setReducedMotion(playerState.reducedMotion);
 
   const root = ReactDOM.createRoot(rootElement);
-  root.render(
+  // Start on the page itself, not on a stand-in for it. Capped: on a slow
+  // connection the app comes up and the page follows.
+  const pageReady = playerState.authToken ? prefetchForLocation(window.location.pathname) : Promise.resolve();
+  void Promise.race([pageReady, new Promise((resolve) => { setTimeout(resolve, 500); })]).then(() => root.render(
     <React.StrictMode>
       <ErrorBoundary>
         <OriginAccessGate>
@@ -306,5 +310,5 @@ if (rootElement) {
         </OriginAccessGate>
       </ErrorBoundary>
     </React.StrictMode>
-  );
+  ));
 }

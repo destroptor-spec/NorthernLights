@@ -1,4 +1,5 @@
 import { loadCatalogSnapshot } from '../utils/catalogSnapshot';
+import { clearHubSnapshot } from '../utils/hubSnapshot';
 import type { AiToolCatalog, AiToolSelection } from '../../shared/aiTools';
 import type { AiSettingsView } from '../../shared/aiProviders';
 import { resolveLoggingPreferences } from '../utils/loggingPreferences';
@@ -1958,6 +1959,7 @@ export const usePlayerStore = create<PlayerState>()(
           abortInFlightLibraryFetches();
           clearExternalCache();
           clearSessionAuth();
+          clearHubSnapshot();
           set({
             ...emptyQueue,
             isLibraryLoading: false,

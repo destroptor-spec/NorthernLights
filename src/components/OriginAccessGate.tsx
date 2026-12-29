@@ -75,8 +75,23 @@ const BlockedOriginScreen: React.FC<{
   </main>
 );
 
+// This address was allowed last time (storage is per address): open the app at
+// once and check behind it. A refusal still takes over.
+const ALLOWED_KEY = 'aurora-origin-allowed';
+const wasAllowed = (): boolean => {
+  try { return localStorage.getItem(ALLOWED_KEY) === '1'; } catch { return false; }
+};
+const rememberAllowed = (allowed: boolean): void => {
+  try {
+    if (allowed) localStorage.setItem(ALLOWED_KEY, '1');
+    else localStorage.removeItem(ALLOWED_KEY);
+  } catch { /* no storage: checked before opening, as the first time */ }
+};
+
 export const OriginAccessGate: React.FC<OriginAccessGateProps> = ({ children }) => {
-  const [status, setStatus] = React.useState<OriginStatusResponse | null>(null);
+  const [status, setStatus] = React.useState<OriginStatusResponse | null>(
+    () => (wasAllowed() ? { allowed: true, origin: window.location.origin } : null),
+  );
   const [isChecking, setIsChecking] = React.useState(true);
   const checkSequence = React.useRef(0);
 
@@ -88,6 +103,7 @@ export const OriginAccessGate: React.FC<OriginAccessGateProps> = ({ children }) 
       const result = await fetchOriginStatus();
       if (sequence !== checkSequence.current) return;
 
+      if (result) rememberAllowed(result.allowed);
       // Fail open for older servers and genuine network outages. Existing health
       // and offline handling remains responsible for those cases.
       setStatus((current) => result || current || { allowed: true, origin: window.location.origin });

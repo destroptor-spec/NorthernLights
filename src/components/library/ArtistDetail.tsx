@@ -33,6 +33,7 @@ import { getLinkLabel, isArtistLevelUrl } from '../../utils/linkLabels';
 import { normalizePopularTitle, normalizePopularTitleLoose } from '../../../shared/popularTitle';
 import { collabCredits, releaseCollab, type ArtistCollaboration, type CollabArtist } from '../../utils/artistCollabs';
 import { appearsOnSubtitle, releaseSubtitle, releaseYear } from '../../utils/releaseSubtitle';
+import { CoverImg } from '../CoverImg';
 
 
 type SimilarArtist = {
@@ -80,7 +81,7 @@ const SimilarArtistRow: React.FC<{ artist: SimilarArtist }> = ({ artist }) => {
                     className="h-14 w-14 shrink-0 overflow-hidden rounded-full border border-black/10 bg-black/10 dark:border-white/10 dark:bg-white/10"
                 >
                     {artist.imageUrl ? (
-                        <img src={artist.imageUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                        <CoverImg src={artist.imageUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                         <div className="flex h-full w-full items-center justify-center">
                             <ArtistInitial name={artist.name} className="text-xl text-[var(--color-primary)] opacity-55" />
@@ -147,7 +148,7 @@ const ArtistDetailSkeleton: React.FC<React.PropsWithChildren<{ onBack: () => voi
                         <div
                             className="w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden shrink-0 shadow-[var(--shadow-md)] border-4 border-[var(--glass-border)] bg-[var(--glass-bg)]"
                         >
-                            <img src={hero.imageUrl} alt={hero.name || ''} className="w-full h-full object-cover" />
+                            <CoverImg src={hero.imageUrl} alt={hero.name || ''} className="w-full h-full object-cover" />
                         </div>
                     ) : hasHero ? (
                         <div
@@ -816,7 +817,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                         <div
                             className="w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden shrink-0 shadow-[var(--shadow-md)] border-4 border-[var(--glass-border)] bg-[var(--glass-bg)]"
                         >
-                            <img src={imageUrl} alt={artistName} className="w-full h-full object-cover" />
+                            <CoverImg src={imageUrl} alt={artistName} className="w-full h-full object-cover" />
                         </div>
                     ) : (
                         <div

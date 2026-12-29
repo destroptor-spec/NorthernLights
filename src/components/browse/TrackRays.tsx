@@ -33,6 +33,7 @@ import { getLinkLabel } from '../../utils/linkLabels';
 import { creditRoleLabel } from '../../../shared/trackCredits';
 import { trackReleaseFacts, trackReleaseLinks, type ReleaseFact } from '../../utils/trackRelease';
 import type { GenreTarget } from '../../../shared/genreReview';
+import { CoverImg } from '../CoverImg';
 
 type StyleRow = Rays['styles'][number];
 
@@ -116,7 +117,7 @@ const PersonAvatar: React.FC<{ name: string; imageUrl?: string | null; size?: 's
   return (
     <span className={`rays-avatar rays-avatar--${size}`} aria-hidden="true">
       {imageUrl && !failed
-        ? <img src={imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+        ? <CoverImg src={imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
         : <ArtistInitial name={name} className="rays-avatar__initial" />}
     </span>
   );
@@ -127,7 +128,7 @@ const PersonCover: React.FC<{ name: string; imageUrl?: string | null }> = ({ nam
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [imageUrl]);
   return imageUrl && !failed
-    ? <img src={imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="absolute inset-0 w-full h-full object-cover" />
+    ? <CoverImg src={imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="absolute inset-0 w-full h-full object-cover" />
     : (
       <>
         <span className="absolute inset-0" style={{ background: 'var(--gradient-cover-artist-radio)' }} />
@@ -508,7 +509,7 @@ const TrackRaysContent = ({ trackId }: { trackId: string }) => {
   const cover = playable[0]?.artUrl;
   // The cover's own light glows behind it: the rays of the title. The most
   // vivid of its colours, not the most common (that is often near-black).
-  const { colors: coverColors } = useDominantColor(playable);
+  const { colors: coverColors, ready: coverColorsReady } = useDominantColor(playable);
   const glow = useMemo(() => mostVivid(coverColors), [coverColors]);
   // The aurora signature: the sound's ranks in the library drive it (a rank not yet known reads as the middle).
   const heroRef = useRef<HTMLElement>(null);
@@ -542,7 +543,7 @@ const TrackRaysContent = ({ trackId }: { trackId: string }) => {
       {rays && track && (
           <header className="rays-hero" ref={heroRef}>
             <div className="rays-hero__art" style={{ '--rays-glow': glow } as React.CSSProperties}>
-              <span className="rays-hero__glow" aria-hidden="true" />
+              <span className="rays-hero__glow" data-light={coverColorsReady === false ? 'waiting' : undefined} aria-hidden="true" />
               <div className="rays-hero__cover">
                 <AlbumArt artUrl={cover} album={rays.album?.title || track.album} artist={track.artist} size={400} className="w-full h-full object-cover" />
                 {/* Playing this track: the chip sits on the cover's bottom-left corner, as on the album page. */}

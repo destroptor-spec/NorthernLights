@@ -2,6 +2,7 @@ import React from 'react';
 import { Play } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BackButton } from './library/BackButton';
+import { CoverImg } from './CoverImg';
 
 export function RaysLoading() {
   const { trackId } = useParams();
@@ -14,7 +15,7 @@ export function RaysLoading() {
       <header className="rays-hero">
         <div className="rays-hero__art">
           <div className="rays-hero__cover bg-[var(--color-surface-variant)]">
-            {hero?.artUrl && <img src={hero.artUrl} alt="" className="h-full w-full object-cover" />}
+            {hero?.artUrl && <CoverImg src={hero.artUrl} alt="" className="h-full w-full object-cover" />}
           </div>
         </div>
         <div className="rays-hero__text">

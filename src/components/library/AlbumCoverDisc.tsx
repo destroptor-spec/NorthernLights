@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AlbumArt } from '../AlbumArt';
 import { useDiscImage } from '../../hooks/useDiscImage';
 import { discKind } from '../../utils/albumSummary';
@@ -41,6 +41,11 @@ export const AlbumCoverDisc: React.FC<AlbumCoverDiscProps> = ({
 }) => {
     const { mediumUrl, frontUrl } = useDiscImage(albumId);
     const [rolled, setRolled] = useState(false);
+    // The album whose cover has finished fading in; one without a cover has nothing to wait for.
+    const coverKey = albumId ?? '';
+    const [shownFor, setShownFor] = useState<string | null>(null);
+    const coverShown = !artUrl || shownFor === coverKey;
+    const onCoverShown = useCallback(() => setShownFor(coverKey), [coverKey]);
 
     // Real disc scan when present; otherwise the cover becomes the label —
     // local file art first, then the CAA front cover if the file had none.
@@ -49,18 +54,19 @@ export const AlbumCoverDisc: React.FC<AlbumCoverDiscProps> = ({
         ? proxyImageUrl(mediumUrl)
         : (artUrl || (frontUrl ? proxyImageUrl(frontUrl) : undefined));
 
-    // Trigger the roll-out once the cover has settled. Re-arm per album.
+    // Roll out once the cover is fully there. Re-arm per album.
     useEffect(() => {
         setRolled(false);
+        if (!coverShown) return;
         let raf2 = 0;
         const raf1 = requestAnimationFrame(() => {
             raf2 = requestAnimationFrame(() => setRolled(true));
         });
         return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2); };
-    }, [albumId, hasRealDisc]);
+    }, [albumId, hasRealDisc, coverShown]);
 
     return (
-        <div className={`album-cover-disc relative shrink-0 ${sizeClassName}`} data-rolled={rolled}>
+        <div className={`album-cover-disc relative shrink-0 ${sizeClassName}`} data-rolled={rolled} data-cover-shown={coverShown}>
             {discArt && (
                 <div
                     className="album-disc"
@@ -71,7 +77,7 @@ export const AlbumCoverDisc: React.FC<AlbumCoverDiscProps> = ({
                 />
             )}
             <div className="album-cover-disc__cover absolute inset-0 z-10 rounded-2xl shadow-2xl overflow-hidden bg-black/10 dark:bg-white/5">
-                <AlbumArt artUrl={artUrl} artist={artist} album={album} size={640} className="w-full h-full object-cover rounded-2xl" />
+                <AlbumArt key={coverKey} onShown={onCoverShown} artUrl={artUrl} artist={artist} album={album} size={640} className="w-full h-full object-cover rounded-2xl" />
                 {children}
             </div>
         </div>

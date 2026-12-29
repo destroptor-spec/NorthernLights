@@ -54,6 +54,7 @@ import { useNowPlayingState } from '../../hooks/useNowPlaying';
 import { NowPlayingBadge } from '../now-playing/NowPlayingBadge';
 import { NowPlayingBars } from '../now-playing/NowPlayingBars';
 import { readPlaylistHeroState, type PlaylistHeroState } from '../../utils/heroState';
+import { CoverImg } from '../CoverImg';
 
 function formatPlaylistAddedDate(timestamp?: number): string {
   if (!timestamp || !Number.isFinite(timestamp)) return '--';
@@ -244,7 +245,7 @@ const PlaylistDetailSkeleton: React.FC<{ onBack: () => void; hero?: PlaylistHero
                 {(heroArt.length > 0 ? heroArt : [null, null, null, null]).map((artUrl, index) => (
                   <div key={`${artUrl || 'fallback'}-${index}`} className="overflow-hidden bg-black/10 dark:bg-white/10">
                     {artUrl ? (
-                      <img src={artUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                      <CoverImg src={artUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center">
                         <Disc3 className="h-8 w-8 text-[var(--color-text-muted)] opacity-40" />
@@ -388,7 +389,7 @@ const PlaylistTrackRow = memo(({
 
       <div className="track-row-cover">
         {track.artUrl ? (
-          <img src={track.artUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+          <CoverImg src={track.artUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full items-center justify-center">
             <Disc3 className="h-5 w-5 text-[var(--color-text-muted)] opacity-40" />
@@ -887,7 +888,7 @@ export const PlaylistDetail: React.FC = () => {
               className="aspect-square overflow-hidden rounded-[1.4rem] border border-white/10 bg-black/5 shadow-xl dark:bg-white/5"
             >
               {tile ? (
-                <img src={tile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                <CoverImg src={tile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
               ) : (
                 <div className="flex h-full w-full items-center justify-center">
                   <Disc3 className="h-8 w-8 text-[var(--color-text-muted)] opacity-30" />
@@ -922,7 +923,7 @@ export const PlaylistDetail: React.FC = () => {
                 {(heroArtUrls.length > 0 ? heroArtUrls.slice(0, 4) : [null, null, null, null]).map((artUrl, index) => (
                   <div key={`${artUrl || 'fallback'}-${index}`} className="overflow-hidden bg-black/10 dark:bg-white/10">
                     {artUrl ? (
-                      <img src={artUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                      <CoverImg src={artUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center">
                         <Disc3 className="h-8 w-8 text-[var(--color-text-muted)] opacity-40" />

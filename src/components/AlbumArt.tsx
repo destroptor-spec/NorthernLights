@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { fetchAlbumImage } from '../utils/externalImagery';
 import { Disc3 } from 'lucide-react';
 import { useInView } from '../hooks/useInView';
+import { CoverImg } from './CoverImg';
 
 interface AlbumArtProps {
   artUrl?: string;
@@ -9,9 +10,11 @@ interface AlbumArtProps {
   album?: string;
   size?: number;
   className?: string;
+  /** The cover is fully there (its fade over), or failed to load. */
+  onShown?: () => void;
 }
 
-const AlbumArt: React.FC<AlbumArtProps> = ({ artUrl, artist, album, size = 300, className = '' }) => {
+const AlbumArt: React.FC<AlbumArtProps> = ({ artUrl, artist, album, size = 300, className = '', onShown }) => {
   const [localError, setLocalError] = useState(false);
   const [fetchedArtUrl, setFetchedArtUrl] = useState<string | undefined>();
   const [externalFailed, setExternalFailed] = useState(false);
@@ -62,6 +65,7 @@ const AlbumArt: React.FC<AlbumArtProps> = ({ artUrl, artist, album, size = 300, 
     : activeUrl;
 
   const handleError = () => {
+    onShown?.();
     if (activeUrl === artUrl) {
       setLocalError(true);
     } else {
@@ -76,11 +80,12 @@ const AlbumArt: React.FC<AlbumArtProps> = ({ artUrl, artist, album, size = 300, 
       className={`relative overflow-hidden bg-[var(--glass-bg)] rounded-sm ${className}`}
     >
       {displaySrc ? (
-        <img
+        <CoverImg
           src={displaySrc}
           alt={artist ? `${artist} album artwork` : 'Album artwork'}
           className="w-full h-full object-cover"
           onError={handleError}
+          onShown={onShown}
           loading="lazy"
         />
       ) : (

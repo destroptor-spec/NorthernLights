@@ -22,6 +22,7 @@ import { RecentlyPlayedList } from './RecentlyPlayedList';
 import { queueSourceName } from '../utils/queueSections';
 import { ConnectButton } from './ConnectMenu';
 import { hardwareKeysControlCastVolume } from '../utils/castVolumeKeys';
+import { CoverImg } from './CoverImg';
 
 interface MobileNowPlayingProps {
   onClose: () => void;
@@ -372,7 +373,7 @@ const MobileNowPlaying: React.FC<MobileNowPlayingProps> = ({ onClose, isOpen = t
         ) : (
           <div className="mobile-now-art" key={`art-${trackIdentity}`}>
             {currentTrack.artUrl ? (
-              <img
+              <CoverImg
                 src={currentTrack.artUrl}
                 alt=""
                 className="w-full h-full object-cover"

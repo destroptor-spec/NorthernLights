@@ -24,6 +24,7 @@ import {
   getFilteredArtists,
   getFilteredAlbums,
 } from '../../utils/libraryDerivations';
+import { CoverImg } from '../CoverImg';
 
 const ArtistCardSkeleton: React.FC = () => (
     <div className="flex flex-col items-center animate-pulse">
@@ -59,7 +60,7 @@ const ArtistCard = React.memo(function ArtistCard({ artist, imageUrl }: { artist
         <div className="artist-card group flex flex-col items-center cursor-pointer transition-transform duration-300 hover:scale-105">
             <div className="w-full aspect-square rounded-full overflow-hidden shadow-[var(--shadow-sm)] border-4 border-[var(--glass-border)] bg-[var(--glass-bg)] mb-4 flex items-center justify-center transition-ui duration-300 group-hover:border-[var(--color-primary)] group-hover:shadow-[var(--shadow-md)]">
                 {imageUrl ? (
-                    <img src={imageUrl} alt={artist} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                    <CoverImg src={imageUrl} alt={artist} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
                 ) : (
                     <ArtistInitial name={artist} className="text-4xl md:text-5xl text-[var(--color-primary)] opacity-50 group-hover:opacity-100 transition-opacity" />
                 )}

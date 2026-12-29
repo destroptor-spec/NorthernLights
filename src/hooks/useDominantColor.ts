@@ -13,8 +13,41 @@ const MAX_PALETTE_COLORS = 4;
 // built from near-identical shades.
 const MIN_COLOR_DISTANCE_SQ = 48 * 48;
 
+// The picture itself, without the credentials in its address, so its colours
+// are still known after signing in again.
 function getCacheKey(imageUrl: string, quality: number, crossOrigin: string): string {
-  return `${quality}:${crossOrigin}:${imageUrl}`;
+  const picture = imageUrl.replace(/([?&])(?:token|sig)=[^&]*/g, '$1').replace(/[?&]+$/, '');
+  return `${quality}:${crossOrigin}:${picture}`;
+}
+
+// Colours already worked out are kept on the device: a page then paints a
+// cover's colours on its first frame instead of when the cover has loaded.
+const COLOR_STORE_KEY = 'aurora-cover-colors-v1';
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function loadStoredColors(): void {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(COLOR_STORE_KEY) || '[]');
+    if (!Array.isArray(stored)) return;
+    for (const entry of stored.slice(-COLOR_CACHE_MAX_ENTRIES)) {
+      if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string' && /^#[0-9a-f]{6}(\|#[0-9a-f]{6})*$/.test(entry[1])) {
+        dominantColorCache.set(entry[0], entry[1].split('|'));
+      }
+    }
+  } catch { /* no storage, or not ours: colours are worked out again */ }
+}
+loadStoredColors();
+
+function storeColorsSoon(): void {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      // A picture that failed to load may load next time: its fallback isn't kept.
+      const known = [...dominantColorCache].filter(([, palette]) => palette[0] !== FALLBACK_COLOR);
+      localStorage.setItem(COLOR_STORE_KEY, JSON.stringify(known.map(([key, palette]) => [key, palette.join('|')])));
+    } catch { /* full or blocked storage */ }
+  }, 1000);
 }
 
 function readCachedColor(key: string): string[] | undefined {
@@ -27,6 +60,7 @@ function readCachedColor(key: string): string[] | undefined {
 
 function writeCachedColor(key: string, palette: string[]): void {
   dominantColorCache.set(key, palette);
+  storeColorsSoon();
 
   if (dominantColorCache.size <= COLOR_CACHE_MAX_ENTRIES) return;
   const oldestKey = dominantColorCache.keys().next().value;
@@ -209,5 +243,7 @@ export const useDominantColor = (tracks: TrackInfo[], options?: { crossOrigin?: 
   }, [primaryArt, paletteKey, quality, crossOrigin]);
 
   const effective = resolved ?? state;
-  return { artUrls, primaryArt, bgColor: effective.bgColor, palette: effective.palette, colors: effective.colors };
+  // False until a first set of colours is known: fade them in rather than swap.
+  const ready = !primaryArt || !!resolved || state !== EMPTY_COLOR_STATE;
+  return { artUrls, primaryArt, ready, bgColor: effective.bgColor, palette: effective.palette, colors: effective.colors };
 };
