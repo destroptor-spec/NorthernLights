@@ -1,61 +1,27 @@
-import { useState, useEffect } from 'react';
 import { fetchAlbumData } from '../utils/externalImagery';
+import { useLastSeen } from './useLastSeen';
 
-interface AlbumDataState {
-  description: string | undefined;
-  tags: string[] | undefined;
-  listeners: string | undefined;
-  playcount: string | undefined;
-  isLoading: boolean;
-  error: string | undefined;
-}
+type AlbumData = Awaited<ReturnType<typeof fetchAlbumData>>;
 
+/** What the providers know about an album: as last seen until they answer. */
 export const useAlbumData = (
   albumName: string,
   artistName: string,
   mbAlbumId?: string | null,
   options?: { enabled?: boolean }
-): AlbumDataState => {
-  const enabled = options?.enabled !== false;
-  const [description, setDescription] = useState<string | undefined>();
-  const [tags, setTags] = useState<string[] | undefined>();
-  const [listeners, setListeners] = useState<string | undefined>();
-  const [playcount, setPlaycount] = useState<string | undefined>();
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-
-  useEffect(() => {
-    if (!albumName || !artistName || !enabled) {
-      setIsLoading(false);
-      return;
-    }
-
-    let mounted = true;
-    setDescription(undefined);
-    setTags(undefined);
-    setListeners(undefined);
-    setPlaycount(undefined);
-    setError(undefined);
-    setIsLoading(true);
-
-    fetchAlbumData(albumName, artistName, mbAlbumId)
-      .then(data => {
-        if (mounted) {
-          setDescription(data.description);
-          setTags(data.tags);
-          setListeners(data.listeners);
-          setPlaycount(data.playcount);
-        }
-      })
-      .catch(err => {
-        if (mounted) setError(err?.message || 'Failed to load album data');
-      })
-      .finally(() => {
-        if (mounted) setIsLoading(false);
-      });
-
-    return () => { mounted = false; };
-  }, [albumName, artistName, mbAlbumId, enabled]);
-
-  return { description, tags, listeners, playcount, isLoading, error };
+) => {
+  const asked = options?.enabled !== false && !!albumName && !!artistName;
+  const { data, loading } = useLastSeen<AlbumData>(
+    asked ? `album-data\n${albumName}\n${artistName}\n${mbAlbumId ?? ''}` : null,
+    async () => {
+      const answer = await fetchAlbumData(albumName, artistName, mbAlbumId);
+      // Also what a failed lookup gives: never kept over a real answer.
+      if (Object.keys(answer).length === 0) throw new Error('No album data');
+      return answer;
+    },
+  );
+  return {
+    description: data?.description, tags: data?.tags, listeners: data?.listeners, playcount: data?.playcount,
+    isLoading: loading,
+  };
 };

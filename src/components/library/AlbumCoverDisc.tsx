@@ -12,6 +12,8 @@ interface AlbumCoverDiscProps {
     albumId?: string;
     /** Local cover art (from file tags) — always-available fallback / label source. */
     artUrl?: string;
+    /** The cover as the card that led here showed it (AlbumArt). */
+    thumbUrl?: string;
     artist: string;
     album: string;
     /** Tailwind sizing classes for the square cover (must set both w and h). */
@@ -33,6 +35,7 @@ interface AlbumCoverDiscProps {
 export const AlbumCoverDisc: React.FC<AlbumCoverDiscProps> = ({
     albumId,
     artUrl,
+    thumbUrl,
     artist,
     album,
     sizeClassName = 'w-48 h-48 md:w-60 md:h-60',
@@ -77,7 +80,7 @@ export const AlbumCoverDisc: React.FC<AlbumCoverDiscProps> = ({
                 />
             )}
             <div className="album-cover-disc__cover absolute inset-0 z-10 rounded-2xl shadow-2xl overflow-hidden bg-black/10 dark:bg-white/5">
-                <AlbumArt key={coverKey} onShown={onCoverShown} artUrl={artUrl} artist={artist} album={album} size={640} className="w-full h-full object-cover rounded-2xl" />
+                <AlbumArt key={coverKey} onShown={onCoverShown} thumbUrl={thumbUrl} artUrl={artUrl} artist={artist} album={album} size={640} className="w-full h-full object-cover rounded-2xl" />
                 {children}
             </div>
         </div>

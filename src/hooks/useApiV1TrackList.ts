@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { usePlayerStore } from '../store/index';
-import { auroraApiRequest, AuroraApiError, type Track } from '../api/auroraApi';
+import type { Track } from '../api/auroraApi';
+import { useLastSeenV1 } from './useLastSeen';
 import { toPlayableTracks } from '../utils/playableTracks';
 import type { TrackInfo } from '../utils/fileSystem';
 
@@ -9,11 +10,14 @@ interface ApiV1TracksState<M> {
   meta: M | null;
   loading: boolean;
   failure: 'missing' | 'failed' | null;
+  /** The page had to wait for the tracks: let them fade in. */
+  waited: boolean;
 }
+const NO_TRACKS: TrackInfo[] = [];
 
 /**
  * Shared fetch for the hooks below: request an API v1 path (relative to
- * /api/v1), split the payload into tracks and metadata, and convert the tracks
+ * /api/v1; as last seen until it answers), split the payload into tracks and metadata, and convert the tracks
  * to playable TrackInfo exactly as the store converts playlist tracks — media
  * token and streaming quality included. `split` must be a stable reference.
  */
@@ -21,28 +25,18 @@ function useApiV1Tracks<D, M>(
   path: string | null,
   split: (data: D) => { tracks: Track[]; meta: M },
 ) {
-  const [attempt, setAttempt] = useState(0);
-  const retry = useCallback(() => setAttempt(previous => previous + 1), []);
-  const pending = useMemo(() => ({ tracks: [], meta: null, loading: !!path, failure: null }), [path]);
-  const [result, setResult] = useState<{ path: string; attempt: number; data: ApiV1TracksState<M> }>();
-  const state = result && result.path === path && result.attempt === attempt ? result.data : pending;
-
-  useEffect(() => {
-    if (!path) return;
-    let cancelled = false;
-    auroraApiRequest<D>(path, usePlayerStore.getState().getAuthHeader())
-      .then((data) => {
-        if (cancelled) return;
-        const { tracks, meta } = split(data);
-        setResult({ path, attempt, data: { tracks: toPlayableTracks(tracks || []), meta, loading: false, failure: null } });
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        const failure = error instanceof AuroraApiError && error.status === 404 ? 'missing' : 'failed';
-        setResult({ path, attempt, data: { tracks: [], meta: null, loading: false, failure } });
-      });
-    return () => { cancelled = true; };
-  }, [path, split, attempt]);
+  const { data, error, loading, settled, waited, retry } = useLastSeenV1<D>(path);
+  const mediaAccessToken = usePlayerStore((s) => s.mediaAccessToken);
+  // Built again with the answer: links made from a saved page carry the token
+  // of that moment, which is the current one by then.
+  const state = useMemo<ApiV1TracksState<M>>(() => {
+    if (data === undefined) {
+      return { tracks: NO_TRACKS, meta: null, loading, waited, failure: error ? (error.status === 404 ? 'missing' : 'failed') : null };
+    }
+    const { tracks, meta } = split(data);
+    return { tracks: toPlayableTracks(tracks || []), meta, loading: false, waited, failure: null };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, error, loading, split, waited, settled && !!mediaAccessToken]);
 
   // Optimistic loved-state toggles: these tracks live in component state, not
   // the store, so per-track hearts would otherwise wait for a refetch.

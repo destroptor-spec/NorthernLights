@@ -1,6 +1,6 @@
 import { usePlayerStore } from '../store';
 
-interface ArtistData {
+export interface ArtistData {
     imageUrl?: string;
     artworkUrl?: string;
     bio?: string;

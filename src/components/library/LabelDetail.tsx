@@ -262,8 +262,8 @@ const LabelPage: React.FC<{ labelId: string; filter: LabelPageFilter | null }> =
                         </>
                     ) : (
                         <>
-                            <div className="h-12 md:h-16 w-3/4 max-w-xl rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
-                            <div className="mt-3 h-5 w-64 rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
+                            <div className="h-12 md:h-16 w-3/4 max-w-xl rounded bg-[var(--color-surface-variant)] wait-block" />
+                            <div className="mt-3 h-5 w-64 rounded bg-[var(--color-surface-variant)] wait-block" />
                         </>
                     )}
                     <div className="mt-6 flex flex-wrap items-center gap-3">

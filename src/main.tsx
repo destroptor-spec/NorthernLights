@@ -24,6 +24,7 @@ import { getPlaybackTimeSnapshot, setPlaybackTimeState } from './store/playbackT
 import { describeThisDevice } from './utils/deviceName';
 import { logPlaybackInfo } from './utils/playbackDebug';
 import { prefetchForLocation } from './utils/routePrefetch';
+import { readStoredCatalog } from './utils/catalogSnapshot';
 import { setArtistImageLookupAuth } from './utils/artistImageLookups';
 
 // The session's queue as playable tracks, each keeping its session entry ID.
@@ -299,7 +300,18 @@ if (rootElement) {
   const root = ReactDOM.createRoot(rootElement);
   // Start on the page itself, not on a stand-in for it. Capped: on a slow
   // connection the app comes up and the page follows.
-  const pageReady = playerState.authToken ? prefetchForLocation(window.location.pathname) : Promise.resolve();
+  const { pathname } = window.location;
+  const userId = playerState.currentUser?.id;
+  // Albums and Artists open with the lists as last kept; the server's follow.
+  const showStoredLists = async () => {
+    if (!userId || (pathname !== '/library/albums' && pathname !== '/library/artists')) return;
+    const stored = await readStoredCatalog(userId);
+    const now = usePlayerStore.getState();
+    if (!stored || now.currentUser?.id !== userId || now.albums.length || now.artists.length) return;
+    usePlayerStore.setState({ artists: stored.artists, albums: stored.albums, genres: stored.genres });
+  };
+  const pageReady = playerState.authToken
+    ? Promise.all([prefetchForLocation(pathname, userId), showStoredLists()]) : Promise.resolve();
   void Promise.race([pageReady, new Promise((resolve) => { setTimeout(resolve, 500); })]).then(() => root.render(
     <React.StrictMode>
       <ErrorBoundary>

@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Loader2, Shuffle } from 'lucide-react';
-import { usePlayerStore } from '../../store/index';
-import { fetchBrowseGenre, narrowingQuery, stylePath } from '../../api/browse';
+import { useLastSeenV1 } from '../../hooks/useLastSeen';
+import { browseGenreApiPath, narrowingQuery, stylePath } from '../../api/browse';
 import { BackButton } from '../library/BackButton';
 import { AuroraCard } from './AuroraCard';
 import {
@@ -39,37 +39,25 @@ export const BrowseGenrePage: React.FC = () => {
   const { genre: rawGenre = '' } = useParams<{ genre: string }>();
   const genre = decodeURIComponent(rawGenre);
   const navigate = useNavigate();
-  const [detail, setDetail] = useState<BrowseGenreDetail | null>(null);
-  const [error, setError] = useState<{ message: string; missing: boolean } | null>(null);
   const { busy, playFilter, playAlbum } = useBrowsePlayer();
   const [showAllStyles, setShowAllStyles] = useState(false);
   const featuredCount = useFeaturedStyleCount();
   const [narrowing, setNarrowing] = useBrowseNarrowing();
   const narrowed = isNarrowed(narrowing);
-  // While a new narrowing loads, the page keeps what it shows, dimmed; a new genre starts over.
-  const [refreshing, setRefreshing] = useState(false);
-  // What the results show: a new one fades them in again.
-  const [shownKey, setShownKey] = useState('');
-  const shownGenre = useRef<string | null>(null);
-  const request = useRef(0);
-
-  const load = useCallback(() => {
-    const id = ++request.current;
-    setError(null);
-    if (shownGenre.current !== genre) { setDetail(null); shownGenre.current = genre; } else setRefreshing(true);
-    fetchBrowseGenre(usePlayerStore.getState().getAuthHeader(), genre, narrowing)
-      .then(next => { if (id === request.current) { setDetail(next); setShownKey(`${genre}${narrowingQuery(narrowing)}`); } })
-      .catch((e: { status?: number }) => {
-        if (id !== request.current) return;
-        setDetail(null);
-        shownGenre.current = null;
-        setError(e?.status === 404
-          ? { message: `There is no genre called “${genre}”.`, missing: true }
-          : { message: 'Could not load this genre.', missing: false });
-      })
-      .finally(() => { if (id === request.current) setRefreshing(false); });
-  }, [genre, narrowing]);
-  useEffect(load, [load]);
+  const path = browseGenreApiPath(genre, narrowing);
+  const { data, error: failed, waited, retry: load } = useLastSeenV1<BrowseGenreDetail>(path);
+  // While a new narrowing loads, the page keeps what it shows, dimmed; a new one starts over.
+  const shown = useRef<{ of: typeof genre; path: string | null; detail: BrowseGenreDetail; calm: boolean } | null>(null);
+  if (data && shown.current?.path !== path) shown.current = { of: genre, path, detail: data, calm: !waited };
+  else if (data) shown.current!.detail = data;
+  else if (failed || shown.current?.of !== genre) shown.current = null;
+  const detail = shown.current?.detail ?? null;
+  // What the results show: a new one fades them in again, one already seen is just there.
+  const shownKey = shown.current?.path ?? '';
+  const refreshing = !!detail && !data;
+  const error = failed?.status === 404
+    ? { message: `There is no genre called “${genre}”.`, missing: true }
+    : failed ? { message: 'Could not load this genre.', missing: false } : null;
 
   const filter = useMemo(() => ({ genre, ...narrowing }), [genre, narrowing]);
   const query = narrowingQuery(narrowing);
@@ -88,7 +76,7 @@ export const BrowseGenrePage: React.FC = () => {
 
       {!detail && !error && (
         <>
-          <div className="h-14 md:h-20 w-2/3 max-w-lg rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none mb-6" />
+          <div className="h-14 md:h-20 w-2/3 max-w-lg rounded bg-[var(--color-surface-variant)] wait-block mb-6" />
           <BrowseGridSkeleton count={6} />
         </>
       )}
@@ -121,7 +109,7 @@ export const BrowseGenrePage: React.FC = () => {
             />
           </header>
 
-          <div key={shownKey} className="browse-results" data-refreshing={refreshing || undefined} aria-busy={refreshing || undefined}>
+          <div key={shownKey} className="browse-results" data-calm={shown.current?.calm || undefined} data-refreshing={refreshing || undefined} aria-busy={refreshing || undefined}>
           {narrowed && detail.styles.length === 0 && detail.noStyleTrackCount === 0 && detail.albums.length === 0 && detail.artists.length === 0 && (
             <div className="browse-empty browse-empty--narrowed">
               <p>Nothing in {detail.genre.name} matches these filters.</p>

@@ -25,9 +25,10 @@ import {
   getFilteredAlbums,
 } from '../../utils/libraryDerivations';
 import { CoverImg } from '../CoverImg';
+import { prefetchV1 } from '../../hooks/useLastSeen';
 
 const ArtistCardSkeleton: React.FC = () => (
-    <div className="flex flex-col items-center animate-pulse">
+    <div className="flex flex-col items-center wait-block">
         <div className="w-full aspect-square rounded-full bg-[var(--color-surface-variant)] mb-4" />
         <div className="h-4 w-3/4 rounded bg-[var(--color-surface-variant)]" />
     </div>
@@ -40,7 +41,10 @@ const ArtistLink: React.FC<{ to: string; state: ArtistHeroState; children: React
             state={state}
             className="no-underline"
             onPointerEnter={prefetchArtistDetail}
-            onPointerDown={prefetchArtistDetail}
+            onPointerDown={() => {
+                void prefetchArtistDetail();
+                prefetchV1(to.replace('/library', '').replace('/artist/', '/artists/'));
+            }}
             onFocus={prefetchArtistDetail}
         >
             {children}

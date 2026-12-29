@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { usePlayerStore } from '../../store/index';
+import React, { useState } from 'react';
+import { useLastSeenJson } from '../../hooks/useLastSeen';
 import { Ticket, MapPin, ArrowRight, AlertTriangle } from 'lucide-react';
 import { HorizontalScrollRail } from '../HorizontalScrollRail';
 import { showDateParts } from '../../utils/showDateFormat';
@@ -41,27 +41,7 @@ export function useArtistConcerts(artistId: string | undefined): {
     disabled: boolean;
     timeZone?: string;
 } {
-    const getAuthHeader = usePlayerStore(s => s.getAuthHeader);
-    const [state, setState] = useState<ArtistConcertsResp | null>(null);
-    const [loading, setLoading] = useState(true);
-
-    useEffect(() => {
-        if (!artistId) return;
-        let cancelled = false;
-        setLoading(true);
-        (async () => {
-            try {
-                const res = await fetch(`/api/concerts/artist/${artistId}`, { headers: getAuthHeader() });
-                if (res.ok) {
-                    const data: ArtistConcertsResp = await res.json();
-                    if (!cancelled) setState(data);
-                }
-            } catch {} finally {
-                if (!cancelled) setLoading(false);
-            }
-        })();
-        return () => { cancelled = true; };
-    }, [artistId, getAuthHeader]);
+    const { data: state, loading } = useLastSeenJson<ArtistConcertsResp>(artistId ? `/api/concerts/artist/${artistId}` : null);
 
     return {
         loading,
@@ -205,7 +185,7 @@ export const UpcomingShows: React.FC<UpcomingShowsProps> = ({ events, loading, s
                     {[0, 1, 2].map(i => (
                         <div
                             key={i}
-                            className="h-[96px] min-w-[78vw] snap-start rounded-xl bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none md:min-w-[calc((100%-1.5rem)/3)]"
+                            className="h-[96px] min-w-[78vw] snap-start rounded-xl bg-[var(--color-surface-variant)] wait-block md:min-w-[calc((100%-1.5rem)/3)]"
                         />
                     ))}
                 </div>

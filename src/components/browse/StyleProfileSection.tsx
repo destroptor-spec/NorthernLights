@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { usePlayerStore } from '../../store/index';
+import { useLastSeen } from '../../hooks/useLastSeen';
 import { fetchAlbumStyles, fetchArtistStyles, genrePath, stylePath } from '../../api/browse';
 import { fetchLabelStyles } from '../../api/labels';
 import type { StyleProfileEntry } from '../../../shared/api/v1';
@@ -20,19 +21,12 @@ export const StyleProfileSection: React.FC<{
     name: string;
     className?: string;
 }> = ({ kind, id, name, className = 'mb-12' }) => {
-    const [entries, setEntries] = useState<StyleProfileEntry[]>([]);
-    const { busy, playFilter } = useBrowsePlayer();
-
-    useEffect(() => {
-        setEntries([]);
-        if (!id) return;
-        let live = true;
+    const { data } = useLastSeen<{ entries: StyleProfileEntry[] }>(id ? `/${kind}s/${id}/styles` : null, () => {
         const auth = usePlayerStore.getState().getAuthHeader();
-        (kind === 'album' ? fetchAlbumStyles(auth, id) : kind === 'label' ? fetchLabelStyles(auth, id) : fetchArtistStyles(auth, id))
-            .then(profile => { if (live) setEntries(profile.entries); })
-            .catch(() => {});
-        return () => { live = false; };
-    }, [kind, id]);
+        return kind === 'album' ? fetchAlbumStyles(auth, id!) : kind === 'label' ? fetchLabelStyles(auth, id!) : fetchArtistStyles(auth, id!);
+    });
+    const entries = data?.entries ?? [];
+    const { busy, playFilter } = useBrowsePlayer();
 
     if (entries.length === 0) return null;
     const backLabel = `Back to ${name}`;

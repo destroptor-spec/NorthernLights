@@ -1,114 +1,52 @@
-import { useState, useEffect, useRef } from 'react';
-import { fetchArtistData } from '../utils/externalImagery';
+import { useEffect, useState } from 'react';
+import { fetchArtistData, type ArtistData } from '../utils/externalImagery';
+import { usePlayerStore } from '../store/index';
+import { peekSeen, readSeen, rememberSeen } from '../utils/lastSeen';
 
-interface ArtistDataState {
-  imageUrl: string | undefined;
-  artworkUrl: string | undefined;
-  bio: string | undefined;
-  disambiguation: string | undefined;
-  area: string | undefined;
-  type: string | undefined;
-  lifeSpan: { begin?: string; end?: string } | undefined;
-  links: { url: string; type: string }[] | undefined;
-  genres: string[] | undefined;
-  communityTags: { name: string; count: number; providers: Array<'lastfm' | 'musicbrainz' | 'theaudiodb'> }[] | undefined;
-  listeners: string | undefined;
-  members: string[] | undefined;
-  isLoading: boolean;
-  error: string | undefined;
-}
+const NOTHING: ArtistData = {};
 
-export const useArtistData = (artistName: string, mbArtistId?: string | null, options?: { enabled?: boolean; debounceMs?: number }): ArtistDataState => {
-  const enabled = options?.enabled !== false;
+/**
+ * What the providers know about an artist: as last seen (utils/lastSeen) until
+ * they answer. When only the MusicBrainz id changes, the page keeps what it
+ * shows until the answer for that id is here.
+ */
+export const useArtistData = (artistName: string, mbArtistId?: string | null, options?: { enabled?: boolean; debounceMs?: number }) => {
+  const enabled = options?.enabled !== false && !!artistName && artistName !== 'Unknown Artist';
   const debounceMs = options?.debounceMs ?? 200;
-  const [imageUrl, setImageUrl] = useState<string | undefined>();
-  const [artworkUrl, setArtworkUrl] = useState<string | undefined>();
-  const [bio, setBio] = useState<string | undefined>();
-  const [disambiguation, setDisambiguation] = useState<string | undefined>();
-  const [area, setArea] = useState<string | undefined>();
-  const [type, setType] = useState<string | undefined>();
-  const [lifeSpan, setLifeSpan] = useState<{ begin?: string; end?: string } | undefined>();
-  const [links, setLinks] = useState<{ url: string; type: string }[] | undefined>();
-  const [genres, setGenres] = useState<string[] | undefined>();
-  const [communityTags, setCommunityTags] = useState<{ name: string; count: number; providers: Array<'lastfm' | 'musicbrainz' | 'theaudiodb'> }[] | undefined>();
-  const [listeners, setListeners] = useState<string | undefined>();
-  const [members, setMembers] = useState<string[] | undefined>();
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-
-  const lastFetchedNameRef = useRef<string | undefined>(undefined);
-  const lastSuccessfulFetchKeyRef = useRef<string | undefined>(undefined);
+  const userId = usePlayerStore((s) => s.currentUser?.id);
+  const key = `artist-data\n${artistName}\n${mbArtistId ?? ''}`;
+  const [state, setState] = useState<{ name: string; key: string; data?: ArtistData; settled: boolean; error?: string }>();
 
   useEffect(() => {
-    if (!artistName || !enabled || artistName === 'Unknown Artist') {
-      setIsLoading(false);
-      return;
-    }
+    if (!enabled) return;
+    let live = true;
+    let answered = false;
+    const show = (data: ArtistData | undefined, settled: boolean, error?: string) =>
+      setState((now) => ({ name: artistName, key, settled, error, data: data ?? (now?.name === artistName ? now.data : undefined) }));
+    void readSeen<ArtistData>(userId, key).then((seen) => { if (live && !answered && seen) show(seen, false); });
+    // Debounced: the id often follows the name, and one question is enough.
+    const timer = setTimeout(() => {
+      fetchArtistData(artistName, mbArtistId).then((data) => {
+        answered = true;
+        // An empty answer is also what a failed lookup gives: never kept over a real one.
+        const empty = Object.keys(data).length === 0;
+        if (!empty) rememberSeen(userId, key, data);
+        if (live) show(empty ? undefined : data, true);
+      }).catch((error: unknown) => {
+        answered = true;
+        if (live) show(undefined, true, error instanceof Error ? error.message : 'Failed to load artist data');
+      });
+    }, debounceMs);
+    return () => { live = false; clearTimeout(timer); };
+  }, [artistName, mbArtistId, enabled, debounceMs, key, userId]);
 
-    let mounted = true;
-    let timer: NodeJS.Timeout | null = null;
-    const fetchKey = `${artistName}\n${mbArtistId ?? ''}`;
-
-    if (lastSuccessfulFetchKeyRef.current === fetchKey) {
-      setIsLoading(false);
-      return;
-    }
-
-    // Reset metadata only if the artist name has changed (not just scrolling in view)
-    if (lastFetchedNameRef.current !== artistName) {
-      setImageUrl(undefined);
-      setArtworkUrl(undefined);
-      setBio(undefined);
-      setDisambiguation(undefined);
-      setArea(undefined);
-      setType(undefined);
-      setLifeSpan(undefined);
-      setLinks(undefined);
-      setGenres(undefined);
-      setCommunityTags(undefined);
-      setListeners(undefined);
-      setMembers(undefined);
-      setError(undefined);
-    }
-
-    const startFetch = () => {
-      setIsLoading(true);
-      fetchArtistData(artistName, mbArtistId)
-        .then(data => {
-          if (mounted) {
-            lastFetchedNameRef.current = artistName;
-            lastSuccessfulFetchKeyRef.current = fetchKey;
-            setImageUrl(data.imageUrl);
-            setArtworkUrl(data.artworkUrl);
-            setBio(data.bio);
-            setDisambiguation(data.disambiguation);
-            setArea(data.area);
-            setType(data.type);
-            setLifeSpan(data.lifeSpan);
-            setLinks(data.links);
-            setGenres(data.genres);
-            setCommunityTags(data.communityTags);
-            setListeners(data.listeners);
-            setMembers(data.members);
-            setError(undefined);
-          }
-        })
-        .catch(err => {
-          if (mounted) setError(err?.message || 'Failed to load artist data');
-        })
-        .finally(() => {
-          if (mounted) setIsLoading(false);
-        });
-    };
-
-    // Debounce the call to avoid hitting API rate limits during rapid scroll
-    timer = setTimeout(startFetch, debounceMs);
-
-    return () => {
-      mounted = false;
-      if (timer) clearTimeout(timer);
-    };
-  }, [artistName, mbArtistId, enabled, debounceMs]);
-
-  return { imageUrl, artworkUrl, bio, disambiguation, area, type, lifeSpan, links, genres, communityTags, listeners, members, isLoading, error };
+  const mine = enabled && state?.name === artistName ? state : undefined;
+  const data = (enabled ? mine?.data ?? peekSeen<ArtistData>(userId, key) : undefined) ?? NOTHING;
+  return {
+    imageUrl: data.imageUrl, artworkUrl: data.artworkUrl, bio: data.bio, disambiguation: data.disambiguation,
+    area: data.area, type: data.type, lifeSpan: data.lifeSpan, links: data.links, genres: data.genres,
+    communityTags: data.communityTags, listeners: data.listeners, members: data.members,
+    isLoading: enabled && data === NOTHING && !(mine?.key === key && mine.settled),
+    error: mine?.error,
+  };
 };

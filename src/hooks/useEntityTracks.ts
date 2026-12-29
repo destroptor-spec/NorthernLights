@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useLastSeenJson } from './useLastSeen';
 import { usePlayerStore } from '../store/index';
 import type { TrackInfo } from '../utils/fileSystem';
 
@@ -16,27 +17,12 @@ interface EntityTracksState<M> {
  * URLs. Replaces filtering the in-memory `library` array in detail views.
  */
 export function useEntityTracks<M = Record<string, unknown>>(path: string | null): EntityTracksState<M> {
-  const [state, setState] = useState<EntityTracksState<M>>({ tracks: [], meta: null, loading: !!path });
-
-  useEffect(() => {
-    if (!path) { setState({ tracks: [], meta: null, loading: false }); return; }
-    let cancelled = false;
-    setState((s) => ({ ...s, loading: true }));
-
-    const authHeaders = usePlayerStore.getState().getAuthHeader();
-    fetch(path, { headers: authHeaders })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (cancelled) return;
-        if (!data) { setState({ tracks: [], meta: null, loading: false }); return; }
-        const { tracks: rawTracks, ...meta } = data as { tracks?: TrackInfo[] };
-        const hydrate = usePlayerStore.getState().hydrateTracks;
-        setState({ tracks: hydrate(rawTracks || []), meta: meta as M, loading: false });
-      })
-      .catch(() => { if (!cancelled) setState({ tracks: [], meta: null, loading: false }); });
-
-    return () => { cancelled = true; };
-  }, [path]);
+  const { data, loading } = useLastSeenJson<{ tracks?: TrackInfo[] }>(path);
+  const state = useMemo<EntityTracksState<M>>(() => {
+    if (!data) return { tracks: [], meta: null, loading };
+    const { tracks: rawTracks, ...meta } = data;
+    return { tracks: usePlayerStore.getState().hydrateTracks(rawTracks || []), meta: meta as M, loading: false };
+  }, [data, loading]);
 
   // Apply optimistic loved-state toggles so per-track hearts update without a
   // refetch (these tracks live in component state, not the store).

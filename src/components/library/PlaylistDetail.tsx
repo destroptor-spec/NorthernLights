@@ -257,7 +257,7 @@ const PlaylistDetailSkeleton: React.FC<{ onBack: () => void; hero?: PlaylistHero
             </div>
           ) : (
             <div
-              className="w-48 h-48 md:w-60 md:h-60 shrink-0 rounded-2xl bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none"
+              className="w-48 h-48 md:w-60 md:h-60 shrink-0 rounded-2xl bg-[var(--color-surface-variant)] wait-block"
             />
           )}
 
@@ -286,12 +286,12 @@ const PlaylistDetailSkeleton: React.FC<{ onBack: () => void; hero?: PlaylistHero
               </>
             ) : (
               <>
-                <div className="h-4 w-20 rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none mx-auto md:mx-0" />
-                <div className="h-10 w-3/4 max-w-xl rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none mx-auto md:mx-0" />
-                <div className="h-5 w-56 rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none mx-auto md:mx-0" />
+                <div className="h-4 w-20 rounded bg-[var(--color-surface-variant)] wait-block mx-auto md:mx-0" />
+                <div className="h-10 w-3/4 max-w-xl rounded bg-[var(--color-surface-variant)] wait-block mx-auto md:mx-0" />
+                <div className="h-5 w-56 rounded bg-[var(--color-surface-variant)] wait-block mx-auto md:mx-0" />
               </>
             )}
-            <div className="h-10 w-32 rounded-full bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none mx-auto md:mx-0 mt-4" />
+            <div className="h-10 w-32 rounded-full bg-[var(--color-surface-variant)] wait-block mx-auto md:mx-0 mt-4" />
           </div>
         </div>
         <div className="space-y-0.5">
@@ -299,7 +299,7 @@ const PlaylistDetailSkeleton: React.FC<{ onBack: () => void; hero?: PlaylistHero
           {Array.from({ length: Math.min(hero?.trackCount ?? 8, 8) }).map((_, i) => (
             <div
               key={i}
-              className="track-row grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_45px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px] cursor-default animate-pulse motion-reduce:animate-none"
+              className="track-row grid-cols-[30px_44px_minmax(0,1fr)_40px] md:grid-cols-[34px_45px_minmax(0,1.4fr)_minmax(0,1fr)_120px_92px_40px] cursor-default wait-block"
             >
               <div className="h-4 w-4 rounded bg-[var(--color-surface-variant)]" />
               <div className="track-row-cover" />

@@ -1,5 +1,7 @@
 import React from 'react';
 import { primeHubSnapshot } from './hubSnapshot';
+import { readSeen } from './lastSeen';
+import { BROWSE_GENRES_PATH } from '../api/browse';
 
 /**
  * React.lazy, but a page whose code is already here renders straight away.
@@ -114,7 +116,18 @@ export const prefetchForTabPath = (path: string): void => {
 };
 
 /** The code of the page at this address, so a fresh start opens on the page itself. */
-export const prefetchForLocation = (pathname: string): Promise<unknown> => {
+export const prefetchForLocation = (pathname: string, userId?: string): Promise<unknown> =>
+  Promise.all([pageCode(pathname), ...seenOn(pathname).map((key) => readSeen(userId, key))]);
+
+/** What the page at this address showed last (utils/lastSeen), so its first frame is complete. */
+function seenOn(pathname: string): string[] {
+  const [, kind, id] = /^\/library\/(album|artist)\/([^/]+)$/.exec(pathname) ?? [];
+  if (kind === 'album') return [`/albums/${id}`];
+  if (kind === 'artist') return [`/artists/${id}`, `/api/artists/${id}/credits`, `/api/artists/${id}/appears-on`];
+  return pathname === '/library/genres' ? [BROWSE_GENRES_PATH] : [];
+}
+
+const pageCode = (pathname: string): Promise<unknown> => {
   const quiet = (load: Promise<unknown>) => load.catch(() => undefined);
   if (pathname === '/' || pathname === '/library') return quiet(prefetchHub());
   if (pathname.startsWith('/library/album/')) return quiet(prefetchAlbumDetail());

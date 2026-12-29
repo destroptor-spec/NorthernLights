@@ -6,6 +6,7 @@ import { usePlayerStore } from '../../store/index';
 import { AlbumArt } from '../AlbumArt';
 import { AlbumCoverDisc } from './AlbumCoverDisc';
 import { useApiV1EntityTracks } from '../../hooks/useApiV1TrackList';
+import { useLastSeenJson, useLastSeenV1 } from '../../hooks/useLastSeen';
 import { auroraApiRequest } from '../../api/auroraApi';
 import { useProviderImages } from '../../hooks/useProviderImages';
 import { parseArtistsForDisplay } from '../../utils/artistUtils';
@@ -67,6 +68,9 @@ function formatCount(raw: string | undefined): string | null {
     return n.toLocaleString();
 }
 
+const NO_EDITIONS: EditionRow[] = [];
+const NO_CREDITS: Record<string, TrackCredit[]> = {};
+
 // ─── Skeleton ────────────────────────────────────────────────────────────────
 
 const TrackListHeading = () => (
@@ -83,7 +87,7 @@ const TrackListHeading = () => (
 );
 
 const TrackRowSkeleton: React.FC = () => (
-    <div className="track-row grid-cols-[30px_1fr_40px] md:grid-cols-[20px_1fr_auto] cursor-default animate-pulse motion-reduce:animate-none">
+    <div className="track-row grid-cols-[30px_1fr_40px] md:grid-cols-[20px_1fr_auto] cursor-default wait-block">
         <div className="flex justify-center md:justify-start">
             <div className="h-4 w-4 rounded bg-[var(--color-surface-variant)]" />
         </div>
@@ -109,11 +113,11 @@ const AlbumDetailSkeleton: React.FC<{ onBack: () => void; hero?: AlbumHeroState 
                     <div
                         className="album-cover-disc-room w-48 h-48 md:w-60 md:h-60 shrink-0 rounded-2xl border border-black/10 dark:border-white/10 shadow-2xl relative overflow-hidden bg-black/10 dark:bg-white/5"
                     >
-                        <AlbumArt artUrl={hero?.artUrl} artist={hero?.artist} size={640} className="w-full h-full object-cover rounded-2xl" />
+                        <AlbumArt artUrl={hero?.artUrl} thumbUrl={hero?.artUrl} artist={hero?.artist} size={640} className="w-full h-full object-cover rounded-2xl" />
                     </div>
                 ) : (
                     <div
-                        className="album-cover-disc-room w-48 h-48 md:w-60 md:h-60 shrink-0 rounded-2xl bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none"
+                        className="album-cover-disc-room w-48 h-48 md:w-60 md:h-60 shrink-0 rounded-2xl bg-[var(--color-surface-variant)] wait-block"
                     />
                 )}
                 <div className="flex-1 space-y-3">
@@ -132,12 +136,12 @@ const AlbumDetailSkeleton: React.FC<{ onBack: () => void; hero?: AlbumHeroState 
                         </>
                     ) : (
                         <>
-                            <div className="h-4 w-16 rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
-                            <div className="h-10 w-3/4 rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
-                            <div className="h-5 w-1/2 rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
+                            <div className="h-4 w-16 rounded bg-[var(--color-surface-variant)] wait-block" />
+                            <div className="h-10 w-3/4 rounded bg-[var(--color-surface-variant)] wait-block" />
+                            <div className="h-5 w-1/2 rounded bg-[var(--color-surface-variant)] wait-block" />
                         </>
                     )}
-                    <div className="h-10 w-32 rounded-full bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none mt-4 mx-auto md:mx-0" />
+                    <div className="h-10 w-32 rounded-full bg-[var(--color-surface-variant)] wait-block mt-4 mx-auto md:mx-0" />
                 </div>
             </div>
             <div className="mt-4 space-y-0.5">
@@ -539,23 +543,14 @@ export const AlbumDetail: React.FC = () => {
 
     // Album tracks come from the per-album endpoint instead of filtering the
     // in-memory library, so the album view no longer depends on the full track set.
-    const { tracks: albumTracks, meta: albumMeta, failure, retry, loading: albumTracksLoading } = useApiV1EntityTracks<AlbumDetailMeta>(
+    const { tracks: albumTracks, meta: albumMeta, failure, retry, loading: albumTracksLoading, waited } = useApiV1EntityTracks<AlbumDetailMeta>(
         albumId ? `/albums/${encodeURIComponent(albumId)}` : null,
     );
     // The release as its files tag it (label, dates, medium), for At a glance and the disc.
     const release = albumMeta?.details?.release ?? null;
     // Where it was recorded: its own request after the page has loaded (the
     // first per album asks MusicBrainz, about a second); nothing shown until then.
-    const [recordedAt, setRecordedAt] = useState<AlbumRecordingPlaces['places']>(null);
-    useEffect(() => {
-        setRecordedAt(null);
-        if (!albumId) return;
-        let live = true;
-        auroraApiRequest<AlbumRecordingPlaces>(`/albums/${encodeURIComponent(albumId)}/recording-places`, usePlayerStore.getState().getAuthHeader())
-            .then(result => { if (live) setRecordedAt(result?.places ?? null); })
-            .catch(() => {});
-        return () => { live = false; };
-    }, [albumId]);
+    const recordedAt = useLastSeenV1<AlbumRecordingPlaces>(albumId ? `/albums/${encodeURIComponent(albumId)}/recording-places` : null).data?.places ?? null;
     const artworkImages = useProviderImages(albumId ? `/albums/${encodeURIComponent(albumId)}/artwork-images` : null);
     const discSubtitles = useMemo(
         () => new Map((release?.discSubtitles ?? []).map(d => [d.disc, d.subtitle] as const)),
@@ -570,13 +565,16 @@ export const AlbumDetail: React.FC = () => {
     const currentUser = usePlayerStore(state => state.currentUser);
     const knownArtistKeys = useKnownArtistKeys();
     const [linksMenuOpen, setLinksMenuOpen] = useState(false);
-    const [editions, setEditions] = useState<EditionRow[]>([]);
+    // Sibling editions share this album's release_group_id; the canonical one
+    // (most tracks, earliest year) comes first.
+    const { data: editionsAnswer, retry: reloadEditions } = useLastSeenJson<{ editions?: EditionRow[] }>(albumId ? `/api/albums/${albumId}/editions` : null);
+    const editions = editionsAnswer?.editions ?? NO_EDITIONS;
     const [editionsModalOpen, setEditionsModalOpen] = useState(false);
     // Album-wide credits keyed by track_id. Loaded lazily on album open
     // so the main library payload stays lean; consequences for cold-open
     // latency are minimal because the credits panel and per-track chips
     // only render after this resolves.
-    const [albumCredits, setAlbumCredits] = useState<Record<string, TrackCredit[]>>({});
+    const albumCredits = useLastSeenJson<{ credits?: Record<string, TrackCredit[]> }>(albumId ? `/api/albums/${albumId}/credits` : null).data?.credits ?? NO_CREDITS;
     const [creditsPanelOpen, setCreditsPanelOpen] = useState(false);
     const isAlbumPlaying = useIsCurrentCollection({ albumId: albumId ?? undefined });
     const playbackState = useNowPlayingState();
@@ -607,47 +605,10 @@ export const AlbumDetail: React.FC = () => {
         });
     }, [albumId, heroState, albumInfo, albumTracks, setLastOpenedAlbum]);
 
-    // Fetch sibling editions whenever the visible album changes. Editions
-    // are albums that share this album's release_group_id; the canonical
-    // entry (most tracks, earliest year) is always first in the list.
-    useEffect(() => {
-        if (!albumId) { setEditions([]); return; }
-        let cancelled = false;
-        (async () => {
-            try {
-                const res = await fetch(`/api/albums/${albumId}/editions`, { headers: getAuthHeader() });
-                if (!res.ok) return;
-                const data = await res.json();
-                if (!cancelled) setEditions(Array.isArray(data.editions) ? data.editions : []);
-            } catch {
-                if (!cancelled) setEditions([]);
-            }
-        })();
-        return () => { cancelled = true; };
-    }, [albumId, getAuthHeader]);
-
     const otherEditions = useMemo(
         () => editions.filter(e => e.id !== albumId),
         [editions, albumId],
     );
-
-    // Pull multi-role credits for the whole album in one request. Per-track
-    // chips and the expanded credits panel both read from this map.
-    useEffect(() => {
-        if (!albumId) { setAlbumCredits({}); return; }
-        let cancelled = false;
-        (async () => {
-            try {
-                const res = await fetch(`/api/albums/${albumId}/credits`, { headers: getAuthHeader() });
-                if (!res.ok) return;
-                const data = await res.json();
-                if (!cancelled) setAlbumCredits(data?.credits || {});
-            } catch {
-                if (!cancelled) setAlbumCredits({});
-            }
-        })();
-        return () => { cancelled = true; };
-    }, [albumId, getAuthHeader]);
 
     // Picks at most two headline credits per track, applying the
     // suppression guards from the plan:
@@ -941,7 +902,7 @@ export const AlbumDetail: React.FC = () => {
             <div className="shrink-0 mb-6"><BackButton onClick={() => navigate(-1)} /></div>
 
             <div className="shrink-0 flex flex-col md:flex-row gap-6 md:gap-8 mb-8 md:mb-12 items-center md:items-end text-center md:text-left">
-                <AlbumCoverDisc albumId={albumId} artUrl={artUrl} artist={albumArtist} album={albumTitle} media={release?.media}>
+                <AlbumCoverDisc albumId={albumId} artUrl={artUrl} thumbUrl={heroState?.artUrl} artist={albumArtist} album={albumTitle} media={release?.media}>
                     {/* Playing this album: the chip sits on the cover's bottom-left corner. */}
                     {isAlbumPlaying && playbackState !== 'stopped' && (
                         <NowPlayingBadge state={playbackState === 'playing' ? 'playing' : 'paused'} className="np-badge--on-art" />
@@ -1228,7 +1189,7 @@ export const AlbumDetail: React.FC = () => {
                 </div>
             </div>
 
-            <div className="mt-4 flex-1 min-h-0 flex flex-col pb-6">
+            <div className={`mt-4 flex-1 min-h-0 flex flex-col pb-6 ${waited ? 'arrive' : ''}`}>
                 <TrackListHeading />
                 <div ref={trackListRef} className="overflow-y-auto flex-1 min-h-0 hide-scrollbar">
                     {shouldVirtualizeAlbumRows ? (
@@ -1326,10 +1287,7 @@ export const AlbumDetail: React.FC = () => {
                 onChanged={() => {
                     // Re-fetch editions; modal stays open so admin can stack
                     // multiple merge/split actions in one pass.
-                    if (!albumId) return;
-                    fetch(`/api/albums/${albumId}/editions`, { headers: getAuthHeader() })
-                        .then(r => r.ok ? r.json() : null)
-                        .then(d => { if (d?.editions) setEditions(d.editions); });
+                    reloadEditions();
                 }}
             />
         </div>

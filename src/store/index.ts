@@ -1,5 +1,6 @@
 import { loadCatalogSnapshot } from '../utils/catalogSnapshot';
 import { clearHubSnapshot } from '../utils/hubSnapshot';
+import { clearSeen, readSeen, rememberSeen } from '../utils/lastSeen';
 import type { AiToolCatalog, AiToolSelection } from '../../shared/aiTools';
 import type { AiSettingsView } from '../../shared/aiProviders';
 import { resolveLoggingPreferences } from '../utils/loggingPreferences';
@@ -113,6 +114,10 @@ const serverCountsListens = serverKeepsInfinity;
 function isFollowingAnotherDevice(state: { sessionFollow: FollowedOutput | null; playbackState: string }): boolean {
   return !!state.sessionFollow && state.playbackState !== 'playing' && !castManager.isConnected();
 }
+
+/** Where the playlist lists are kept as last seen (utils/lastSeen). */
+const PLAYLISTS_SEEN = '/playlists/summaries';
+const DISCOVER_SEEN = '/playlists/discover/summaries';
 
 /**
  * The player state as a reload restores it from local storage.
@@ -1960,6 +1965,7 @@ export const usePlayerStore = create<PlayerState>()(
           clearExternalCache();
           clearSessionAuth();
           clearHubSnapshot();
+          clearSeen();
           set({
             ...emptyQueue,
             isLibraryLoading: false,
@@ -2585,7 +2591,13 @@ export const usePlayerStore = create<PlayerState>()(
               const userId = get().currentUser?.id;
               const route = typeof location !== 'undefined' ? location.pathname : '';
               const validation = userId && typeof indexedDB !== 'undefined'
-                ? loadCatalogSnapshot(userId, authHeaders, ac.signal).catch(() => undefined) : undefined;
+                ? loadCatalogSnapshot(userId, authHeaders, ac.signal, (seen) => {
+                  // As last seen until the server says whether it still holds.
+                  const now = get();
+                  if (!now.artists.length && !now.albums.length && !now.genres.length) {
+                    set({ artists: seen.artists, albums: seen.albums, genres: seen.genres });
+                  }
+                }).catch(() => undefined) : undefined;
               if (route === '/library' || /^\/(library\/(artist|album)\/|playlists\/)/.test(route)) {
                 const routes = await import('../utils/routePrefetch');
                 const warm = route === '/library' ? routes.prefetchHub
@@ -2684,7 +2696,18 @@ export const usePlayerStore = create<PlayerState>()(
            const run = (async () => {
            try {
               const authHeaders = get().getAuthHeader();
+              const userId = get().currentUser?.id;
+              let answered = false;
+              // A fresh start: the list as last seen, until the server answers.
+              if (get().playlists.length === 0) {
+                void readSeen<ApiV1PlaylistSummary[]>(userId, PLAYLISTS_SEEN).then((seen) => {
+                  if (!seen || answered || ac.signal.aborted) return;
+                  set((state) => state.playlists.length > 0 ? {} : { playlists: mapApiV1PlaylistSummaries(seen, state.mediaAccessToken || '', []) });
+                });
+              }
               const playlists = await auroraApiRequest<ApiV1PlaylistSummary[]>('/playlists/summaries', authHeaders, { signal: ac.signal });
+              answered = true;
+              rememberSeen(userId, PLAYLISTS_SEEN, playlists);
               set((state) => ({ playlists: mapApiV1PlaylistSummaries(playlists, state.mediaAccessToken || '', state.playlists) }));
            } catch (e) {
               if (isAbortError(e) || ac.signal.aborted) return; // aborted on logout
@@ -2705,7 +2728,17 @@ export const usePlayerStore = create<PlayerState>()(
         fetchDiscoverPlaylists: async () => {
            try {
               const authHeaders = get().getAuthHeader();
+              const userId = get().currentUser?.id;
+              let answered = false;
+              if (get().discoverPlaylists.length === 0) {
+                void readSeen<ApiV1PlaylistSummary[]>(userId, DISCOVER_SEEN).then((seen) => {
+                  if (!seen || answered || get().currentUser?.id !== userId) return;
+                  set((state) => state.discoverPlaylists.length > 0 ? {} : { discoverPlaylists: mapApiV1PlaylistSummaries(seen, state.mediaAccessToken || '', []) });
+                });
+              }
               const playlists = await auroraApiRequest<ApiV1PlaylistSummary[]>('/playlists/discover/summaries', authHeaders);
+              answered = true;
+              if (get().currentUser?.id === userId) rememberSeen(userId, DISCOVER_SEEN, playlists);
               set((state) => ({ discoverPlaylists: mapApiV1PlaylistSummaries(playlists, state.mediaAccessToken || '', state.discoverPlaylists) }));
            } catch (e) {
               console.error('Failed to fetch discoverable playlists', e);

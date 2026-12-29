@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePlayerStore } from '../../store/index';
+import { useLastSeenJson } from '../../hooks/useLastSeen';
 import { Video, Play, X, AlertTriangle } from 'lucide-react';
 import { HorizontalScrollRail } from '../HorizontalScrollRail';
 import { CoverImg } from '../CoverImg';
@@ -37,27 +38,7 @@ export function useArtistMusicVideos(artistId: string | undefined): {
     stale: boolean;
     disabled: boolean;
 } {
-    const getAuthHeader = usePlayerStore(s => s.getAuthHeader);
-    const [state, setState] = useState<MusicVideosResp | null>(null);
-    const [loading, setLoading] = useState(true);
-
-    useEffect(() => {
-        if (!artistId) { setLoading(false); return; }
-        let cancelled = false;
-        setLoading(true);
-        (async () => {
-            try {
-                const res = await fetch(`/api/providers/external/artist-videos/${artistId}`, { headers: getAuthHeader() });
-                if (res.ok) {
-                    const data: MusicVideosResp = await res.json();
-                    if (!cancelled) setState(data);
-                }
-            } catch {} finally {
-                if (!cancelled) setLoading(false);
-            }
-        })();
-        return () => { cancelled = true; };
-    }, [artistId, getAuthHeader]);
+    const { data: state, loading } = useLastSeenJson<MusicVideosResp>(artistId ? `/api/providers/external/artist-videos/${artistId}` : null);
 
     return {
         loading,
@@ -223,7 +204,7 @@ export const MusicVideos: React.FC<MusicVideosProps> = ({ videos, loading, stale
                     {[0, 1, 2, 3].map(i => (
                         <div
                             key={i}
-                            className="w-[70vw] shrink-0 animate-pulse motion-reduce:animate-none sm:w-[260px] md:w-[300px]"
+                            className="w-[70vw] shrink-0 wait-block sm:w-[260px] md:w-[300px]"
                         >
                             <div className="aspect-video rounded-xl bg-[var(--color-surface-variant)]" />
                             <div className="mt-2 h-5 w-2/3 rounded bg-[var(--color-surface-variant)]" />

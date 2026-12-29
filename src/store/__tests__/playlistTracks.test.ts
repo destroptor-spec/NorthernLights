@@ -100,3 +100,20 @@ test('a change the server refuses is taken back', async () => {
   await expect(store().replaceTracksInUserPlaylist('p1', ['b'])).rejects.toBeTruthy();
   expect(ids()).toEqual(['a', 'b']);
 });
+
+test('a fresh start shows the playlists as last seen, without tracks, until the server answers', async () => {
+  usePlayerStore.setState({ currentUser: { id: 'u1', username: 'u1', role: 'user' } });
+  await store().fetchPlaylistsFromServer();
+  usePlayerStore.setState({ playlists: [], mediaAccessToken: 'new' });
+  let answer = (_: unknown) => {};
+  answers['GET /playlists/summaries'] = () => new Promise((resolve) => { answer = resolve; });
+  const asking = store().fetchPlaylistsFromServer();
+  await new Promise((resolve) => { setTimeout(resolve, 0); });
+  expect(playlistTrackCount(mine())).toBe(2);
+  expect(mine().tracks).toBeUndefined();
+  expect(playlistCovers(mine())[0]).toContain('token=new');
+  answer([summary('p1', 3)]);
+  await asking;
+  expect(playlistTrackCount(mine())).toBe(3);
+  usePlayerStore.setState({ currentUser: null });
+});
