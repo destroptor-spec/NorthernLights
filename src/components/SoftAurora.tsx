@@ -186,7 +186,14 @@ export default function SoftAurora({
   useEffect(() => {
     if (!containerRef.current) return;
     const container = containerRef.current;
-    const renderer = new Renderer({ alpha: true, premultipliedAlpha: true });
+    let renderer: Renderer;
+    try {
+      renderer = new Renderer({ alpha: true, premultipliedAlpha: true });
+    } catch {
+      // No WebGL here (off, blocked or no graphics driver): the page goes
+      // without its backdrop. Thrown on, it would take the sign-in form down.
+      return;
+    }
     const gl = renderer.gl;
     gl.clearColor(0, 0, 0, 0);
 
