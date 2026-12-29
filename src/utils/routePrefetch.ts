@@ -1,4 +1,22 @@
 import React from 'react';
+import { primeHubSnapshot } from './hubSnapshot';
+
+/**
+ * React.lazy, but a page whose code is already here renders straight away.
+ * React.lazy alone still shows its fallback once, and React then holds that
+ * fallback for 300 ms.
+ */
+function lazyPage<M>(load: () => Promise<M>, pick: (module: M) => React.ComponentType<any>) {
+  let loaded: React.ComponentType<any> | null = null;
+  const loadPage = () => load().then((module) => { loaded = pick(module); return { default: loaded }; });
+  const Lazy = React.lazy(loadPage);
+  const Page: React.FC<Record<string, unknown>> = (props) => {
+    // Chosen once: switching later would remount the page.
+    const [Component] = React.useState<React.ComponentType<any>>(() => loaded ?? Lazy);
+    return React.createElement(Component, props);
+  };
+  return { Page, loadPage };
+}
 
 // Centralised dynamic imports for the heavy routes. Exporting both the
 // React.lazy components and the prefetch fns from here means hover/pointerdown
@@ -13,28 +31,31 @@ const importAlbumDetail = () => import('../components/library/AlbumDetail');
 const importArtistDetail = () => import('../components/library/ArtistDetail');
 const importPlaylistDetail = () => import('../components/library/PlaylistDetail');
 
-let albumPromise: ReturnType<typeof importAlbumDetail> | null = null;
-let artistPromise: ReturnType<typeof importArtistDetail> | null = null;
-let playlistPromise: ReturnType<typeof importPlaylistDetail> | null = null;
+let albumPromise: Promise<unknown> | null = null;
+let artistPromise: Promise<unknown> | null = null;
+let playlistPromise: Promise<unknown> | null = null;
 
 export const prefetchAlbumDetail = (): Promise<unknown> => {
-  if (!albumPromise) albumPromise = importAlbumDetail().catch((err) => { albumPromise = null; throw err; });
+  if (!albumPromise) albumPromise = albumDetailPage.loadPage().catch((err) => { albumPromise = null; throw err; });
   return albumPromise;
 };
 
 export const prefetchArtistDetail = (): Promise<unknown> => {
-  if (!artistPromise) artistPromise = importArtistDetail().catch((err) => { artistPromise = null; throw err; });
+  if (!artistPromise) artistPromise = artistDetailPage.loadPage().catch((err) => { artistPromise = null; throw err; });
   return artistPromise;
 };
 
 export const prefetchPlaylistDetail = (): Promise<unknown> => {
-  if (!playlistPromise) playlistPromise = importPlaylistDetail().catch((err) => { playlistPromise = null; throw err; });
+  if (!playlistPromise) playlistPromise = playlistDetailPage.loadPage().catch((err) => { playlistPromise = null; throw err; });
   return playlistPromise;
 };
 
-export const AlbumDetail = React.lazy(() => importAlbumDetail().then(m => ({ default: m.AlbumDetail })));
-export const ArtistDetail = React.lazy(() => importArtistDetail().then(m => ({ default: m.ArtistDetail })));
-export const PlaylistDetail = React.lazy(() => importPlaylistDetail().then(m => ({ default: m.PlaylistDetail })));
+const albumDetailPage = lazyPage(importAlbumDetail, (m) => m.AlbumDetail);
+export const AlbumDetail = albumDetailPage.Page;
+const artistDetailPage = lazyPage(importArtistDetail, (m) => m.ArtistDetail);
+export const ArtistDetail = artistDetailPage.Page;
+const playlistDetailPage = lazyPage(importPlaylistDetail, (m) => m.PlaylistDetail);
+export const PlaylistDetail = playlistDetailPage.Page;
 
 // ─── List routes (opened from the nav tabs) ─────────────────────────────────
 // Warmed on tab hover/pointerdown so the chunk is in memory by the time the
@@ -42,40 +63,46 @@ export const PlaylistDetail = React.lazy(() => importPlaylistDetail().then(m => 
 // Genres; on a phone the Browse pager warms the views beside the one shown.
 const importLibraryHome = () => import('../components/library/LibraryHome');
 const importBrowseHome = () => import('../components/browse/BrowseHome');
-const importHub = () => import('../components/Hub');
+// With the Hub as last seen, so its first frame is complete.
+const importHub = () => Promise.all([import('../components/Hub'), primeHubSnapshot()]).then(([module]) => module);
 const importPlaylists = () => import('../components/library/Playlists');
 const importSearchResultsPage = () => import('../components/SearchResultsPage');
 
-let libraryHomePromise: ReturnType<typeof importLibraryHome> | null = null;
-let browseHomePromise: ReturnType<typeof importBrowseHome> | null = null;
-let hubPromise: ReturnType<typeof importHub> | null = null;
-let playlistsPromise: ReturnType<typeof importPlaylists> | null = null;
+let libraryHomePromise: Promise<unknown> | null = null;
+let browseHomePromise: Promise<unknown> | null = null;
+let hubPromise: Promise<unknown> | null = null;
+let playlistsPromise: Promise<unknown> | null = null;
 
 export const prefetchLibraryHome = (): Promise<unknown> => {
-  if (!libraryHomePromise) libraryHomePromise = importLibraryHome().catch((err) => { libraryHomePromise = null; throw err; });
+  if (!libraryHomePromise) libraryHomePromise = libraryHomePage.loadPage().catch((err) => { libraryHomePromise = null; throw err; });
   return libraryHomePromise;
 };
 
 export const prefetchBrowseHome = (): Promise<unknown> => {
-  if (!browseHomePromise) browseHomePromise = importBrowseHome().catch((err) => { browseHomePromise = null; throw err; });
+  if (!browseHomePromise) browseHomePromise = browseHomePage.loadPage().catch((err) => { browseHomePromise = null; throw err; });
   return browseHomePromise;
 };
 
 export const prefetchHub = (): Promise<unknown> => {
-  if (!hubPromise) hubPromise = importHub().catch((err) => { hubPromise = null; throw err; });
+  if (!hubPromise) hubPromise = hubPage.loadPage().catch((err) => { hubPromise = null; throw err; });
   return hubPromise;
 };
 
 export const prefetchPlaylists = (): Promise<unknown> => {
-  if (!playlistsPromise) playlistsPromise = importPlaylists().catch((err) => { playlistsPromise = null; throw err; });
+  if (!playlistsPromise) playlistsPromise = playlistsPage.loadPage().catch((err) => { playlistsPromise = null; throw err; });
   return playlistsPromise;
 };
 
-export const LibraryHome = React.lazy(() => importLibraryHome().then(m => ({ default: m.LibraryHome })));
-export const BrowseHome = React.lazy(() => importBrowseHome().then(m => ({ default: m.BrowseHome })));
-export const Hub = React.lazy(() => importHub().then(m => ({ default: m.Hub })));
-export const Playlists = React.lazy(() => importPlaylists().then(m => ({ default: m.Playlists })));
-export const SearchResultsPage = React.lazy(() => importSearchResultsPage().then(m => ({ default: m.SearchResultsPage })));
+const libraryHomePage = lazyPage(importLibraryHome, (m) => m.LibraryHome);
+export const LibraryHome = libraryHomePage.Page;
+const browseHomePage = lazyPage(importBrowseHome, (m) => m.BrowseHome);
+export const BrowseHome = browseHomePage.Page;
+const hubPage = lazyPage(importHub, (m) => m.Hub);
+export const Hub = hubPage.Page;
+const playlistsPage = lazyPage(importPlaylists, (m) => m.Playlists);
+export const Playlists = playlistsPage.Page;
+const searchResultsPagePage = lazyPage(importSearchResultsPage, (m) => m.SearchResultsPage);
+export const SearchResultsPage = searchResultsPagePage.Page;
 
 // Map a tab path to the prefetch fn for the chunk it renders. Shared by the
 // desktop and mobile tab bars.
@@ -84,4 +111,17 @@ export const prefetchForTabPath = (path: string): void => {
   if (path === '/playlists') { void prefetchPlaylists(); return; }
   if (path === '/library/genres') { void prefetchBrowseHome(); return; }
   if (path.startsWith('/library/')) { void prefetchLibraryHome(); return; }
+};
+
+/** The code of the page at this address, so a fresh start opens on the page itself. */
+export const prefetchForLocation = (pathname: string): Promise<unknown> => {
+  const quiet = (load: Promise<unknown>) => load.catch(() => undefined);
+  if (pathname === '/' || pathname === '/library') return quiet(prefetchHub());
+  if (pathname.startsWith('/library/album/')) return quiet(prefetchAlbumDetail());
+  if (pathname.startsWith('/library/artist/')) return quiet(prefetchArtistDetail());
+  if (pathname.startsWith('/playlists/')) return quiet(prefetchPlaylistDetail());
+  if (pathname === '/playlists') return quiet(prefetchPlaylists());
+  if (pathname === '/library/genres') return quiet(prefetchBrowseHome());
+  if (pathname === '/library/albums' || pathname === '/library/artists') return quiet(prefetchLibraryHome());
+  return Promise.resolve();
 };

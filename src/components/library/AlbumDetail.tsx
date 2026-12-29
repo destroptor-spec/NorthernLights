@@ -31,6 +31,7 @@ import type { AlbumInfo, TrackCredit } from '../../store/index';
 import { readAlbumHeroState, type AlbumHeroState } from '../../utils/heroState';
 import { getLinkLabel, isArtistPageUrl } from '../../utils/linkLabels';
 import type { AlbumDetail as AlbumDetailResponse, AlbumRecordingPlaces } from '../../../shared/api/v1';
+import { CoverImg } from '../CoverImg';
 
 type AlbumDetailMeta = Omit<AlbumDetailResponse, 'tracks'>;
 
@@ -346,7 +347,7 @@ const EditionArt: React.FC<EditionArtProps> = ({ mbReleaseId, fallbackArtUrl, ar
 
     if (caaUrl && !caaFailed) {
         return (
-            <img
+            <CoverImg
                 src={caaUrl}
                 alt=""
                 loading="lazy"

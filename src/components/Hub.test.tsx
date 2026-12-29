@@ -147,6 +147,14 @@ it.each(['image_url', 'artwork_url'] as const)('updates Jump back in when a late
   expect(fetchMock.mock.calls).toHaveLength(requestsBefore);
 });
 
+it("shows a tile's cover from the Hub's own answer, before the album list is there", async () => {
+  routes['GET /api/v1/hub/smart'] = { ...emptySmart, jumpBackIn: [{ type: 'album', id: 'al1', title: 'North', subtitle: 'A', imageUrl: null, artHash: 'abc', lastPlayedAt: 1 }] };
+  usePlayerStore.setState({ albums: [], mediaAccessToken: null });
+  renderHub();
+  const tile = await screen.findByLabelText('open North');
+  expect(tile.querySelector('img')?.getAttribute('src')).toBe('/api/art?hash=abc&size=256');
+});
+
 it('keeps a supplied Hub portrait ahead of entity and track fallbacks', async () => {
   routes['GET /api/v1/hub/smart'] = { ...emptySmart, jumpBackIn: [{ ...jumpArtist, imageUrl: '/hub.jpg' }] };
   usePlayerStore.setState({ artists: [{ id: 'artist-1', name: 'Test Artist', image_url: '/entity.jpg' }] });
@@ -375,5 +383,31 @@ describe('the Hub cards\' menus (right-click, the menu key, a long press)', () =
     fireEvent.click(await screen.findByText('Play Radio'));
     await waitFor(() => expect(setPlaylist).toHaveBeenCalled());
     expect(callTo('POST /api/v1/hub/artist-radio')).toBeTruthy();
+  });
+});
+
+describe('with the Hub as last seen', () => {
+  const { clearHubSnapshot, saveHubSnapshot } = jest.requireActual<typeof import('../utils/hubSnapshot')>('../utils/hubSnapshot');
+  beforeEach(() => usePlayerStore.setState({ currentUser: { id: 'u1', username: 'u', role: 'user' } } as never));
+  afterEach(() => { clearHubSnapshot(); usePlayerStore.setState({ currentUser: null } as never); });
+
+  it('is complete on the first frame, with no skeleton', () => {
+    saveHubSnapshot('u1', { collections: [{ id: 'c0', title: 'Yesterday Mix', isLlmGenerated: true, tracks: [apiTrack('t1')] }], smart: emptySmart });
+    const { container } = renderHub();
+    expect(screen.queryByLabelText('play Yesterday Mix')).not.toBeNull();
+    expect(container.querySelector('.animate-pulse')).toBeNull();
+  });
+
+  it('settles on the server\'s answer behind it', async () => {
+    saveHubSnapshot('u1', { collections: [{ id: 'c0', title: 'Yesterday Mix', isLlmGenerated: true, tracks: [apiTrack('t1')] }], smart: emptySmart });
+    renderHub();
+    await screen.findByLabelText('play Late Night Jazz');
+    expect(screen.queryByLabelText('play Yesterday Mix')).toBeNull();
+  });
+
+  it('never shows another account\'s Hub', () => {
+    saveHubSnapshot('u2', { collections: [{ id: 'c0', title: 'Yesterday Mix', isLlmGenerated: true, tracks: [apiTrack('t1')] }] });
+    renderHub();
+    expect(screen.queryByLabelText('play Yesterday Mix')).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { User2 } from 'lucide-react';
+import { CoverImg } from '../CoverImg';
 
 /**
  * A person or act as a card: a square cover (their picture, or the radio
@@ -27,7 +28,7 @@ export const PersonCard: React.FC<{
     <>
       <div className="person-card__cover" aria-hidden="true">
         {imageUrl && !failed ? (
-          <img src={imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="absolute inset-0 w-full h-full object-cover" />
+          <CoverImg src={imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="absolute inset-0 w-full h-full object-cover" />
         ) : (
           <>
             <div className="absolute inset-0" style={{ background: 'var(--gradient-cover-artist-radio)' }} />

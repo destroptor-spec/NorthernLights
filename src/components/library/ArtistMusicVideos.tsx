@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { usePlayerStore } from '../../store/index';
 import { Video, Play, X, AlertTriangle } from 'lucide-react';
 import { HorizontalScrollRail } from '../HorizontalScrollRail';
+import { CoverImg } from '../CoverImg';
 
 // Route external thumbnails through the server image proxy (same convention as
 // AlbumArt / AlbumCoverDisc) so the browser never hits ytimg.com directly.
@@ -89,7 +90,7 @@ const VideoCard: React.FC<{ video: MusicVideo; onOpen: (v: MusicVideo) => void }
         >
             <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-[var(--glass-border)] bg-[var(--color-surface-variant)]">
                 {video.thumbnail_url ? (
-                    <img
+                    <CoverImg
                         src={proxyImageUrl(video.thumbnail_url)}
                         alt={video.title || ''}
                         loading="lazy"

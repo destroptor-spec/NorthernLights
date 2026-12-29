@@ -989,6 +989,7 @@ describeDb('database read queries', () => {
         getArtworkInfoForPath: ['dGVzdC90cmFjaw==0'],
         getPlaylists: [USER_ID],
         getPlaylistSummaries: [USER_ID, 'own'],
+        getFirstCovers: [[USER_ID], ['none']],
         getPathsForDirectory: ['/test'],
         getPrimaryArtistName: ['Test Artist', 'Test Artist'],
         searchLibraryArtists: [USER_ID, 'test'],

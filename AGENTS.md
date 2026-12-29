@@ -226,6 +226,13 @@ The scanner indicator in `App.tsx` must use reactive Zustand subscriptions for `
 - `useArtistImageLookup(name)` (`src/utils/artistImageLookups.ts`) — the picture for an artist shown without one. `ArtistInitial` (every initials fallback; `lookup={false}` on the artist's own page) and the Hub's artist tile use it: names on screen go in one batched `POST /api/v1/artists/image-lookups` (≤100), queued ones are asked again every 5 s while still on screen (3 min at most), and the picture is swapped in. Server side, `requestArtistImages` in `artistImageEnrichment.service.ts` puts them at the front of the background backfill (newest first, 500 max, 5 min restart cooldown after a rate limit/outage), so provider calls stay at the backfill pace. Auth comes from `setArtistImageLookupAuth` in `main.tsx`, not the store. Never add per-card provider lookups.
 - `useToast()` — Global toast access. Returns `{ toasts, addToast, removeToast }`. Toast items rendered via `ToastContainer` in App.tsx.
 
+## Calm page loads
+- **Pictures:** covers and artist pictures use `CoverImg` (`src/components/CoverImg.tsx`), not a bare `<img>`: one the browser can draw with the page shows at once, any other fades in, however fast it came. Motion that belongs to a cover (the album page's rolling disc) starts on its `onShown`, once the fade is over.
+- **While a picture is on its way** its frame looks like the skeleton (`--color-surface-variant`). The coloured gradient and icon mean there is no picture, so an answer must carry the picture it needs (the Hub's tiles: `artHash`) rather than wait for another list.
+- **Colours:** `useDominantColor` keeps the colours it worked out on the device (`aurora-cover-colors-v1`) and returns `ready`. Anything lit by a cover's colour stays unlit until `ready` (`data-light="waiting"`), never the fallback first.
+- **The Hub** opens as last seen (`utils/hubSnapshot.ts`: raw API answers without tokens, one user at a time, removed on sign-out); the server's answer settles in behind. Skeletons are for a first visit only.
+- **Page code:** `utils/routePrefetch.ts` (`lazyPage`) renders a page whose code is here without a fallback, and `main.tsx` waits up to 500 ms for the first page's code. The route fallback is empty on purpose: a page draws its own loading state.
+
 ## Workflow
 - Always check `package.json` before installing new dependencies.
 - Use `npm` for package management.

@@ -10,6 +10,7 @@ import { labelRelationNote, linkLabelsInText } from '../../utils/labelLinks';
 import { labelPath } from '../../api/labels';
 import { PersonCard } from './PersonCard';
 import type { CollabArtist } from '../../utils/artistCollabs';
+import { CoverImg } from '../CoverImg';
 
 // The artist page's "About {artist}" section, above Similar artists. (Its
 // "Genres and styles", below them, is browse/StyleProfileSection.) The header
@@ -94,7 +95,7 @@ export const ArtistAboutSection: React.FC<{
                 : undefined}
             shape="round"
             picture={imageUrl
-                ? <img src={imageUrl} alt="" className="h-full w-full object-cover" />
+                ? <CoverImg src={imageUrl} alt="" className="h-full w-full object-cover" />
                 : <ArtistInitial name={artistName} lookup={false} className="text-2xl md:text-3xl text-[var(--color-primary)] opacity-60" />}
         >
             {glance.length > 0 && (

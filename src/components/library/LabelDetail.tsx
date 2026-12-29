@@ -19,6 +19,7 @@ import { LabelAboutSection, LabelLogo } from './LabelAboutSection';
 import { HeroLinksMenu } from './HeroLinksMenu';
 import { labelLinks } from '../../utils/labelAbout';
 import { coverUrlFor, useBrowsePlayer } from '../browse/browseParts';
+import { CoverImg } from '../CoverImg';
 
 const PAGE = 24;
 const SECTION_HEADING = 'font-semibold text-xl tracking-wide text-[var(--color-text-secondary)] mb-4 md:mb-6 border-b border-[var(--glass-border)] pb-2';
@@ -339,7 +340,7 @@ const LabelPage: React.FC<{ labelId: string; filter: LabelPageFilter | null }> =
                                 <Link key={artist.id} to={`/library/artist/${artist.id}`} state={{ backLabel }} className="browse-artist no-underline">
                                     <span className="browse-artist__image" aria-hidden="true">
                                         {artist.imageUrl
-                                            ? <img src={artist.imageUrl} alt="" loading="lazy" decoding="async" />
+                                            ? <CoverImg src={artist.imageUrl} alt="" loading="lazy" decoding="async" />
                                             : <ArtistInitial name={artist.name} className="text-3xl md:text-4xl text-[var(--color-primary)] opacity-60" />}
                                     </span>
                                     <span className="browse-artist__name">{artist.name}</span>

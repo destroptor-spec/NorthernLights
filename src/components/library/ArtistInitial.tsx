@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useArtistImageLookup } from '../../utils/artistImageLookups';
+import { CoverImg } from '../CoverImg';
 
 interface ArtistInitialProps {
     name: string;
@@ -20,7 +21,7 @@ export const ArtistInitial: React.FC<ArtistInitialProps> = ({ name, className, l
     useEffect(() => setFailed(false), [imageUrl]);
 
     if (imageUrl && !failed) {
-        return <img src={imageUrl} alt="" loading="lazy" decoding="async" className="artist-initial-image" onError={() => setFailed(true)} />;
+        return <CoverImg src={imageUrl} alt="" loading="lazy" decoding="async" className="artist-initial-image" onError={() => setFailed(true)} />;
     }
     return (
         <span

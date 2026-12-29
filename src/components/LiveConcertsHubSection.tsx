@@ -8,6 +8,8 @@ import { toPlayableTracks } from '../utils/playableTracks';
 import { shuffled } from '../utils/shuffle';
 import { eventProximity } from '../utils/eventProximity';
 import { formatShowDate } from '../utils/showDateFormat';
+import { readHubSnapshot, saveHubSnapshot } from '../utils/hubSnapshot';
+import { CoverImg } from './CoverImg';
 
 type HubEvent = {
     jambase_event_id: string;
@@ -146,7 +148,7 @@ const TicketCard: React.FC<TicketCardProps> = ({ event, timeZone }) => {
                     >
                         <div className="absolute inset-0 bg-[var(--color-surface-variant)]" />
                         {event.artist_image_url ? (
-                            <img
+                            <CoverImg
                                 src={event.artist_image_url}
                                 alt=""
                                 loading="lazy"
@@ -280,25 +282,28 @@ const LiveConcertsHeader: React.FC<{ stale?: boolean }> = ({ stale }) => (
 export const LiveConcertsHubSection: React.FC = () => {
     const getAuthHeader = usePlayerStore(s => s.getAuthHeader);
     const concertsEnabled = usePlayerStore(s => s.concertsEnabled);
-    const [data, setData] = useState<HubResponse | null>(null);
-    const [loading, setLoading] = useState(true);
+    // The shows last seen are there at once; fresh ones replace them.
+    const userId = usePlayerStore(s => s.currentUser?.id);
+    const [saved] = useState(() => (readHubSnapshot(userId)?.concerts as HubResponse | undefined) ?? null);
+    const [data, setData] = useState<HubResponse | null>(saved);
+    const [loading, setLoading] = useState(!saved);
     const [error, setError] = useState<string | null>(null);
 
     const load = React.useCallback(async (signal?: { cancelled: boolean }) => {
-        setLoading(true);
         setError(null);
         try {
             const res = await fetch('/api/concerts/hub', { headers: getAuthHeader() });
             if (!res.ok) throw new Error(`status ${res.status}`);
             const json: HubResponse = await res.json();
+            saveHubSnapshot(userId, { concerts: json });
             if (!signal?.cancelled) setData(json);
         } catch (e) {
             console.error('Failed to load live concerts', e);
-            if (!signal?.cancelled) setError('could not load nearby shows. check your connection and try again.');
+            if (!signal?.cancelled && !saved) setError('could not load nearby shows. check your connection and try again.');
         } finally {
             if (!signal?.cancelled) setLoading(false);
         }
-    }, [getAuthHeader]);
+    }, [getAuthHeader, saved, userId]);
 
     useEffect(() => {
         if (!concertsEnabled) {

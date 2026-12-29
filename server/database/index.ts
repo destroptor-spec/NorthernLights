@@ -5766,6 +5766,30 @@ export async function getPlaylistSummaries(userId: string, scope: 'own' | 'disco
   }));
 }
 
+/**
+ * The cover of each album and playlist, by id: the first the Albums and
+ * Playlists lists would show. One without a cover is left out.
+ */
+export async function getFirstCovers(albumIds: string[], playlistIds: string[]) {
+  const db = await initDB();
+  const { rows } = await db.query<{ kind: 'album' | 'playlist'; id: string; art_hash: string }>(`
+    SELECT 'album' AS kind, a.id::text AS id, c.art_hash
+    FROM unnest($1::uuid[]) AS a(id)
+    CROSS JOIN LATERAL (
+      SELECT t.art_hash FROM tracks t
+      WHERE t.album_id = a.id AND COALESCE(t.art_hash, '') <> ''
+      ORDER BY t.track_number NULLS LAST LIMIT 1) c
+    UNION ALL
+    SELECT 'playlist', p.id, c.art_hash
+    FROM unnest($2::text[]) AS p(id)
+    CROSS JOIN LATERAL (
+      SELECT t.art_hash FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id
+      WHERE pt.playlist_id = p.id AND COALESCE(t.art_hash, '') <> ''
+      ORDER BY pt.sort_order, t.art_hash LIMIT 1) c`, [albumIds, playlistIds]);
+  const of = (kind: string) => new Map(rows.filter((row) => row.kind === kind).map((row) => [row.id, row.art_hash]));
+  return { albums: of('album'), playlists: of('playlist') };
+}
+
 // Bounded candidate pool for playlist "suggested tracks" — tracks that share
 // the playlist's artists, genres, or album-artists (excluding tracks already in
 // the playlist). The client then runs the existing overlap scoring over this

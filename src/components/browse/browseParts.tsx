@@ -19,6 +19,7 @@ import { AlbumArt } from '../AlbumArt';
 import { ArtistInitial } from '../library/ArtistInitial';
 import { AuroraCard } from './AuroraCard';
 import type { BrowseAlbum, BrowseArtist, BrowseLabel, BrowseStyleRef } from '../../../shared/api/v1';
+import { CoverImg } from '../CoverImg';
 
 /**
  * Starts playback from Browse. Shuffle plays a mix the server picks: a
@@ -139,7 +140,7 @@ export const BrowseArtistGrid: React.FC<{ filter: BrowseFilter; initial: BrowseA
           <Link key={artist.id} to={`/library/artist/${artist.id}`} state={{ backLabel }} className="browse-artist no-underline">
             <span className="browse-artist__image" aria-hidden="true">
               {artist.imageUrl
-                ? <img src={artist.imageUrl} alt="" loading="lazy" decoding="async" />
+                ? <CoverImg src={artist.imageUrl} alt="" loading="lazy" decoding="async" />
                 : <ArtistInitial name={artist.name} className="text-3xl md:text-4xl text-[var(--color-primary)] opacity-60" />}
             </span>
             <span className="browse-artist__name">{artist.name}</span>

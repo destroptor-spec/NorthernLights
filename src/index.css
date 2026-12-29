@@ -2293,6 +2293,7 @@ a.person-card:hover { transform: translateY(-2px); }
   a.person-card:hover { transform: none; }
 }
 .person-card__cover {
+  background: var(--color-surface-variant);
   position: relative;
   width: 100%;
   aspect-ratio: 1;
@@ -13891,7 +13892,7 @@ button.connect-line:disabled {
 /*  Album hero: disc rolls out from behind the cover.                       */
 /*  .album-disc is a circular platter sized to the cover; it starts hidden  */
 /*  directly behind the sleeve and slides + spins out to the right once     */
-/*  the cover mounts ([data-rolled="true"]). A real CAA "Medium" scan fills */
+/*  the cover is in ([data-rolled="true"]). A real CAA "Medium" scan fills */
 /*  the whole platter; otherwise we synthesize a vinyl record with grooves  */
 /*  and the cover art as the center label ([data-synthetic="true"]).        */
 /* ─────────────────────────────────────────────────────────────────────── */
@@ -13908,6 +13909,11 @@ button.connect-line:disabled {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
   /* Hidden behind the sleeve until the roll-out fires. */
   transform: translateX(0) rotate(0deg);
+}
+
+/* The sleeve is see-through until its cover has faded in. */
+.album-cover-disc[data-cover-shown="false"] .album-disc {
+  visibility: hidden;
 }
 
 /* Real printed-medium scan fills the disc. */
@@ -14205,4 +14211,31 @@ button.connect-line:disabled {
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.72rem;
+}
+
+/* ── Covers and artist pictures (CoverImg): fetched ones fade in ─────────── */
+.cover-img[data-cover="waiting"] {
+  opacity: 0;
+}
+
+.cover-img[data-cover="fading"] {
+  /* Not --ease-out: it is nearly done after 60ms, which reads as a pop. */
+  animation: cover-img-in 420ms var(--ease-in-out);
+}
+
+@keyframes cover-img-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-img[data-cover="fading"] {
+    animation: none;
+  }
+}
+
+/* A glow waits, unlit, for its picture's colours rather than starting emerald. */
+.rays-hero__glow[data-light="waiting"],
+.about-card[data-light="waiting"]::before,
+.about-card[data-light="waiting"] .about-card__glow {
+  animation-play-state: paused;
 }

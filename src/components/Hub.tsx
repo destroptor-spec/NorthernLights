@@ -20,10 +20,12 @@ import type { AlbumHeroState, ArtistHeroState, PlaylistHeroState } from '../util
 import { useArtistImageLookup } from '../utils/artistImageLookups';
 import { useArtistBackdrop } from '../hooks/useArtistBackdrop';
 import { CrossfadeBackdrop, useInterval } from './hub/CrossfadeBackdrop';
+import { readHubSnapshot, saveHubSnapshot } from '../utils/hubSnapshot';
 import { addedLabel, buildHubNewSlides, type HubSlide } from '../utils/hubNewSlides';
 import { useContextMenuTrigger } from '../hooks/useContextMenuTrigger';
 import { AlbumContextMenu, type AlbumMenuTarget } from './library/AlbumContextMenu';
 import { TracksContextMenu, type TracksMenuProps } from './library/TracksContextMenu';
+import { CoverImg } from './CoverImg';
 
 type OpenMenu = (x: number, y: number) => void;
 
@@ -72,6 +74,8 @@ interface JumpTile {
   title: string;
   subtitle: string;
   imageUrl: string | null;
+  /** An album's or playlist's cover; null when it has none. */
+  artHash?: string | null;
   lastPlayedAt: number;
 }
 
@@ -122,7 +126,7 @@ function getCollectionsSignature(collections: HubCollection[]): string {
 function getSmartBundleSignature(bundle: SmartBundle | null): string {
   if (!bundle) return 'none';
   const jumpBackIn = bundle.jumpBackIn
-    .map((tile) => `${tile.type}:${tile.id}:${tile.title}:${tile.subtitle}:${tile.imageUrl || ''}:${tile.lastPlayedAt}`)
+    .map((tile) => `${tile.type}:${tile.id}:${tile.title}:${tile.subtitle}:${tile.imageUrl || ''}:${tile.artHash || ''}:${tile.lastPlayedAt}`)
     .join(',');
   const radios = bundle.artistRadios
     .map((radio) => `${radio.artistId}:${radio.artistName}:${radio.imageUrl || ''}:${radio.withArtists.join('+')}`)
@@ -274,12 +278,12 @@ const HubCardSkeleton: React.FC = () => (
 
 const JumpBackInSectionSkeleton: React.FC = () => (
   <section aria-hidden="true">
-    <div className="h-5 w-32 rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none mb-4" />
+    <div className="h-7 w-32 rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none mb-4" />
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
       {Array.from({ length: 8 }).map((_, i) => (
         <div
           key={i}
-          className="h-[64px] rounded-[var(--radius)] bg-[var(--glass-bg)] border border-[var(--glass-border)] overflow-hidden animate-pulse motion-reduce:animate-none sm:h-[80px]"
+          className="h-[64px] rounded-[var(--radius)] bg-[var(--color-surface)] overflow-hidden animate-pulse motion-reduce:animate-none sm:h-[80px]"
         >
           <div className="h-full w-[56px] bg-[var(--color-surface-variant)] sm:w-[80px]" />
         </div>
@@ -339,7 +343,7 @@ interface HubCardProps {
 
 const HubCard: React.FC<HubCardProps> = ({ collection, onOpen, onPlay, onPinToggle, onMenu, animate = false }) => {
   const menuProps = useHubMenuTrigger(onMenu, prefetchPlaylistDetail);
-  const { artUrls, bgColor, palette } = useDominantColor(collection.tracks);
+  const { artUrls, bgColor, palette, ready: colorsReady } = useDominantColor(collection.tracks);
   const hasCovers = artUrls.length > 0;
   const gradientSeed = `${collection.id || collection.title || 'hub'}:${collection.tracks.map((track) => track.id).join(',')}`;
   const meshGradient = useMemo(
@@ -366,7 +370,7 @@ const HubCard: React.FC<HubCardProps> = ({ collection, onOpen, onPlay, onPinTogg
     >
       {/* Artwork-derived mesh on a single decorative layer above the glass. */}
       <div
-        className="absolute inset-0 rounded-[inherit] opacity-[0.55] transition-opacity duration-300 group-hover:opacity-75 pointer-events-none"
+        className={`absolute inset-0 rounded-[inherit] transition-opacity duration-300 pointer-events-none ${colorsReady ? 'opacity-[0.55] group-hover:opacity-75' : 'opacity-0'}`}
         style={{ background: meshGradient }}
       />
 
@@ -374,16 +378,16 @@ const HubCard: React.FC<HubCardProps> = ({ collection, onOpen, onPlay, onPinTogg
         <div className="flex items-center">
           {hasCovers ? (
             artUrls.slice(0, 4).map((url, i) => (
-              <img
+              <div
                 key={i}
-                src={url}
-                alt=""
-                className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg shadow-sm object-cover transition-transform duration-200 group-hover:translate-x-1"
+                className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 overflow-hidden rounded-lg shadow-sm bg-[var(--color-surface-variant)] transition-transform duration-200 group-hover:translate-x-1"
                 style={{
                   marginLeft: i > 0 ? '-8px' : 0,
                   zIndex: 10 - i,
                 }}
-              />
+              >
+                <CoverImg src={url} alt="" className="h-full w-full object-cover" />
+              </div>
             ))
           ) : (
             <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-[var(--color-surface-variant)] flex items-center justify-center">
@@ -451,6 +455,9 @@ interface JumpTileCardProps {
   onMenu?: OpenMenu;
 }
 
+/** A tile's own small copy of a cover: it comes sooner than the full picture. */
+const thumbnail = (url: string) => (url.startsWith('/api/art?') && !/[?&]size=/.test(url) ? `${url}&size=256` : url);
+
 // Distinct fallback identity per tile type when no artwork is available.
 function getJumpTileFallback(type: JumpTile['type']): { gradient: string; Icon: React.FC<any> } {
   if (type === 'artist') {
@@ -501,10 +508,10 @@ const JumpTileCard: React.FC<JumpTileCardProps> = ({
       aria-label={`open ${tile.title}`}
     >
       <div
-        className="relative h-[64px] w-[56px] shrink-0 overflow-hidden sm:h-[80px] sm:w-[80px]"
+        className={`relative h-[64px] w-[56px] shrink-0 overflow-hidden sm:h-[80px] sm:w-[80px] ${imageUrl ? 'bg-[var(--color-surface-variant)]' : ''}`}
       >
         {imageUrl ? (
-          <img src={imageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+          <CoverImg src={thumbnail(imageUrl)} alt="" className="absolute inset-0 w-full h-full object-cover" />
         ) : (
           <>
             <div className="absolute inset-0" style={{ background: fallback.gradient }} />
@@ -632,7 +639,7 @@ const UniqueCard: React.FC<UniqueCardProps> = ({
     badgeLabel = 'rewind';
   } else if (kind === 'artist-radio') {
     coverContent = imageUrl ? (
-      <img src={imageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+      <CoverImg src={imageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
     ) : (
       <>
         <div className="absolute inset-0" style={{ background: 'var(--gradient-cover-artist-radio)' }} />
@@ -678,7 +685,7 @@ const UniqueCard: React.FC<UniqueCardProps> = ({
       aria-label={`open ${title}`}
     >
       <div
-        className={`relative w-full aspect-square rounded-[var(--radius)] overflow-hidden shadow-md ring-1 ring-black/10 ${coverMotionClassName}`}
+        className={`relative w-full aspect-square rounded-[var(--radius)] overflow-hidden bg-[var(--color-surface-variant)] shadow-md ring-1 ring-black/10 ${coverMotionClassName}`}
       >
         {coverContent}
         <span className="absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-[0.15em] text-white/95 bg-black/35 backdrop-blur-sm px-2 py-0.5 rounded-full">
@@ -866,7 +873,7 @@ const HubSlideRow: React.FC<{ slide: HubSlide; onOpen: () => void; onMenu: OpenM
     >
       <div className={`hub-resume-art ${slide.kind === 'artist' ? 'hub-resume-art--round' : ''}`}>
         {slide.art && !artFailed ? (
-          <img src={slide.art} alt="" onError={() => setArtFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
+          <CoverImg src={slide.art} alt="" onError={() => setArtFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center">
             {slide.kind === 'album'
@@ -915,7 +922,7 @@ const HubLastAlbumRow: React.FC<HubLastAlbumRowProps> = ({ album, onOpen, onMenu
     >
       <div className="hub-resume-art">
         {album.artUrl ? (
-          <img
+          <CoverImg
             src={album.artUrl}
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
@@ -984,7 +991,7 @@ const HubResumeRow: React.FC<HubResumeRowProps> = ({
     >
       <div className="hub-resume-art">
         {track.artUrl ? (
-          <img
+          <CoverImg
             src={track.artUrl}
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
@@ -1085,19 +1092,13 @@ export const Hub: React.FC = () => {
   const playbackStateValue = useNowPlayingState();
   const wordmark = useMemo(() => getTimeAwareWordmark(), []);
   const navigate = useNavigate();
-  const [collections, setCollections] = useState<HubCollection[]>([]);
-  const [smartBundle, setSmartBundle] = useState<SmartBundle | null>(null);
   const [radioLoadingId, setRadioLoadingId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSmartLoading, setIsSmartLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [openingSmartPlaylistId, setOpeningSmartPlaylistId] = useState<string | null>(null);
   const [generationError, setGenerationError] = useState('');
   const [hubFetchError, setHubFetchError] = useState('');
   const [smartBundleError, setSmartBundleError] = useState('');
   const [shouldAnimateCards] = useState(() => !hasPlayedHubCardIntro);
-  const collectionsSignatureRef = useRef('');
-  const smartBundleSignatureRef = useRef('');
 
   // Prefer the fully-hydrated library track when present; otherwise convert
   // the server's v1 track (stream/art URLs with the media token) so Hub works
@@ -1106,31 +1107,49 @@ export const Hub: React.FC = () => {
     toPlayableTracks(apiTracks || [])
       .map((t) => library.find((lt) => lt.id === t.id) || t), [library]);
 
+  const toSmartBundle = useCallback((data: any): SmartBundle => {
+    const resolve = (raw: any) =>
+      raw ? { ...raw, tracks: resolveTracks(raw.tracks) } : null;
+    const orNull = (col: HubCollection | null) =>
+      col && col.tracks.length > 0 ? col : null;
+    return {
+      jumpBackIn: data.jumpBackIn || [],
+      onRepeat: orNull(resolve(data.onRepeat)),
+      repeatRewind: orNull(resolve(data.repeatRewind)),
+      daylist: orNull(resolve(data.daylist)),
+      artistRadios: (data.artistRadios || []).map((c: any) => ({
+        artistId: c.artistId,
+        artistName: c.artistName,
+        imageUrl: c.imageUrl ?? null,
+        recentPlays: c.recentPlays ?? 0,
+        withArtists: Array.isArray(c.withArtists) ? c.withArtists : [],
+      })),
+      seasonalRewind: orNull(resolve(data.seasonalRewind)),
+      yearRewind: orNull(resolve(data.yearRewind)),
+      wrappedYear: orNull(resolve(data.wrappedYear)),
+      wrappedSeason: orNull(resolve(data.wrappedSeason)),
+    };
+  }, [resolveTracks]);
+
+  const toCollections = useCallback((data: any[] | null | undefined): HubCollection[] => (data || [])
+    .map((col: any) => ({ ...col, tracks: resolveTracks(col.tracks) }))
+    .filter((col: any) => col.tracks.length > 0), [resolveTracks]);
+
+  // Open on the Hub as it was last seen; the server's answer settles in behind.
+  const userId = usePlayerStore((state) => state.currentUser?.id);
+  const [saved] = useState(() => readHubSnapshot(userId));
+  const [collections, setCollections] = useState<HubCollection[]>(() => (saved?.collections ? toCollections(saved.collections as any[]) : []));
+  const [smartBundle, setSmartBundle] = useState<SmartBundle | null>(() => (saved?.smart ? toSmartBundle(saved.smart) : null));
+  const [isLoading, setIsLoading] = useState(!saved?.collections);
+  const [isSmartLoading, setIsSmartLoading] = useState(!saved?.smart);
+  const collectionsSignatureRef = useRef(getCollectionsSignature(collections));
+  const smartBundleSignatureRef = useRef(smartBundle ? getSmartBundleSignature(smartBundle) : '');
+
   const fetchSmartBundle = useCallback(async (options: { background?: boolean } = {}) => {
-    if (!options.background) setIsSmartLoading(true);
     try {
       const data = await auroraApiRequest<any>('/hub/smart', getAuthHeader());
-      const resolve = (raw: any) =>
-        raw ? { ...raw, tracks: resolveTracks(raw.tracks) } : null;
-      const orNull = (col: HubCollection | null) =>
-        col && col.tracks.length > 0 ? col : null;
-      const nextBundle = {
-        jumpBackIn: data.jumpBackIn || [],
-        onRepeat: orNull(resolve(data.onRepeat)),
-        repeatRewind: orNull(resolve(data.repeatRewind)),
-        daylist: orNull(resolve(data.daylist)),
-        artistRadios: (data.artistRadios || []).map((c: any) => ({
-          artistId: c.artistId,
-          artistName: c.artistName,
-          imageUrl: c.imageUrl ?? null,
-          recentPlays: c.recentPlays ?? 0,
-          withArtists: Array.isArray(c.withArtists) ? c.withArtists : [],
-        })),
-        seasonalRewind: orNull(resolve(data.seasonalRewind)),
-        yearRewind: orNull(resolve(data.yearRewind)),
-        wrappedYear: orNull(resolve(data.wrappedYear)),
-        wrappedSeason: orNull(resolve(data.wrappedSeason)),
-      };
+      const nextBundle = toSmartBundle(data);
+      saveHubSnapshot(userId, { smart: data });
       const nextSignature = getSmartBundleSignature(nextBundle);
       const didChange = smartBundleSignatureRef.current !== nextSignature;
       smartBundleSignatureRef.current = nextSignature;
@@ -1143,7 +1162,7 @@ export const Hub: React.FC = () => {
     } finally {
       if (!options.background) setIsSmartLoading(false);
     }
-  }, [fetchPlaylistsFromServer, getAuthHeader, resolveTracks]);
+  }, [fetchPlaylistsFromServer, getAuthHeader, toSmartBundle, userId]);
 
   const buildPlaylistHero = (collection: HubCollection | Playlist | null | undefined, backLabel = 'Back to Hub'): PlaylistHeroState | undefined => {
     if (!collection) return undefined;
@@ -1306,6 +1325,7 @@ export const Hub: React.FC = () => {
   // from reactive entity lists, then any loaded track/playlist artwork.
   const resolveTileImage = (tile: JumpTile): string | null => {
     if (tile.imageUrl) return tile.imageUrl;
+    if (tile.artHash) return `/api/art?hash=${tile.artHash}${mediaAccessToken ? `&token=${mediaAccessToken}` : ''}`;
     if (tile.type === 'album') {
       // The in-memory `library` track array is empty in the main app (loaded
       // on demand only), so resolve album art from the albums entity list via
@@ -1355,13 +1375,11 @@ export const Hub: React.FC = () => {
   };
 
   const fetchHubData = useCallback(async (options: { background?: boolean } = {}) => {
-    if (!options.background) setIsLoading(true);
     try {
       const url = options.background ? '/hub?queueRefresh=false' : '/hub';
       const data = await auroraApiRequest<any[]>(url, getAuthHeader());
-      const mappedCollections = (data || [])
-        .map((col: any) => ({ ...col, tracks: resolveTracks(col.tracks) }))
-        .filter((col: any) => col.tracks.length > 0);
+      const mappedCollections = toCollections(data);
+      saveHubSnapshot(userId, { collections: data || [] });
 
       const nextSignature = getCollectionsSignature(mappedCollections);
       const didChange = collectionsSignatureRef.current !== nextSignature;
@@ -1377,7 +1395,7 @@ export const Hub: React.FC = () => {
     } finally {
       if (!options.background) setIsLoading(false);
     }
-  }, [fetchPlaylistsFromServer, getAuthHeader, resolveTracks]);
+  }, [fetchPlaylistsFromServer, getAuthHeader, toCollections, userId]);
 
   const handleOpenSmartPlaylist = async (collection: HubCollection | null | undefined) => {
     if (!collection?.id || openingSmartPlaylistId) return;
@@ -1475,7 +1493,12 @@ export const Hub: React.FC = () => {
     smartBundleSignature,
     isSmartBundleEmpty
   );
-  const showSmartSkeletons = isSmartLoading && !visibleSmartBundle;
+  // Only a first visit has nothing to show. Its sections then appear together,
+  // so none pushes another down as it arrives.
+  // The sections draw the visible copies, a render behind: until those are
+  // there too, the page would be empty for a moment and jump.
+  const notDrawnYet = (smartBundle && !visibleSmartBundle) || (collections.length > 0 && visibleCollections.length === 0);
+  const showSkeletons = !saved && (isLoading || isSmartLoading || !!notDrawnYet);
 
   const aiPlaylists = visibleCollections.filter((c) => c.isLlmGenerated);
   const systemCollections = visibleCollections.filter((c) => {
@@ -1572,7 +1595,7 @@ export const Hub: React.FC = () => {
         </div>
       )}
 
-      {showSmartSkeletons ? (
+      {showSkeletons ? (
         <JumpBackInSectionSkeleton />
       ) : visibleSmartBundle && visibleSmartBundle.jumpBackIn.length > 0 && (
         <section>
@@ -1607,7 +1630,7 @@ export const Hub: React.FC = () => {
           - llm configured but no playlists → empty hero with "generate playlists" CTA
           - llm not configured → hide entirely; user gets the rest of the Hub
           - has playlists → rail */}
-      {isLoading && aiPlaylists.length === 0 ? (
+      {showSkeletons ? (
         <ForYouSectionSkeleton />
       ) : aiPlaylists.length === 0 && llmConfigured ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -1662,7 +1685,7 @@ export const Hub: React.FC = () => {
         </section>
       ) : null}
 
-      {showSmartSkeletons ? (
+      {showSkeletons ? (
         <UniqueYoursSectionSkeleton />
       ) : visibleSmartBundle && (visibleSmartBundle.wrappedYear || visibleSmartBundle.wrappedSeason || visibleSmartBundle.daylist || visibleSmartBundle.onRepeat || visibleSmartBundle.repeatRewind || visibleSmartBundle.artistRadios.length > 0) && (
         <section>
@@ -1806,7 +1829,7 @@ export const Hub: React.FC = () => {
 
       <LiveConcertsHubSection />
 
-      {isLoading && systemCollections.length === 0 ? (
+      {showSkeletons ? (
         <DiscoverSectionSkeleton />
       ) : systemCollections.length > 0 ? (
         <section>

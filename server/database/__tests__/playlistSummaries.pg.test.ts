@@ -47,6 +47,15 @@ describeDb('playlist summaries', () => {
     expect(rows.find((r) => r.id === 'empty')).toMatchObject({ trackCount: 0, coverHashes: [] });
   });
 
+  it('gives the cover the lists would show first, and nothing without one', async () => {
+    const [album, bare] = ['33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444'];
+    await pool.query(`INSERT INTO albums (id, title) VALUES ($1, 'North'), ($2, 'Bare')`, [album, bare]);
+    await pool.query(`UPDATE tracks SET album_id = $1, track_number = CASE id WHEN 't0' THEN 1 WHEN 't5' THEN 2 ELSE 3 END WHERE id IN ('t0', 't3', 't5')`, [album]);
+    const covers = await db.getFirstCovers([album, bare], ['mine', 'empty']);
+    expect([...covers.albums]).toEqual([[album, 'c4']]);
+    expect([...covers.playlists]).toEqual([['mine', 'c1']]);
+  });
+
   it("lists other users' playlists, not the private ones", async () => {
     const rows = await db.getPlaylistSummaries(ME, 'discover');
     expect(rows.map((r) => [r.id, r.trackCount, r.isOwner, r.ownerUsername])).toEqual([['bos', 1, false, 'bo']]);

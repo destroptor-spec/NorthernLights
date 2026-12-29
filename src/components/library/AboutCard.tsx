@@ -32,13 +32,13 @@ export const AboutCard: React.FC<{
     // card's corner, as a track's cover lights its rays page. Emerald when
     // the picture has no colour to give.
     const source = useMemo(() => (imageUrl ? [{ artUrl: imageUrl } as TrackInfo] : []), [imageUrl]);
-    const { colors } = useDominantColor(source);
+    const { colors, ready } = useDominantColor(source);
     const glow = useMemo(() => mostVivid(colors), [colors]);
 
     return (
         <section className={className} aria-label={title}>
             <h2 className={sectionTitle}>{title}</h2>
-            <div className="about-card" style={glow ? ({ '--about-glow': glow } as React.CSSProperties) : undefined}>
+            <div className="about-card" data-light={ready === false ? 'waiting' : undefined} style={glow ? ({ '--about-glow': glow } as React.CSSProperties) : undefined}>
                 <div className={gallery ? 'about-card__layout' : undefined}>
                     <div className="about-card__main">
                         <div className="flex items-start gap-4 md:items-center md:gap-5">

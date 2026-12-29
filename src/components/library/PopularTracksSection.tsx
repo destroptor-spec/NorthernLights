@@ -6,6 +6,7 @@ import { formatTime } from '../../utils/formatTime';
 import { ContextMenuTarget } from '../ContextMenuTarget';
 import { NowPlayingBars } from '../now-playing/NowPlayingBars';
 import { useNowPlayingState } from '../../hooks/useNowPlaying';
+import { CoverImg } from '../CoverImg';
 
 /** "1.2M", "34K", "980" from a count sent as text. */
 export function formatCompactCount(raw?: string): string | null {
@@ -106,7 +107,7 @@ export const PopularTracksSection: React.FC<{
                         {/* Art */}
                         <div className="track-row-cover">
                             {track.artUrl ? (
-                                <img src={track.artUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                                <CoverImg src={track.artUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                             ) : (
                                 <div className="flex h-full w-full items-center justify-center">
                                     <Disc3 className="h-5 w-5 text-[var(--color-text-muted)] opacity-40" />
