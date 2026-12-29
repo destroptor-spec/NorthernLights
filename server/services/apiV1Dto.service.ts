@@ -3,7 +3,7 @@ import { playlistPermissions } from '../../shared/playlistPermissions';
 import { initDB } from '../database';
 import { artworkUrlFor } from './artworkLink.service';
 import { playlistGenerationSourceSchema } from '../../shared/api/v1';
-import type { AlbumSummary, ArtistSummary, Genre, Playlist, Track } from '../../shared/api/v1';
+import type { AlbumSummary, ArtistSummary, Genre, Playlist, PlaylistSummary, Track } from '../../shared/api/v1';
 
 // Entries are names, or provider tag objects ({name, count, providers}) as
 // artists.community_tags stores them.
@@ -176,21 +176,8 @@ export async function getApiV1TrackById(userId: string, id: string): Promise<Tra
   return (await getApiV1TracksByIds(userId, [id]))[0] || null;
 }
 
-export async function mapPlaylistV1(row: any, userId: string, prefetchedTracks?: Map<string, Track>): Promise<Playlist> {
-  const rawTracks = Array.isArray(row.tracks) ? row.tracks : [];
-  const trackIds = rawTracks.map((track: any) => String(track.id));
-  const tracks: Track[] = prefetchedTracks
-    ? trackIds.map((id: string) => prefetchedTracks.get(id)).filter((track: Track | undefined): track is Track => Boolean(track))
-    : await getApiV1TracksByIds(userId, trackIds);
-  const tracksById = new Map(tracks.map((track) => [track.id, track]));
-  const entries = rawTracks.flatMap((rawTrack: any) => {
-    const track = tracksById.get(String(rawTrack.id));
-    if (!track) return [];
-    return [{
-      track,
-      addedAt: iso(rawTrack.playlistAddedAt ?? rawTrack.playlist_added_at),
-    }];
-  });
+/** Everything about a playlist but its tracks. */
+function playlistFields(row: any, userId: string): Omit<Playlist, 'tracks'> {
   const ownerId = nullableString(row.userId ?? row.user_id);
   const isOwner = row.isOwner === true || ownerId === userId;
   const isSystem = Boolean(row.isSystem ?? row.is_system);
@@ -222,8 +209,34 @@ export async function mapPlaylistV1(row: any, userId: string, prefetchedTracks?:
       return !(permissions.rename && permissions.editTracks);
     })(),
     createdAt: iso(row.createdAt ?? row.created_at),
-    tracks: entries,
   };
+}
+
+/** A row of getPlaylistSummaries. */
+export function mapPlaylistSummaryV1(row: any, userId: string): PlaylistSummary {
+  return {
+    ...playlistFields(row, userId),
+    trackCount: Number(row.trackCount),
+    coverUrls: (row.coverHashes as string[]).map((hash) => artworkUrlFor(hash)),
+  };
+}
+
+export async function mapPlaylistV1(row: any, userId: string, prefetchedTracks?: Map<string, Track>): Promise<Playlist> {
+  const rawTracks = Array.isArray(row.tracks) ? row.tracks : [];
+  const trackIds = rawTracks.map((track: any) => String(track.id));
+  const tracks: Track[] = prefetchedTracks
+    ? trackIds.map((id: string) => prefetchedTracks.get(id)).filter((track: Track | undefined): track is Track => Boolean(track))
+    : await getApiV1TracksByIds(userId, trackIds);
+  const tracksById = new Map(tracks.map((track) => [track.id, track]));
+  const entries = rawTracks.flatMap((rawTrack: any) => {
+    const track = tracksById.get(String(rawTrack.id));
+    if (!track) return [];
+    return [{
+      track,
+      addedAt: iso(rawTrack.playlistAddedAt ?? rawTrack.playlist_added_at),
+    }];
+  });
+  return { ...playlistFields(row, userId), tracks: entries };
 }
 
 /** Fingerprint the source rows for the three paginated lists in one MVCC snapshot.

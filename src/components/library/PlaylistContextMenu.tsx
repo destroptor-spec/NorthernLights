@@ -15,6 +15,7 @@
 import React from 'react';
 import { Play, Pin, PinOff, Trash2 } from 'lucide-react';
 import type { Playlist } from '../../store';
+import { playlistTrackCount, trackCountLabel } from '../../utils/playlistTracks';
 import {
     ContextMenuButton,
     ContextMenuDivider,
@@ -61,7 +62,7 @@ export const PlaylistContextMenu: React.FC<PlaylistContextMenuProps> = ({
                 <ContextMenuFrame isMobile={isMobile} widthClassName="w-48">
                     <ContextMenuHeader
                         title={playlist.title}
-                        subtitle={`${playlist.tracks.length} ${playlist.tracks.length === 1 ? 'track' : 'tracks'}`}
+                        subtitle={trackCountLabel(playlistTrackCount(playlist))}
                     />
 
                     <ContextMenuList>

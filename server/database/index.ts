@@ -5731,6 +5731,41 @@ export async function getDiscoverablePlaylistsWithTracks(currentUserId: string) 
   }));
 }
 
+/** Covers a playlist card shows. */
+const PLAYLIST_SUMMARY_COVERS = 4;
+
+/**
+ * Playlists as a list shows them: how many tracks each has and its first
+ * different covers, without the tracks. `own`: the user's; `discover`: the
+ * ones getDiscoverablePlaylistsWithTracks lists.
+ */
+export async function getPlaylistSummaries(userId: string, scope: 'own' | 'discover') {
+  const db = await initDB();
+  const filter = scope === 'own'
+    ? 'p.user_id = $1'
+    : 'p.user_id <> $1 AND p.is_system = FALSE AND p.is_llm_generated = FALSE AND p.is_private = FALSE';
+  const { rows } = await db.query(`
+    WITH listed AS (
+      SELECT p.*, u.username AS owner_username
+      FROM playlists p LEFT JOIN users u ON u.id = p.user_id
+      WHERE ${filter}
+    ), covers AS (
+      SELECT pt.playlist_id, t.art_hash, min(pt.sort_order) AS first,
+             row_number() OVER (PARTITION BY pt.playlist_id ORDER BY min(pt.sort_order), t.art_hash) AS n
+      FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id
+      WHERE pt.playlist_id IN (SELECT id FROM listed) AND COALESCE(t.art_hash, '') <> ''
+      GROUP BY pt.playlist_id, t.art_hash
+    )
+    SELECT l.*,
+           (SELECT count(*)::int FROM playlist_tracks pt WHERE pt.playlist_id = l.id) AS track_count,
+           ARRAY(SELECT c.art_hash FROM covers c WHERE c.playlist_id = l.id AND c.n <= $2 ORDER BY c.n) AS cover_hashes
+    FROM listed l
+    ORDER BY l.created_at DESC`, [userId, PLAYLIST_SUMMARY_COVERS]);
+  return rows.map((row: any) => ({
+    ...mapPlaylistRow(row), isOwner: scope === 'own', trackCount: row.track_count as number, coverHashes: row.cover_hashes as string[],
+  }));
+}
+
 // Bounded candidate pool for playlist "suggested tracks" — tracks that share
 // the playlist's artists, genres, or album-artists (excluding tracks already in
 // the playlist). The client then runs the existing overlap scoring over this

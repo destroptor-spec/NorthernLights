@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { playlistTrackCount, trackCountLabel } from '../../utils/playlistTracks';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -497,6 +498,9 @@ const PlaylistTrackRow = memo(({
 
 PlaylistTrackRow.displayName = 'PlaylistTrackRow';
 
+/** One array for every render without tracks, so nothing is computed again for it. */
+const NO_TRACKS: TrackInfo[] = [];
+
 export const PlaylistDetail: React.FC = () => {
   const { playlistId } = useParams<{ playlistId: string }>();
   const navigate = useNavigate();
@@ -504,6 +508,8 @@ export const PlaylistDetail: React.FC = () => {
   const heroState = useMemo(() => readPlaylistHeroState(location.state), [location.state]);
   const { addToast } = useToast();
   const [hasCheckedPlaylist, setHasCheckedPlaylist] = useState(false);
+  const [tracksFailed, setTracksFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [isPreparingGeneratedPlaylist, setIsPreparingGeneratedPlaylist] = useState(false);
 
   const playlists = usePlayerStore((state) => state.playlists);
@@ -539,7 +545,12 @@ export const PlaylistDetail: React.FC = () => {
     if (!playlistId) return;
     if (playlist) {
       setHasCheckedPlaylist(true);
-      return;
+      if (playlist.tracks && !playlist.tracksStale) return;
+      // Known from the list, which has no tracks, or read again since: the
+      // page shows what it has and the tracks follow.
+      setTracksFailed(false);
+      void fetchPlaylistFromServer(playlistId).then((ok) => { if (!ok && !cancelled) setTracksFailed(true); });
+      return () => { cancelled = true; };
     }
 
     setHasCheckedPlaylist(false);
@@ -583,7 +594,7 @@ export const PlaylistDetail: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [fetchPlaylistFromServer, fetchPlaylistsFromServer, getAuthHeader, playlist, playlistId]);
+  }, [fetchPlaylistFromServer, fetchPlaylistsFromServer, getAuthHeader, playlist, playlistId, loadAttempt]);
 
   const isSystemPlaylist = !!playlist?.isSystem;
   // Ownership mirrors the Playlists tab: a playlist is the current user's unless
@@ -604,14 +615,17 @@ export const PlaylistDetail: React.FC = () => {
     generationSource: playlist?.generationSource,
   });
   const canEditTracks = permissions.editTracks;
-  const playlistTracks = playlist?.tracks || [];
+  const playlistTracks = playlist?.tracks ?? NO_TRACKS;
+  const tracksLoaded = Boolean(playlist?.tracks);
   const trackListRef = useRef<HTMLDivElement>(null);
   const deferredPlaylistTracks = useDeferredValue(playlistTracks);
 
   const systemCover = playlist?.isSystem ? systemPlaylistCover(playlist.id, playlist.title) : null;
   const heroArtUrls = useMemo(
-    () => Array.from(new Set(playlistTracks.map((track) => track.artUrl).filter(Boolean) as string[])).slice(0, 8),
-    [playlistTracks]
+    () => tracksLoaded
+      ? Array.from(new Set(playlistTracks.map((track) => track.artUrl).filter(Boolean) as string[])).slice(0, 8)
+      : playlist?.coverUrls ?? [],
+    [playlistTracks, tracksLoaded, playlist?.coverUrls]
   );
 
   const backdropTiles = useMemo(
@@ -955,7 +969,7 @@ export const PlaylistDetail: React.FC = () => {
 
             <h2 className="text-xl text-[var(--color-text-secondary)] flex flex-wrap justify-center md:justify-start items-center gap-2 mb-2 w-full truncate">
               <span className="shrink-0 text-sm md:text-xl text-[var(--color-text-muted)]">
-                {playlistTracks.length} track{playlistTracks.length !== 1 ? 's' : ''}
+                {trackCountLabel(tracksLoaded ? playlistTracks.length : playlistTrackCount(playlist))}
                 {totalDuration > 0 && (
                   <span className="inline-flex items-center gap-1 ml-1">
                     • <Clock className="w-3.5 h-3.5 inline" /> {formatDuration(totalDuration)}
@@ -1038,7 +1052,17 @@ export const PlaylistDetail: React.FC = () => {
         <div className="mb-8">
           <PlaylistTrackHeading />
 
-          {playlistTracks.length === 0 ? (
+          {!tracksLoaded ? (
+            tracksFailed ? (
+              <div className="px-6 py-12 text-center text-[var(--color-text-secondary)] border-b border-black/5 dark:border-white/5">
+                <p className="mb-4">Couldn&apos;t load the tracks.</p>
+                <button className="btn btn-ghost btn-sm" onClick={() => setLoadAttempt((n) => n + 1)}>Try again</button>
+              </div>
+            ) : (
+              // Nothing is written here while they are read, only room for the rows.
+              <div aria-busy="true" style={{ height: Math.min(playlistTrackCount(playlist), 50) * 68 }} />
+            )
+          ) : playlistTracks.length === 0 ? (
             <div className="px-6 py-12 text-center text-[var(--color-text-secondary)] border-b border-black/5 dark:border-white/5">
               {canEditTracks
                 ? 'Add tracks from the library to start shaping this playlist.'
@@ -1137,7 +1161,7 @@ export const PlaylistDetail: React.FC = () => {
           )}
         </div>
 
-        {canEditTracks && suggestionEntries.length > 0 && (
+        {canEditTracks && tracksLoaded && suggestionEntries.length > 0 && (
           <div className="pt-2">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0">

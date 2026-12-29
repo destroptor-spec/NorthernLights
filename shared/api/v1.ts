@@ -192,6 +192,12 @@ export const playlistSchema = z.object({
   tracks: z.array(playlistTrackSchema),
 }).meta({ id: 'Playlist' });
 
+// A playlist as a list shows it. Its tracks come with GET /playlists/{id}.
+export const playlistSummarySchema = playlistSchema.omit({ tracks: true }).extend({
+  trackCount: z.number().int().nonnegative(),
+  coverUrls: z.array(z.string()).max(4).describe('Signed links to the first different covers, in playlist order'),
+}).meta({ id: 'PlaylistSummary' });
+
 export const playbackDescriptorRequestSchema = z.object({
   quality: z.enum(['auto', '64k', '128k', '160k', '320k', 'source']).default('auto'),
   capabilities: z.object({
@@ -1136,6 +1142,7 @@ export type AlbumDetail = z.infer<typeof albumDetailSchema>;
 export type GenreDetail = z.infer<typeof genreDetailSchema>;
 export type PlaylistGenerationSource = z.infer<typeof playlistGenerationSourceSchema>;
 export type Playlist = z.infer<typeof playlistSchema>;
+export type PlaylistSummary = z.infer<typeof playlistSummarySchema>;
 export type PlaybackDescriptor = z.infer<typeof playbackDescriptorSchema>;
 export type TrackLyrics = z.infer<typeof lyricsSchema>;
 export type PlaybackSession = z.infer<typeof playbackSessionSchema>;

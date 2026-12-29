@@ -100,7 +100,7 @@ Pairing requests expire after ten minutes. Approval binds the request to the use
 | Identity | `GET /me` |
 | Library | `GET /catalog/revision`, `/artists`, `/artists/:id`, `/albums`, `/albums/:id`, `/genres`, `/genres/:id`, `/tracks/:id`, `/tracks/:id/lyrics`, `/artwork/:hash` |
 | Search | `GET /search?q=…&limit=…` (optional `artistLimit`/`albumLimit`/`trackLimit` override `limit` per type); `GET /search/ranked?q=…&limit=…&cursor=…` |
-| Playlists | `GET /playlists`, `/playlists/discover`, `/playlists/:id`, `/playlists/:id/suggestions`; create/update/state/share/delete and full track replacement |
+| Playlists | `GET /playlists`, `/playlists/discover`, `/playlists/summaries`, `/playlists/discover/summaries`, `/playlists/:id`, `/playlists/:id/suggestions`; create/update/state/share/delete and full track replacement |
 | Discovery | `GET /hub`, `/hub/smart`, `/hub/artist-radio/eligibility`; `POST /hub/regenerate`, `/hub/artist-radio`, `/hub/custom`, `/recommendations/next` |
 | Listening state | `PUT /tracks/:id/loved`, `/tracks/:id/rating`; `POST /playback/reports`; `GET /me/recently-played?limit=…&cursor=…`; `GET/POST/DELETE /me/recent-searches`; `GET/PATCH /preferences` |
 
@@ -125,6 +125,8 @@ Both search endpoints rank exact names and titles first and can match query word
 Track DTOs expose opaque IDs, normalized metadata, user annotations, MusicBrainz identifiers, artwork identity/URL, media ETag, format and size. A track's `artworkUrl` is signed for that one image (`/api/v1/artwork/<hash>?sig=…`) and opens it with no credential; a signature does not open any other image, and a bad one gets `403 INVALID_ARTWORK_SIGNATURE` unless the request also carries a credential. Album and other `artworkId` URLs a client builds itself still need a media token. `POST /artwork/links` `{ ids }` (up to 500) answers `{ links }`, a signed link for each artwork ID, for artwork a client holds unsigned (a track list saved before links were signed); it opens nothing the caller could not open with its own token. Media tokens read artwork only: they cannot ask for links. They never expose the database's Base64-encoded path. Resource payloads are explicitly mapped rather than serializing database rows.
 
 Playlist `tracks` are entry objects shaped as `{ "track": Track, "addedAt": "ISO 8601 timestamp or null" }`. This preserves playlist ordering metadata without changing the meaning of a standalone Track. Full replacement validates every track and commits atomically; unavailable IDs return `409 TRACKS_UNAVAILABLE` without emptying the existing playlist.
+
+For lists and menus, use `GET /playlists/summaries` (and `/playlists/discover/summaries`): the same fields without `tracks`, plus `trackCount` and `coverUrls` (signed links to the first four different covers). Read the tracks from `GET /playlists/:id` when a playlist is opened or played. `GET /playlists` still sends every track of every playlist.
 
 Playlist `generationSource` names the family that produced a playlist, which `isSystem` and `isGenerated` alone cannot express — those only say *that* something was generated. Clients use it to group playlists into their own rails and to pick cover art. Values:
 
@@ -1010,7 +1012,7 @@ The values a field offers as suggestions in the query builder, most used first (
 
 ## 🎵 Playlists
 
-Playlists are API v1 only: `GET /api/v1/playlists`, `GET /api/v1/playlists/discover`, `GET /api/v1/playlists/:id` and its `/suggestions`, `POST /api/v1/playlists`, `PUT /api/v1/playlists/:id/tracks`, `PATCH /api/v1/playlists/:id` and its `/state` (pin, privacy), `POST /api/v1/playlists/:id/share` and `DELETE /api/v1/playlists/:id` (see the API v1 reference above and [openapi/aurora-v1.json](./openapi/aurora-v1.json)). The older `/api/playlists` routes were removed on 24 Nov 2026 after a week of deprecation logging showed no calls ([legacy-listener-routes.md](./legacy-listener-routes.md)).
+Playlists are API v1 only: `GET /api/v1/playlists`, `GET /api/v1/playlists/discover`, both also as `/summaries` without tracks, `GET /api/v1/playlists/:id` and its `/suggestions`, `POST /api/v1/playlists`, `PUT /api/v1/playlists/:id/tracks`, `PATCH /api/v1/playlists/:id` and its `/state` (pin, privacy), `POST /api/v1/playlists/:id/share` and `DELETE /api/v1/playlists/:id` (see the API v1 reference above and [openapi/aurora-v1.json](./openapi/aurora-v1.json)). The older `/api/playlists` routes were removed on 24 Nov 2026 after a week of deprecation logging showed no calls ([legacy-listener-routes.md](./legacy-listener-routes.md)).
 
 ---
 

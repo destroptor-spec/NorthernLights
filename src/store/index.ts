@@ -49,11 +49,13 @@ import {
   auroraApiRequest,
   createUuid,
   fetchNextRecommendation,
+  toArtworkSrc,
   toLegacyTrack,
   type AlbumSummary as ApiV1Album,
   type ArtistSummary as ApiV1Artist,
   type Genre as ApiV1Genre,
   type Playlist as ApiV1Playlist,
+  type PlaylistSummary as ApiV1PlaylistSummary,
 } from '../api/auroraApi';
 
 export interface ToastItem {
@@ -258,9 +260,12 @@ let inFlightFullLibrary: Promise<void> | null = null;
 let libraryFetchAbort: AbortController | null = null;
 let playlistsFetchAbort: AbortController | null = null;
 
-// Bumped on each optimistic playlist mutation so a slow in-flight mutation's
-// rollback / server-refetch can't clobber a newer optimistic edit applied after it.
-let playlistMutationGeneration = 0;
+// Track changes per playlist, shown before the server has saved them: `latest`
+// counts them, so a slow answer or a rollback never replaces a newer change;
+// `pending` are the ones still being saved.
+const playlistWrites = new Map<string, { latest: number; pending: number }>();
+/** Playlists being read, so a tap right after the pointer's prefetch waits for that one. */
+const playlistReads = new Map<string, Promise<Playlist & { tracks: TrackInfo[] }>>();
 
 // Sleep timer: fade the audible volume to zero over the final SLEEP_FADE_MS, then
 // pause and restore the volume for the next manual play. Timers live at module
@@ -282,6 +287,7 @@ function abortInFlightLibraryFetches() {
   inFlightPlaylistsFetch = null;
   inFlightTracksFetch = null;
   inFlightFullLibrary = null;
+  playlistReads.clear();
 }
 
 function isAbortError(e: unknown): boolean {
@@ -406,7 +412,16 @@ export interface Playlist {
   isPrivate?: boolean;
   /** True when the current user owns this playlist (server-computed on single fetch). */
   isOwner?: boolean;
-  tracks: TrackInfo[];
+  /** From the list (GET /playlists/summaries); read them through utils/playlistTracks. */
+  trackCount?: number;
+  coverUrls?: string[];
+  /**
+   * Undefined until loaded: the list comes without tracks. Get them with
+   * `loadPlaylistTracks`, and never save a track list built from `?? []`.
+   */
+  tracks?: TrackInfo[];
+  /** The list was read again since `tracks` were loaded: fine to show, read again before use. */
+  tracksStale?: boolean;
 }
 
 const mapApiV1Artist = (artist: ApiV1Artist): ArtistInfo => ({
@@ -463,11 +478,7 @@ function reportPlayback(authHeaders: Record<string, string>, trackId: string, ki
   }).catch((error: unknown) => console.warn(`Playback ${kind} report failed:`, error));
 }
 
-const mapApiV1Playlist = (
-  playlist: ApiV1Playlist,
-  mediaToken: string,
-  quality: PlayerState['streamingQuality'],
-): Playlist => ({
+const mapPlaylistFields = (playlist: ApiV1PlaylistSummary | ApiV1Playlist) => ({
   id: playlist.id,
   title: playlist.title,
   description: playlist.description,
@@ -479,11 +490,40 @@ const mapApiV1Playlist = (
   ownerUsername: playlist.ownerUsername,
   isPrivate: playlist.private,
   isOwner: playlist.isOwner,
+});
+
+const mapApiV1Playlist = (
+  playlist: ApiV1Playlist,
+  mediaToken: string,
+  quality: PlayerState['streamingQuality'],
+): Playlist & { tracks: TrackInfo[] } => ({
+  ...mapPlaylistFields(playlist),
   tracks: playlist.tracks.map(entry => ({
     ...toLegacyTrack(entry.track, mediaToken, quality),
     playlistAddedAt: entry.addedAt ? new Date(entry.addedAt).getTime() : undefined,
   })),
 });
+
+/** The list as read now, keeping tracks already loaded: shown until they are read again. */
+const mapApiV1PlaylistSummaries = (summaries: ApiV1PlaylistSummary[], mediaToken: string, known: Playlist[]): Playlist[] => {
+  const knownById = new Map(known.map((playlist) => [playlist.id, playlist]));
+  return summaries.map((summary) => {
+    const before = knownById.get(summary.id);
+    // A change being saved is newer than this list.
+    const saving = playlistWrites.get(summary.id)?.pending;
+    return {
+      ...mapPlaylistFields(summary),
+      trackCount: summary.trackCount,
+      coverUrls: summary.coverUrls.map((url) => toArtworkSrc(url, mediaToken)),
+      ...(before?.tracks ? { tracks: before.tracks, tracksStale: saving ? before.tracksStale : true } : {}),
+    };
+  });
+};
+
+const withPlaylist = (playlists: Playlist[], populated: Playlist): Playlist[] =>
+  playlists.some((playlist) => playlist.id === populated.id)
+    ? playlists.map((playlist) => playlist.id === populated.id ? populated : playlist)
+    : [populated, ...playlists];
 
 export interface EntityInfo {
   id: string;
@@ -912,6 +952,7 @@ export interface PlayerState {
   /** On-demand full track list load (admin tools only); no-op once loaded. */
   ensureFullLibraryLoaded: () => Promise<void>;
   fetchPlaylistsFromServer: () => Promise<void>;
+  loadPlaylistTracks: (playlistId: string) => Promise<TrackInfo[]>;
   fetchDiscoverPlaylists: () => Promise<void>;
   fetchPlaylistFromServer: (playlistId: string) => Promise<boolean>;
   createPlaylist: (title: string, description?: string) => Promise<Playlist | null>;
@@ -1434,6 +1475,30 @@ export const usePlayerStore = create<PlayerState>()(
             nextTrack.format
           );
         }
+      };
+
+      /** One playlist with its tracks from the server, into the store. Throws when it can't be read. */
+      const readPlaylist = (playlistId: string) => {
+        const inFlight = playlistReads.get(playlistId);
+        if (inFlight) return inFlight;
+        const { authToken } = get();
+        const writesBefore = playlistWrites.get(playlistId)?.latest ?? 0;
+        const read = (async () => {
+          const playlist = await auroraApiRequest<ApiV1Playlist>(`/playlists/${encodeURIComponent(playlistId)}`, get().getAuthHeader());
+          const { mediaAccessToken, streamingQuality } = get();
+          const populated = mapApiV1Playlist(playlist, mediaAccessToken || '', streamingQuality);
+          const writes = playlistWrites.get(playlistId);
+          const changedMeanwhile = Boolean(writes?.pending) || (writes?.latest ?? 0) !== writesBefore;
+          if (!changedMeanwhile && get().authToken === authToken) {
+            set((state) => ({
+              playlists: withPlaylist(state.playlists, populated),
+              discoverPlaylists: state.discoverPlaylists.map((p) => p.id === playlistId ? populated : p),
+            }));
+          }
+          return populated;
+        })().finally(() => { if (playlistReads.get(playlistId) === read) playlistReads.delete(playlistId); });
+        playlistReads.set(playlistId, read);
+        return read;
       };
 
       /**
@@ -2617,10 +2682,8 @@ export const usePlayerStore = create<PlayerState>()(
            const run = (async () => {
            try {
               const authHeaders = get().getAuthHeader();
-              const playlists = await auroraApiRequest<ApiV1Playlist[]>('/playlists', authHeaders, { signal: ac.signal });
-              const { mediaAccessToken, authToken, streamingQuality } = get();
-              const token = mediaAccessToken || '';
-              set({ playlists: playlists.map(playlist => mapApiV1Playlist(playlist, token, streamingQuality)) });
+              const playlists = await auroraApiRequest<ApiV1PlaylistSummary[]>('/playlists/summaries', authHeaders, { signal: ac.signal });
+              set((state) => ({ playlists: mapApiV1PlaylistSummaries(playlists, state.mediaAccessToken || '', state.playlists) }));
            } catch (e) {
               if (isAbortError(e) || ac.signal.aborted) return; // aborted on logout
               console.error("Failed to fetch playlists from server", e);
@@ -2635,45 +2698,42 @@ export const usePlayerStore = create<PlayerState>()(
            return run;
         },
 
-        // Manual playlists owned by other users, for the discovery rail. Tracks
-        // are hydrated with stream URLs the same way as own playlists so the
-        // discovered playlists are immediately playable.
+        // Manual playlists owned by other users, for the discovery rail; like the
+        // own list without tracks, which `loadPlaylistTracks` reads when asked.
         fetchDiscoverPlaylists: async () => {
            try {
               const authHeaders = get().getAuthHeader();
-              const playlists = await auroraApiRequest<ApiV1Playlist[]>('/playlists/discover', authHeaders);
-              const { mediaAccessToken, authToken, streamingQuality } = get();
-              const token = mediaAccessToken || '';
-              set({ discoverPlaylists: playlists.map(playlist => mapApiV1Playlist(playlist, token, streamingQuality)) });
+              const playlists = await auroraApiRequest<ApiV1PlaylistSummary[]>('/playlists/discover/summaries', authHeaders);
+              set((state) => ({ discoverPlaylists: mapApiV1PlaylistSummaries(playlists, state.mediaAccessToken || '', state.discoverPlaylists) }));
            } catch (e) {
               console.error('Failed to fetch discoverable playlists', e);
            }
         },
 
         // Fetch a single playlist with its tracks and upsert it into the
-        // playlists array. Avoids the cost of refetching every playlist when
-        // the user opens just one. Returns false when the playlist is not
-        // accessible (404 / unauthenticated / network failure).
+        // playlists array. Returns false when the playlist is not accessible
+        // (404 / unauthenticated / network failure).
         fetchPlaylistFromServer: async (playlistId: string) => {
            try {
-              const authHeaders = get().getAuthHeader();
-              const playlist = await auroraApiRequest<ApiV1Playlist>(`/playlists/${encodeURIComponent(playlistId)}`, authHeaders);
-              const { mediaAccessToken, authToken, streamingQuality } = get();
-              const token = mediaAccessToken || '';
-              const populated = mapApiV1Playlist(playlist, token, streamingQuality);
-
-              set((state) => {
-                 const idx = state.playlists.findIndex((p) => p.id === playlist.id);
-                 if (idx === -1) return { playlists: [populated, ...state.playlists] };
-                 const next = state.playlists.slice();
-                 next[idx] = populated;
-                 return { playlists: next };
-              });
+              await readPlaylist(playlistId);
               return true;
            } catch (e) {
               console.error('Failed to fetch single playlist from server', e);
               return false;
            }
+        },
+
+        // A playlist's tracks: the loaded ones, or read now when they never
+        // were or the list was read again since. Throws when the server
+        // doesn't answer, so nobody plays or saves a list that isn't complete.
+        loadPlaylistTracks: async (playlistId: string) => {
+           const find = () => get().playlists.find((p) => p.id === playlistId)
+             ?? get().discoverPlaylists.find((p) => p.id === playlistId);
+           const known = find();
+           if (known?.tracks && !known.tracksStale) return known.tracks;
+           const read = await readPlaylist(playlistId);
+           // A change made meanwhile is in the store, not in the answer.
+           return find()?.tracks ?? read.tracks;
         },
 
         createPlaylist: async (title: string, description?: string) => {
@@ -2769,62 +2829,68 @@ export const usePlayerStore = create<PlayerState>()(
             }
          },
 
+         // `trackIds` is the playlist's whole new list.
          replaceTracksInUserPlaylist: async (playlistId: string, trackIds: string[]) => {
            const nextTrackIds = dedupeTrackIds(trackIds);
-           const previousPlaylists = get().playlists;
-           const targetPlaylist = previousPlaylists.find((playlist) => playlist.id === playlistId);
-           if (!targetPlaylist) return;
+           const before = get().playlists.find((playlist) => playlist.id === playlistId);
+           if (!before) return;
 
-           const myGen = ++playlistMutationGeneration;
+           const write = playlistWrites.get(playlistId) ?? { latest: 0, pending: 0 };
+           playlistWrites.set(playlistId, write);
+           const mine = ++write.latest;
+           write.pending++;
 
-           const optimisticTracks = hydratePlaylistTracks(
-             nextTrackIds,
-             get().library,
-             targetPlaylist.tracks,
-             get().mediaAccessToken || get().authToken || '',
-             get().streamingQuality
-           );
-
-           set({
-             playlists: previousPlaylists.map((playlist) =>
-               playlist.id === playlistId
-                 ? { ...playlist, tracks: optimisticTracks }
-                 : playlist
-             ),
-           });
+           if (before.tracks) {
+             const optimistic = {
+               tracks: hydratePlaylistTracks(
+                 nextTrackIds,
+                 get().library,
+                 before.tracks,
+                 get().mediaAccessToken || get().authToken || '',
+                 get().streamingQuality
+               ),
+               tracksStale: false,
+             };
+             set((state) => ({ playlists: state.playlists.map((p) => p.id === playlistId ? { ...p, ...optimistic } : p) }));
+           }
 
            try {
-             const authHeaders = get().getAuthHeader();
-             await auroraApiRequest(`/playlists/${encodeURIComponent(playlistId)}/tracks`, authHeaders, {
+             const saved = await auroraApiRequest<ApiV1Playlist>(`/playlists/${encodeURIComponent(playlistId)}/tracks`, get().getAuthHeader(), {
                method: 'PUT',
                headers: { 'Content-Type': 'application/json' },
                body: JSON.stringify({ trackIds: nextTrackIds }),
              });
-
-             // Only reconcile with the server if a newer optimistic mutation hasn't
-             // superseded this one — otherwise the refetch would clobber it.
-             if (myGen === playlistMutationGeneration) {
-               await get().fetchPlaylistsFromServer();
+             // The answer is the playlist as saved. A newer change is already
+             // shown, and an older answer would take it away again.
+             if (mine === write.latest) {
+               const { mediaAccessToken, streamingQuality } = get();
+               const populated = mapApiV1Playlist(saved, mediaAccessToken || '', streamingQuality);
+               set((state) => ({ playlists: withPlaylist(state.playlists, populated) }));
              }
            } catch (e) {
-             // Same guard for rollback: don't revert over a newer edit's state.
-             if (myGen === playlistMutationGeneration) {
-               set({ playlists: previousPlaylists });
+             // Same rule for going back: never over a newer change.
+             if (mine === write.latest) {
+               set((state) => ({
+                 playlists: state.playlists.map((p) => p.id === playlistId ? { ...p, tracks: before.tracks, tracksStale: true } : p),
+               }));
              }
              console.error(`Failed to replace tracks in playlist ${playlistId}`, e);
              throw e;
+           } finally {
+             write.pending--;
            }
          },
 
          addTracksToUserPlaylist: async (playlistId: string, trackIds: string[]) => {
-           const existingTrackIds = get().playlists
-             .find((playlist) => playlist.id === playlistId)
-             ?.tracks
-             .map((track) => track.id) || [];
-
-           const mergedTrackIds = dedupeTrackIds([...existingTrackIds, ...trackIds]);
            try {
-             await get().replaceTracksInUserPlaylist(playlistId, mergedTrackIds);
+             // The server takes the whole list, so without the tracks already
+             // there the playlist would be emptied but for these.
+             const existing = await get().loadPlaylistTracks(playlistId);
+             await get().replaceTracksInUserPlaylist(playlistId, [
+               // Read after the wait: another add may have just been shown.
+               ...(get().playlists.find((p) => p.id === playlistId)?.tracks ?? existing).map((track) => track.id),
+               ...trackIds,
+             ]);
            } catch (e) {
              console.error(`Failed to add tracks to playlist ${playlistId}`, e);
              throw e;
@@ -2849,7 +2915,7 @@ export const usePlayerStore = create<PlayerState>()(
               playlist: state.playlist.map(updateTrack),
               playlists: state.playlists.map((playlist) => ({
                 ...playlist,
-                tracks: playlist.tracks.map(updateTrack),
+                tracks: playlist.tracks?.map(updateTrack),
               })),
               contextMenu: state.contextMenu && state.contextMenu.track.id === track.id
                 ? { ...state.contextMenu, track: { ...state.contextMenu.track, isLoved } }

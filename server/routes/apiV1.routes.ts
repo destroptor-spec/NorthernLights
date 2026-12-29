@@ -30,6 +30,7 @@ import {
   getPlaylistTracks,
   getPlaylists,
   getPlaylistsForUserWithTracks,
+  getPlaylistSummaries,
   getSystemSetting,
   getTrackLoudnessByIds,
   getTracksByAlbum,
@@ -131,7 +132,7 @@ import {
   mapAlbumSummaryV1,
   mapArtistSummaryV1,
   mapGenreV1,
-  mapPlaylistV1,
+  mapPlaylistSummaryV1, mapPlaylistV1,
   mapTrackV1,
   mediaEtagForTrack,
 } from '../services/apiV1Dto.service';
@@ -1373,6 +1374,17 @@ router.get('/playlists/discover', async (req, res) => {
   const tracks = await getApiV1TracksByIds(req.apiV1!.userId, trackIds);
   const byId = new Map(tracks.map(track => [track.id, track]));
   dataResponse(req, res, await Promise.all(playlists.map((playlist: any) => mapPlaylistV1(playlist, req.apiV1!.userId, byId))));
+});
+
+// Before /playlists/:id, which would take "summaries" for an id.
+router.get('/playlists/summaries', async (req, res) => {
+  const rows = await getPlaylistSummaries(req.apiV1!.userId, 'own');
+  dataResponse(req, res, rows.map((row) => mapPlaylistSummaryV1(row, req.apiV1!.userId)));
+});
+
+router.get('/playlists/discover/summaries', async (req, res) => {
+  const rows = await getPlaylistSummaries(req.apiV1!.userId, 'discover');
+  dataResponse(req, res, rows.map((row) => mapPlaylistSummaryV1(row, req.apiV1!.userId)));
 });
 
 router.get('/playlists/:id', async (req, res) => {
