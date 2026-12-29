@@ -164,7 +164,7 @@ const PlaylistCard: React.FC<{
 // ─── Card skeleton ────────────────────────────────────────────────────────────
 
 const PlaylistCardSkeleton: React.FC = () => (
-  <div className="flex flex-col animate-pulse">
+  <div className="flex flex-col wait-block">
     <div className="aspect-square w-full mb-3 rounded-2xl bg-[var(--color-surface-variant)]" />
     <div className="px-1 space-y-1.5">
       <div className="h-4 w-3/4 rounded bg-[var(--color-surface-variant)]" />
@@ -540,7 +540,7 @@ export const Playlists: React.FC = () => {
             Your Playlists
           </h1>
           <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-            {ownPlaylists.length} {ownPlaylists.length === 1 ? 'playlist' : 'playlists'} in your library
+            {isPlaylistsLoading && !hasAnything ? '\u00a0' : `${ownPlaylists.length} ${ownPlaylists.length === 1 ? 'playlist' : 'playlists'} in your library`}
           </p>
         </div>
 

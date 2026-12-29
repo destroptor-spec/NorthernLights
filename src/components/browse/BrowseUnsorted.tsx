@@ -44,7 +44,7 @@ export const BrowseUnsorted: React.FC = () => {
       </header>
 
       {error && <BrowseError message={error} onRetry={load} />}
-      {!data && !error && <div className="h-40 rounded-xl bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" aria-hidden="true" />}
+      {!data && !error && <div className="h-40 rounded-xl bg-[var(--color-surface-variant)] wait-block" aria-hidden="true" />}
 
       {data && (total === 0
         ? <p className="browse-empty">Every track has a genre.</p>

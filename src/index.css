@@ -1806,6 +1806,8 @@ button :where(span),
   animation: browse-results-in 460ms var(--ease-out) both;
 }
 
+.browse-results[data-calm] > * { animation: none; }
+
 .browse-results > :nth-child(2) { animation-delay: 60ms; }
 .browse-results > :nth-child(3) { animation-delay: 120ms; }
 .browse-results > :nth-child(4) { animation-delay: 180ms; }
@@ -14231,6 +14233,36 @@ button.connect-line:disabled {
   .cover-img[data-cover="fading"] {
     animation: none;
   }
+}
+
+/* Skeleton blocks of a page seen for the first time: only once the answer is
+   late, so a quick one goes straight from nothing to the content. */
+.wait-block {
+  animation:
+    wait-block-in 240ms var(--ease-in-out) 300ms both,
+    pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 540ms infinite;
+}
+
+/* Content the page had to wait for fades in; content seen before is just there. */
+.arrive {
+  animation: arrive 320ms var(--ease-in-out);
+}
+
+@keyframes pulse {
+  50% { opacity: 0.5; }
+}
+
+@keyframes wait-block-in {
+  from { opacity: 0; }
+}
+
+@keyframes arrive {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wait-block { animation: wait-block-in 1ms 300ms both; }
+  .arrive { animation: none; }
 }
 
 /* A glow waits, unlit, for its picture's colours rather than starting emerald. */

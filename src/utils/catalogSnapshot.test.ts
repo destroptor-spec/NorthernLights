@@ -1,6 +1,6 @@
 import { get, set } from 'idb-keyval';
 import { auroraApiRequest } from '../api/auroraApi';
-import { loadCatalogSnapshot } from './catalogSnapshot';
+import { loadCatalogSnapshot, readStoredCatalog } from './catalogSnapshot';
 
 jest.mock('idb-keyval', () => ({ get: jest.fn(), set: jest.fn() }));
 jest.mock('../api/auroraApi', () => ({ auroraApiRequest: jest.fn() }));
@@ -20,4 +20,24 @@ it('discards a changed revision and never persists a walk spanning a library cha
   expect(result.catalog).toBeUndefined();
   await result.save(catalog);
   expect(set).not.toHaveBeenCalled();
+});
+it('hands over the stored lists before the server has said whether they hold', async () => {
+  jest.mocked(get).mockResolvedValue({ ...catalog, revision: 'old' });
+  let answer = (_: unknown) => {};
+  jest.mocked(auroraApiRequest).mockReturnValue(new Promise((resolve) => { answer = resolve; }) as never);
+  const onStored = jest.fn();
+  const loading = loadCatalogSnapshot('alice', {}, new AbortController().signal, onStored);
+  await new Promise((resolve) => { setTimeout(resolve, 0); });
+  expect(onStored).toHaveBeenCalledWith(expect.objectContaining(catalog));
+  answer({ revision: 'new' });
+  expect((await loading).catalog).toBeUndefined();
+});
+it('confirms the very lists the first page opened with, and only for that user', async () => {
+  jest.mocked(get).mockImplementation(async () => ({ ...catalog, revision: 'one' }));
+  jest.mocked(auroraApiRequest).mockResolvedValue({ revision: 'one' });
+  const opened = await readStoredCatalog('alice');
+  expect((await loadCatalogSnapshot('alice', {}, new AbortController().signal)).catalog).toBe(opened);
+  await readStoredCatalog('alice');
+  await loadCatalogSnapshot('bob', {}, new AbortController().signal);
+  expect(get).toHaveBeenLastCalledWith('aurora-catalog-v2:bob');
 });

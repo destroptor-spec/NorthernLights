@@ -107,7 +107,7 @@ export const DisputedTags: React.FC = () => {
         style's other tracks. Nothing changes until you answer. Keep the tags, or remove those styles from the track.
       </p>
       {error && <BrowseError message={error} onRetry={() => void load()} />}
-      {!items && !error && <div className="h-24 rounded-xl bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" aria-hidden="true" />}
+      {!items && !error && <div className="h-24 rounded-xl bg-[var(--color-surface-variant)] wait-block" aria-hidden="true" />}
       {items && (items.length === 0
         ? <p className="browse-empty">No disputed tags. The sound agrees with every tag it can check.</p>
         : (

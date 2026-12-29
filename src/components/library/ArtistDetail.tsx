@@ -6,6 +6,7 @@ import { normalizeArtistIdentityKey, parseArtistsForDisplay, trackMatchesArtist 
 import { useKnownArtistKeys } from '../../hooks/useKnownArtistKeys';
 import { useEntityTracks } from '../../hooks/useEntityTracks';
 import { useApiV1EntityTracks } from '../../hooks/useApiV1TrackList';
+import { useLastSeenJson, useLastSeenV1 } from '../../hooks/useLastSeen';
 import { auroraApiRequest, type AlbumSummary, type ArtistSummary, type Playlist as ApiPlaylist } from '../../api/auroraApi';
 import { useProviderImages } from '../../hooks/useProviderImages';
 import { toPlayableTracks } from '../../utils/playableTracks';
@@ -114,7 +115,7 @@ const SimilarArtistsSection: React.FC<{ artists: SimilarArtist[]; loading: boole
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                     {[0, 1, 2, 3].map(i => (
-                        <div key={i} className="h-[154px] rounded-xl bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
+                        <div key={i} className="h-[154px] rounded-xl bg-[var(--color-surface-variant)] wait-block" />
                     ))}
                 </div>
             </section>
@@ -158,7 +159,7 @@ const ArtistDetailSkeleton: React.FC<React.PropsWithChildren<{ onBack: () => voi
                         </div>
                     ) : (
                         <div
-                            className="w-48 h-48 md:w-64 md:h-64 rounded-full shrink-0 bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none"
+                            className="w-48 h-48 md:w-64 md:h-64 rounded-full shrink-0 bg-[var(--color-surface-variant)] wait-block"
                         />
                     )}
                     <div className="flex-1 w-full space-y-4 text-left">
@@ -167,12 +168,12 @@ const ArtistDetailSkeleton: React.FC<React.PropsWithChildren<{ onBack: () => voi
                                 <h1 className="font-bold text-4xl md:text-6xl lg:text-7xl tracking-tight leading-tight text-[var(--color-text-primary)] line-clamp-2">
                                     {hero?.name}
                                 </h1>
-                                <div className="h-12 w-56 rounded-full bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
+                                <div className="h-12 w-56 rounded-full bg-[var(--color-surface-variant)] wait-block" />
                             </>
                         ) : (
                             <>
-                                <div className="h-12 md:h-16 w-3/4 max-w-xl rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
-                                <div className="h-12 w-56 rounded-full bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
+                                <div className="h-12 md:h-16 w-3/4 max-w-xl rounded bg-[var(--color-surface-variant)] wait-block" />
+                                <div className="h-12 w-56 rounded-full bg-[var(--color-surface-variant)] wait-block" />
                             </>
                         )}
                     </div>
@@ -185,6 +186,9 @@ const ArtistDetailSkeleton: React.FC<React.PropsWithChildren<{ onBack: () => voi
         </div>
     );
 };
+
+const NO_ROLES: Array<{ role: string; credits: number }> = [];
+const NO_ROLE_ALBUMS: Record<string, any[]> = {};
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
@@ -215,7 +219,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
     // server-side. Source for the album art/track maps below.
     // `ownedAlbums` is only populated for VA pseudo-artists: albums they own
     // as lean album rows, since shipping every VA comp track is untenable.
-    const { tracks: artistTracks, meta: artistMeta, failure, retry, loading: artistTracksLoading } = useApiV1EntityTracks<ArtistDetailMeta>(
+    const { tracks: artistTracks, meta: artistMeta, failure, retry, loading: artistTracksLoading, waited } = useApiV1EntityTracks<ArtistDetailMeta>(
         artistId ? `/artists/${encodeURIComponent(artistId)}` : null,
     );
     // "Appears on" / collaborations — server-computed so it works without the
@@ -304,24 +308,26 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
         limit: 30,
         artistId,
     });
-    const [similarArtists, setSimilarArtists] = useState<SimilarArtist[]>([]);
-    const [similarArtistsLoading, setSimilarArtistsLoading] = useState(false);
+    const { data: similar, loading: similarArtistsLoading } = useLastSeenJson<{ artists?: SimilarArtist[] }>(artistId ? `/api/artists/${artistId}/similar?limit=8` : null);
+    const similarArtists = similar?.artists ?? [];
     const [radioLoading, setRadioLoading] = useState(false);
     // Whether a quality radio can actually be built for this artist. Fetched
     // async so the page renders immediately; the button stays disabled until
     // we know, then enables (eligible) or shows the reason as a tooltip.
-    const [radioEligibility, setRadioEligibility] = useState<{ checking: boolean; eligible: boolean; reason?: string }>({
-        checking: true,
-        eligible: false,
-    });
+    const { data: radioAnswer, loading: radioChecking } = useLastSeenV1<{ eligible: boolean; reason: string | null }>(
+        artistId ? `/hub/artist-radio/eligibility?artistId=${encodeURIComponent(artistId)}` : null);
+    const radioEligibility = { checking: radioChecking, eligible: !!radioAnswer?.eligible, reason: radioAnswer?.reason ?? undefined };
     // Credit-driven role browse state. `rolesInLibrary` is sorted by
     // frequency (most credits first) so the chip row leads with the
     // role this artist holds most often in *this* library: producer for
     // a trance act, composer for a classical writer, conductor for a
     // maestro, performer for everyone else.
-    const [rolesInLibrary, setRolesInLibrary] = useState<Array<{ role: string; credits: number }>>([]);
-    const [albumsByRole, setAlbumsByRole] = useState<Record<string, any[]>>({});
-    const [creditsLoading, setCreditsLoading] = useState<boolean>(true);
+    // One answer carries every role's albums, so flipping chips is instant.
+    const { data: credits, loading: creditsLoading } = useLastSeenJson<{
+        roles?: Array<{ role: string; credits: number }>; albumsByRole?: Record<string, any[]>;
+    }>(artistId ? `/api/artists/${artistId}/credits` : null);
+    const rolesInLibrary = credits?.roles ?? NO_ROLES;
+    const albumsByRole = credits?.albumsByRole ?? NO_ROLE_ALBUMS;
     const [selectedRole, setSelectedRole] = useState<string>('all');
     const isArtistPlaying = useIsCurrentCollection({ artistId: artistId ?? undefined });
     const playbackState = useNowPlayingState();
@@ -347,81 +353,6 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
             setRadioLoading(false);
         }
     };
-
-    useEffect(() => {
-        if (!artistId) {
-            setRadioEligibility({ checking: false, eligible: false });
-            return;
-        }
-        let cancelled = false;
-        setRadioEligibility({ checking: true, eligible: false });
-        auroraApiRequest<{ eligible: boolean; reason: string | null }>(
-            `/hub/artist-radio/eligibility?artistId=${encodeURIComponent(artistId)}`, getAuthHeader())
-            .then(data => {
-                if (!cancelled) setRadioEligibility({ checking: false, eligible: !!data.eligible, reason: data.reason ?? undefined });
-            })
-            .catch(() => {
-                if (!cancelled) setRadioEligibility({ checking: false, eligible: false });
-            });
-        return () => { cancelled = true; };
-    }, [artistId]);
-
-    useEffect(() => {
-        if (!artistId) {
-            setSimilarArtists([]);
-            setSimilarArtistsLoading(false);
-            return;
-        }
-
-        let cancelled = false;
-        setSimilarArtistsLoading(true);
-        fetch(`/api/artists/${artistId}/similar?limit=8`, { headers: getAuthHeader() })
-            .then(res => res.ok ? res.json() : null)
-            .then(data => {
-                if (!cancelled) setSimilarArtists(Array.isArray(data?.artists) ? data.artists : []);
-            })
-            .catch(() => {
-                if (!cancelled) setSimilarArtists([]);
-            })
-            .finally(() => {
-                if (!cancelled) setSimilarArtistsLoading(false);
-            });
-
-        return () => { cancelled = true; };
-    }, [artistId, getAuthHeader]);
-
-    // Fetch credit-derived roles + the albums where this artist holds each
-    // role. One request per artist; the response carries every role's
-    // album list so flipping chips is instant after the initial load.
-    useEffect(() => {
-        if (!artistId) {
-            setRolesInLibrary([]);
-            setAlbumsByRole({});
-            setCreditsLoading(false);
-            setSelectedRole('all');
-            return;
-        }
-        let cancelled = false;
-        setSelectedRole('all');
-        setCreditsLoading(true);
-        fetch(`/api/artists/${artistId}/credits`, { headers: getAuthHeader() })
-            .then(res => res.ok ? res.json() : null)
-            .then(data => {
-                if (cancelled || !data) return;
-                setRolesInLibrary(Array.isArray(data.roles) ? data.roles : []);
-                setAlbumsByRole(data.albumsByRole && typeof data.albumsByRole === 'object' ? data.albumsByRole : {});
-            })
-            .catch(() => {
-                if (!cancelled) {
-                    setRolesInLibrary([]);
-                    setAlbumsByRole({});
-                }
-            })
-            .finally(() => {
-                if (!cancelled) setCreditsLoading(false);
-            });
-        return () => { cancelled = true; };
-    }, [artistId, getAuthHeader]);
 
     // Tracks where this artist is the PRIMARY / album artist
     const primaryTracks = useMemo(() => {
@@ -821,9 +752,10 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                         </div>
                     ) : (
                         <div
-                            className={`w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden shrink-0 shadow-[var(--shadow-md)] border-4 border-[var(--glass-border)] bg-[var(--glass-bg)] flex items-center justify-center ${artistLoading ? 'animate-pulse motion-reduce:animate-none' : ''}`}
+                            className={`w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden shrink-0 shadow-[var(--shadow-md)] border-4 border-[var(--glass-border)] bg-[var(--glass-bg)] flex items-center justify-center`}
                         >
-                            <ArtistInitial name={artistName} lookup={false} />
+                            {/* Initials mean there is no picture: not while one may be on its way. */}
+                            {!artistLoading && <ArtistInitial name={artistName} lookup={false} />}
                         </div>
                     )}
                     {isArtistPlaying && playbackState !== 'stopped' && (
@@ -935,7 +867,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
                         { title: 'Singles', data: releaseGroups.singles },
                         { title: 'Compilations', data: compilationReleases }
                     ].map((section) => section.data.length > 0 && (
-                        <div key={section.title} className="mb-12">
+                        <div key={section.title} className={`mb-12 ${waited ? 'arrive' : ''}`}>
                             <h2 className="font-semibold text-xl tracking-wide text-[var(--color-text-secondary)] mb-4 md:mb-6 border-b border-[var(--glass-border)] pb-2">{section.title}</h2>
                             <div className="album-grid">
                                 {section.data.map(album => {

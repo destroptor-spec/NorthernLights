@@ -115,8 +115,8 @@ export const ArtistAboutSection: React.FC<{
             )}
             {loading && !bio && (
                 <div className="about-card__block space-y-2" aria-hidden="true">
-                    <div className="h-4 w-full rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
-                    <div className="h-4 w-2/3 rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none" />
+                    <div className="h-4 w-full rounded bg-[var(--color-surface-variant)] wait-block" />
+                    <div className="h-4 w-2/3 rounded bg-[var(--color-surface-variant)] wait-block" />
                 </div>
             )}
 

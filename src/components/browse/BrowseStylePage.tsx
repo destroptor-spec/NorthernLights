@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { usePlayerStore } from '../../store/index';
-import { fetchBrowseStyle, genrePath, narrowingQuery } from '../../api/browse';
+import { useLastSeenV1 } from '../../hooks/useLastSeen';
+import { browseStyleApiPath, genrePath, narrowingQuery } from '../../api/browse';
 import { BackButton } from '../library/BackButton';
 import {
   BrowseAlbumGrid,
@@ -23,35 +23,24 @@ export const BrowseStylePage: React.FC = () => {
   const { styleId: rawId = '' } = useParams<{ styleId: string }>();
   const styleId = Number(rawId);
   const navigate = useNavigate();
-  const [detail, setDetail] = useState<BrowseStyleDetail | null>(null);
-  const [error, setError] = useState<{ message: string; missing: boolean } | null>(null);
   const { busy, playFilter, playAlbum } = useBrowsePlayer();
   const [narrowing, setNarrowing] = useBrowseNarrowing();
   const narrowed = isNarrowed(narrowing);
-  // While a new narrowing loads, the page keeps what it shows, dimmed; a new style starts over.
-  const [refreshing, setRefreshing] = useState(false);
-  const [shownKey, setShownKey] = useState('');
-  const shownStyle = useRef<number | null>(null);
-  const request = useRef(0);
-
-  const load = useCallback(() => {
-    const id = ++request.current;
-    setError(null);
-    if (!Number.isInteger(styleId) || styleId <= 0) { setDetail(null); setError({ message: 'There is no such style.', missing: true }); return; }
-    if (shownStyle.current !== styleId) { setDetail(null); shownStyle.current = styleId; } else setRefreshing(true);
-    fetchBrowseStyle(usePlayerStore.getState().getAuthHeader(), styleId, narrowing)
-      .then(next => { if (id === request.current) { setDetail(next); setShownKey(`${styleId}${narrowingQuery(narrowing)}`); } })
-      .catch((e: { status?: number }) => {
-        if (id !== request.current) return;
-        setDetail(null);
-        shownStyle.current = null;
-        setError(e?.status === 404
-          ? { message: 'There is no such style.', missing: true }
-          : { message: 'Could not load this style.', missing: false });
-      })
-      .finally(() => { if (id === request.current) setRefreshing(false); });
-  }, [styleId, narrowing]);
-  useEffect(load, [load]);
+  const valid = Number.isInteger(styleId) && styleId > 0;
+  const path = valid ? browseStyleApiPath(styleId, narrowing) : null;
+  const { data, error: failed, waited, retry: load } = useLastSeenV1<BrowseStyleDetail>(path);
+  // While a new narrowing loads, the page keeps what it shows, dimmed; a new one starts over.
+  const shown = useRef<{ of: typeof styleId; path: string | null; detail: BrowseStyleDetail; calm: boolean } | null>(null);
+  if (data && shown.current?.path !== path) shown.current = { of: styleId, path, detail: data, calm: !waited };
+  else if (data) shown.current!.detail = data;
+  else if (failed || shown.current?.of !== styleId) shown.current = null;
+  const detail = shown.current?.detail ?? null;
+  // What the results show: a new one fades them in again, one already seen is just there.
+  const shownKey = shown.current?.path ?? '';
+  const refreshing = !!detail && !data;
+  const error = !valid || failed?.status === 404
+    ? { message: 'There is no such style.', missing: true }
+    : failed ? { message: 'Could not load this style.', missing: false } : null;
 
   const filter = useMemo(() => ({ style: styleId, ...narrowing }), [styleId, narrowing]);
   const style = detail?.style;
@@ -67,7 +56,7 @@ export const BrowseStylePage: React.FC = () => {
 
       {!detail && !error && (
         <>
-          <div className="h-14 md:h-20 w-2/3 max-w-lg rounded bg-[var(--color-surface-variant)] animate-pulse motion-reduce:animate-none mb-6" />
+          <div className="h-14 md:h-20 w-2/3 max-w-lg rounded bg-[var(--color-surface-variant)] wait-block mb-6" />
           <BrowseGridSkeleton count={6} />
         </>
       )}
@@ -100,7 +89,7 @@ export const BrowseStylePage: React.FC = () => {
             />
           </header>
 
-          <div key={shownKey} className="browse-results" data-refreshing={refreshing || undefined} aria-busy={refreshing || undefined}>
+          <div key={shownKey} className="browse-results" data-calm={shown.current?.calm || undefined} data-refreshing={refreshing || undefined} aria-busy={refreshing || undefined}>
           <BrowseAlbumGrid filter={filter} initial={detail.albums} title="Albums" backLabel={backLabel} onPlay={playAlbum} />
           <BrowseArtistGrid filter={filter} initial={detail.artists} title="Artists" backLabel={backLabel} name={style.name} />
           <BrowseLabelGrid filter={filter} initial={detail.labels} total={detail.labelCount} backLabel={backLabel} />

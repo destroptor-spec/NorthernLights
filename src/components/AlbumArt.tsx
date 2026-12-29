@@ -10,11 +10,13 @@ interface AlbumArtProps {
   album?: string;
   size?: number;
   className?: string;
+  /** The cover as the card that led here showed it: there at once, under this one while it loads. */
+  thumbUrl?: string;
   /** The cover is fully there (its fade over), or failed to load. */
   onShown?: () => void;
 }
 
-const AlbumArt: React.FC<AlbumArtProps> = ({ artUrl, artist, album, size = 300, className = '', onShown }) => {
+const AlbumArt: React.FC<AlbumArtProps> = ({ artUrl, artist, album, size = 300, className = '', thumbUrl, onShown }) => {
   const [localError, setLocalError] = useState(false);
   const [fetchedArtUrl, setFetchedArtUrl] = useState<string | undefined>();
   const [externalFailed, setExternalFailed] = useState(false);
@@ -60,9 +62,8 @@ const AlbumArt: React.FC<AlbumArtProps> = ({ artUrl, artist, album, size = 300, 
   // bitmap memory win lands: a grid of thumbnails decodes 256px covers, not the
   // full-resolution embedded art. External proxied images are left untouched.
   const sizeBucket = size <= 256 ? 256 : size <= 640 ? 640 : 1024;
-  const displaySrc = activeUrl && activeUrl.includes('/api/art') && !/[?&]size=/.test(activeUrl)
-    ? `${activeUrl}&size=${sizeBucket}`
-    : activeUrl;
+  const sized = (url: string, bucket: number) => url.includes('/api/art') && !/[?&]size=/.test(url) ? `${url}&size=${bucket}` : url;
+  const displaySrc = activeUrl && sized(activeUrl, sizeBucket);
 
   const handleError = () => {
     onShown?.();
@@ -77,7 +78,8 @@ const AlbumArt: React.FC<AlbumArtProps> = ({ artUrl, artist, album, size = 300, 
   return (
     <div
       ref={ref}
-      className={`relative overflow-hidden bg-[var(--glass-bg)] rounded-sm ${className}`}
+      className={`relative overflow-hidden bg-[var(--glass-bg)] bg-cover bg-center rounded-sm ${className}`}
+      style={thumbUrl && displaySrc ? { backgroundImage: `url("${sized(thumbUrl, 256)}")` } : undefined}
     >
       {displaySrc ? (
         <CoverImg

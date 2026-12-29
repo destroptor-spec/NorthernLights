@@ -2,6 +2,7 @@ import React, { memo, useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlbumArt } from '../AlbumArt';
 import { MoreHorizontal, Play } from 'lucide-react';
+import { prefetchV1 } from '../../hooks/useLastSeen';
 import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
 import { AlbumContextMenu } from './AlbumContextMenu';
 import { prefetchAlbumDetail } from '../../utils/routePrefetch';
@@ -22,7 +23,7 @@ interface AlbumCardProps {
 }
 
 export const AlbumCardSkeleton: React.FC = () => (
-    <div className="flex flex-col animate-pulse">
+    <div className="flex flex-col wait-block">
         <div className="aspect-square w-full mb-3 rounded-2xl bg-[var(--color-surface-variant)]" />
         <div className="px-1 space-y-1.5">
             <div className="h-4 w-3/4 rounded bg-[var(--color-surface-variant)]" />
@@ -67,6 +68,7 @@ export const AlbumCard: React.FC<AlbumCardProps> = memo(({ title, artist, artUrl
             onPointerEnter={handlePrefetch}
             onPointerDown={(event) => {
                 handlePrefetch();
+                if (linkTo && albumId) prefetchV1(`/albums/${encodeURIComponent(albumId)}`);
                 if (albumId) menuTrigger.onPointerDown(event);
             }}
             onFocus={handlePrefetch}

@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
 import type { ArtistLabels } from '../../shared/api/v1';
-import { fetchArtistLabels } from '../api/labels';
-import { usePlayerStore } from '../store';
+import { useLastSeenV1 } from './useLastSeen';
 
 export type ArtistLabel = ArtistLabels['labels'][number];
 
@@ -13,14 +11,6 @@ const NONE: ArtistLabel[] = [];
  * when the request fails: the card simply has no labels then.
  */
 export function useArtistLabels(artistId: string | undefined): ArtistLabel[] {
-  const [state, setState] = useState<{ id: string; labels: ArtistLabel[] } | null>(null);
-  useEffect(() => {
-    if (!artistId) return;
-    let live = true;
-    fetchArtistLabels(usePlayerStore.getState().getAuthHeader(), artistId)
-      .then(result => { if (live) setState({ id: artistId, labels: result.labels }); })
-      .catch(() => { if (live) setState({ id: artistId, labels: [] }); });
-    return () => { live = false; };
-  }, [artistId]);
-  return state && state.id === artistId ? state.labels : NONE;
+  const { data } = useLastSeenV1<ArtistLabels>(artistId ? `/artists/${encodeURIComponent(artistId)}/labels` : null);
+  return data?.labels ?? NONE;
 }

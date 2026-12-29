@@ -58,5 +58,5 @@ export const AuroraCard: React.FC<{
 );
 
 export const AuroraCardSkeleton: React.FC = () => (
-  <div className="browse-card browse-card--skeleton animate-pulse motion-reduce:animate-none" aria-hidden="true" />
+  <div className="browse-card browse-card--skeleton wait-block" aria-hidden="true" />
 );
