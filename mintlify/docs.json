@@ -250,7 +250,10 @@
               "api-reference/listening/set-rating",
               "api-reference/listening/create-playback-report",
               "api-reference/listening/get-preferences",
-              "api-reference/listening/update-preferences"
+              "api-reference/listening/update-preferences",
+              "api-reference/listening/list-recent-searches",
+              "api-reference/listening/add-recent-search",
+              "api-reference/listening/delete-recent-searches"
             ]
           },
           {
