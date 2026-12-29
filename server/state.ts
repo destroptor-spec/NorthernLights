@@ -93,6 +93,11 @@ export async function initDatabaseConnection(retries = 15, initialDelay = 1000) 
       import('./services/backupSchedule.service')
         .then(m => m.startBackupSchedule())
         .catch((e: any) => console.error('[Backup] Schedule failed to start (non-fatal):', e?.message || e));
+      // The similarity index into memory, so the first searches after a start
+      // don't wait for the disk.
+      Promise.all([import('./services/soundIndexWarmup.service'), import('./database')])
+        .then(async ([m, d]) => m.startSoundIndexWarmup(await d.initDB()))
+        .catch((e: any) => console.error('[Sound index] Reading it into memory failed (non-fatal):', e?.message || e));
       // Genre & style taxonomy: seeding, track-tag backfill and tag mapping run
       // in the background so they never delay startup.
       import('./services/genreTaxonomy')

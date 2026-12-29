@@ -237,22 +237,26 @@ function narrowingSql(filter: BrowseNarrowing, params: unknown[], trackId: strin
 
 function trackSelection(filter: BrowseFilter, params: unknown[]): string {
   const p = (value: unknown) => { params.push(value); return `$${params.length}`; };
-  const decade = narrowingSql(filter, params, 't.id');
   if (filter.unsorted) {
+    const narrowing = narrowingSql(filter, params, 't.id');
     const tag = filter.tag !== undefined
       ? ` AND EXISTS (SELECT 1 FROM track_tags tt WHERE tt.track_id = t.id AND tt.tag_key = ${p(tagKey(filter.tag))})` : '';
     return `SELECT t.id AS track_id, 0::real AS strength FROM tracks t
-      WHERE NOT EXISTS (SELECT 1 FROM track_styles x WHERE x.track_id = t.id)${tag}${decade}`;
+      WHERE NOT EXISTS (SELECT 1 FROM track_styles x WHERE x.track_id = t.id)${tag}${narrowing}`;
   }
+  // No join to tracks: track_styles.track_id references it, so every row has
+  // its track, and looking each one up was most of a large genre's time
+  // (Rock on dev: labels 221 ms against 49 ms, decades 98 ms against 16 ms).
+  const narrowing = narrowingSql(filter, params, 'ts.track_id');
   if (filter.styleId !== undefined) {
-    return `SELECT ts.track_id, ts.strength FROM track_styles ts JOIN tracks t ON t.id = ts.track_id
-      WHERE ts.style_id = ${p(filter.styleId)}${decade}`;
+    return `SELECT ts.track_id, ts.strength FROM track_styles ts
+      WHERE ts.style_id = ${p(filter.styleId)}${narrowing}`;
   }
   const genre = p(filter.genre ?? '');
   const noStyle = filter.noStyle
     ? ` AND NOT EXISTS (SELECT 1 FROM track_styles s WHERE s.track_id = ts.track_id AND s.genre = ts.genre AND s.style_id IS NOT NULL)` : '';
-  return `SELECT ts.track_id, ts.strength FROM track_styles ts JOIN tracks t ON t.id = ts.track_id
-    WHERE ts.genre = ${genre} AND ts.style_id IS NULL${noStyle}${decade}`;
+  return `SELECT ts.track_id, ts.strength FROM track_styles ts
+    WHERE ts.genre = ${genre} AND ts.style_id IS NULL${noStyle}${narrowing}`;
 }
 
 /** Track ids for a filter, strongest first (Play, track lists). */

@@ -45,7 +45,8 @@ populated lazily for one admin tool (see [On-demand cache](#on-demand-full-libra
 | Live search (`GlobalSearch`) | `GET /api/v1/search?q=` | grouped matches only |
 | Search results page (`SearchResultsPage`) | `GET /api/v1/search/ranked?q=` | cursor-paged mixed matches |
 | Hub (`Hub`) | `GET /api/v1/hub`, `/api/v1/hub/smart` (tracks embedded) | embedded |
-| Playlists / detail | `GET /api/v1/playlists`, `/api/v1/playlists/:id` | embedded |
+| Playlists | `GET /api/v1/playlists/summaries` | none (count and covers) |
+| Playlist detail, Play, add or remove | `GET /api/v1/playlists/:id` through the store's `loadPlaylistTracks` | embedded |
 | Playlist suggestions | `GET /api/v1/playlists/:id/suggestions` (candidate pool) | pooled |
 
 Album, artist and genre detail views fetch their main track list with

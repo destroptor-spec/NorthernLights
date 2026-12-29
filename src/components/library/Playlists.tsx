@@ -7,7 +7,6 @@ import {
   Play, Plus, Sparkles, X, Loader2,
   Disc3, MoreHorizontal, Pin,
 } from 'lucide-react';
-import { useDominantColor } from '../../hooks/useDominantColor';
 import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
 import type { Playlist } from '../../store';
 import {
@@ -15,6 +14,7 @@ import {
   type PlaylistMenuTrigger,
 } from './PlaylistContextMenu';
 import { prefetchPlaylistDetail } from '../../utils/routePrefetch';
+import { playlistCovers, playlistTrackCount, trackCountLabel } from '../../utils/playlistTracks';
 import { AuroraCover, systemPlaylistCover, wrappedCoverLabel, type AuroraCoverVariant } from './AuroraCover';
 import type { PlaylistHeroState } from '../../utils/heroState';
 import { HorizontalScrollRail } from '../HorizontalScrollRail';
@@ -27,6 +27,7 @@ const PlaylistCard: React.FC<{
   onOpen: () => void;
   onMenuOpen: (x: number, y: number) => void;
   onPlay: () => void;
+  onPrefetch: () => void;
   /** Owner's username — when set, the card shows a "by <owner>" byline. */
   ownerName?: string;
   /** Hide the kebab menu for playlists the current user can't manage. */
@@ -35,12 +36,10 @@ const PlaylistCard: React.FC<{
   coverVariant?: AuroraCoverVariant;
   /** Render a single full-bleed image (e.g. artist image for radios) instead of the collage. */
   coverImageUrl?: string;
-}> = ({ playlist, onOpen, onMenuOpen, onPlay, ownerName, showMenu = true, coverVariant, coverImageUrl }) => {
+}> = ({ playlist, onOpen, onMenuOpen, onPlay, onPrefetch, ownerName, showMenu = true, coverVariant, coverImageUrl }) => {
   // A Discover playlist keeps the Aurora cover it has in the Hub.
   const systemCover = !coverVariant && playlist.isSystem ? systemPlaylistCover(playlist.id, playlist.title) : null;
-  // Skip art extraction when a generated/explicit cover replaces the collage.
-  const { artUrls } = useDominantColor(coverVariant || systemCover || coverImageUrl ? [] : playlist.tracks);
-  const covers = artUrls.slice(0, 4);
+  const covers = coverVariant || systemCover || coverImageUrl ? [] : playlistCovers(playlist);
   // Collage thumbnails render small, so request the smallest pre-encoded art
   // bucket (256) instead of the server default (640).
   const sizeArt = (url: string) =>
@@ -51,19 +50,25 @@ const PlaylistCard: React.FC<{
 
   const subtitle = ownerName
     ? `by ${ownerName}`
-    : `${playlist.tracks.length} ${playlist.tracks.length === 1 ? 'track' : 'tracks'}`;
+    : trackCountLabel(playlistTrackCount(playlist));
+
+  // The page and the tracks while the pointer is on its way: opening and Play then have them.
+  const prefetch = () => {
+    void prefetchPlaylistDetail();
+    onPrefetch();
+  };
 
   return (
     <div
       {...(showMenu ? menuTrigger : {})}
       className="group card-hover flex flex-col relative cursor-pointer"
       onClick={onOpen}
-      onPointerEnter={prefetchPlaylistDetail}
+      onPointerEnter={prefetch}
       onPointerDown={(e) => {
-        prefetchPlaylistDetail();
+        prefetch();
         if (showMenu) menuTrigger.onPointerDown(e);
       }}
-      onFocus={prefetchPlaylistDetail}
+      onFocus={prefetch}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
@@ -333,6 +338,8 @@ export const Playlists: React.FC = () => {
     discoverPlaylists,
     artists,
     setPlaylist,
+    loadPlaylistTracks,
+    addToast,
     deletePlaylist,
     togglePin,
     fetchPlaylistsFromServer,
@@ -418,12 +425,23 @@ export const Playlists: React.FC = () => {
     )
   );
 
+  const playPlaylist = async (pl: Playlist) => {
+    let tracks: Awaited<ReturnType<typeof loadPlaylistTracks>>;
+    try {
+      tracks = await loadPlaylistTracks(pl.id);
+    } catch {
+      addToast("Couldn't load this playlist. Try again.", 'error');
+      return;
+    }
+    if (tracks.length > 0) void setPlaylist(tracks, 0);
+  };
+
   const buildHero = (pl: Playlist): PlaylistHeroState => ({
     kind: 'playlist',
     title: pl.title,
     description: pl.description || undefined,
-    trackCount: pl.tracks.length,
-    artUrls: pl.tracks.map((t) => t.artUrl).filter((u): u is string => !!u).slice(0, 4),
+    trackCount: playlistTrackCount(pl),
+    artUrls: playlistCovers(pl),
     isLlmGenerated: pl.isLlmGenerated || false,
     isSystem: pl.isSystem || false,
     pinned: pl.pinned || false,
@@ -455,7 +473,8 @@ export const Playlists: React.FC = () => {
         coverVariant={opts?.coverVariant}
         coverImageUrl={opts?.coverImageUrl}
         onOpen={() => navigate(`/playlists/${pl.id}`, { state: buildHero(pl) })}
-        onPlay={() => { if (pl.tracks.length > 0) setPlaylist(pl.tracks, 0); }}
+        onPlay={() => void playPlaylist(pl)}
+        onPrefetch={() => { loadPlaylistTracks(pl.id).catch(() => { /* asked again, and said, when it is played or opened */ }); }}
         onMenuOpen={(x, y) => openMenu(pl, x, y)}
       />
     </div>
@@ -501,8 +520,7 @@ export const Playlists: React.FC = () => {
         menu={activeMenu && activePlaylist ? { ...activeMenu, playlist: activePlaylist } : null}
         onClose={closeMenu}
         onPlay={() => {
-          if (activePlaylist && activePlaylist.tracks.length > 0)
-            setPlaylist(activePlaylist.tracks, 0);
+          if (activePlaylist) void playPlaylist(activePlaylist);
         }}
         onPinToggle={activePlaylist && activePermissions?.pin
           ? () => togglePin(activePlaylist.id!, !activePlaylist.pinned)

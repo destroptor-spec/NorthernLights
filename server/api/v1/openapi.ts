@@ -74,6 +74,7 @@ import {
   playbackOutputReportSchema,
   playbackOutputReportResultSchema,
   playlistSchema,
+  playlistSummarySchema,
   trackSchema,
   userSchema,
   streamFormatSchema,
@@ -99,6 +100,7 @@ const schemas = {
   AlbumDetail: registry.register('AlbumDetail', albumDetailSchema),
   GenreDetail: registry.register('GenreDetail', genreDetailSchema),
   Playlist: registry.register('Playlist', playlistSchema),
+  PlaylistSummary: registry.register('PlaylistSummary', playlistSummarySchema),
   PlaybackDescriptor: registry.register('PlaybackDescriptor', playbackDescriptorSchema),
   PlaybackSession: registry.register('PlaybackSession', playbackSessionSchema),
   PlaybackOutputClaimResult: registry.register('PlaybackOutputClaimResult', playbackOutputClaimResultSchema),
@@ -284,6 +286,8 @@ path({ method: 'get', path: '/labels/{id}/styles', summary: "A label's genres an
 
 path({ method: 'get', path: '/playlists', summary: 'List readable playlists', tags: ['Playlists'], security: authed, responses: ok(z.array(schemas.Playlist)) });
 path({ method: 'get', path: '/playlists/discover', summary: 'List public playlists from other users', tags: ['Playlists'], security: authed, responses: ok(z.array(schemas.Playlist)) });
+path({ method: 'get', path: '/playlists/summaries', summary: 'List the listener\'s playlists without their tracks', description: 'Track count and first covers per playlist, for lists and menus. GET /playlists/{id} has the tracks.', tags: ['Playlists'], security: authed, responses: ok(z.array(schemas.PlaylistSummary)) });
+path({ method: 'get', path: '/playlists/discover/summaries', summary: 'List public playlists from other users without their tracks', tags: ['Playlists'], security: authed, responses: ok(z.array(schemas.PlaylistSummary)) });
 path({ method: 'get', path: '/playlists/{id}', summary: 'Get a playlist', tags: ['Playlists'], security: authed, request: { params: idParams }, responses: ok(schemas.Playlist) });
 path({ method: 'get', path: '/playlists/{id}/suggestions', summary: 'Get playlist suggestions', tags: ['Playlists'], security: authed, request: { params: idParams }, responses: ok(z.array(schemas.Track)) });
 path({ method: 'post', path: '/playlists', summary: 'Create a playlist', tags: ['Playlists'], security: authed, request: { body: { required: true, content: json(z.object({ title: z.string(), description: z.string().nullable().optional() })) } }, responses: created(schemas.Playlist) });

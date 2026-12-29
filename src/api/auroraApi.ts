@@ -8,6 +8,7 @@ import type {
   PlaybackSession,
   PlaybackSessionPatch,
   Playlist,
+  PlaylistSummary,
   Track,
 } from '../../shared/api/v1';
 import type { TrackInfo } from '../utils/fileSystem';
@@ -135,10 +136,15 @@ export function fetchNextRecommendation(authHeaders: Record<string, string>, inp
   });
 }
 
+/** An artwork link as the page loads it; the same link for the same image everywhere, so the browser keeps one copy. */
+export function toArtworkSrc(artworkUrl: string, mediaToken: string): string {
+  const url = mediaToken ? `${artworkUrl}${artworkUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(mediaToken)}` : artworkUrl;
+  return typeof window === 'undefined' ? url : new URL(url, window.location.origin).toString();
+}
+
 export function toLegacyTrack(track: Track, mediaToken: string, quality: string): TrackInfo {
   const token = encodeURIComponent(mediaToken);
   const tokenQuery = token ? `&token=${token}` : '';
-  const artTokenQuery = token ? `${track.artworkUrl?.includes('?') ? '&' : '?'}token=${token}` : '';
   const absolute = (url: string) => typeof window === 'undefined' ? url : new URL(url, window.location.origin).toString();
   return {
     id: track.id,
@@ -175,7 +181,7 @@ export function toLegacyTrack(track: Track, mediaToken: string, quality: string)
     mbWorkId: track.musicBrainz.workId || undefined,
     url: absolute(`/api/stream/${encodeURIComponent(track.id)}/playlist.m3u8?quality=${encodeURIComponent(quality)}${tokenQuery}`),
     rawUrl: absolute(`/api/v1/media/tracks/${encodeURIComponent(track.id)}${token ? `?token=${token}` : ''}`),
-    artUrl: track.artworkUrl ? absolute(`${track.artworkUrl}${artTokenQuery}`) : undefined,
+    artUrl: track.artworkUrl ? toArtworkSrc(track.artworkUrl, mediaToken) : undefined,
   };
 }
 
@@ -189,7 +195,7 @@ export function toLegacyPlaylist(playlist: Playlist, mediaToken: string, quality
   };
 }
 
-export type { AlbumSummary, ArtistSummary, AuroraClient, Genre, PlaybackDescriptor, PlaybackSession, PlaybackSessionPatch, Playlist, Track };
+export type { AlbumSummary, ArtistSummary, AuroraClient, Genre, PlaybackDescriptor, PlaybackSession, PlaybackSessionPatch, Playlist, PlaylistSummary, Track };
 
 /** Signed links (each opens its one image) for artwork IDs held unsigned. */
 export function signArtworkLinks(authHeaders: Record<string, string>, ids: string[]): Promise<{ links: Record<string, string> }> {

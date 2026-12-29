@@ -15,6 +15,7 @@ import { NowPlayingBadge } from './now-playing/NowPlayingBadge';
 import { NowPlayingBars } from './now-playing/NowPlayingBars';
 import { useResumeContext, useNowPlayingState } from '../hooks/useNowPlaying';
 import { prefetchAlbumDetail, prefetchArtistDetail, prefetchPlaylistDetail } from '../utils/routePrefetch';
+import { playlistCovers, playlistTrackCount } from '../utils/playlistTracks';
 import type { AlbumHeroState, ArtistHeroState, PlaylistHeroState } from '../utils/heroState';
 import { useArtistImageLookup } from '../utils/artistImageLookups';
 import { useArtistBackdrop } from '../hooks/useArtistBackdrop';
@@ -1072,6 +1073,7 @@ export const Hub: React.FC = () => {
   const currentUser = usePlayerStore((s) => s.currentUser);
   const fetchPlaylistsFromServer = usePlayerStore((s) => s.fetchPlaylistsFromServer);
   const addToast = usePlayerStore((s) => s.addToast);
+  const loadPlaylistTracks = usePlayerStore((s) => s.loadPlaylistTracks);
   const playlists = usePlayerStore((s) => s.playlists);
   const playAtIndex = usePlayerStore((s) => s.playAtIndex);
   const llmConfigured = usePlayerStore((s) => s.aiConfigured);
@@ -1145,13 +1147,12 @@ export const Hub: React.FC = () => {
 
   const buildPlaylistHero = (collection: HubCollection | Playlist | null | undefined, backLabel = 'Back to Hub'): PlaylistHeroState | undefined => {
     if (!collection) return undefined;
-    const tracks = collection.tracks || [];
     return {
       kind: 'playlist',
       title: collection.title || undefined,
       description: (collection as any).description || undefined,
-      trackCount: tracks.length,
-      artUrls: tracks.map((t) => t.artUrl).filter((u): u is string => !!u).slice(0, 4),
+      trackCount: playlistTrackCount(collection),
+      artUrls: playlistCovers(collection),
       isLlmGenerated: (collection as any).isLlmGenerated || false,
       isSystem: (collection as any).isSystem || false,
       pinned: (collection as any).pinned || false,
@@ -1164,13 +1165,13 @@ export const Hub: React.FC = () => {
     if (tile.type === 'playlist') {
       const pl = playlists.find((p) => p.id === tile.id);
       const artUrls = pl
-        ? pl.tracks.map((t) => t.artUrl).filter((u): u is string => !!u).slice(0, 4)
+        ? playlistCovers(pl)
         : (tileImage ? [tileImage] : []);
       const hero: PlaylistHeroState = {
         kind: 'playlist',
         title: tile.title,
         description: pl?.description || tile.subtitle || undefined,
-        trackCount: pl?.tracks.length,
+        trackCount: pl && playlistTrackCount(pl),
         artUrls,
         isLlmGenerated: pl?.isLlmGenerated || false,
         isSystem: pl?.isSystem || false,
@@ -1200,9 +1201,16 @@ export const Hub: React.FC = () => {
     }
   };
 
-  /** A tile's tracks: a playlist's from the store, an album's or artist's from the library or API v1. */
+  /** A tile's tracks: a playlist's through the store, an album's or artist's from the library or API v1. */
   const loadEntityTracks = async (type: JumpTile['type'], id: string, options: { throwOnError?: boolean } = {}): Promise<TrackInfo[]> => {
-    if (type === 'playlist') return playlists.find((p) => p.id === id)?.tracks || [];
+    if (type === 'playlist') {
+      try {
+        return await loadPlaylistTracks(id);
+      } catch (e) {
+        if (options.throwOnError) throw e;
+        return [];
+      }
+    }
     // Prefer the in-memory library; otherwise fetch the entity's tracks so
     // tiles play even before the background track list loads.
     let tracks: TrackInfo[] = library.filter((t: any) => (type === 'album' ? t.albumId : t.artistId) === id);
@@ -1266,7 +1274,7 @@ export const Hub: React.FC = () => {
       menu: {
         title: tile.title,
         subtitle: tile.subtitle || undefined,
-        loadTracks: () => loadEntityTracks('playlist', tile.id),
+        loadTracks: () => loadEntityTracks('playlist', tile.id, { throwOnError: true }),
         source: { kind: 'playlist', id: tile.id, name: tile.title },
         noun: 'playlist',
       },
@@ -1288,7 +1296,7 @@ export const Hub: React.FC = () => {
           body: JSON.stringify({ artistId: candidate.artistId }),
         });
         await fetchPlaylistsFromServer();
-        return usePlayerStore.getState().playlists.find((p) => p.id === playlist?.id)?.tracks || [];
+        return playlist?.id ? loadPlaylistTracks(playlist.id) : [];
       },
       source: { kind: 'radio', id: candidate.artistId, name: `${candidate.artistName} radio` },
     },
@@ -1313,8 +1321,7 @@ export const Hub: React.FC = () => {
     }
     if (tile.type === 'playlist') {
       const pl = playlists.find((p) => p.id === tile.id);
-      const firstWithArt = pl?.tracks?.find((tr: any) => tr.artUrl);
-      return firstWithArt?.artUrl ?? null;
+      return (pl && playlistCovers(pl)[0]) ?? null;
     }
     if (tile.type === 'artist') {
       const artist = artists.find((a) => a.id === tile.id);

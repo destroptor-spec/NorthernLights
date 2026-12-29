@@ -270,7 +270,7 @@ export const TrackContextMenu: React.FC = () => {
     const {
         contextMenu, closeContextMenu,
         playlists, artists: artistEntities,
-        addTracksToUserPlaylist, replaceTracksInUserPlaylist,
+        addTracksToUserPlaylist, replaceTracksInUserPlaylist, loadPlaylistTracks,
         addTrackToPlaylist, playNext, setPlaylist, toggleTrackLove,
     } = usePlayerStore();
 
@@ -402,12 +402,13 @@ export const TrackContextMenu: React.FC = () => {
 
     const handleRemoveFromPlaylist = async () => {
         if (!contextPlaylistId || playlistTrackIndex === undefined) return;
-        const pl = playlists.find(p => p.id === contextPlaylistId);
-        if (!pl) return;
-        const nextTrackIds = pl.tracks
-            .filter((_, i) => i !== playlistTrackIndex)
-            .map(t => t.id);
         try {
+            const tracks = await loadPlaylistTracks(contextPlaylistId);
+            // The row the menu was opened on, unless the playlist changed meanwhile.
+            const index = tracks[playlistTrackIndex]?.id === track.id
+                ? playlistTrackIndex
+                : tracks.findIndex(t => t.id === track.id);
+            const nextTrackIds = tracks.filter((_, i) => i !== index).map(t => t.id);
             await replaceTracksInUserPlaylist(contextPlaylistId, nextTrackIds);
             done('Removed from playlist');
         } catch { setAddedStatus(null); }
