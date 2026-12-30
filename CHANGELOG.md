@@ -2,11 +2,16 @@
 
 ## [Unreleased]
 
+## [v1.1.0-rc.1] - 2026-12-30
+
 ### Updating
 - **Aurora is now Norsona.** The image, the bundle and its volumes have new names, so this one version can't be reached with `./aurora-update`: follow [Moving from Aurora](docs/moving-to-norsona.md). Accounts, playlists, sign-ins, app keys and backups carry over, and settings by their old names (`AURORA_…`) still work.
 - **One new table:** `track_waveforms` (schema migration 9), about 110 MB for 36,000 tracks. After the update Norsona makes the waveforms of the songs you have in the background, those played last first, on at most half a CPU core; it goes on where it was after a restart. A song played before its turn gets its waveform then.
 
 ### Changes
+- **An Android app, to try:** Norsona's own screens with a player made for the phone. Music plays on with the screen off, with controls in the notification and on the lock screen, without gaps, in up to 24 bits. Auto follows the connection, and on good Wi-Fi it plays the original files; a switch in Settings → Playback turns that off. The Connect menu opens Android's own list of speakers and headphones. This is a first version, tested on virtual phones only: no Android Auto and no offline music yet. It needs a server on this version, reached over https.
+- **Pages open as you left them:** the Hub, Playlists, Browse, and album, artist, genre and style pages show what you saw last at once, and the server's answer settles in behind. Covers fade in instead of popping up, and a skeleton shows only on a page you haven't opened before.
+- **Faster on large libraries**, measured on 36,000 tracks: genre and style pages take about a third of the database time, the first Rays, Infinity or radio after a restart no longer waits for the disk, the list of playlists is a fiftieth of the size, and the artist review opens in 0.9 s instead of 4.2 s. A restart no longer makes every device fetch the whole catalogue again.
 - **For API clients:** the headers are `X-Norsona-Client-Id`, `X-Norsona-Client-Name` and `X-Norsona-API-Version`, new app keys start with `norsona_app_`, and the OpenAPI file is `docs/openapi/norsona-v1.json`.
 - **Auto starts sooner:** the first play of a song on Auto waited for the server to encode 20 seconds of it at four bitrates. Three seconds are enough now, in pieces cut so that seeking lands closer too. In tests with the Android app the first sound comes after about 0.4 s instead of 0.8 s, and after about 0.8 s on a slow mobile connection.
 - **Songs follow each other without a gap in the browser:** each change left about 30 ms of silence (12 ms at Source), heard on live albums and mixes. The next song now starts where the music ends. Safari keeps the short gap on streams.
@@ -14,7 +19,9 @@
 
 ### Fixes
 - **Connecting MusicBrainz and Last.fm is stricter:** any signed-in user could connect or disconnect the server's MusicBrainz account and choose the site it returned to, and a reply from MusicBrainz was accepted without checking that it had been asked for. Now only admins can, every reply must belong to a connection started on this server, and both services return only to the server's own addresses. Existing connections keep working.
+- **Sign-in works without WebGL:** a browser with WebGL off or blocked showed "Something went wrong" instead of the sign-in page.
 - **Infinity's songs come last:** with fewer than three songs left in the queue, Infinity's next pick was put right after the playing song, in the middle of the album. It now follows the rest of the queue.
+- **Subsonic apps see the right version:** the server told them 1.0.0-rc.3, whatever it ran.
 - **Infinity on a new server:** until the owner had saved Infinity's settings once, it never added a song.
 - **Albums in search show their covers:** album results in the search and on the results page showed "No art" unless a provider picture was stored for the album. They now show the cover from the album's own files, as album pages and cards do.
 

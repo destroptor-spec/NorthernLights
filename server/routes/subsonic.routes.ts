@@ -22,10 +22,11 @@ import { resolveArtwork } from '../services/artCache';
 import { providerArtworkProxyPath, resolveProviderArtworkUrl } from '../services/artworkFallback.service';
 import { publishApiV1Event } from '../services/apiV1Events.service';
 import { setTrackLovedAndSync } from '../services/lovedTrack.service';
+import { buildInfo } from '../services/buildInfo';
 
 const router = Router();
 const SUBSONIC_VERSION = '1.16.1';
-const SERVER_VERSION = 'Norsona 1.0.0-rc.3';
+const SERVER_VERSION = `Norsona ${buildInfo().version}`;
 const DEFAULT_CLIENT = 'Norsona';
 const DEFAULT_HLS_QUALITY = '192';
 const DEFAULT_HLS_CODEC = 'aac';
