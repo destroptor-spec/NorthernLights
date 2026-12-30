@@ -52,6 +52,8 @@ jest.mock('../services/artworkFallback.service', () => ({
   providerArtworkProxyPath: jest.fn(),
   resolveProviderArtworkUrl: jest.fn(),
 }));
+// The version Subsonic apps are told is the server's own.
+jest.mock('../services/buildInfo', () => ({ buildInfo: () => ({ version: '1.2.3', commit: null, buildDate: null }) }));
 jest.mock('child_process', () => ({ spawn: jest.fn() }));
 jest.mock('../services/loggingConfig', () => ({
   logFfmpeg: jest.fn(),
@@ -177,6 +179,7 @@ describe('subsonic route helpers', () => {
       status: 'ok',
       version: '1.16.1',
       type: 'norsona',
+      serverVersion: 'Norsona 1.2.3',
       openSubsonic: true,
       ping: true,
     });
