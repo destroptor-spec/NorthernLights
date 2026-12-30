@@ -61,7 +61,7 @@ const ArtistLink: React.FC<{ to: string; state: ArtistHeroState; children: React
 // opened; the grid just shows whatever's already cached, plus initials.
 const ArtistCard = React.memo(function ArtistCard({ artist, imageUrl }: { artist: string; imageUrl?: string }) {
     return (
-        <div className="artist-card group flex flex-col items-center cursor-pointer transition-transform duration-300 hover:scale-105">
+        <div className="card-press artist-card group flex flex-col items-center cursor-pointer transition-transform duration-300 hover:scale-105">
             <div className="w-full aspect-square rounded-full overflow-hidden shadow-[var(--shadow-sm)] border-4 border-[var(--glass-border)] bg-[var(--glass-bg)] mb-4 flex items-center justify-center transition-ui duration-300 group-hover:border-[var(--color-primary)] group-hover:shadow-[var(--shadow-md)]">
                 {imageUrl ? (
                     <CoverImg src={imageUrl} alt={artist} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />

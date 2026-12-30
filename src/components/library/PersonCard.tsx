@@ -44,6 +44,6 @@ export const PersonCard: React.FC<{
     </>
   );
   return to
-    ? <Link to={to} className={className} aria-label={label || name}>{body}</Link>
+    ? <Link to={to} className={`card-hover ${className}`} aria-label={label || name}>{body}</Link>
     : <div className={className} role="group" aria-label={label || name}>{body}</div>;
 };

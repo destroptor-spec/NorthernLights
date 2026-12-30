@@ -16,7 +16,8 @@ import { useKnownArtistKeys } from '../hooks/useKnownArtistKeys';
 import { ContextMenuTarget } from './ContextMenuTarget';
 import { labelPath } from '../api/labels';
 import { SEARCH_RESULT_TYPES } from '../../shared/librarySearch';
-import { buildArtistLinkMap, getTrackArtistDisplayNames, resolveArtistLink, resolveTrackArtistLink } from '../utils/artistLinks';
+import { getTrackArtistDisplayNames, resolveArtistLink, resolveTrackArtistLink } from '../utils/artistLinks';
+import { artistLinks, type ArtistLinks, type KnownArtistKeys } from '../utils/artistIndex';
 import { CoverImg } from './CoverImg';
 import { useCloseOnBack } from '../utils/backLayers';
 
@@ -46,8 +47,8 @@ interface RowActions {
     onAlbumClick: (album: AlbumMatch) => void;
     onTrackPlay: (track: TrackInfo) => void;
     onTrackOpen: (track: TrackInfo) => void;
-    artistLinkMap: ReadonlyMap<string, string>;
-    knownArtistKeys: Set<string>;
+    artistLinkMap: ArtistLinks;
+    knownArtistKeys: KnownArtistKeys;
     /** A link inside a result was followed: what it opened, when that is a result of its own. */
     onNavigate: (entry: RecentSearchEntry | null) => void;
     openContextMenu: (track: TrackInfo, x: number, y: number) => void;
@@ -574,7 +575,7 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
     // ── filter logic ──────────────────────────────────────────────────────────
     const rawQuery = query.trim();
     const hasQuery = rawQuery.length > 0;
-    const artistLinkMap = useMemo(() => buildArtistLinkMap(artists), [artists]);
+    const artistLinkMap = useMemo(() => artistLinks(artists), [artists]);
 
     // ── shared handlers ───────────────────────────────────────────────────────
     // The result chosen (artist, album, track or label) becomes one of

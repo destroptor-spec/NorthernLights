@@ -27,6 +27,7 @@ import { prefetchForLocation } from './utils/routePrefetch';
 import { noteFirstScreen } from './utils/nativeApp';
 import { readStoredCatalog } from './utils/catalogSnapshot';
 import { setArtistImageLookupAuth } from './utils/artistImageLookups';
+import { installPressFeedback } from './utils/pressFeedback';
 
 // The session's queue as playable tracks, each keeping its session entry ID.
 const sessionQueueTracks = (session: PlaybackSession) => toPlayableTracks(session.queue.map((entry) => entry.track))
@@ -73,6 +74,7 @@ sessionMirror.start(usePlayerStore, {
 });
 // Pictures for artists shown without one (ArtistInitial, the Hub's artist tile).
 setArtistImageLookupAuth(() => (usePlayerStore.getState().currentUser ? usePlayerStore.getState().getAuthHeader() : null));
+installPressFeedback();
 sessionFollower.start(usePlayerStore, {
   clientId: getNorsonaClientId,
   clientName: describeThisDevice,
