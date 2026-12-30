@@ -167,6 +167,17 @@ describe('Infinity Mode through API v1', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).seedTrackIds).toEqual(Array.from({ length: 10 }, (_, i) => `t${i + 4}`));
   });
 
+  it.each([false, true])('puts its pick after the rest of the album, not next (shuffle %s)', async (shuffle) => {
+    usePlayerStore.setState({ shuffle, playlist: [track('a'), track('b'), track('c')], currentIndex: 0 });
+    try {
+      await usePlayerStore.getState().fetchNextInfinityTrack(true);
+      const { playlist } = usePlayerStore.getState();
+      expect(playlist.map(t => t.id)).toEqual(['a', 'b', 'c', 'next']);
+      expect(playlist[3].queued).toBeUndefined(); // not one the listener queued
+      expect(appendToQueue).toHaveBeenCalledTimes(1);
+    } finally { usePlayerStore.setState({ shuffle: false }); }
+  });
+
   it('refuses a duplicate recommendation response', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ data: apiTrack('b') }) });
     await usePlayerStore.getState().fetchNextInfinityTrack(true);
