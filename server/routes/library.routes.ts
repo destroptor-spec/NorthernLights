@@ -337,7 +337,7 @@ router.get('/track-styles/disputed', requireAdmin, async (req, res) => {
   }
 });
 
-// A hand correction of one track's genres and styles ("Aurora rays from
+// A hand correction of one track's genres and styles ("Norsona rays from
 // {title}"): add or remove a genre or style. Admin: it changes the library
 // for everyone. The track is fused again before the answer.
 router.post('/track-styles/:trackId', requireAdmin, async (req, res) => {
@@ -427,7 +427,7 @@ router.post('/genre-reviews/decisions/:id/undo', requireAdmin, async (req, res) 
 });
 
 // ─── Credit imports from external providers ─────────────────────────
-// Aurora's role-credit table is filled from on-disk tags during every scan;
+// Norsona's role-credit table is filled from on-disk tags during every scan;
 // MusicBrainz and Genius add rows on top through automatic server imports
 // (services/creditsEnrichment.service.ts). Nothing to start: this reports an
 // import's progress for its settings tab, and nudges it to start when it has

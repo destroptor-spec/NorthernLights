@@ -1,10 +1,10 @@
-// The app as a listener uses it: Aurora's own screens, touched on the phone,
+// The app as a listener uses it: Norsona's own screens, touched on the phone,
 // with the Kotlin player underneath.
 import path from 'node:path';
 import { openPage } from './page.mjs';
 import { STATE } from './server.mjs';
 
-const PACKAGE = 'app.aurora.player';
+const PACKAGE = 'app.norsona';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 
@@ -21,11 +21,11 @@ async function view(device, pattern, seconds = 10) {
 }
 const tapView = async (device, pattern) => device.shell(`input tap ${(await view(device, pattern)).map(Math.round).join(' ')}`);
 
-/** From an empty app to signed in: the server's address, then Aurora's own sign-in. */
+/** From an empty app to signed in: the server's address, then Norsona's own sign-in. */
 export async function firstStart(device, server, address) {
   await device.shell(`am force-stop ${PACKAGE}; pm clear ${PACKAGE}; pm grant ${PACKAGE} android.permission.POST_NOTIFICATIONS 2>/dev/null; true`);
   await device.open();
-  await tapView(device, /resource-id="app\.aurora\.player:id\/address"/);
+  await tapView(device, /resource-id="app\.norsona:id\/address"/);
   await sleep(500);
   await device.shell(`input text '${address}'`);
   const mark = device.mark();
@@ -203,7 +203,7 @@ export function screenChecks(device, network, server) {
     },
     async 'app-sleep-timer'() {
       const { page, mark } = await playAlbum('Noise');
-      await page.run(() => window.AuroraAndroid.postMessage(JSON.stringify({ type: 'sleepTimer', endsAt: Date.now() + 8000, fadeMs: 4000 })));
+      await page.run(() => window.NorsonaAndroid.postMessage(JSON.stringify({ type: 'sleepTimer', endsAt: Date.now() + 8000, fadeMs: 4000 })));
       await device.shell('input keyevent KEYCODE_SLEEP');
       try {
         await device.wait('the music to stop', mark, (event) => event.event === 'playing' && !event.playing, 14);

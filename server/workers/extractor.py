@@ -5,7 +5,7 @@ import subprocess
 import time
 # Keep each persistent worker bounded; the server controls process parallelism.
 # Set before importing NumPy/Essentia, which initialize native thread pools.
-threads = os.environ.get("AURORA_ANALYSIS_THREADS", "2")
+threads = os.environ.get("NORSONA_ANALYSIS_THREADS", "2")
 if not threads.isdigit() or not 1 <= int(threads) <= 64:
     threads = "2"
 for variable in ("TF_NUM_INTRAOP_THREADS", "TF_NUM_INTEROP_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):

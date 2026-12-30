@@ -42,7 +42,7 @@ Playback sessions exist for "Sync playback across devices", which the server adm
 
 The output is the one device playing the session (`output: { id, kind, name, generation, claimedAt } | null`). A new session has none.
 
-`POST /playback-sessions/:id/output` with `{ "kind": "browser" | "cast", "name"?: string }` makes the calling device (its `X-Aurora-Client-Id`) the output at any time, with no revision check, so moving playback between devices is seamless.
+`POST /playback-sessions/:id/output` with `{ "kind": "browser" | "cast", "name"?: string }` makes the calling device (its `X-Norsona-Client-Id`) the output at any time, with no revision check, so moving playback between devices is seamless.
 
 - `kind` is `browser` when the device plays the session itself, and `cast` when it sends it to a Cast device it controls. Then `name` is the Cast device's, and `castSessionId` may name the Cast session; the server returns it as `output.castSessionId` while it knows it, which it does not across a restart.
 - Each claim raises `output.generation` and publishes `playbackSession.handedOff` with `{ outputId, outputKind, outputName, generation }`.
@@ -103,7 +103,7 @@ Any of the user's devices may ask the session's output to act: `POST /playback-s
 An output ignores a command type it does not know.
 
 - `outputId`/`outputGeneration` name the output the caller means. A newer claim since then gets `409 OUTPUT_GRANT_REPLACED`, a session with no active output gets `409 OUTPUT_NOT_ACTIVE`, and an output with no event stream open (its app closed or offline) gets `409 OUTPUT_UNREACHABLE` (all with `details.current`).
-- Commands reach an output only through its `/events` stream, so an output that wants them keeps one open, naming itself: `X-Aurora-Client-Id` with a bearer token, or `?clientId=` with an `sse` token (EventSource cannot send headers).
+- Commands reach an output only through its `/events` stream, so an output that wants them keeps one open, naming itself: `X-Norsona-Client-Id` with a bearer token, or `?clientId=` with an `sse` token (EventSource cannot send headers).
 - An output reports right after carrying out a command, so a controller can tell a device that took the command from one that is connected but not acting (asleep).
 - The answer is `202 { accepted }`. The command goes to the user's event stream as `playbackSession.command` (`{ sessionId, outputId, generation, requestId, issuedBy, command }`), live only, never replayed. A repeated `requestId` within five minutes is answered `{ accepted: false }` and not sent again.
 - The output carries the command out. Its next report confirms the effect; nothing else is stored.
@@ -112,7 +112,7 @@ An output ignores a command type it does not know.
 
 ## Devices and transfers
 
-`GET /devices` lists the user's devices that have Norsona open now: one `{ clientId, name, kind }` per device with an event stream open. `kind` is `browser`, `receiver` (a Cast receiver following a session) or `app`. A browser names itself with `clientName` on `/events`; other clients are named by their `X-Aurora-Client-Name`. The list changes live: whenever a device opens or closes its stream, every stream hears `devices.changed` with the new list (live only).
+`GET /devices` lists the user's devices that have Norsona open now: one `{ clientId, name, kind }` per device with an event stream open. `kind` is `browser`, `receiver` (a Cast receiver following a session) or `app`. A browser names itself with `clientName` on `/events`; other clients are named by their `X-Norsona-Client-Name`. The list changes live: whenever a device opens or closes its stream, every stream hears `devices.changed` with the new list (live only).
 
 `POST /playback-sessions/:id/transfer` with `{ targetClientId }` asks one of those devices to take the session over. It hears `playbackSession.transferRequested` (`{ sessionId, revision, targetClientId, requestedBy }`, live only), claims the output and plays from where the session is. The device that played is displaced as for any claim. A device without a stream open, or a Cast receiver, is refused with `409 DEVICE_NOT_CONNECTED`; a receiver is reached by casting. A browser may need a tap before it can start sound, in which case it waits for one and the session keeps playing where it was.
 
@@ -192,9 +192,9 @@ Five steps: create a session, claim its output, play and report, keep the creden
 ### 1. Create the session
 
 ```javascript
-import { aurora, AuroraError } from "./aurora.js";
+import { norsona, NorsonaError } from "./norsona.js";
 
-const { data: created } = await aurora("/playback-sessions", {
+const { data: created } = await norsona("/playback-sessions", {
   method: "POST",
   body: { name: "Living room", trackIds: albumTrackIds, currentIndex: 0, positionMs: 0, source: { kind: "album", id: albumId } },
 });
@@ -204,7 +204,7 @@ const { data: created } = await aurora("/playback-sessions", {
 ### 2. Claim the output ("play here")
 
 ```javascript
-const { data: claim } = await aurora(`/playback-sessions/${created.id}/output`, {
+const { data: claim } = await norsona(`/playback-sessions/${created.id}/output`, {
   method: "POST",
   body: { kind: "browser", name: "Chrome on Linux" },
 });
@@ -212,7 +212,7 @@ const { data: claim } = await aurora(`/playback-sessions/${created.id}/output`, 
 // claim.credential     -> { token, expiresAt, outputId, generation }
 ```
 
-The output's `id` is the `X-Aurora-Client-Id` that claimed it. Open the event stream with the **same** client ID, or commands meant for this device will not reach it.
+The output's `id` is the `X-Norsona-Client-Id` that claimed it. Open the event stream with the **same** client ID, or commands meant for this device will not reach it.
 
 ### 3. Play, and report what plays
 
@@ -260,7 +260,7 @@ export class SessionOutput {
   async report(state = this.state(), reason) {
     if (this.stopped) return;
     try {
-      await aurora(`/playback-sessions/${this.session.id}/reports`, {
+      await norsona(`/playback-sessions/${this.session.id}/reports`, {
         method: "POST",
         token: this.credential.token,                 // the output credential
         body: {
@@ -303,7 +303,7 @@ SessionOutput.prototype.scheduleRefresh = function () {
   const ms = new Date(this.credential.expiresAt) - Date.now() - 60_000;
   this.refreshTimer = setTimeout(async () => {
     try {
-      const { data } = await aurora(`/playback-sessions/${this.session.id}/output/refresh`, {
+      const { data } = await norsona(`/playback-sessions/${this.session.id}/output/refresh`, {
         method: "POST",
         body: { outputId: this.credential.outputId, generation: this.credential.generation },
       });
@@ -338,7 +338,7 @@ events.addEventListener("playbackSession.command", async (e) => {
     case "jump":      await output.start(cmd.entryId); break;
     case "load": {
       // Adopt the queue at cmd.revision or later, then play cmd.entryId.
-      const { data } = await aurora(`/playback-sessions/${output.session.id}`);
+      const { data } = await norsona(`/playback-sessions/${output.session.id}`);
       output.session = data;
       await output.start(cmd.entryId);
       break;
@@ -350,7 +350,7 @@ events.addEventListener("playbackSession.command", async (e) => {
 events.addEventListener("playbackSession.updated", async (e) => {
   const { data } = JSON.parse(e.data);                 // { sessionId, revision }
   if (!mine(data) || data.revision <= output.session.revision) return;
-  output.session = (await aurora(`/playback-sessions/${data.sessionId}`)).data;
+  output.session = (await norsona(`/playback-sessions/${data.sessionId}`)).data;
 });
 
 events.addEventListener("playbackSession.handedOff", (e) => {
@@ -369,10 +369,10 @@ A controller never plays. It reads the session, then sends commands addressed to
 
 ```javascript
 async function send(sessionId, command) {
-  const { data: s } = await aurora(`/playback-sessions/${sessionId}`);
+  const { data: s } = await norsona(`/playback-sessions/${sessionId}`);
   if (!s.output || s.output.status !== "active") throw new Error("Nothing plays this session: claim the output instead.");
   try {
-    const { data } = await aurora(`/playback-sessions/${sessionId}/commands`, {
+    const { data } = await norsona(`/playback-sessions/${sessionId}/commands`, {
       method: "POST",
       body: {
         requestId: crypto.randomUUID(),                // reuse it if you retry this same command

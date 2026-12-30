@@ -1,7 +1,7 @@
 import { getUserTokenCutoffs, type UserTokenCutoffs } from '../database';
 
 /**
- * Signing an account out everywhere. Aurora's tokens are stateless JWTs, so
+ * Signing an account out everywhere. Norsona's tokens are stateless JWTs, so
  * nothing can be deleted; instead each account carries the moment its tokens
  * start counting again (`users.sessions_valid_after`, and for playback
  * credentials `users.playback_tokens_valid_after`), and a token issued before

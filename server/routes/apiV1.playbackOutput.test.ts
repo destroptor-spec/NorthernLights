@@ -41,7 +41,7 @@ import { isClientListening, noteClientListening, publishApiV1Event, subscribeApi
 import { topUpSessionInfinity } from '../services/sessionInfinity.service';
 import { noteSessionReport } from '../services/sessionListens.service';
 
-const principal = { userId: 'user-1', username: 'andreas', role: 'admin', authKind: 'jwt', clientId: 'laptop-5678', clientName: 'Aurora Web' };
+const principal = { userId: 'user-1', username: 'andreas', role: 'admin', authKind: 'jwt', clientId: 'laptop-5678', clientName: 'Norsona Web' };
 
 async function call(method: 'get' | 'post' | 'patch', path: string, body: unknown, params: Record<string, string> = {}, apiV1: Record<string, unknown> = principal) {
   const layer = router.stack.find((l) => l.route?.path === path && l.route.stack.some((h) => h.method === method))!;
@@ -69,16 +69,16 @@ const session = (output: PlaybackSession['output']): PlaybackSession => ({
   createdAt: '2026-10-13T10:00:00.000Z',
   updatedAt: '2026-10-13T11:00:00.000Z',
 });
-const output = { id: 'laptop-5678', kind: 'browser' as const, name: 'Aurora Web', generation: 2, claimedAt: '2026-10-13T11:00:00.000Z', status: 'active' as const, report: null };
+const output = { id: 'laptop-5678', kind: 'browser' as const, name: 'Norsona Web', generation: 2, claimedAt: '2026-10-13T11:00:00.000Z', status: 'active' as const, report: null };
 
 beforeEach(() => jest.clearAllMocks());
 
 it('claims the output for the calling device and returns its grant credential', async () => {
   (claimPlaybackOutput as jest.Mock).mockResolvedValue(session(output));
-  const { status, body } = await call('post', '/playback-sessions/:id/output', { kind: 'browser', name: 'Aurora Web' }, { id: 's-1' });
+  const { status, body } = await call('post', '/playback-sessions/:id/output', { kind: 'browser', name: 'Norsona Web' }, { id: 's-1' });
   expect(status).toBe(200);
   expect(claimPlaybackOutput).toHaveBeenCalledWith({
-    userId: 'user-1', clientId: 'laptop-5678', sessionId: 's-1', output: { kind: 'browser', name: 'Aurora Web' },
+    userId: 'user-1', clientId: 'laptop-5678', sessionId: 's-1', output: { kind: 'browser', name: 'Norsona Web' },
   });
   expect(generateOutputCredential).toHaveBeenCalledWith(principal, {
     sid: '11111111-1111-4111-8111-111111111111', oid: 'laptop-5678', gen: 2,
@@ -117,7 +117,7 @@ it('never mints an output credential from the generic scoped-token endpoint', as
 describe('output reports', () => {
   const outputPrincipal = {
     userId: 'user-1', username: 'andreas', role: 'admin', authKind: 'scoped', scope: 'output',
-    clientId: 'laptop-5678', clientName: 'Aurora playback output', outputGrant: { sid: 's-1', oid: 'laptop-5678', gen: 2 },
+    clientId: 'laptop-5678', clientName: 'Norsona playback output', outputGrant: { sid: 's-1', oid: 'laptop-5678', gen: 2 },
   };
   const body = { seq: 3, state: 'playing', queueEntryId: '22222222-2222-4222-8222-222222222222', positionMs: 41000 };
 
@@ -199,7 +199,7 @@ describe('a Cast receiver as the output', () => {
   };
   const receiverPrincipal = {
     userId: 'user-1', username: 'andreas', role: 'admin', authKind: 'scoped', scope: 'receiver',
-    clientId: 'receiver:cast-77', clientName: 'Aurora Cast receiver',
+    clientId: 'receiver:cast-77', clientName: 'Norsona Cast receiver',
     outputGrant: { sid: 's-1', oid: 'receiver:cast-77', gen: 3 }, receiverCap: 1_900_000_000,
   };
 
@@ -317,7 +317,7 @@ describe('a Cast receiver as the output', () => {
 describe('Infinity kept by the server (Phase 4)', () => {
   const outputPrincipal = {
     userId: 'user-1', username: 'andreas', role: 'admin', authKind: 'scoped', scope: 'receiver',
-    clientId: 'receiver:cast-77', clientName: 'Aurora Cast receiver', outputGrant: { sid: 's-1', oid: 'receiver:cast-77', gen: 3 },
+    clientId: 'receiver:cast-77', clientName: 'Norsona Cast receiver', outputGrant: { sid: 's-1', oid: 'receiver:cast-77', gen: 3 },
   };
   const report = { seq: 4, state: 'playing', queueEntryId: '22222222-2222-4222-8222-222222222222', positionMs: 0 };
 
@@ -347,7 +347,7 @@ describe('Infinity kept by the server (Phase 4)', () => {
 
   it('tops up once a device claims the output, for itself or a receiver', async () => {
     (claimPlaybackOutput as jest.Mock).mockResolvedValueOnce(session(output));
-    await call('post', '/playback-sessions/:id/output', { kind: 'browser', name: 'Aurora Web' }, { id: 's-1' });
+    await call('post', '/playback-sessions/:id/output', { kind: 'browser', name: 'Norsona Web' }, { id: 's-1' });
     expect(topUpSessionInfinity).toHaveBeenCalledWith('user-1', '11111111-1111-4111-8111-111111111111');
     (topUpSessionInfinity as jest.Mock).mockClear();
 
@@ -379,7 +379,7 @@ describe('the device list and transfers (Connect)', () => {
     return { heard, unsubscribe };
   };
 
-  it("lists the user's devices with Aurora open", async () => {
+  it("lists the user's devices with Norsona open", async () => {
     const closePhone = noteClientListening('user-1', 'phone-0002', { name: 'Chrome on Android', kind: 'browser' });
     const listed = await call('get', '/devices', undefined);
     expect(listed.body.data).toContainEqual({ clientId: 'phone-0002', name: 'Chrome on Android', kind: 'browser' });
@@ -406,7 +406,7 @@ describe('the device list and transfers (Connect)', () => {
     expect([refused.status, refused.body.error.code]).toEqual([403, 'SESSION_OWNER_ONLY']);
   });
 
-  it('refuses a device that does not have Aurora open, a Cast receiver, and an unknown session', async () => {
+  it('refuses a device that does not have Norsona open, a Cast receiver, and an unknown session', async () => {
     (getPlaybackSession as jest.Mock).mockResolvedValue(session(output));
     expect((await call('post', '/playback-sessions/:id/transfer', { targetClientId: 'tablet-0003' }, { id: sessionId })).body.error.code).toBe('DEVICE_NOT_CONNECTED');
 

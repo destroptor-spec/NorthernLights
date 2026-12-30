@@ -1,4 +1,4 @@
-import { auroraApiRequest } from '../api/auroraApi';
+import { norsonaApiRequest } from '../api/norsonaApi';
 import type { Me } from '../../shared/api/v1';
 
 export type CurrentUser = { id: string; username: string; role: string };
@@ -11,6 +11,6 @@ export type CurrentUser = { id: string; username: string; role: string };
  * session through App's fetch interceptor.
  */
 export async function fetchCurrentUser(authHeaders: Record<string, string>): Promise<CurrentUser> {
-  const { user } = await auroraApiRequest<Me>('/me', authHeaders);
+  const { user } = await norsonaApiRequest<Me>('/me', authHeaders);
   return { id: user.id, username: user.username, role: user.role };
 }

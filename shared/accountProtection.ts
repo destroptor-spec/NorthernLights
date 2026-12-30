@@ -1,5 +1,5 @@
 /**
- * Accounts Aurora refuses to remove. The server owner (the account the setup
+ * Accounts Norsona refuses to remove. The server owner (the account the setup
  * wizard created) and the last remaining admin can't be deleted — by
  * themselves or by another admin — or demoted to a listener, so the server is
  * never left without someone who can administer it.

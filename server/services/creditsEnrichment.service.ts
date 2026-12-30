@@ -6,7 +6,7 @@ import { RateLimitError } from './metadata/errors';
 
 // Tag-driven credits are written during scan (no network). These importers add
 // provider-sourced rows alongside them (setEnrichedTrackCredits scopes its
-// DELETE by source, so tag rows are never replaced). Aurora stays fully usable
+// DELETE by source, so tag rows are never replaced). Norsona stays fully usable
 // without ever running them.
 //
 // ─── Credit imports — automatic, slow, resumable server jobs ──────────────────

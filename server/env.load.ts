@@ -5,9 +5,13 @@
 import path from 'path';
 import dotenv from 'dotenv';
 import { APP_ROOT } from './config/appRoot';
+import { applyFormerSettingNames } from './config/formerNames';
 import { applySecretFiles, SecretFileError } from './config/secretFiles';
 
 dotenv.config({ path: process.env.DOTENV_CONFIG_PATH || path.join(APP_ROOT, '.env') });
+
+const formerNames = applyFormerSettingNames();
+if (formerNames.length) console.warn(`[Config] Rename ${formerNames.join(', ')}: these settings now start with NORSONA_. The old names still work.`);
 
 try {
   applySecretFiles();

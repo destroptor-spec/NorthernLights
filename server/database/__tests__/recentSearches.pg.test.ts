@@ -5,19 +5,19 @@
  * user chose, change under a row lock (updateUserSetting) so two devices
  * saving at once both count, and are read back as the results are now.
  *
- * Gated on AURORA_DB_TESTS=1 like the other *.pg tests; with the gate on and
+ * Gated on NORSONA_DB_TESTS=1 like the other *.pg tests; with the gate on and
  * Postgres unreachable they FAIL rather than skip.
  */
 import { Pool } from 'pg';
 
-const ENABLED = process.env.AURORA_DB_TESTS === '1';
+const ENABLED = process.env.NORSONA_DB_TESTS === '1';
 const describeDb = ENABLED ? describe : describe.skip;
 const ADMIN = { user: process.env.DB_USER || 'musicuser', password: process.env.DB_PASSWORD || 'musicpass', host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 5432) };
 const suffix = `${process.pid}_${Date.now().toString(36)}`;
 
 describeDb('recent searches', () => {
   jest.setTimeout(120_000);
-  const DB_NAME = `aurora_recent_searches_test_${suffix}`;
+  const DB_NAME = `norsona_recent_searches_test_${suffix}`;
   let admin: Pool;
   let db: typeof import('../index');
   let service: typeof import('../../services/recentSearches.service');

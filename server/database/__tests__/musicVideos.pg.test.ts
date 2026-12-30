@@ -1,9 +1,9 @@
 /** @jest-environment node */
 import { Pool } from 'pg';
 import { config } from 'dotenv';
-if (process.env.AURORA_DB_TESTS === '1') config({ quiet: true });
-const describeDb = process.env.AURORA_DB_TESTS === '1' ? describe : describe.skip;
-const name = `aurora_video_test_${process.pid}_${Date.now().toString(36)}`;
+if (process.env.NORSONA_DB_TESTS === '1') config({ quiet: true });
+const describeDb = process.env.NORSONA_DB_TESTS === '1' ? describe : describe.skip;
+const name = `norsona_video_test_${process.pid}_${Date.now().toString(36)}`;
 let admin: Pool;
 let pool: Pool;
 let db: typeof import('../index');

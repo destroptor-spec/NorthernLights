@@ -19,7 +19,7 @@ const base: ServerCardData = {
   container: true,
   updatedFrom: { version: '1.0.0', commit: 'abc1234', at: '2026-12-12T10:00:00.000Z' },
   backups: {
-    last: { name: 'aurora-x.dump', label: 'pre-update', createdAt: '2026-12-12T09:59:00.000Z' },
+    last: { name: 'norsona-x.dump', label: 'pre-update', createdAt: '2026-12-12T09:59:00.000Z' },
     schedule: { enabled: true, hour: 3, failing: false, lastError: null, lastFailureAt: null },
   },
 };
@@ -43,7 +43,7 @@ test('shows version, update, uptime, database, analysis, backups and how to upda
   expect((await row('Database')).textContent).toBe('PostgreSQL 16.13 · pgvector 0.8.2 · schema 1');
   expect((await row('Analysis')).textContent).toBe('Ready');
   expect((await row('Backups')).textContent).toContain('(pre-update) · automatic daily at 03:00');
-  expect(screen.getByText(/aurora-update <version>/)).toBeTruthy();
+  expect(screen.getByText(/norsona-update <version>/)).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(global.fetch).toHaveBeenCalledWith('/api/admin/server', expect.objectContaining({ headers: expect.anything() }));
 });
@@ -78,7 +78,7 @@ test('a checkout is told servers run the image, and a same-version update names 
   render(<ServerCard />);
   expect((await row('Updated')).textContent).toBe(`From 1.0.1 (aaaaaaa) on ${day('2026-12-12T10:00:00.000Z')}`);
   expect(screen.getByText(/runs from a checkout/)).toBeTruthy();
-  expect(screen.queryByText(/aurora-update <version>/)).toBeNull();
+  expect(screen.queryByText(/norsona-update <version>/)).toBeNull();
 });
 
 test('says so when the status cannot be read', async () => {
@@ -97,7 +97,7 @@ test('formatUptime', () => {
 test('links the source code: the exact commit for an image, the repository for a checkout (AGPL-3.0)', async () => {
   const { unmount } = render(<ServerCard />);
   const link = within(await row('Source')).getByRole('link', { name: /Source code/ });
-  expect(link.getAttribute('href')).toBe('https://github.com/destroptor-spec/NorthernLights/tree/def5678abcde');
+  expect(link.getAttribute('href')).toBe('https://github.com/destroptor-spec/norsona/tree/def5678abcde');
   expect(link.getAttribute('target')).toBe('_blank');
   expect((await row('Source')).textContent).toContain('AGPL-3.0');
   unmount();
@@ -105,18 +105,18 @@ test('links the source code: the exact commit for an image, the repository for a
   response.body = { ...base, container: false };
   render(<ServerCard />);
   const checkoutLink = within(await row('Source')).getByRole('link', { name: /Source code/ });
-  expect(checkoutLink.getAttribute('href')).toBe('https://github.com/destroptor-spec/NorthernLights');
+  expect(checkoutLink.getAttribute('href')).toBe('https://github.com/destroptor-spec/norsona');
 });
 
 describe('updates', () => {
   const update = { enabled: true, disabledByEnvironment: false, checkedAt: '2026-12-21T12:00:00.000Z', available: null, failed: false };
 
   test('a newer release: its notes and the command to run', async () => {
-    response.body = { ...base, update: { ...update, available: { version: '1.0.2', url: 'https://github.com/destroptor-spec/NorthernLights/releases/tag/v1.0.2', publishedAt: null, preview: false } } };
+    response.body = { ...base, update: { ...update, available: { version: '1.0.2', url: 'https://github.com/destroptor-spec/norsona/releases/tag/v1.0.2', publishedAt: null, preview: false } } };
     render(<ServerCard />);
     const updates = await row('Updates');
-    expect(within(updates).getByRole('link', { name: /1\.0\.2 is available/ }).getAttribute('href')).toBe('https://github.com/destroptor-spec/NorthernLights/releases/tag/v1.0.2');
-    expect(updates.textContent).toContain('Run ./aurora-update 1.0.2 in the folder with compose.yaml.');
+    expect(within(updates).getByRole('link', { name: /1\.0\.2 is available/ }).getAttribute('href')).toBe('https://github.com/destroptor-spec/norsona/releases/tag/v1.0.2');
+    expect(updates.textContent).toContain('Run ./norsona-update 1.0.2 in the folder with compose.yaml.');
   });
 
   test('the newest release, a failed check, and a check turned off on the server', async () => {
@@ -130,7 +130,7 @@ describe('updates', () => {
     second.unmount();
     response.body = { ...base, update: { ...update, enabled: false, disabledByEnvironment: true, checkedAt: null } };
     render(<ServerCard />);
-    expect((await row('Updates')).textContent).toBe('Not checked: AURORA_UPDATE_CHECK is off');
+    expect((await row('Updates')).textContent).toBe('Not checked: NORSONA_UPDATE_CHECK is off');
     const toggle = screen.getByRole('switch', { name: 'Check for new releases' }) as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
     expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
@@ -141,7 +141,7 @@ describe('updates', () => {
     render(<ServerCard />);
     await row('Updates');
     const calls = (global.fetch as jest.Mock).mock.calls as Array<[string, RequestInit?]>;
-    response.body = { ...update, available: { version: '1.0.2', url: 'https://github.com/destroptor-spec/NorthernLights/releases/tag/v1.0.2', publishedAt: null, preview: false } };
+    response.body = { ...update, available: { version: '1.0.2', url: 'https://github.com/destroptor-spec/norsona/releases/tag/v1.0.2', publishedAt: null, preview: false } };
     fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
     expect(await screen.findByRole('link', { name: /1\.0\.2 is available/ })).toBeTruthy();
     expect(calls.at(-1)).toEqual(['/api/admin/server/update-check', expect.objectContaining({ method: 'POST' })]);

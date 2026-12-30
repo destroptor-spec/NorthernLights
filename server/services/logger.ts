@@ -1,7 +1,7 @@
 /**
  * The server's log policy. Everything the server prints keeps going to the
  * console as before (pm2 or journald may capture it), and is also recorded
- * in Aurora's own rotating files (logFiles.ts):
+ * in Norsona's own rotating files (logFiles.ts):
  *
  *   level  what                                  console  production.log  area file
  *   error  failures                               always   always          always
@@ -92,7 +92,7 @@ export function logChannel(channel: ProcessingLogChannel, level: 'warn' | 'error
 let installed = false;
 
 /**
- * Starts recording the console into Aurora's files and the hourly expiry.
+ * Starts recording the console into Norsona's files and the hourly expiry.
  * Called once, first thing in server/index.ts; tests and worker processes
  * never install it.
  */

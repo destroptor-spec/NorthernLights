@@ -17,16 +17,16 @@
  * These assert the lifecycle end to end against the real schema, because both
  * bugs live in the gap between what the SQL matches and what the JS assumes.
  *
- * Gated on AURORA_DB_TESTS=1, like readQueries.pg.test.ts. When the gate is on
+ * Gated on NORSONA_DB_TESTS=1, like readQueries.pg.test.ts. When the gate is on
  * and Postgres is unreachable these FAIL rather than skip.
  */
 import { Pool } from 'pg';
 
-const ENABLED = process.env.AURORA_DB_TESTS === '1';
+const ENABLED = process.env.NORSONA_DB_TESTS === '1';
 const describeDb = ENABLED ? describe : describe.skip;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DB_NAME = `aurora_invite_test_${process.pid}_${Date.now().toString(36)}`;
+const DB_NAME = `norsona_invite_test_${process.pid}_${Date.now().toString(36)}`;
 const ADMIN = { user: process.env.DB_USER || 'musicuser', password: process.env.DB_PASSWORD || 'musicpass', host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 5432) };
 
 let admin: Pool;

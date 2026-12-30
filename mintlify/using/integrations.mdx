@@ -38,13 +38,13 @@ Each listener connects Last.fm or ListenBrainz in **Settings → Scrobbling**. N
 - **Sync loved/liked songs across all platforms.**
 - **Bridge Subsonic scrobbles**: plays from Subsonic apps are scrobbled too.
 
-Last.fm and MusicBrainz sign-in call back to `AURORA_URL`, so it must be the public `https://` address.
+Last.fm and MusicBrainz sign-in call back to `NORSONA_URL`, so it must be the public `https://` address.
 
 ## Live music
 
 **Settings → Live Music** finds concerts by artists you listen to, near a location you set, within a search radius. Artists are added automatically from your most-played, and you can add or exclude artists by hand. Concerts appear as ticket cards on the Hub.
 
-It needs a JamBase API key: set `JAMBASE_API_KEY` in `aurora.env` (see [Configuration](/server/configuration)).
+It needs a JamBase API key: set `JAMBASE_API_KEY` in `norsona.env` (see [Configuration](/server/configuration)).
 
 ## Music videos
 
@@ -57,7 +57,7 @@ Norsona speaks the OpenSubsonic API at `/rest`, so third-party Subsonic apps wor
 1. An admin turns on **Settings → System → OpenSubsonic API**. Turning it off blocks every key without deleting them.
 2. Each listener creates a key per app in **Settings → API Keys**, and enters the server's address and that key in the app.
 
-Subsonic apps use only these `aurora_sub_…` keys: password and token/salt authentication are disabled, so your password never goes into a third-party app.
+Subsonic apps use only these `norsona_sub_…` keys: password and token/salt authentication are disabled, so your password never goes into a third-party app.
 
 ## Norsona's own apps
 

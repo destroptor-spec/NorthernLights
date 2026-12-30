@@ -50,7 +50,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenSettings, variant = 'p
     } else {
       // iOS — show instructions in a simple alert
       alert(
-        'To install NorthernLights:\n\n' +
+        'To install Norsona:\n\n' +
         '1. Tap the Share button (square with arrow)\n' +
         '2. Scroll down and tap "Add to Home Screen"\n' +
         '3. Tap "Add"'

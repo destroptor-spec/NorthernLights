@@ -1,6 +1,6 @@
 /**
  * How many AI playlists the Hub makes, and how many of them may be special
- * lists (themes the library can carry; docs/Aurora genre and style
+ * lists (themes the library can carry; docs/Norsona genre and style
  * redesign.md, AI playlists → Special lists). Decided 2026-11-11: 2, 3, 6 or
  * 9, of which up to 1, 1, 2 or 3 are special lists, in the same rail.
  */

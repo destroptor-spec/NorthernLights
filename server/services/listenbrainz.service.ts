@@ -33,7 +33,7 @@ function toPayload(t: LbTrack, includeListenedAt: boolean) {
   if (t.duration) additional_info.duration_ms = t.duration * 1000;
   if (t.trackNumber) additional_info.tracknumber = t.trackNumber;
   if (t.mbid) additional_info.recording_mbid = t.mbid;
-  additional_info.submission_client = 'NorthernLights';
+  additional_info.submission_client = 'Norsona';
 
   const track_metadata: Record<string, any> = {
     artist_name: t.artist,

@@ -115,15 +115,15 @@ import { getAlbumArtworkImages, getAlbumRecordingPlaces, getArtistHeroImages } f
 import {
   approvePairingRequest,
   cancelPairingRequest,
-  createAuroraAppKey,
+  createNorsonaAppKey,
   createPairingRequest,
-  deleteRevokedAuroraAppKey,
+  deleteRevokedNorsonaAppKey,
   exchangePairingRequest,
   getPairingRequestForApproval,
-  listAuroraAppKeys,
-  revokeAuroraAppKey,
-  rotateAuroraAppKey,
-} from '../services/auroraAppAuth.service';
+  listNorsonaAppKeys,
+  revokeNorsonaAppKey,
+  rotateNorsonaAppKey,
+} from '../services/norsonaAppAuth.service';
 import { getRecentlyPlayedPage } from '../services/recentlyPlayed.service';
 import {
   getApiV1TrackById,
@@ -224,7 +224,7 @@ import {
   verifyScopedToken,
   type OutputGrantClaims,
 } from '../services/scopedToken.service';
-import { generateAuroraApiDocument } from '../api/v1/openapi';
+import { generateNorsonaApiDocument } from '../api/v1/openapi';
 import { signedArtworkLinks } from '../middleware/signedArtwork';
 import { artworkUrlFor } from '../services/artworkLink.service';
 import { artCachePath, DEFAULT_ART_SIZE, isValidArtSize } from '../services/artCache';
@@ -241,7 +241,7 @@ const MIME_TYPES: Record<string, string> = {
   mp3: 'audio/mpeg', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/ogg',
   m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', aiff: 'audio/aiff', aif: 'audio/aiff', aifc: 'audio/aiff', wma: 'audio/x-ms-wma',
 };
-const OPENAPI_DOCUMENT = generateAuroraApiDocument();
+const OPENAPI_DOCUMENT = generateNorsonaApiDocument();
 
 router.use(apiV1RequestContext);
 
@@ -388,13 +388,13 @@ router.get('/openapi.json', publicLimiter, (_req, res) => {
 
 router.get('/meta', publicLimiter, async (req, res) => {
   dataResponse(req, res, {
-    name: 'Aurora',
+    name: 'Norsona',
     serverVersion: SERVER_VERSION,
     apiVersion: '1.0',
     openApiUrl: '/api/v1/openapi.json',
     startedAt,
     libraryRevision: await getLibraryRevision(),
-    authentication: ['auroraAppKey', 'auroraWebSession'],
+    authentication: ['norsonaAppKey', 'norsonaWebSession'],
     capabilities: {
       library: true,
       search: true,
@@ -574,29 +574,29 @@ router.get('/me', (req, res) => dataResponse(req, res, {
 
 // App-key lifecycle is intentionally restricted to a normal web session.
 router.get('/app-keys', requireApiV1WebSession, async (req, res) => {
-  dataResponse(req, res, await listAuroraAppKeys(req.apiV1!.userId));
+  dataResponse(req, res, await listNorsonaAppKeys(req.apiV1!.userId));
 });
 
 router.post('/app-keys', requireApiV1WebSession, async (req, res) => {
   const input = parseBody(appKeyCreateSchema, req, res);
   if (!input) return;
-  const created = await createAuroraAppKey(req.apiV1!.userId, input.name, input.platform);
+  const created = await createNorsonaAppKey(req.apiV1!.userId, input.name, input.platform);
   dataResponse(req, res, { key: created.key, client: created.record }, 201);
 });
 
 router.post('/app-keys/:id/rotate', requireApiV1WebSession, async (req, res) => {
-  const rotated = await rotateAuroraAppKey(req.apiV1!.userId, routeParam(req, 'id'));
+  const rotated = await rotateNorsonaAppKey(req.apiV1!.userId, routeParam(req, 'id'));
   if (!rotated) return sendApiV1Error(req, res, 404, 'APP_KEY_NOT_FOUND', 'Active app key not found.');
   dataResponse(req, res, { key: rotated.key, clientId: rotated.clientId });
 });
 
 router.delete('/app-keys/:id', requireApiV1WebSession, async (req, res) => {
-  const keys = await listAuroraAppKeys(req.apiV1!.userId);
+  const keys = await listNorsonaAppKeys(req.apiV1!.userId);
   const record = keys.find((key) => key.id === routeParam(req, 'id'));
   if (!record) return sendApiV1Error(req, res, 404, 'APP_KEY_NOT_FOUND', 'App key not found.');
   const changed = record.revokedAt
-    ? await deleteRevokedAuroraAppKey(req.apiV1!.userId, routeParam(req, 'id'))
-    : await revokeAuroraAppKey(req.apiV1!.userId, routeParam(req, 'id'));
+    ? await deleteRevokedNorsonaAppKey(req.apiV1!.userId, routeParam(req, 'id'))
+    : await revokeNorsonaAppKey(req.apiV1!.userId, routeParam(req, 'id'));
   if (!changed) return sendApiV1Error(req, res, 404, 'APP_KEY_NOT_FOUND', 'App key not found.');
   dataResponse(req, res, { status: record.revokedAt ? 'deleted' : 'revoked' });
 });
@@ -1188,7 +1188,7 @@ router.get('/tracks/:id', async (req, res) => {
   dataResponse(req, res, track);
 });
 
-// "Aurora rays from {title}": credits, genres and styles with their sources,
+// "Norsona rays from {title}": credits, genres and styles with their sources,
 // sound, album and artist context, what it sounds close to, and other albums
 // with the recording.
 router.get('/tracks/:id/rays', async (req, res) => {
@@ -1577,7 +1577,7 @@ router.post('/hub/custom', async (req, res) => {
     const { songs, artists, needed, theme } = error.support;
     return sendApiV1Error(req, res, 422, 'CUSTOM_PLAYLIST_TOO_THIN', error.message, { songs, artists, needed, theme });
   }
-  if (!playlist) return sendApiV1Error(req, res, 503, 'CUSTOM_PLAYLIST_FAILED', 'Aurora could not match that prompt to the library. Try rephrasing it.');
+  if (!playlist) return sendApiV1Error(req, res, 503, 'CUSTOM_PLAYLIST_FAILED', 'Norsona could not match that prompt to the library. Try rephrasing it.');
   const meta = await getPlaylistByIdReadable(playlist.id, req.apiV1!.userId);
   const tracks = await getPlaylistTracks(playlist.id, req.apiV1!.userId);
   publishApiV1Event(req.apiV1!.userId, 'playlist.changed', { playlistId: playlist.id, action: 'generated' });
@@ -1652,7 +1652,7 @@ const preferenceDefaults = {
 } as const;
 
 async function listenerPreferences(userId: string) {
-  // newBrowseEnabled: Aurora's genres and styles are the only Genres view now; kept for older clients.
+  // newBrowseEnabled: Norsona's genres and styles are the only Genres view now; kept for older clients.
   const result: Record<string, unknown> = { ...preferenceDefaults, newBrowseEnabled: true };
   for (const key of Object.keys(preferenceDefaults)) {
     const value = await getUserSetting(userId, key);
@@ -1905,7 +1905,7 @@ router.post('/playback-sessions/:id/reports', async (req, res) => {
   }
 });
 
-// The user's devices with Aurora open now (an event stream open). The list
+// The user's devices with Norsona open now (an event stream open). The list
 // changes live through devices.changed on /events.
 router.get('/devices', (req, res) => {
   dataResponse(req, res, listConnectedDevices(req.apiV1!.userId));
@@ -1913,7 +1913,7 @@ router.get('/devices', (req, res) => {
 
 // Move the session to another of the user's devices: that device takes the
 // output over and plays from where the session is (it hears
-// playbackSession.transferRequested on /events). Only a device with Aurora
+// playbackSession.transferRequested on /events). Only a device with Norsona
 // open can be asked; a Cast receiver is reached by casting instead.
 router.post('/playback-sessions/:id/transfer', async (req, res) => {
   const input = parseBody(playbackTransferRequestSchema, req, res);
@@ -1925,7 +1925,7 @@ router.post('/playback-sessions/:id/transfer', async (req, res) => {
   if (session.access?.role !== 'owner') return sendApiV1Error(req, res, 403, 'SESSION_OWNER_ONLY', "Only the session's owner can do this.");
   const target = listConnectedDevices(userId).find((device) => device.clientId === input.targetClientId);
   if (!target || target.kind === 'receiver' || !isDeviceConnected(userId, input.targetClientId)) {
-    return sendApiV1Error(req, res, 409, 'DEVICE_NOT_CONNECTED', 'That device does not have Aurora open.');
+    return sendApiV1Error(req, res, 409, 'DEVICE_NOT_CONNECTED', 'That device does not have Norsona open.');
   }
   publishApiV1Event(userId, 'playbackSession.transferRequested', {
     sessionId: session.id,
@@ -2136,7 +2136,7 @@ router.get('/events', async (req, res) => {
   const unsubscribe = subscribeApiV1Events(req.apiV1!.userId, send);
   // Which device this stream belongs to, so remote commands are only sent
   // to devices that can hear them. A browser's EventSource names itself in
-  // the query (it cannot send headers); others send X-Aurora-Client-Id.
+  // the query (it cannot send headers); others send X-Norsona-Client-Id.
   const queryClientId = typeof req.query.clientId === 'string' && /^[A-Za-z0-9._:-]{8,128}$/.test(req.query.clientId)
     ? req.query.clientId : null;
   const streamClientId = req.apiV1!.scope === 'sse' ? queryClientId : req.apiV1!.clientId;
@@ -2163,7 +2163,7 @@ router.use((req, res) => sendApiV1Error(req, res, 404, 'ENDPOINT_NOT_FOUND', 'AP
 
 router.use((error: unknown, req: Request, res: Response, _next: unknown) => {
   console.error('[API v1] unhandled error:', error);
-  if (!res.headersSent) sendApiV1Error(req, res, 500, 'INTERNAL_ERROR', 'Aurora could not complete the request.');
+  if (!res.headersSent) sendApiV1Error(req, res, 500, 'INTERNAL_ERROR', 'Norsona could not complete the request.');
 });
 
 export default router;

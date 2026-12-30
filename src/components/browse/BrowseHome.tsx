@@ -13,7 +13,7 @@ const genreMeta = (genre: BrowseGenre) => {
 };
 
 /**
- * Browse → Genres: Aurora's genres as cards,
+ * Browse → Genres: Norsona's genres as cards,
  * biggest first, each with its track count and biggest style; hidden genres
  * (Non-Music) behind a toggle; Unsorted last.
  */

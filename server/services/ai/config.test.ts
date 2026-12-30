@@ -65,7 +65,7 @@ it('overrides: typed text wins (blank falls back), a blank secret keeps the save
 });
 
 it("Vertex reads GOOGLE_APPLICATION_CREDENTIALS' key file", async () => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-vertex-')), 'key.json');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-vertex-')), 'key.json');
   fs.writeFileSync(file, '{"client_email":"a@b","private_key":"k"}\n');
   const config = await getLlmConfig('vertex', {}, { GOOGLE_APPLICATION_CREDENTIALS: file, GOOGLE_CLOUD_PROJECT: 'p', LLM_MODEL_NAME: 'gemini-2.5-flash' });
   expect(config.values).toMatchObject({ serviceAccount: '{"client_email":"a@b","private_key":"k"}', project: 'p', region: 'global' });

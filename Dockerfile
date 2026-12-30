@@ -1,8 +1,8 @@
-# Aurora server image (docs/archive/server-platform-m0.md M2-1).
+# Norsona server image (docs/archive/server-platform-m0.md M2-1).
 #
-#   podman build --format docker -t aurora \
-#     --build-arg AURORA_COMMIT=$(git rev-parse HEAD) \
-#     --build-arg AURORA_BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) .
+#   podman build --format docker -t norsona \
+#     --build-arg NORSONA_COMMIT=$(git rev-parse HEAD) \
+#     --build-arg NORSONA_BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) .
 #
 # (--format docker keeps the HEALTHCHECK, which Podman drops from OCI images.)
 #
@@ -12,7 +12,7 @@
 #   /cache   HLS sessions, temporary files (disposable)
 #   /models  analysis models, downloaded and verified on first start
 # Music is mounted read-only at the same absolute paths as before, so track
-# ids stay valid. The database runs outside the image (AURORA_DB_MANAGED=external).
+# ids stay valid. The database runs outside the image (NORSONA_DB_MANAGED=external).
 #
 # linux/amd64 only: the pinned Essentia build exists for CPython 3.14 on x86_64.
 
@@ -55,8 +55,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends postgresql-client-16 \
  && apt-get purge -y --auto-remove postgresql-common \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt/* \
- && groupadd --gid 1000 aurora \
- && useradd --uid 1000 --gid 1000 --home-dir /data --no-create-home --shell /usr/sbin/nologin aurora \
+ && groupadd --gid 1000 norsona \
+ && useradd --uid 1000 --gid 1000 --home-dir /data --no-create-home --shell /usr/sbin/nologin norsona \
  && mkdir -p /data /cache /models \
  && chown 1000:1000 /data /cache /models
 
@@ -73,30 +73,30 @@ COPY --from=build /src/server/data ./server/data
 COPY --from=build /src/server/workers/extractor.py ./server/workers/extractor.py
 COPY deploy/healthcheck.mjs ./healthcheck.mjs
 
-ARG AURORA_COMMIT=""
-ARG AURORA_BUILD_DATE=""
-ARG AURORA_VERSION=""
-RUN printf '{"commit":"%s","buildDate":"%s"}\n' "$AURORA_COMMIT" "$AURORA_BUILD_DATE" > /app/build-info.json
+ARG NORSONA_COMMIT=""
+ARG NORSONA_BUILD_DATE=""
+ARG NORSONA_VERSION=""
+RUN printf '{"commit":"%s","buildDate":"%s"}\n' "$NORSONA_COMMIT" "$NORSONA_BUILD_DATE" > /app/build-info.json
 
 ENV NODE_ENV=production \
     PORT=3001 \
-    AURORA_DB_MANAGED=external \
-    AURORA_CONTAINER=1 \
-    AURORA_DATA_DIR=/data \
-    AURORA_CACHE_DIR=/cache \
-    AURORA_MODELS_DIR=/models \
-    AURORA_PYTHON=/opt/venv/bin/python \
+    NORSONA_DB_MANAGED=external \
+    NORSONA_CONTAINER=1 \
+    NORSONA_DATA_DIR=/data \
+    NORSONA_CACHE_DIR=/cache \
+    NORSONA_MODELS_DIR=/models \
+    NORSONA_PYTHON=/opt/venv/bin/python \
     TMPDIR=/cache/tmp \
     HOME=/data \
     PYTHONDONTWRITEBYTECODE=1
 
-LABEL org.opencontainers.image.title="Aurora" \
+LABEL org.opencontainers.image.title="Norsona" \
       org.opencontainers.image.description="Self-hosted music server" \
-      org.opencontainers.image.source="https://github.com/destroptor-spec/NorthernLights" \
+      org.opencontainers.image.source="https://github.com/destroptor-spec/norsona" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.version="${AURORA_VERSION}" \
-      org.opencontainers.image.revision="${AURORA_COMMIT}" \
-      org.opencontainers.image.created="${AURORA_BUILD_DATE}" \
+      org.opencontainers.image.version="${NORSONA_VERSION}" \
+      org.opencontainers.image.revision="${NORSONA_COMMIT}" \
+      org.opencontainers.image.created="${NORSONA_BUILD_DATE}" \
       org.opencontainers.image.base.name="${NODE_IMAGE}"
 
 USER 1000:1000

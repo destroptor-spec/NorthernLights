@@ -53,7 +53,7 @@ export interface GeniusSongCredit { role: string; name: string; geniusArtistId?:
 // Fetches a Genius song's producer + writer credits. Genius exposes these
 // as top-level arrays on the song JSON; we map producer → 'producer' and
 // writer → 'writer'. Featured artists are intentionally NOT mapped here —
-// those flow through Aurora's existing primary/featured artists path,
+// those flow through Norsona's existing primary/featured artists path,
 // not the role-credits join.
 export async function geniusGetSong(
   songId: number | string,

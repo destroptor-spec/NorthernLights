@@ -3,11 +3,11 @@
  *
  * The playlist list without tracks (getPlaylistSummaries) against a real
  * database: the same playlists as the full lists, with their count and first
- * different covers. Gated on AURORA_DB_TESTS=1 like the other *.pg tests.
+ * different covers. Gated on NORSONA_DB_TESTS=1 like the other *.pg tests.
  */
 import { Pool } from 'pg';
 
-const ENABLED = process.env.AURORA_DB_TESTS === '1';
+const ENABLED = process.env.NORSONA_DB_TESTS === '1';
 const describeDb = ENABLED ? describe : describe.skip;
 const ADMIN = { user: process.env.DB_USER || 'musicuser', password: process.env.DB_PASSWORD || 'musicpass', host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 5432) };
 const ME = '11111111-1111-4111-8111-111111111111';
@@ -15,7 +15,7 @@ const BO = '22222222-2222-4222-8222-222222222222';
 
 describeDb('playlist summaries', () => {
   jest.setTimeout(120_000);
-  const DB_NAME = `aurora_playlist_summaries_test_${process.pid}_${Date.now().toString(36)}`;
+  const DB_NAME = `norsona_playlist_summaries_test_${process.pid}_${Date.now().toString(36)}`;
   let admin: Pool;
   let pool: Pool;
   let db: typeof import('../index');

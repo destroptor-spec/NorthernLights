@@ -11,7 +11,7 @@ Start with the logs and the readiness check:
 
 ```bash
 docker compose ps
-docker compose logs --tail 100 aurora
+docker compose logs --tail 100 norsona
 docker compose logs --tail 50 db
 curl -s http://localhost:3001/api/ready
 ```
@@ -20,20 +20,20 @@ curl -s http://localhost:3001/api/ready
 
 <AccordionGroup>
   <Accordion title="This address is not allowed">
-    The browser's address isn't `AURORA_URL`. Set `AURORA_URL` to the address people use, or add the displayed origin to `AURORA_EXTRA_ORIGINS` in `.env`, then `docker compose up -d` and select **Try again**. The address includes the scheme and port: `http://192.168.1.10:3001` and `http://aurora.lan:3001` are different origins.
+    The browser's address isn't `NORSONA_URL`. Set `NORSONA_URL` to the address people use, or add the displayed origin to `NORSONA_EXTRA_ORIGINS` in `.env`, then `docker compose up -d` and select **Try again**. The address includes the scheme and port: `http://192.168.1.10:3001` and `http://norsona.lan:3001` are different origins.
   </Accordion>
 
   <Accordion title="The setup code is wrong or missing">
-    The code changes every time Norsona restarts. Read the newest one with `docker compose logs --since 10m aurora | grep Setup`. If no `[Setup]` lines appear, the server already has an owner: sign in instead.
+    The code changes every time Norsona restarts. Read the newest one with `docker compose logs --since 10m norsona | grep Setup`. If no `[Setup]` lines appear, the server already has an owner: sign in instead.
   </Accordion>
 
-  <Accordion title="Aurora's user (uid 1000) can't read this folder, or the scan logs EACCES">
+  <Accordion title="Norsona's user (uid 1000) can't read this folder, or the scan logs EACCES">
     - The folder must be mounted in the container: `MUSIC_DIR`, or an [extra folder](/server/configuration#several-music-folders), at the same path.
     - Norsona runs as uid 1000. Make the music readable by others (folders `755`, files `644`), or under rootless Podman use the [`keep-id` override](/server/rootless-podman#music-only-you-can-read).
     - On SELinux hosts, keep the bundle's `:z` on the mount, or use `label=disable` for NFS and SMB.
   </Accordion>
 
-  <Accordion title="The volume belongs to another user than Aurora's">
+  <Accordion title="The volume belongs to another user than Norsona's">
     The rootless Podman user mapping changed after the volumes were created. Fix the owner as in [Rootless Podman](/server/rootless-podman#music-only-you-can-read).
   </Accordion>
 
@@ -50,7 +50,7 @@ curl -s http://localhost:3001/api/ready
   </Accordion>
 
   <Accordion title="Sign-in or OAuth callback mismatch (Last.fm, MusicBrainz)">
-    The callback is built from `AURORA_URL`. Set it to the public `https://` address.
+    The callback is built from `NORSONA_URL`. Set it to the public `https://` address.
   </Accordion>
 
   <Accordion title="Devices learn about changes late, or the event stream drops">
@@ -58,7 +58,7 @@ curl -s http://localhost:3001/api/ready
   </Accordion>
 
   <Accordion title="502 from the proxy while Norsona answers on 127.0.0.1">
-    The proxy can't reach the port. With the proxy on another machine, `AURORA_PUBLISH` must not be `127.0.0.1:3001`; keep the default and restrict the port with a firewall. Then check the host's firewall for port 3001.
+    The proxy can't reach the port. With the proxy on another machine, `NORSONA_PUBLISH` must not be `127.0.0.1:3001`; keep the default and restrict the port with a firewall. Then check the host's firewall for port 3001.
   </Accordion>
 
   <Accordion title="Chromecast is discovered but launches time out with SESSION_START_FAILED">
@@ -66,7 +66,7 @@ curl -s http://localhost:3001/api/ready
   </Accordion>
 
   <Accordion title="All clients show the same address, or rate limits hit everyone at once">
-    Norsona sees every client as one address: behind a proxy in `direct` mode, or under rootless Podman. Use a reverse proxy with `TRUSTED_PROXY_MODE=proxy` and `AURORA_PUBLISH=127.0.0.1:3001`.
+    Norsona sees every client as one address: behind a proxy in `direct` mode, or under rootless Podman. Use a reverse proxy with `TRUSTED_PROXY_MODE=proxy` and `NORSONA_PUBLISH=127.0.0.1:3001`.
   </Accordion>
 
   <Accordion title="Containers don't come back after a reboot (Podman)">
@@ -74,8 +74,8 @@ curl -s http://localhost:3001/api/ready
   </Accordion>
 
   <Accordion title="A change to .env has no effect">
-    Run `docker compose up -d`. With podman-compose 1.3, run `down`, then `up -d`. Settings other than the bundle's own belong in `aurora.env`, not `.env`; see [Configuration](/server/configuration).
+    Run `docker compose up -d`. With podman-compose 1.3, run `down`, then `up -d`. Settings other than the bundle's own belong in `norsona.env`, not `.env`; see [Configuration](/server/configuration).
   </Accordion>
 </AccordionGroup>
 
-Still stuck? Open an issue on [GitHub](https://github.com/destroptor-spec/NorthernLights/issues) with the output of `/api/version` (as admin) and the relevant log lines. Remove addresses and keys first.
+Still stuck? Open an issue on [GitHub](https://github.com/destroptor-spec/norsona/issues) with the output of `/api/version` (as admin) and the relevant log lines. Remove addresses and keys first.

@@ -7,7 +7,7 @@
             android:exported="true"
             android:permission="android.permission.DUMP">
             <intent-filter>
-                <action android:name="app.aurora.player.HARNESS" />
+                <action android:name="app.norsona.HARNESS" />
             </intent-filter>
         </receiver>
     </application>

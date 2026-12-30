@@ -24,48 +24,48 @@ function service(name: string): string {
 
 describe('deploy/compose.yaml', () => {
   it("defaults to this release's image", () => {
-    expect(service('aurora')).toContain(`image: \${AURORA_IMAGE:-ghcr.io/destroptor-spec/aurora:${version}}`);
+    expect(service('norsona')).toContain(`image: \${NORSONA_IMAGE:-ghcr.io/destroptor-spec/norsona:${version}}`);
   });
 
   it('pins the database image by digest, to a pgvector on PostgreSQL 16', () => {
-    expect(service('db')).toMatch(/image: \$\{AURORA_DB_IMAGE:-docker\.io\/pgvector\/pgvector:[\d.]+-pg16[\w-]*@sha256:[0-9a-f]{64}\}/);
+    expect(service('db')).toMatch(/image: \$\{NORSONA_DB_IMAGE:-docker\.io\/pgvector\/pgvector:[\d.]+-pg16[\w-]*@sha256:[0-9a-f]{64}\}/);
   });
 
   it('publishes no database port', () => {
     expect(service('db')).not.toMatch(/\n {4}ports:/);
   });
 
-  it('publishes Aurora where AURORA_PUBLISH says, so a proxy setup can keep it on loopback', () => {
-    // With TRUSTED_PROXY_MODE=proxy Aurora believes X-Forwarded-For; a port open
+  it('publishes Norsona where NORSONA_PUBLISH says, so a proxy setup can keep it on loopback', () => {
+    // With TRUSTED_PROXY_MODE=proxy Norsona believes X-Forwarded-For; a port open
     // to the LAN would let anyone skip the proxy and name their own address.
-    expect(service('aurora')).toContain('- "${AURORA_PUBLISH:-3001}:3001"');
-    expect(envExample).toContain('# AURORA_PUBLISH=127.0.0.1:3001');
+    expect(service('norsona')).toContain('- "${NORSONA_PUBLISH:-3001}:3001"');
+    expect(envExample).toContain('# NORSONA_PUBLISH=127.0.0.1:3001');
   });
 
-  it('reads more settings from an optional aurora.env', () => {
+  it('reads more settings from an optional norsona.env', () => {
     // Optional, so a bundle without the file still starts (podman-compose 1.3
     // and Docker Compose both take the long form).
-    expect(service('aurora')).toMatch(/env_file:\n {6}- path: \.\/aurora\.env\n {8}required: false\n/);
+    expect(service('norsona')).toMatch(/env_file:\n {6}- path: \.\/norsona\.env\n {8}required: false\n/);
   });
 
   it('gives both containers the password as a file, never as a value', () => {
     expect(compose).not.toMatch(/(DB_PASSWORD|POSTGRES_PASSWORD):/);
-    expect(service('aurora')).toContain('DB_PASSWORD_FILE: /run/aurora/db_password');
-    expect(service('db')).toContain('POSTGRES_PASSWORD_FILE: /run/aurora/db_password');
-    for (const name of ['aurora', 'db']) {
-      expect(service(name)).toContain('- ./secrets/db_password:/run/aurora/db_password:ro,z');
+    expect(service('norsona')).toContain('DB_PASSWORD_FILE: /run/norsona/db_password');
+    expect(service('db')).toContain('POSTGRES_PASSWORD_FILE: /run/norsona/db_password');
+    for (const name of ['norsona', 'db']) {
+      expect(service(name)).toContain('- ./secrets/db_password:/run/norsona/db_password:ro,z');
     }
   });
 
-  it('runs Aurora read-only, restarts both, and checks both', () => {
-    const aurora = service('aurora');
-    expect(aurora).toContain('read_only: true');
-    for (const name of ['aurora', 'db']) {
+  it('runs Norsona read-only, restarts both, and checks both', () => {
+    const norsona = service('norsona');
+    expect(norsona).toContain('read_only: true');
+    for (const name of ['norsona', 'db']) {
       // always: older Podman (Debian 13) starts nothing else at boot.
       expect(service(name)).toContain('restart: always');
       expect(service(name)).toMatch(/\n {4}healthcheck:/);
     }
-    expect(aurora).toMatch(/condition: service_healthy/);
+    expect(norsona).toMatch(/condition: service_healthy/);
   });
 
   it('keeps healthcheck commands free of quotes and brackets', () => {
@@ -79,7 +79,7 @@ describe('deploy/compose.yaml', () => {
   });
 
   it('mounts music read-only at the same path, never with a private label', () => {
-    expect(service('aurora')).toContain('- ${MUSIC_DIR:?set MUSIC_DIR in .env}:${MUSIC_DIR}:ro,z');
+    expect(service('norsona')).toContain('- ${MUSIC_DIR:?set MUSIC_DIR in .env}:${MUSIC_DIR}:ro,z');
     expect(compose).not.toMatch(/:ro,Z|:Z\b/);
   });
 

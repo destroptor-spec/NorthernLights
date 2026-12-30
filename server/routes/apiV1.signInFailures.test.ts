@@ -15,7 +15,7 @@ jest.mock('../middleware/apiV1Auth', () => {
       signIns();
       await new Promise((resolve) => setTimeout(resolve, 20));
       if (req.headers.authorization !== 'Bearer good') {
-        return actual.sendApiV1Error(req, res, 401, 'INVALID_SESSION', 'The Aurora session is invalid or expired.');
+        return actual.sendApiV1Error(req, res, 401, 'INVALID_SESSION', 'The Norsona session is invalid or expired.');
       }
       req.apiV1 = { userId: 'listener', username: 'listener', role: 'user', clientId: 'test', clientName: 'test', authKind: 'jwt' };
       req.user = { userId: 'listener', username: 'listener', role: 'user' };

@@ -1,4 +1,4 @@
-// The Release card on "Aurora rays from {title}": the release the track's file
+// The Release card on "Norsona rays from {title}": the release the track's file
 // is tagged with, as short facts. Deterministic, only what the tags say; a
 // missing tag leaves its fact out.
 import type { TrackRays } from '../../shared/api/v1';

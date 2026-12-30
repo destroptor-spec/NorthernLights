@@ -217,13 +217,13 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(ex.choose_analysis_starts(3600), [720.0, 1800.0, 2880.0])
 
 
-@unittest.skipUnless(os.environ.get('AURORA_MODEL_TESTS') == '1', 'opt-in native model tests')
+@unittest.skipUnless(os.environ.get('NORSONA_MODEL_TESTS') == '1', 'opt-in native model tests')
 class NativeModelTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         root = Path(__file__).resolve().parents[2]
         cls.worker = ex.PersistentExtractor(str(root / 'server/models'))
-        cls.tmp = tempfile.TemporaryDirectory(prefix='aurora-extractor-test-')
+        cls.tmp = tempfile.TemporaryDirectory(prefix='norsona-extractor-test-')
 
     @classmethod
     def tearDownClass(cls):

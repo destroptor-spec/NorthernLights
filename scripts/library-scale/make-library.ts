@@ -4,12 +4,12 @@
  * → Evaluation): a small one carved from whole albums, or a big one with the
  * library copied several times. The source database is only read.
  *
- *   npx tsx scripts/library-scale/make-library.ts <userId> --target=aurora_small --tracks=500
- *   npx tsx scripts/library-scale/make-library.ts <userId> --target=aurora_big --copies=3
+ *   npx tsx scripts/library-scale/make-library.ts <userId> --target=norsona_small --tracks=500
+ *   npx tsx scripts/library-scale/make-library.ts <userId> --target=norsona_big --copies=3
  *
  * Copies the base data (artists, albums, tracks, analysis, style scores,
  * moods, origins, artist tags, the user with their plays and settings, the
- * LLM settings), then runs Aurora's own genre pipeline on it (seed, tag
+ * LLM settings), then runs Norsona's own genre pipeline on it (seed, tag
  * mapping, fusion, profiles, centroids, track genres), so everything derived
  * is computed for that library. Copies get new ids and paths and " [k]" on
  * their titles, so they count as other songs. Provider keys are not copied:
@@ -24,8 +24,8 @@ const arg = (name: string) => process.argv.find(a => a.startsWith(`--${name}=`))
 const target = arg('target') ?? '';
 const smallTracks = Number(arg('tracks') ?? 0);
 const copies = Number(arg('copies') ?? 0);
-if (!userId || !/^aurora_(small|big|test)\w*$/.test(target) || (!smallTracks && !copies)) {
-  throw new Error('usage: make-library.ts <userId> --target=aurora_small|aurora_big… (--tracks=500 | --copies=3)');
+if (!userId || !/^norsona_(small|big|test)\w*$/.test(target) || (!smallTracks && !copies)) {
+  throw new Error('usage: make-library.ts <userId> --target=norsona_small|norsona_big… (--tracks=500 | --copies=3)');
 }
 const sourceName = process.env.DB_NAME || 'musicdb';
 if (target === sourceName) throw new Error('target must not be the source database');
@@ -146,7 +146,7 @@ const log = (message: string) => console.log(`[make-library] ${message}`);
   }
   await source.end();
 
-  // Aurora's own genre pipeline on this library.
+  // Norsona's own genre pipeline on this library.
   const pipelineStarted = Date.now();
   const { initializeGenreTaxonomy } = await import('../../server/services/genreTaxonomy');
   await initializeGenreTaxonomy();

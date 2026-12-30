@@ -7,12 +7,12 @@
  * check and the ownership check are exercised through the service, and the
  * stored rows are checked as well as what the API returns.
  *
- * Gated on AURORA_DB_TESTS=1 like the other *.pg tests; with the gate on and
+ * Gated on NORSONA_DB_TESTS=1 like the other *.pg tests; with the gate on and
  * Postgres unreachable they FAIL rather than skip.
  */
 import { Pool } from 'pg';
 
-const ENABLED = process.env.AURORA_DB_TESTS === '1';
+const ENABLED = process.env.NORSONA_DB_TESTS === '1';
 const describeDb = ENABLED ? describe : describe.skip;
 const ADMIN = { user: process.env.DB_USER || 'musicuser', password: process.env.DB_PASSWORD || 'musicpass', host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 5432) };
 const suffix = `${process.pid}_${Date.now().toString(36)}`;
@@ -23,7 +23,7 @@ const trackIds = (from: number, count: number) => Array.from({ length: count }, 
 
 describeDb('playback sessions', () => {
   jest.setTimeout(120_000);
-  const DB_NAME = `aurora_sessions_test_${suffix}`;
+  const DB_NAME = `norsona_sessions_test_${suffix}`;
   let admin: Pool;
   let pool: Pool;
   let sessions: typeof import('../../services/playbackSession.service');
@@ -440,9 +440,9 @@ describeDb('playback sessions', () => {
       await expect(sessions.handoffPlaybackSession({ userId, clientId: 'tv-0001', sessionId: session.id, expectedRevision: session.revision + 5 }))
         .rejects.toBeInstanceOf(sessions.PlaybackSessionRevisionError);
       const handedOff = await sessions.handoffPlaybackSession({
-        userId, clientId: 'tv-0001', clientName: 'Aurora Web', sessionId: session.id, expectedRevision: session.revision,
+        userId, clientId: 'tv-0001', clientName: 'Norsona Web', sessionId: session.id, expectedRevision: session.revision,
       });
-      expect(handedOff.output).toMatchObject({ id: 'tv-0001', kind: 'browser', name: 'Aurora Web', generation: 1 });
+      expect(handedOff.output).toMatchObject({ id: 'tv-0001', kind: 'browser', name: 'Norsona Web', generation: 1 });
     });
 
     it("never lets another user claim or check a grant, and ends the grant with the session", async () => {

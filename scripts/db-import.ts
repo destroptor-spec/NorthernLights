@@ -1,11 +1,11 @@
 /**
  * Import a database export: `npm run db:import -- <export.tar|export.dump> [options]`.
  * A .tar is a download from Settings → Database; a .dump needs its .json beside it.
- * Run on the target host with Aurora stopped. See docs/database_export_import.md.
+ * Run on the target host with Norsona stopped. See docs/database_export_import.md.
  *
  *   --keep-secrets     keep the original's secrets (a migration: logins and apps keep working)
  *   --rotate-secrets   give the copy its own identity (a test copy)
- *   --target <db>      the database Aurora uses (default DB_NAME)
+ *   --target <db>      the database Norsona uses (default DB_NAME)
  *   --yes              switch without asking once the import is verified
  *   --no-switch        verify and leave the copy beside the current database
  */
@@ -60,13 +60,13 @@ async function main() {
         if (flag('--yes')) return true;
         if (!process.stdin.isTTY) return false;
         const what = previous ? `rename "${target}" to "${previous}" and` : '';
-        return (await ask(`Verified. Switch Aurora to it (${what} rename "${imported}" to "${target}")? [y/N] `)) === 'y';
+        return (await ask(`Verified. Switch Norsona to it (${what} rename "${imported}" to "${target}")? [y/N] `)) === 'y';
       },
     });
     if (result.switched) {
-      console.log('\nDone. Start Aurora again.');
+      console.log('\nDone. Start Norsona again.');
       if (result.previous) {
-        console.log(`To undo: stop Aurora, then in Postgres rename "${result.previous}" back to "${value('--target') || dbSettings().name}".`);
+        console.log(`To undo: stop Norsona, then in Postgres rename "${result.previous}" back to "${value('--target') || dbSettings().name}".`);
       }
     } else {
       console.log(`\nThe verified copy is "${result.imported}". Run again with --yes to switch, or drop it when done.`);

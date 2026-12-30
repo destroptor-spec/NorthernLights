@@ -5,7 +5,7 @@ import { libraryFolderProblem } from './folderAccess';
 
 describe('libraryFolderProblem', () => {
   let root: string;
-  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-folder-')); });
+  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-folder-')); });
   afterEach(() => {
     fs.chmodSync(root, 0o700);
     for (const entry of fs.readdirSync(root)) fs.chmodSync(path.join(root, entry), 0o700);
@@ -19,7 +19,7 @@ describe('libraryFolderProblem', () => {
   it('says a missing folder may not be mounted, in the image only', async () => {
     const missing = path.join(root, 'missing');
     expect(await libraryFolderProblem(missing, {}, 1000)).toBe('Path does not exist or is not a directory');
-    expect(await libraryFolderProblem(missing, { AURORA_CONTAINER: '1' }, 1000)).toContain('Mount the folder in compose.yaml');
+    expect(await libraryFolderProblem(missing, { NORSONA_CONTAINER: '1' }, 1000)).toContain('Mount the folder in compose.yaml');
   });
 
   it('refuses a file', async () => {
@@ -33,9 +33,9 @@ describe('libraryFolderProblem', () => {
     if (process.getuid?.() === 0) return;
     const locked = path.join(root, 'locked');
     fs.mkdirSync(locked, { mode: 0o000 });
-    expect(await libraryFolderProblem(locked, {}, 1234)).toBe("Aurora's user (uid 1234) can't read this folder. Give that user read access to it.");
-    expect(await libraryFolderProblem(locked, { AURORA_CONTAINER: '1' }, 1000)).toContain('Rootless Podman');
+    expect(await libraryFolderProblem(locked, {}, 1234)).toBe("Norsona's user (uid 1234) can't read this folder. Give that user read access to it.");
+    expect(await libraryFolderProblem(locked, { NORSONA_CONTAINER: '1' }, 1000)).toContain('Rootless Podman');
     // Inside a folder it can't enter, stat itself fails.
-    expect(await libraryFolderProblem(path.join(locked, 'music'), { AURORA_CONTAINER: '1' }, 1000)).toContain("can't read this folder");
+    expect(await libraryFolderProblem(path.join(locked, 'music'), { NORSONA_CONTAINER: '1' }, 1000)).toContain("can't read this folder");
   });
 });

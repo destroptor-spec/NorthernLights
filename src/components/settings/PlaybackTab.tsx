@@ -491,7 +491,7 @@ export const PlaybackTab: React.FC = () => {
                         {audioOutputSupported && !castConnected && audioOutputPermission === 'denied' ? (
                             <div className="mt-3 p-4 rounded-xl bg-[var(--color-surface)]">
                                 <p className="text-sm text-[var(--color-text-primary)]">
-                                    Aurora needs one-time microphone permission to name your speakers and route audio to them. Audio is never recorded.
+                                    Norsona needs one-time microphone permission to name your speakers and route audio to them. Audio is never recorded.
                                 </p>
                                 <button
                                     type="button"

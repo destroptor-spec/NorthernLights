@@ -112,7 +112,7 @@ const playlistToolsNote = (tools: readonly AiTool[]) => tools.length === 0 ? '' 
 - Look up every artist, album or song the request names ("like Radiohead", "without Metallica") and put their ids in "seed_artists" (up to 5) or "seed_tracks" (up to 10): the playlist then aims at their measured sound and may include them. Put artists the listener wants left out in "exclude_artists".
 - When the theme is not a genre or style (Christmas, soundtracks, covers, live recordings, a word in titles), search its tags and put the requiredTags the search gives you in "required_tags": every song must then carry one of them.
 - Before answering, run check_recipe on your recipe when you have it. When too few songs qualify, loosen it (fewer or broader styles, a lower focus, fewer filters) and check again.
-Use only ids and tag keys the tools returned. Aurora picks and orders the songs from your recipe; don't list songs yourself.
+Use only ids and tag keys the tools returned. Norsona picks and orders the songs from your recipe; don't list songs yourself.
 Besides the fields below, you may then include "seed_tracks", "seed_artists", "exclude_artists" (ids) and "required_tags" (tag keys).
 
 `;

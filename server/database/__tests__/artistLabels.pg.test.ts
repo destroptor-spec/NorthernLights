@@ -6,7 +6,7 @@
  * labels in the library, read once and kept 90 days, and the label page
  * linking back to the artists. Providers mocked; the real schema.
  *
- * Gated on AURORA_DB_TESTS=1 like the other *.pg tests.
+ * Gated on NORSONA_DB_TESTS=1 like the other *.pg tests.
  */
 import { Pool } from 'pg';
 
@@ -22,7 +22,7 @@ jest.mock('../../services/metadata/providers/wikimedia', () => ({
 import { mbArtistLabels } from '../../services/metadata/providers/musicbrainzLabels';
 import { wikidataArtistLabels } from '../../services/metadata/providers/wikimedia';
 
-const ENABLED = process.env.AURORA_DB_TESTS === '1';
+const ENABLED = process.env.NORSONA_DB_TESTS === '1';
 const describeDb = ENABLED ? describe : describe.skip;
 const ADMIN = { user: process.env.DB_USER || 'musicuser', password: process.env.DB_PASSWORD || 'musicpass', host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 5432) };
 const suffix = `${process.pid}_${Date.now().toString(36)}`;
@@ -38,7 +38,7 @@ const MB = {
 
 describeDb("an artist's record labels", () => {
   jest.setTimeout(120_000);
-  const DB_NAME = `aurora_artist_labels_test_${suffix}`;
+  const DB_NAME = `norsona_artist_labels_test_${suffix}`;
   let admin: Pool;
   let db: typeof import('../index');
   let sync: typeof import('../../services/labelCatalogue.service');

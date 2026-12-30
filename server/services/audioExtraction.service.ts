@@ -67,7 +67,7 @@ class PersistentPythonAnalyzer {
   }>();
 
   private get pythonExecutable(): string {
-    // AURORA_PYTHON, else the checkout's .venv, else python3 on PATH (config/paths.ts).
+    // NORSONA_PYTHON, else the checkout's .venv, else python3 on PATH (config/paths.ts).
     return paths.python;
   }
 

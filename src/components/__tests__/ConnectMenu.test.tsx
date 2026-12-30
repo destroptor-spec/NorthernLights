@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { usePlayerStore } from '../../store';
 import { CHOICE_CONFIRM_MS, ConnectButton, ConnectMenuContent, DEVICE_LEAVE_MS } from '../ConnectMenu';
 import type { FollowedOutput } from '../../utils/sessionFollow';
-import { getAuroraClientId } from '../../api/auroraApi';
+import { getNorsonaClientId } from '../../api/norsonaApi';
 import { castManager } from '../../utils/CastManager';
 import { sessionMirror } from '../../utils/SessionMirror';
 import type { CastStatus } from '../../hooks/useCastStatus';
@@ -226,14 +226,14 @@ describe('Cast, in the card (step 2: no Cast button of its own)', () => {
 });
 
 describe("the user's other devices", () => {
-  const me = () => getAuroraClientId();
+  const me = () => getNorsonaClientId();
   const devices = () => [
     { clientId: me(), name: 'Chrome on Linux', kind: 'browser' as const },
     { clientId: 'phone-0002', name: 'Chrome on Android', kind: 'browser' as const },
     { clientId: 'receiver:nad', name: null, kind: 'receiver' as const },
   ];
 
-  test('lists each other device with Aurora open, and moves the music there', () => {
+  test('lists each other device with Norsona open, and moves the music there', () => {
     jest.useFakeTimers();
     try {
       const transferPlaybackTo = jest.fn(async () => undefined);

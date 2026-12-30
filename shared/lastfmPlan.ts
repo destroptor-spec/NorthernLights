@@ -26,7 +26,7 @@ export function isLastFmPlan(value: unknown): value is LastFmPlan {
 }
 
 /**
- * Whether Aurora calls the methods that need Pro: when the key owner has Pro,
+ * Whether Norsona calls the methods that need Pro: when the key owner has Pro,
  * and while that is not known yet (the first "Pro Required" answer then
  * switches them off).
  */

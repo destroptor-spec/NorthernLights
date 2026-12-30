@@ -143,7 +143,7 @@ describe('reaping child processes', () => {
     const fs = require('fs') as typeof import('fs');
     const os = require('os') as typeof import('os');
     const path = require('path') as typeof import('path');
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-shutdown-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-shutdown-'));
     // A worker that, given a job, starts a long-running descendant (as an
     // analysis worker starts extractor.py) and never answers.
     const worker = path.join(dir, 'worker.ts');

@@ -1,7 +1,7 @@
 import { countryCode } from '../../../shared/places';
 import type { TadbArtist } from './providers/theaudiodb';
 
-// What Aurora takes from a TheAudioDB artist besides pictures and the bio:
+// What Norsona takes from a TheAudioDB artist besides pictures and the bio:
 // facts that fill what MusicBrainz didn't give, links, and genre/style/mood for
 // show on the artist page (display only: they don't feed genre fusion).
 

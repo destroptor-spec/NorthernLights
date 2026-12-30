@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { auroraApiRequest } from '../api/auroraApi';
+import { norsonaApiRequest } from '../api/norsonaApi';
 import { usePlayerStore } from '../store/index';
 import type { StreamFormat } from '../../shared/api/v1';
 
@@ -29,7 +29,7 @@ export function useStreamFormat(trackId: string | null | undefined, quality: str
     setFormat(null);
     let cancelled = false;
     const params = new URLSearchParams({ quality, codec: 'aac' });
-    auroraApiRequest<StreamFormat>(
+    norsonaApiRequest<StreamFormat>(
       `/tracks/${encodeURIComponent(trackId)}/stream-format?${params.toString()}`,
       usePlayerStore.getState().getAuthHeader(),
     ).then((result) => {

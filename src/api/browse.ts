@@ -1,5 +1,5 @@
 // Browse: Genre → Style (API v1, docs/Aurora genre and style redesign.md).
-import { auroraApiPage, auroraApiRequest, type Track } from './auroraApi';
+import { norsonaApiPage, norsonaApiRequest, type Track } from './norsonaApi';
 import type {
   AlbumStyleProfile,
   ArtistStyleProfile,
@@ -66,39 +66,39 @@ export const browseGenreApiPath = (genre: string, narrowing?: BrowseNarrowing) =
 export const browseStyleApiPath = (styleId: number, narrowing?: BrowseNarrowing) =>
   `/browse/styles/${styleId}${narrowingQuery(narrowing)}`;
 
-export const fetchBrowseUnsorted = (auth: Auth) => auroraApiRequest<BrowseUnsorted>('/browse/unsorted', auth);
+export const fetchBrowseUnsorted = (auth: Auth) => norsonaApiRequest<BrowseUnsorted>('/browse/unsorted', auth);
 
 /** What Shuffle plays: a handful of strong tracks, spread over artists, in play order. */
 export const fetchBrowseMix = (auth: Auth, filter: BrowseFilter) =>
-  auroraApiRequest<Track[]>(`/browse/mix?${filterQuery(filter)}`, auth);
+  norsonaApiRequest<Track[]>(`/browse/mix?${filterQuery(filter)}`, auth);
 
 export const fetchBrowseAlbums = (auth: Auth, filter: BrowseFilter, cursor?: string | null, limit = 24) =>
-  auroraApiPage<BrowseAlbum[]>(`/browse/albums?${filterQuery(filter, { limit, cursor: cursor ?? undefined })}`, auth);
+  norsonaApiPage<BrowseAlbum[]>(`/browse/albums?${filterQuery(filter, { limit, cursor: cursor ?? undefined })}`, auth);
 
 export const fetchBrowseArtists = (auth: Auth, filter: BrowseFilter, cursor?: string | null, limit = 24) =>
-  auroraApiPage<BrowseArtist[]>(`/browse/artists?${filterQuery(filter, { limit, cursor: cursor ?? undefined })}`, auth);
+  norsonaApiPage<BrowseArtist[]>(`/browse/artists?${filterQuery(filter, { limit, cursor: cursor ?? undefined })}`, auth);
 
 /** Record labels with releases in a genre or style, most releases first. */
 export const fetchBrowseLabels = (auth: Auth, filter: BrowseFilter, cursor?: string | null, limit = 24) =>
-  auroraApiPage<BrowseLabel[]>(`/browse/labels?${filterQuery(filter, { limit, cursor: cursor ?? undefined })}`, auth);
+  norsonaApiPage<BrowseLabel[]>(`/browse/labels?${filterQuery(filter, { limit, cursor: cursor ?? undefined })}`, auth);
 
 export const fetchAlbumStyles = (auth: Auth, albumId: string) =>
-  auroraApiRequest<AlbumStyleProfile>(`/albums/${encodeURIComponent(albumId)}/styles`, auth);
+  norsonaApiRequest<AlbumStyleProfile>(`/albums/${encodeURIComponent(albumId)}/styles`, auth);
 
 export const fetchArtistStyles = (auth: Auth, artistId: string) =>
-  auroraApiRequest<ArtistStyleProfile>(`/artists/${encodeURIComponent(artistId)}/styles`, auth);
+  norsonaApiRequest<ArtistStyleProfile>(`/artists/${encodeURIComponent(artistId)}/styles`, auth);
 
 /** Route of a genre or style page. */
 export const genrePath = (genre: string) => `/library/browse/genre/${encodeURIComponent(genre)}`;
 export const stylePath = (styleId: number) => `/library/browse/style/${styleId}`;
 export const UNSORTED_PATH = '/library/browse/unsorted';
 
-/** "Aurora rays from {title}". */
+/** "Norsona rays from {title}". */
 export const fetchTrackRays = (auth: Auth, trackId: string) =>
-  auroraApiRequest<TrackRays>(`/tracks/${encodeURIComponent(trackId)}/rays`, auth);
+  norsonaApiRequest<TrackRays>(`/tracks/${encodeURIComponent(trackId)}/rays`, auth);
 
 /** The library's sound map: a stable sample for the Rays page's night sky (status 'building' the first time). */
-export const fetchSoundMap = (auth: Auth) => auroraApiRequest<SoundMap>('/browse/sound-map', auth);
+export const fetchSoundMap = (auth: Auth) => norsonaApiRequest<SoundMap>('/browse/sound-map', auth);
 
 export const raysPath = (trackId: string) => `/library/rays/${encodeURIComponent(trackId)}`;
 
@@ -122,7 +122,7 @@ export async function fetchDisputedStyles(auth: Auth, offset = 0, limit = 50) {
   return response.json() as Promise<{ total: number; styles: number; items: DisputedTrack[] }>;
 }
 
-/** Admin: Aurora's genres and styles, for the picker. */
+/** Admin: Norsona's genres and styles, for the picker. */
 export async function fetchTaxonomy(auth: Auth) {
   const response = await fetch('/api/library/genre-reviews/taxonomy', { headers: auth });
   if (!response.ok) throw new Error('Could not load the genre list.');

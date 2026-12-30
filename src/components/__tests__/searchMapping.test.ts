@@ -1,7 +1,7 @@
 import { hydrateRankedResults } from '../SearchResultsPage';
 import { mapQuickSearchResults } from '../GlobalSearch';
 import { usePlayerStore } from '../../store';
-import type { AlbumSummary, ArtistSummary, Track } from '../../api/auroraApi';
+import type { AlbumSummary, ArtistSummary, Track } from '../../api/norsonaApi';
 
 /**
  * Both search screens now read API v1 DTOs. Their cards were written against

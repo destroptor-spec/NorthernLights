@@ -1,22 +1,22 @@
-# Aurora with its database (docs/production_guide.md, "Docker Compose").
+# Norsona with its database (docs/production_guide.md, "Docker Compose").
 #
-#   cp .env.example .env              # then set AURORA_URL and MUSIC_DIR
+#   cp .env.example .env              # then set NORSONA_URL and MUSIC_DIR
 #   mkdir -m 700 secrets
 #   head -c 32 /dev/urandom | base64 | tr -d '/+=\n' > secrets/db_password
 #   chmod 644 secrets/db_password     # the containers' own users read it
 #   docker compose up -d              # or: podman compose up -d
 #
-# Then open AURORA_URL and create the first account.
+# Then open NORSONA_URL and create the first account.
 #
-# The database has no published port: only Aurora reaches it, over the
+# The database has no published port: only Norsona reaches it, over the
 # project's own network. Data lives in named volumes; `docker compose down`
 # keeps them, `down -v` deletes them.
 
-name: aurora
+name: norsona
 
 services:
-  aurora:
-    image: ${AURORA_IMAGE:-ghcr.io/destroptor-spec/aurora:1.0.0}
+  norsona:
+    image: ${NORSONA_IMAGE:-ghcr.io/destroptor-spec/norsona:1.0.0}
     # always, not unless-stopped: older Podman (Debian 13 has 5.4) starts only `always`
     # containers at boot (podman-restart.service). Docker treats both alike
     # at boot, except that `always` also brings back a stack stopped by hand.
@@ -28,32 +28,32 @@ services:
     ports:
       # A port (every address of the host) or address:port. Behind a reverse
       # proxy on the same host use 127.0.0.1:3001, so nobody can go around it.
-      - "${AURORA_PUBLISH:-3001}:3001"
+      - "${NORSONA_PUBLISH:-3001}:3001"
     # Settings beyond the ones below (docs/production_guide.md, "Environment"),
-    # one NAME=value per line in aurora.env beside this file; optional. The
+    # one NAME=value per line in norsona.env beside this file; optional. The
     # values below win over the same names there.
     env_file:
-      - path: ./aurora.env
+      - path: ./norsona.env
         required: false
     environment:
       DB_HOST: db
       DB_PORT: "5432"
-      DB_USER: aurora
-      DB_NAME: aurora
-      DB_PASSWORD_FILE: /run/aurora/db_password
-      # The address people open Aurora at, plus any others (comma separated).
-      SERVER_URL: ${AURORA_URL:?set AURORA_URL in .env}
-      ALLOWED_ORIGINS: ${AURORA_URL},${AURORA_EXTRA_ORIGINS:-}
+      DB_USER: norsona
+      DB_NAME: norsona
+      DB_PASSWORD_FILE: /run/norsona/db_password
+      # The address people open Norsona at, plus any others (comma separated).
+      SERVER_URL: ${NORSONA_URL:?set NORSONA_URL in .env}
+      ALLOWED_ORIGINS: ${NORSONA_URL},${NORSONA_EXTRA_ORIGINS:-}
       TRUSTED_PROXY_MODE: ${TRUSTED_PROXY_MODE:-direct}
       TZ: ${TZ:-UTC}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       CAST_RECEIVER_APP_ID: ${CAST_RECEIVER_APP_ID:-}
       CAST_RECEIVER_ORIGIN: ${CAST_RECEIVER_ORIGIN:-}
     volumes:
-      - ./secrets/db_password:/run/aurora/db_password:ro,z
-      - aurora-data:/data
-      - aurora-cache:/cache
-      - aurora-models:/models
+      - ./secrets/db_password:/run/norsona/db_password:ro,z
+      - norsona-data:/data
+      - norsona-cache:/cache
+      - norsona-models:/models
       # Music, read-only, at the same path inside as on the host (track ids are
       # made from paths, so keep it stable). Add a line per library folder.
       # `z` lets the container read it on SELinux hosts (Fedora, RHEL) and does
@@ -66,7 +66,7 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 3
-    # Aurora stops its work and exits within 7.5 s of SIGTERM.
+    # Norsona stops its work and exits within 7.5 s of SIGTERM.
     stop_grace_period: 10s
     logging:
       driver: json-file
@@ -75,24 +75,24 @@ services:
         max-file: "3"
 
   db:
-    image: ${AURORA_DB_IMAGE:-docker.io/pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8}
+    image: ${NORSONA_DB_IMAGE:-docker.io/pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8}
     restart: always
     environment:
-      POSTGRES_USER: aurora
-      POSTGRES_DB: aurora
-      POSTGRES_PASSWORD_FILE: /run/aurora/db_password
+      POSTGRES_USER: norsona
+      POSTGRES_DB: norsona
+      POSTGRES_PASSWORD_FILE: /run/norsona/db_password
     volumes:
       # The password as a file, never in the environment. A bind mount rather
       # than Compose `secrets:`, which can't relabel the file, so SELinux hosts
       # refused to let the containers read it; and not under /run/secrets,
       # where Podman mounts a read-only folder of its own.
-      - ./secrets/db_password:/run/aurora/db_password:ro,z
-      - aurora-db:/var/lib/postgresql/data
+      - ./secrets/db_password:/run/norsona/db_password:ro,z
+      - norsona-db:/var/lib/postgresql/data
     # Postgres's parallel queries use shared memory in /dev/shm, 64 MB in a
     # container by default: too little for a big library's genre pages.
     shm_size: 256m
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "aurora", "-d", "aurora"]
+      test: ["CMD", "pg_isready", "-U", "norsona", "-d", "norsona"]
       interval: 10s
       timeout: 5s
       start_period: 30s
@@ -105,7 +105,7 @@ services:
         max-file: "3"
 
 volumes:
-  aurora-data:
-  aurora-cache:
-  aurora-models:
-  aurora-db:
+  norsona-data:
+  norsona-cache:
+  norsona-models:
+  norsona-db:

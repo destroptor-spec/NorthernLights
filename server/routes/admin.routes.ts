@@ -49,7 +49,7 @@ const dbRecoveryRateLimit = createRateLimiter({
 });
 
 function getRecoveryTokenFromRequest(req: Request): string | null {
-  const header = req.get('x-aurora-recovery-token') || req.get('x-db-recovery-token');
+  const header = req.get('x-norsona-recovery-token') || req.get('x-db-recovery-token');
   if (header) return header.trim();
   const authHeader = req.headers.authorization;
   if (authHeader?.startsWith('Recovery ')) return authHeader.substring('Recovery '.length).trim();
@@ -60,7 +60,7 @@ function isValidRecoveryToken(candidate: string | null): boolean {
   // Out-of-band recovery starts or creates the container; with an externally
   // managed database there is nothing for it to do.
   if (isDatabaseExternal()) return false;
-  const expected = (process.env.AURORA_DB_RECOVERY_TOKEN || process.env.DB_RECOVERY_TOKEN || '').trim();
+  const expected = (process.env.NORSONA_DB_RECOVERY_TOKEN || process.env.DB_RECOVERY_TOKEN || '').trim();
   if (!expected || !candidate) return false;
 
   const expectedBuffer = Buffer.from(expected);
@@ -70,7 +70,7 @@ function isValidRecoveryToken(candidate: string | null): boolean {
 
 // Database control must remain authenticated even when the database is down.
 // Normal admin JWTs work while the DB is healthy. If the DB is unavailable,
-// use AURORA_DB_RECOVERY_TOKEN from the server environment as an out-of-band
+// use NORSONA_DB_RECOVERY_TOKEN from the server environment as an out-of-band
 // recovery credential instead of trusting any unauthenticated request.
 const requireAdminOrDbRecovery = async (req: Request, res: Response, next: NextFunction) => {
   let token: string | undefined;
@@ -96,8 +96,8 @@ const requireAdminOrDbRecovery = async (req: Request, res: Response, next: NextF
 
     return res.status(401).json({
       error: isDatabaseExternal()
-        ? 'The database is down. It is managed outside Aurora; Aurora reconnects when it is back.'
-        : process.env.AURORA_DB_RECOVERY_TOKEN || process.env.DB_RECOVERY_TOKEN
+        ? 'The database is down. It is managed outside Norsona; Norsona reconnects when it is back.'
+        : process.env.NORSONA_DB_RECOVERY_TOKEN || process.env.DB_RECOVERY_TOKEN
         ? 'Database recovery token required'
         : 'Database is down and no recovery token is configured',
     });
@@ -195,7 +195,7 @@ router.put('/users/:id', adminMutationRateLimit, requireAdmin, async (req, res) 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * An admin resets another account's password: Aurora makes a new one and
+ * An admin resets another account's password: Norsona makes a new one and
  * shows it once, the account is signed out everywhere (sign-ins, playback
  * credentials, paired apps), and its next sign-in must choose its own
  * password. Nobody resets their own (Account → Change password does that) or
@@ -332,7 +332,7 @@ router.get('/db/exports', adminReadRateLimit, requireAdmin, async (_req, res) =>
       keepScheduled: getScheduledKeep(),
       schedule: await describeSchedule(),
       // Where the restore runs: the container's own import tool, or npm in a checkout.
-      container: process.env.AURORA_CONTAINER === '1',
+      container: process.env.NORSONA_CONTAINER === '1',
     });
   } catch (error: any) {
     console.error('DB export list error:', error);
@@ -409,7 +409,7 @@ router.delete('/db/exports/:name', adminMutationRateLimit, requireAdmin, (req, r
 
 // ─── Database Container Control ─────────────────────────────────────
 
-/** The container routes refuse with an externally managed database (AURORA_DB_MANAGED=external). */
+/** The container routes refuse with an externally managed database (NORSONA_DB_MANAGED=external). */
 const requireManagedContainer = (_req: Request, res: Response, next: NextFunction) => {
   if (isDatabaseExternal()) return res.status(409).json(EXTERNAL_DATABASE_ERROR);
   next();
@@ -418,7 +418,7 @@ const requireManagedContainer = (_req: Request, res: Response, next: NextFunctio
 router.get('/db/status', dbRecoveryRateLimit, requireAdminOrDbRecovery, async (req, res) => {
   try {
     if (isDatabaseExternal()) {
-      // Nothing to ask a container runtime: the status is whether Aurora is connected.
+      // Nothing to ask a container runtime: the status is whether Norsona is connected.
       return res.json({
         status: dbConnected ? 'running' : 'unreachable',
         managed: 'external',
@@ -554,7 +554,7 @@ router.get('/server', adminReadRateLimit, requireAdmin, async (_req, res) => {
   try {
     res.json(await collectServerCard({
       version: () => collectVersionInfo(versionDeps, { details: true }),
-      container: () => process.env.AURORA_CONTAINER === '1',
+      container: () => process.env.NORSONA_CONTAINER === '1',
       versionRecord: () => getVersionRecord(),
       exports: () => listExports(),
       schedule: () => describeSchedule(),

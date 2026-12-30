@@ -7,7 +7,7 @@ import {
     fetchLabel, fetchLabelAbout, fetchLabelArtists, fetchLabelPopular, fetchLabelQueue, fetchLabelRadio, fetchLabelReleases, labelPath,
     type LabelPageFilter,
 } from '../../api/labels';
-import type { PageEnvelope } from '../../api/auroraApi';
+import type { PageEnvelope } from '../../api/norsonaApi';
 import { toPlayableTracks } from '../../utils/playableTracks';
 import { AlbumCard, AlbumCardSkeleton } from './AlbumCard';
 import { ArtistInitial } from './ArtistInitial';

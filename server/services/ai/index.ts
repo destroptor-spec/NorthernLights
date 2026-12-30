@@ -130,7 +130,7 @@ async function rememberToolSupport(config: LlmConfig, tools: Exclude<AiToolSuppo
 }
 
 const PROBE_TOOL = {
-  name: 'aurora_ping',
+  name: 'norsona_ping',
   description: 'Answers "pong". Call it once when asked to.',
   parameters: { type: 'object', properties: { word: { type: 'string', description: 'Any word.' } }, required: ['word'] },
 };
@@ -146,7 +146,7 @@ async function probeTools(provider: AiProvider, signal?: AbortSignal): Promise<{
   if (provider.capabilities.tools === 'none') return { tools: 'unsupported', reason: 'This provider takes no tools.' };
   try {
     const result = await provider.chat({
-      messages: [{ role: 'user', content: 'Call the aurora_ping tool with the word "aurora". Do not answer in text.' }],
+      messages: [{ role: 'user', content: 'Call the norsona_ping tool with the word "norsona". Do not answer in text.' }],
       tools: [PROBE_TOOL],
       toolChoice: 'auto',
       signal,

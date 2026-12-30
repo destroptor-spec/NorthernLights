@@ -17,8 +17,8 @@ export default defineConfig({
       // main.tsx owns registration and activation; don't inject another client.
       injectRegister: false,
       manifest: {
-        name: 'NorthernLights',
-        short_name: 'NorthernLights',
+        name: 'Norsona',
+        short_name: 'Norsona',
         description: 'A modern web-based music player with local file playback, metadata editing, and playlist management.',
         // Stable app identity, independent of start_url. Set to match the implicit
         // id (the resolved start_url) so already-installed PWAs aren't treated as a
@@ -66,14 +66,14 @@ export default defineConfig({
             sizes: '2880x1620',
             type: 'image/png',
             form_factor: 'wide',
-            label: 'Aurora NorthernLights splash screen'
+            label: 'Norsona splash screen'
           },
           {
             src: '/splash/pwa-screenshot-narrow.png',
             sizes: '1290x2796',
             type: 'image/png',
             form_factor: 'narrow',
-            label: 'Aurora NorthernLights mobile splash screen'
+            label: 'Norsona mobile splash screen'
           }
         ],
         shortcuts: [
@@ -168,7 +168,7 @@ export default defineConfig({
             }
           },
           {
-            // Public deterministic third-party imagery proxied through Aurora.
+            // Public deterministic third-party imagery proxied through Norsona.
             // Explicit opt-in; other API requests bypass the service worker.
             urlPattern: /\/api\/providers\/external\/proxy-image(\?.*)?$/i,
             handler: 'CacheFirst',

@@ -1,5 +1,5 @@
 /**
- * Original tags → genre / style mappings (phase 1 of docs/Aurora genre and
+ * Original tags → genre / style mappings (phase 1 of docs/Norsona genre and
  * style redesign.md).
  *
  * Order per tag key: hand alias → exact genre → exact style → duplicate-review

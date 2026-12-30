@@ -18,18 +18,18 @@ Any HTTP/2 proxy works. Norsona speaks plain HTTP/1.1 to the proxy; only the bro
 With the proxy on the same host, set three things in `.env`:
 
 ```bash .env
-AURORA_URL=https://music.example.com   # the address people open, with https
-AURORA_PUBLISH=127.0.0.1:3001          # reachable only through the proxy
+NORSONA_URL=https://music.example.com   # the address people open, with https
+NORSONA_PUBLISH=127.0.0.1:3001          # reachable only through the proxy
 TRUSTED_PROXY_MODE=proxy               # take the client's address from the proxy
 ```
 
 Then apply it with `docker compose up -d` (podman-compose 1.3: `down`, then `up -d`).
 
 <Warning>
-  `TRUSTED_PROXY_MODE=proxy` makes Norsona believe the last address in `X-Forwarded-For`. It is safe only when nothing but the proxy can reach Norsona. With port 3001 open to the LAN, anyone could skip the proxy and name their own address, and with it their own rate-limit bucket. `AURORA_PUBLISH=127.0.0.1:3001` closes that.
+  `TRUSTED_PROXY_MODE=proxy` makes Norsona believe the last address in `X-Forwarded-For`. It is safe only when nothing but the proxy can reach Norsona. With port 3001 open to the LAN, anyone could skip the proxy and name their own address, and with it their own rate-limit bucket. `NORSONA_PUBLISH=127.0.0.1:3001` closes that.
 </Warning>
 
-When the proxy runs on **another machine**, keep `AURORA_PUBLISH` at its default (`3001`), because a loopback-only port can't be reached from there and the proxy answers 502. Restrict port 3001 to the proxy's address with the host's firewall instead.
+When the proxy runs on **another machine**, keep `NORSONA_PUBLISH` at its default (`3001`), because a loopback-only port can't be reached from there and the proxy answers 502. Restrict port 3001 to the proxy's address with the host's firewall instead.
 
 With the default `direct` mode behind a proxy, every client looks like the proxy: one rate-limit bucket for everyone, and the proxy's address in the sign-in log.
 
@@ -60,7 +60,7 @@ With the default `direct` mode behind a proxy, every client looks like the proxy
     ```
   </Tab>
   <Tab title="nginx">
-    ```nginx /etc/nginx/conf.d/aurora.conf
+    ```nginx /etc/nginx/conf.d/norsona.conf
     server {
         listen 443 ssl;
         http2 on;                      # multiplexing: avoids the 6-connection cap
@@ -90,8 +90,8 @@ With the default `direct` mode behind a proxy, every client looks like the proxy
     Put Cloudflare in front of your own proxy (Caddy or nginx above), and set in `.env`:
 
     ```bash .env
-    AURORA_URL=https://music.example.com
-    AURORA_PUBLISH=127.0.0.1:3001
+    NORSONA_URL=https://music.example.com
+    NORSONA_PUBLISH=127.0.0.1:3001
     TRUSTED_PROXY_MODE=cloudflare   # the client's address from CF-Connecting-IP
     ```
 
@@ -117,7 +117,7 @@ curl -s https://music.example.com/api/ready           # {"ready":true,"checks":{
 Then sign in from another machine and check that the sign-in log records that machine's address, not the proxy's:
 
 ```bash
-docker compose exec aurora tail -n 5 /data/logs/auth.log
+docker compose exec norsona tail -n 5 /data/logs/auth.log
 ```
 
  Pairing a device should give an `https://` link at the proxy's address.

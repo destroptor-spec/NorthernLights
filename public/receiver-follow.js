@@ -1,5 +1,5 @@
 /*
- * Aurora Cast receiver: follow the playback session (Phase 5, PR D,
+ * Norsona Cast receiver: follow the playback session (Phase 5, PR D,
  * docs/cast-receiver-output.md).
  *
  * Runs only after a sender hands the receiver a session and its receiver

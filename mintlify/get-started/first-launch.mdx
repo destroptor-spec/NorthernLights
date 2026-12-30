@@ -8,13 +8,13 @@ keywords:
   - "first scan"
 ---
 
-Once the containers are up ([Install](/get-started/install)), open `AURORA_URL` in a browser. A fresh server shows the setup wizard with three steps: **Account**, **Analysis** and **Library**.
+Once the containers are up ([Install](/get-started/install)), open `NORSONA_URL` in a browser. A fresh server shows the setup wizard with three steps: **Account**, **Analysis** and **Library**.
 
 <Steps>
   <Step title="Account: secure your server">
     Enter:
 
-    - **Setup code**: the code from the server's log (`docker compose logs aurora | grep Setup`). The `?setup=` link in the log fills it in for you. Case, spaces and dashes don't matter. A browser on the server itself (`localhost`) isn't asked for it.
+    - **Setup code**: the code from the server's log (`docker compose logs norsona | grep Setup`). The `?setup=` link in the log fills it in for you. Case, spaces and dashes don't matter. A browser on the server itself (`localhost`) isn't asked for it.
     - **Admin username**: at least 3 characters.
     - **Password**: at least 12 characters.
 
@@ -24,7 +24,7 @@ Once the containers are up ([Install](/get-started/install)), open `AURORA_URL` 
       The code changes every time Norsona restarts, so a code from an earlier log is no longer valid. Read the newest one:
 
       ```bash
-      docker compose logs --since 10m aurora | grep Setup
+      docker compose logs --since 10m norsona | grep Setup
       ```
 
       If a second browser finished setup a moment before you, the server already has an owner: sign in instead.
@@ -44,7 +44,7 @@ Once the containers are up ([Install](/get-started/install)), open `AURORA_URL` 
 
     The folder must exist and be readable by Norsona. Finish the wizard, and the first scan starts in the background.
 
-    <Accordion title="Aurora's user (uid 1000) can't read this folder">
+    <Accordion title="Norsona's user (uid 1000) can't read this folder">
       Norsona runs as uid 1000 inside the container. Music readable by others (folders `755`, files `644`) works as it is. Under rootless Podman, a folder only you can read (for example mode `700` in your home folder) needs the `keep-id` override in [Rootless Podman](/server/rootless-podman). On SELinux hosts the bundle's `:z` mount option already relabels the folder.
     </Accordion>
   </Step>
@@ -83,14 +83,14 @@ Everything below is optional. Norsona plays your music without any of it.
 | AI playlists | **Settings → GenAI** | Any OpenAI-compatible endpoint: a base URL, an API key and a model name. Local servers such as LM Studio and Ollama work. |
 | Artist bios, pictures, banners, tags | **Settings → Metadata** | MusicBrainz, TheAudioDB, fanart.tv, Genius, ListenBrainz or Last.fm, each optional, asked in the order you choose. |
 | Scrobbling | **Settings → Scrobbling** | A Last.fm or ListenBrainz account, per user. |
-| Concerts near you | **Settings → Live Music** | A JamBase API key in `aurora.env` (`JAMBASE_API_KEY`). |
+| Concerts near you | **Settings → Live Music** | A JamBase API key in `norsona.env` (`JAMBASE_API_KEY`). |
 | Music videos | **Settings → Metadata → YouTube Integration** | A YouTube Data API key. Videos come from the artist's own linked channel. |
 | Connect and Listen together | **Settings → System → Sync playback across devices** | Choose **On for everyone** or **Each user decides**. |
 | Subsonic apps | **Settings → System → OpenSubsonic API**, then **Settings → API Keys** | Turn the API on, then create a key per app. |
 | Chromecast | Works out of the box | HTTPS that the Chromecast can reach; see [Reverse proxy](/server/reverse-proxy). |
 
 <Note>
-  Norsona's own apps connect through the [Listener API](/listener-api/overview) and pair with a code; Subsonic apps use a dedicated `aurora_sub_…` key, never your password.
+  Norsona's own apps connect through the [Listener API](/listener-api/overview) and pair with a code; Subsonic apps use a dedicated `norsona_sub_…` key, never your password.
 </Note>
 
 ## Next steps

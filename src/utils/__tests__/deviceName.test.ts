@@ -21,8 +21,8 @@ test('computers, where a page can choose an output', () => {
   expect(isPhoneOrTablet(UA.windowsFirefox, 0)).toBe(false);
 });
 
-test('Aurora’s Android app names the phone', () => {
-  const app = `${UA.androidChrome} AuroraAndroid/0.1.0 (Pixel 8 Pro)`;
+test('Norsona’s Android app names the phone', () => {
+  const app = `${UA.androidChrome} NorsonaAndroid/0.1.0 (Pixel 8 Pro)`;
   Object.defineProperty(navigator, 'userAgent', { value: app, configurable: true });
   expect(describeThisDevice()).toBe('Pixel 8 Pro');
 });

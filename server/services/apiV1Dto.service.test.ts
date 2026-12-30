@@ -3,7 +3,7 @@ jest.mock('../database', () => ({ initDB: jest.fn() }));
 import { mapAlbumSummaryV1, mapArtistSummaryV1, mapPlaylistV1, mapTrackV1, mediaEtagForTrack } from './apiV1Dto.service';
 import { playlistSchema, trackSchema } from '../../shared/api/v1';
 
-describe('Aurora API v1 DTO mapping', () => {
+describe('Norsona API v1 DTO mapping', () => {
   it('maps a database track through an explicit path-free contract', () => {
     const mapped = mapTrackV1({
       id: 'track-1',
@@ -40,9 +40,9 @@ describe('Aurora API v1 DTO mapping', () => {
 
   it('normalizes album summaries without leaking raw database fields', () => {
     expect(mapAlbumSummaryV1({
-      id: 'album-1', title: 'North', artist_name: 'Aurora', derived_year: '2026',
+      id: 'album-1', title: 'North', artist_name: 'Norsona', derived_year: '2026',
       derived_genres: ['Electronic'], track_count: '9', path: '/private',
-    })).toEqual(expect.objectContaining({ id: 'album-1', artistName: 'Aurora', year: 2026, trackCount: 9 }));
+    })).toEqual(expect.objectContaining({ id: 'album-1', artistName: 'Norsona', year: 2026, trackCount: 9 }));
   });
 
   it('keeps embedded artwork protected instead of exposing it as an unauthenticated image URL', () => {

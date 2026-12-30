@@ -12,7 +12,7 @@ import {
 } from '../database';
 
 const JAMBASE_BASE = 'https://api.data.jambase.com/v3';
-const USER_AGENT = 'AuroraMediaServer/1.0';
+const USER_AGENT = 'NorsonaMediaServer/1.0';
 
 // 1 second between calls — comfortable headroom under Jambase's published rate
 // limits and shares the budget across concurrent users without piling up.

@@ -5,7 +5,7 @@ name: Image
 # Every run builds the image, smoke-tests it (deploy/smoke-test.sh: boots the
 # Compose bundle, sets up with the code from the log, analyses a track with
 # the real models, streams it) and scans it with Trivy. On a v* tag it also
-# pushes the tested image to ghcr.io/destroptor-spec/aurora under its exact
+# pushes the tested image to ghcr.io/destroptor-spec/norsona under its exact
 # version only, attests its provenance, pulls it back by digest, and puts the
 # digest, an SBOM and the Compose bundle on a DRAFT GitHub release. Nobody
 # else gets it yet: the maintainer runs it on their own server first, then
@@ -38,7 +38,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  IMAGE: ghcr.io/destroptor-spec/aurora
+  IMAGE: ghcr.io/destroptor-spec/norsona
   TRIVY_VERSION: 0.76.2
   TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
 
@@ -76,14 +76,14 @@ jobs:
           # refused with "unknown blob".
           docker build \
             --provenance=false --sbom=false \
-            --build-arg AURORA_COMMIT=${{ steps.version.outputs.commit }} \
-            --build-arg AURORA_BUILD_DATE=${{ steps.version.outputs.date }} \
-            --build-arg AURORA_VERSION=${{ steps.version.outputs.version }} \
-            --tag aurora:ci .
-          docker image ls aurora:ci
+            --build-arg NORSONA_COMMIT=${{ steps.version.outputs.commit }} \
+            --build-arg NORSONA_BUILD_DATE=${{ steps.version.outputs.date }} \
+            --build-arg NORSONA_VERSION=${{ steps.version.outputs.version }} \
+            --tag norsona:ci .
+          docker image ls norsona:ci
 
       - name: Smoke test
-        run: deploy/smoke-test.sh aurora:ci ${{ steps.version.outputs.version }}
+        run: deploy/smoke-test.sh norsona:ci ${{ steps.version.outputs.version }}
 
       - name: Install Trivy
         run: |
@@ -97,18 +97,18 @@ jobs:
       # The report lists everything HIGH and up, fixed or not, plus any secret
       # left in the image; the gate fails only on a CRITICAL that has a fix.
       - name: Vulnerability report
-        run: trivy image --scanners vuln,secret --severity HIGH,CRITICAL --format table aurora:ci
+        run: trivy image --scanners vuln,secret --severity HIGH,CRITICAL --format table norsona:ci
 
       - name: Vulnerability gate
-        run: trivy image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 aurora:ci
+        run: trivy image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 norsona:ci
 
       - name: SBOM
-        run: trivy image --format cyclonedx --output "aurora-${{ steps.version.outputs.version }}.cdx.json" aurora:ci
+        run: trivy image --format cyclonedx --output "norsona-${{ steps.version.outputs.version }}.cdx.json" norsona:ci
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
-          path: aurora-*.cdx.json
+          path: norsona-*.cdx.json
 
       - name: Push
         id: push
@@ -125,7 +125,7 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           # The exact version only. The channel tags (1.2 and 1 for a stable
           # release, rc for a preview) move when the release is promoted.
-          docker tag aurora:ci "$IMAGE:$VERSION"
+          docker tag norsona:ci "$IMAGE:$VERSION"
           # ghcr.io sometimes refuses a push with "unknown blob" partway through.
           # The layers that arrived stay, so another try goes on from there; it is
           # the same local image every time, so a retry never pushes a rebuild.
@@ -153,7 +153,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
-          docker image rm aurora:ci $(docker image ls --format '{{.Repository}}:{{.Tag}}' "$IMAGE") >/dev/null
+          docker image rm norsona:ci $(docker image ls --format '{{.Repository}}:{{.Tag}}' "$IMAGE") >/dev/null
           docker pull "$IMAGE@$DIGEST"
           docker run -d --name pulled -p 3199:3001 -e DB_HOST=127.0.0.1 "$IMAGE@$DIGEST"
           version=""
@@ -173,14 +173,14 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
-          tar -czf "aurora-compose-$VERSION.tar.gz" -C deploy compose.yaml .env.example aurora-update
+          tar -czf "norsona-compose-$VERSION.tar.gz" -C deploy compose.yaml .env.example norsona-update
           cat > image.md <<EOF
-          <!-- aurora-image -->
+          <!-- norsona-image -->
           ## Server image
 
           \`$IMAGE:$VERSION\`
 
-          <!-- aurora-channels -->Channel tags: none yet, this release is waiting to be promoted.<!-- /aurora-channels -->
+          <!-- norsona-channels -->Channel tags: none yet, this release is waiting to be promoted.<!-- /norsona-channels -->
 
           Digest: \`$DIGEST\`
 
@@ -189,8 +189,8 @@ jobs:
           gh attestation verify oci://$IMAGE@$DIGEST --owner destroptor-spec
           \`\`\`
 
-          To run it, unpack \`aurora-compose-$VERSION.tar.gz\` (the Compose bundle) and follow "Docker Compose" in docs/production_guide.md. \`aurora-$VERSION.cdx.json\` is the image's SBOM (CycloneDX).
-          <!-- /aurora-image -->
+          To run it, unpack \`norsona-compose-$VERSION.tar.gz\` (the Compose bundle) and follow "Docker Compose" in docs/production_guide.md. \`norsona-$VERSION.cdx.json\` is the image's SBOM (CycloneDX).
+          <!-- /norsona-image -->
           EOF
           # A draft: published only by the Promote release workflow, once the
           # maintainer's own server has run this image (docs/releasing.md).
@@ -201,11 +201,11 @@ jobs:
             # A re-run replaces its own section instead of adding a second one.
             node -e "
               const fs = require('fs');
-              const body = fs.readFileSync('body.md', 'utf8').replace(/\n*<!-- aurora-image -->[\s\S]*<!-- \/aurora-image -->\n*/, '\n');
+              const body = fs.readFileSync('body.md', 'utf8').replace(/\n*<!-- norsona-image -->[\s\S]*<!-- \/norsona-image -->\n*/, '\n');
               fs.writeFileSync('body.md', body.trimEnd() + '\n\n' + fs.readFileSync('image.md', 'utf8'));
             "
             gh release edit "$GITHUB_REF_NAME" --notes-file body.md
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --notes-file image.md "${flags[@]}"
           fi
-          gh release upload "$GITHUB_REF_NAME" --clobber "aurora-compose-$VERSION.tar.gz" "aurora-$VERSION.cdx.json"
+          gh release upload "$GITHUB_REF_NAME" --clobber "norsona-compose-$VERSION.tar.gz" "norsona-$VERSION.cdx.json"

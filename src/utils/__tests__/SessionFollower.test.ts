@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import type { PlaybackSession } from '../../../shared/api/v1';
-import { AuroraApiError } from '../../api/auroraApi';
+import { NorsonaApiError } from '../../api/norsonaApi';
 import { SessionFollower, type EventSourceLike, type FollowerPlayerState } from '../SessionFollower';
 import type { TrackInfo } from '../fileSystem';
 import { isFollowedOutputPlaying, type FollowedOutput } from '../sessionFollow';
@@ -351,7 +351,7 @@ it('passes on whether sync is now on for this account', async () => {
 
 it('takes a refused session read as sync being off', async () => {
   const { api, connect, onPlaybackSyncChanged } = setup();
-  api.listPlaybackSessions.mockRejectedValueOnce(new AuroraApiError('off', 403, 'PLAYBACK_SYNC_DISABLED'));
+  api.listPlaybackSessions.mockRejectedValueOnce(new NorsonaApiError('off', 403, 'PLAYBACK_SYNC_DISABLED'));
   await connect();
   expect(onPlaybackSyncChanged).toHaveBeenCalledWith(false);
 });
@@ -563,14 +563,14 @@ describe('queue edits on an idle device following a receiver (Phase 5)', () => {
     const { api, store, connect } = setup({}, receiverSession());
     await connect();
     const newer = { ...receiverSession(), revision: 15 };
-    api.patchPlaybackSession.mockRejectedValueOnce(new AuroraApiError('conflict', 409, 'REVISION_CONFLICT', undefined, { current: newer }));
+    api.patchPlaybackSession.mockRejectedValueOnce(new NorsonaApiError('conflict', 409, 'REVISION_CONFLICT', undefined, { current: newer }));
     store.setState({ playlist: [track(1), track(2)] }); // 3 removed (2 plays: never removable)
     await jest.advanceTimersByTimeAsync(250);
     expect(api.patchPlaybackSession).toHaveBeenCalledTimes(2);
     expect(api.patchPlaybackSession.mock.calls[1][2]).toMatchObject({ expectedRevision: 15, operations: [{ type: 'remove', queueEntryIds: [uuid(3)] }] });
 
     const gone = { ...receiverSession(), revision: 20, queue: receiverSession().queue.slice(0, 1) };
-    api.patchPlaybackSession.mockRejectedValueOnce(new AuroraApiError('anchor', 409, 'ANCHOR_NOT_FOUND', undefined, { current: gone }));
+    api.patchPlaybackSession.mockRejectedValueOnce(new NorsonaApiError('anchor', 409, 'ANCHOR_NOT_FOUND', undefined, { current: gone }));
     store.setState({ playlist: [track(1), track(7)] });
     await jest.advanceTimersByTimeAsync(250);
     expect(store.getState().playlist.map((t) => t.queueEntryId)).toEqual([uuid(1)]);
@@ -792,7 +792,7 @@ describe('repeat, shuffle and Infinity from a device that does not play', () => 
   it("shows the session's settings again when the change is refused (a guest's level)", async () => {
     const { api, store, connect } = setup({}, sessionOf([1, 2, 3]));
     await connect();
-    api.patchPlaybackSession.mockRejectedValueOnce(new AuroraApiError('no', 403, 'SESSION_SCOPE_DENIED'));
+    api.patchPlaybackSession.mockRejectedValueOnce(new NorsonaApiError('no', 403, 'SESSION_SCOPE_DENIED'));
     store.setState({ isInfinityMode: true });
     await jest.advanceTimersByTimeAsync(0);
     expect(store.getState().isInfinityMode).toBe(false);

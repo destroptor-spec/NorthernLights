@@ -32,7 +32,7 @@ interface ExportsResponse {
   keep: number;
   keepScheduled?: number;
   schedule?: ExportSchedule;
-  /** Aurora runs from the container image: restore with its own import tool. */
+  /** Norsona runs from the container image: restore with its own import tool. */
   container?: boolean;
 }
 
@@ -41,13 +41,13 @@ const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 
 const formatSize = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-const RESTORE_GUIDE_URL = 'https://github.com/destroptor-spec/NorthernLights/blob/main/docs/production_guide.md#moving-to-a-new-server';
+const RESTORE_GUIDE_URL = 'https://github.com/destroptor-spec/norsona/blob/main/docs/production_guide.md#moving-to-a-new-server';
 
-/** How an export comes back: on the server, from the shell, with Aurora stopped. */
+/** How an export comes back: on the server, from the shell, with Norsona stopped. */
 const RestoreHelp: React.FC<{ latest: string | null; container: boolean }> = ({ latest, container }) => {
   const file = latest ?? '<export>.dump';
   const command = container
-    ? `docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/${file} --keep-secrets`
+    ? `docker compose run --rm norsona node dist-server/scripts/db-import.js /data/backups/${file} --keep-secrets`
     : `npm run db:import -- backups/${file} --keep-secrets`;
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -66,12 +66,12 @@ const RestoreHelp: React.FC<{ latest: string | null; container: boolean }> = ({ 
         <p className="text-sm text-[var(--color-text-muted)] mt-1">
           Restore on the server, in the folder with <code>compose.yaml</code> (use <code>podman-compose</code> with Podman). To
           move to a new server, copy the downloaded <code>.tar</code> into its <code>/data/backups</code> first and put its
-          name in the command. Stop Aurora (<code>docker compose stop aurora</code>), run the command, then start it again:
+          name in the command. Stop Norsona (<code>docker compose stop norsona</code>), run the command, then start it again:
         </p>
       ) : (
         <p className="text-sm text-[var(--color-text-muted)] mt-1">
-          Restore on the server, from the Aurora folder. To move to a new server, copy the downloaded <code>.tar</code> into
-          its <code>backups/</code> folder first and put its name in the command. Stop Aurora, then run:
+          Restore on the server, from the Norsona folder. To move to a new server, copy the downloaded <code>.tar</code> into
+          its <code>backups/</code> folder first and put its name in the command. Stop Norsona, then run:
         </p>
       )}
       <div className="flex items-center gap-2 mt-3">
@@ -132,7 +132,7 @@ const ExportScheduleControls: React.FC<{ schedule: ExportSchedule; saving: boole
     {schedule.failing && (
       <p role="alert" className="text-sm text-[var(--color-error)] mt-2">
         The automatic export failed{schedule.lastFailureAt ? ` (${new Date(schedule.lastFailureAt).toLocaleString()})` : ''}: {schedule.lastError?.replace(/\.$/, '')}.
-        {schedule.enabled ? ' Aurora tries again within an hour.' : ''}
+        {schedule.enabled ? ' Norsona tries again within an hour.' : ''}
       </p>
     )}
   </div>

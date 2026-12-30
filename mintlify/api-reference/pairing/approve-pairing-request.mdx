@@ -8,14 +8,14 @@ description: "Approve a pending pairing request as the signed-in browser user. T
 <RequestExample>
 
 ```bash cURL
-curl -X POST "https://aurora.example.com/api/v1/pairing/requests/WDJB-MJHT/approve" \
-  -H "Cookie: $AURORA_WEB_COOKIE"
+curl -X POST "https://norsona.example.com/api/v1/pairing/requests/WDJB-MJHT/approve" \
+  -H "Cookie: $NORSONA_WEB_COOKIE"
 ```
 
 ```javascript JavaScript
 // Runs in the Norsona web app, where the browser sends the session cookie.
 const code = "WDJB-MJHT";
-const res = await fetch(`${AURORA_URL}/api/v1/pairing/requests/${encodeURIComponent(code)}/approve`, {
+const res = await fetch(`${NORSONA_URL}/api/v1/pairing/requests/${encodeURIComponent(code)}/approve`, {
   method: "POST",
   credentials: "include", // the browser session cookie
 });

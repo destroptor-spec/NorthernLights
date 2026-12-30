@@ -86,7 +86,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
     const previousStepRef = useRef(step);
 
     const [username, setUsername] = useState('');
-    // The link Aurora prints with the code (/?setup=CODE) fills it in.
+    // The link Norsona prints with the code (/?setup=CODE) fills it in.
     const [setupCode, setSetupCode] = useState(() => new URLSearchParams(window.location.search).get('setup') ?? '');
     useEffect(() => {
         // Read once; keep the code out of the address bar and history.
@@ -164,7 +164,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                     window.setTimeout(() => void fetchModelStatus(), 300);
                 }
             } catch {
-                setOperationError('Aurora received an invalid model progress update.');
+                setOperationError('Norsona received an invalid model progress update.');
             }
         };
         events.onerror = () => {
@@ -269,8 +269,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                     </span>
                     <div>
                         <p className="setup-wizard__eyebrow">First-run setup</p>
-                        <h1 id="setup-title">Welcome to Aurora</h1>
-                        <p>Create your admin account, prepare audio analysis, and point Aurora to your music.</p>
+                        <h1 id="setup-title">Welcome to Norsona</h1>
+                        <p>Create your admin account, prepare audio analysis, and point Norsona to your music.</p>
                     </div>
                 </header>
 
@@ -316,7 +316,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                                             aria-describedby="setup-code-help"
                                             aria-invalid={operationError ? true : undefined}
                                         />
-                                        <p id="setup-code-help">Aurora prints it in its log when it starts. On the server: <code>docker compose logs aurora</code></p>
+                                        <p id="setup-code-help">Norsona prints it in its log when it starts. On the server: <code>docker compose logs norsona</code></p>
                                     </div>
                                 ) : null}
                                 <div className="setup-wizard__field">
@@ -370,7 +370,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                                 <div>
                                     <p className="setup-wizard__eyebrow">Recommended</p>
                                     <h2 ref={headingRef} tabIndex={-1}>Prepare audio analysis</h2>
-                                    <p>Aurora listens to every track with Discogs-EffNet, and small classifiers read its styles, danceability, acoustic or electronic sound, vocals and moods. Genres from the sound, recommendations, radio and AI playlists all build on it.</p>
+                                    <p>Norsona listens to every track with Discogs-EffNet, and small classifiers read its styles, danceability, acoustic or electronic sound, vocals and moods. Genres from the sound, recommendations, radio and AI playlists all build on it.</p>
                                 </div>
                             </div>
 
@@ -418,7 +418,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                             </div>
 
                             <p className="setup-wizard__note">
-                                If you skip this step, Aurora still imports playable tracks and their tags. Analysis waits until the models are downloaded in Settings → Library.
+                                If you skip this step, Norsona still imports playable tracks and their tags. Analysis waits until the models are downloaded in Settings → Library.
                             </p>
 
                             {operationError ? (
@@ -454,7 +454,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                                 <div>
                                     <p className="setup-wizard__eyebrow">Required</p>
                                     <h2 ref={headingRef} tabIndex={-1}>Add your music library</h2>
-                                    <p>Enter the music folder's path as the Aurora server sees it. In a container, that's where the folder is mounted. The first scan starts in the background after launch.</p>
+                                    <p>Enter the music folder's path as the Norsona server sees it. In a container, that's where the folder is mounted. The first scan starts in the background after launch.</p>
                                 </div>
                             </div>
 
@@ -472,7 +472,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                                     aria-invalid={operationError ? true : undefined}
                                     autoFocus
                                 />
-                                <p id="setup-library-help">The folder must already exist and be readable by the Aurora server.</p>
+                                <p id="setup-library-help">The folder must already exist and be readable by the Norsona server.</p>
                                 <code id="setup-library-example" className="setup-wizard__path-example">Example: /srv/music</code>
                             </div>
 
@@ -492,7 +492,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete }) => {
                                 </button>
                                 <button type="submit" className="btn btn-primary btn-lg" disabled={!libraryValid || isSubmitting}>
                                     {isSubmitting ? <Loader2 size={17} className="setup-wizard__spinner" aria-hidden="true" /> : <FolderPlus size={17} aria-hidden="true" />}
-                                    {isSubmitting ? 'Preparing Aurora...' : 'Add library and launch'}
+                                    {isSubmitting ? 'Preparing Norsona...' : 'Add library and launch'}
                                 </button>
                             </div>
                         </form>

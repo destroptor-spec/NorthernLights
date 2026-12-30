@@ -8,7 +8,7 @@ import { ListenLink } from './ListenLink';
 import { AlbumDetail, ArtistDetail, PlaylistDetail, LibraryHome, BrowseHome, Hub, Playlists, SearchResultsPage } from '../utils/routePrefetch';
 import { BrowsePager } from './browse/BrowsePager';
 
-// Browse → Genres: Aurora's genres and styles.
+// Browse → Genres: Norsona's genres and styles.
 const BrowseGenrePage = React.lazy(() => import('./browse/BrowseGenrePage').then(module => ({ default: module.BrowseGenrePage })));
 const BrowseStylePage = React.lazy(() => import('./browse/BrowseStylePage').then(module => ({ default: module.BrowseStylePage })));
 const BrowseUnsorted = React.lazy(() => import('./browse/BrowseUnsorted').then(module => ({ default: module.BrowseUnsorted })));
@@ -59,10 +59,10 @@ export const MainContent: React.FC = () => {
               <Route path="*" element={
                 <div className="empty-state font-body flex flex-col items-center justify-center p-8 flex-1">
                   <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-br from-[var(--aurora-green)] to-[var(--color-primary)] mb-4">
-                    NorthernLights
+                    Norsona
                   </h1>
                   <p className="text-lg text-[var(--color-text-secondary)] mb-8 max-w-md text-center">
-                    Enter the music folder's path as the Aurora server sees it. In a container, that's where the folder is mounted.
+                    Enter the music folder's path as the Norsona server sees it. In a container, that's where the folder is mounted.
                   </p>
                   <div className="flex flex-col md:flex-row gap-4 w-full max-w-lg">
                     <input

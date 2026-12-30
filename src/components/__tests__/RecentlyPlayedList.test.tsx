@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { usePlayerStore } from '../../store';
-import * as api from '../../api/auroraApi';
+import * as api from '../../api/norsonaApi';
 import { RecentlyPlayedList } from '../RecentlyPlayedList';
 
 jest.mock('../AlbumArt', () => ({ AlbumArt: () => null }));
@@ -10,7 +10,7 @@ jest.mock('../../utils/playableTracks', () => ({
     tracks.map((t) => ({ id: t.id, path: `/${t.id}.mp3`, title: t.title, artist: 'A' })),
 }));
 
-const pageSpy = jest.spyOn(api, 'auroraApiPage');
+const pageSpy = jest.spyOn(api, 'norsonaApiPage');
 const envelope = (ids: string[], nextCursor: string | null) =>
   ({ data: ids.map((id) => ({ id, title: `Song ${id}` })), page: { nextCursor }, meta: { requestId: 'r' } }) as never;
 

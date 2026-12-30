@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { auroraApiRequest } from '../api/auroraApi';
+import { norsonaApiRequest } from '../api/norsonaApi';
 import type { RecentSearch } from '../../shared/api/v1';
 import { addRecentSearch, removeRecentSearch, type RecentSearchRef } from '../../shared/recentSearches';
 import { toPlayableTracks } from './playableTracks';
@@ -21,7 +21,7 @@ export type RecentSearchEntry =
   | { type: 'label'; id: string; name: string };
 
 type Auth = Record<string, string>;
-/** auroraApiRequest unwraps `data`. */
+/** norsonaApiRequest unwraps `data`. */
 type Answer = { searches: RecentSearch[] };
 
 const PATH = '/me/recent-searches';
@@ -70,7 +70,7 @@ const send = async (userId: string, auth: Auth, path: string, init: RequestInit)
   const mine = (generation.get(userId) ?? 0) + 1;
   generation.set(userId, mine);
   try {
-    const answer = await auroraApiRequest<Answer>(path, auth, init);
+    const answer = await norsonaApiRequest<Answer>(path, auth, init);
     if (generation.get(userId) === mine) write(userId, fromAnswer(answer));
   } catch {
     // Offline or refused: keep what is shown; the next open reads the server's list.
@@ -83,7 +83,7 @@ export const refreshRecentSearches = async (userId: string | null | undefined, a
   try { localStorage.removeItem(legacyKey(userId)); } catch { /* storage off */ }
   const mine = generation.get(userId) ?? 0;
   try {
-    const answer = await auroraApiRequest<Answer>(PATH, auth);
+    const answer = await norsonaApiRequest<Answer>(PATH, auth);
     if ((generation.get(userId) ?? 0) === mine) write(userId, fromAnswer(answer));
   } catch {
     // Keep what is shown.

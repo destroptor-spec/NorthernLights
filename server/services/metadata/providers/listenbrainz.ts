@@ -28,7 +28,7 @@ export async function lbRecordingPopularity(recordingMbids: string[]): Promise<R
   return listenBrainzThrottle.run(async () => {
     const res = await fetchWithRetry(LB_POPULARITY_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'AuroraMediaServer/1.0' },
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'NorsonaMediaServer/1.0' },
       body: JSON.stringify({ recording_mbids: recordingMbids }),
       signal: AbortSignal.timeout(15000),
     });
@@ -66,7 +66,7 @@ export async function lbArtistPopularity(artistMbids: string[]): Promise<ArtistP
   return listenBrainzThrottle.run(async () => {
     const res = await fetchWithRetry(LB_ARTIST_POPULARITY_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'AuroraMediaServer/1.0' },
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'NorsonaMediaServer/1.0' },
       body: JSON.stringify({ artist_mbids: artistMbids }),
       signal: AbortSignal.timeout(15000),
     });

@@ -2,7 +2,7 @@
 # Smoke test for a server image, run by the image workflow before anything is
 # pushed (.github/workflows/image.yml) and usable by hand:
 #
-#   deploy/smoke-test.sh aurora:ci [expected-version]
+#   deploy/smoke-test.sh norsona:ci [expected-version]
 #
 # Boots deploy/compose.yaml with the image on fresh volumes and checks that
 # /api/version reports the expected version, setup needs the code from the
@@ -24,18 +24,18 @@ PORT=${SMOKE_PORT:-3190}
 TIMEOUT=${SMOKE_TIMEOUT:-600}
 URL="http://127.0.0.1:$PORT"
 WORK=$(mktemp -d)
-PROJECT="aurora-smoke-$$"
+PROJECT="norsona-smoke-$$"
 ADMIN='{"username":"smoke","password":"smoke-test-password"}'
 
 dc() { $COMPOSE -p "$PROJECT" --project-directory "$WORK" -f "$WORK/compose.yaml" "$@"; }
-sql() { dc exec -T db psql -U aurora -tAc "$1"; }
+sql() { dc exec -T db psql -U norsona -tAc "$1"; }
 step() { echo "== $*"; }
 fail() { echo "::error::smoke test: $*" >&2; exit 1; }
 
 cleanup() {
   status=$?
   if [ "$status" -ne 0 ]; then
-    echo "---- aurora log ----"; dc logs --no-color --tail 200 aurora 2>&1 || true
+    echo "---- norsona log ----"; dc logs --no-color --tail 200 norsona 2>&1 || true
     echo "---- db log ----"; dc logs --no-color --tail 50 db 2>&1 || true
   fi
   dc down -v >/dev/null 2>&1 || true
@@ -52,17 +52,17 @@ mkdir -m 700 "$WORK/secrets"
 head -c 32 /dev/urandom | base64 | tr -d '/+=\n' > "$WORK/secrets/db_password"
 chmod 644 "$WORK/secrets/db_password"
 cat > "$WORK/.env" <<EOF
-AURORA_URL=$URL
-AURORA_PUBLISH=127.0.0.1:$PORT
+NORSONA_URL=$URL
+NORSONA_PUBLISH=127.0.0.1:$PORT
 MUSIC_DIR=$WORK/music
-AURORA_IMAGE=$IMAGE
+NORSONA_IMAGE=$IMAGE
 EOF
 
 # A 40 s track with a non-ASCII name, made by the image's own ffmpeg and
 # written through stdout, so the file belongs to whoever runs this.
 $DOCKER run --rm --entrypoint ffmpeg "$IMAGE" -loglevel error \
   -f lavfi -i "sine=frequency=440:duration=40" -f lavfi -i "anoisesrc=d=40:a=0.05" -filter_complex amix=inputs=2 \
-  -metadata title="Smøke — don't stop" -metadata artist="Aurora Smoke" -metadata album="Smoke" \
+  -metadata title="Smøke — don't stop" -metadata artist="Norsona Smoke" -metadata album="Smoke" \
   -c:a libmp3lame -b:a 128k -f mp3 pipe:1 > "$WORK/music/Smøke Tést/01 Smøke.mp3"
 chmod 644 "$WORK/music/Smøke Tést/01 Smøke.mp3"
 [ -s "$WORK/music/Smøke Tést/01 Smøke.mp3" ] || fail "could not make the test track"
@@ -80,7 +80,7 @@ curl -sf "$URL/api/version" | jq -c '{version, commit, buildDate}'
 step "setup needs the code from the log"
 code=""
 for _ in $(seq 30); do
-  code=$(dc logs --no-color aurora 2>&1 | grep -oE '[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}' | tail -1 || true)
+  code=$(dc logs --no-color norsona 2>&1 | grep -oE '[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}' | tail -1 || true)
   [ -n "$code" ] && break; sleep 1
 done
 [ -n "$code" ] || fail "no setup code in the log"
@@ -117,7 +117,7 @@ bytes=$(curl -sf -o /dev/null -w '%{size_download}' "$URL/api/stream/$id/segment
 echo "HLS: $segments segments, first $bytes bytes"
 
 step "healthy"
-container=$(dc ps -q aurora)
+container=$(dc ps -q norsona)
 for _ in $(seq 60); do
   health=$($DOCKER inspect --format '{{.State.Health.Status}}' "$container" 2>/dev/null || echo none)
   [ "$health" = healthy ] && break; sleep 2
@@ -125,6 +125,6 @@ done
 [ "$health" = healthy ] || fail "container health is $health"
 
 step "server log: models and library work"
-dc logs --no-color aurora 2>&1 | grep -E '\[(Models|Scanner)\]' | grep -v 'Downloaded ' | tail -20 || true
+dc logs --no-color norsona 2>&1 | grep -E '\[(Models|Scanner)\]' | grep -v 'Downloaded ' | tail -20 || true
 
 step "ok: $IMAGE is $version, sets up, analyses, streams and is healthy"

@@ -1,5 +1,5 @@
 import type { ConnectedDevice, PlaybackCommand, PlaybackSession } from '../../shared/api/v1';
-import { AuroraApiError } from '../api/auroraApi';
+import { NorsonaApiError } from '../api/norsonaApi';
 import * as sessionApi from '../api/playbackSessions';
 import { currentSessionFromError } from '../api/playbackSessions';
 import type { TrackInfo } from './fileSystem';
@@ -57,7 +57,7 @@ export interface EventSourceLike {
 export interface SessionFollowerOptions {
   api?: Pick<typeof sessionApi, 'listPlaybackSessions' | 'getPlaybackSession' | 'patchPlaybackSession'> & Partial<Pick<typeof sessionApi, 'listConnectedDevices'>>;
   createEventSource?: (url: string) => EventSourceLike;
-  /** This device's client ID, as the server knows it (X-Aurora-Client-Id). */
+  /** This device's client ID, as the server knows it (X-Norsona-Client-Id). */
   clientId: () => string;
   mirror: {
     holdsOutput: () => boolean;
@@ -84,7 +84,7 @@ export interface SessionFollowerOptions {
   onCommand?: (sessionId: string, command: PlaybackCommand) => void;
   /** What to call this device in the user's device list ("Chrome on Linux"). */
   clientName?: () => string;
-  /** The user's devices with Aurora open: read when the stream opens, then live (devices.changed). */
+  /** The user's devices with Norsona open: read when the stream opens, then live (devices.changed). */
   onDevices?: (devices: ConnectedDevice[]) => void;
   /** A Cast receiver's status, relayed by the server (cast.status, docs/cast-takeover.md). */
   onCastStatus?: (castSessionId: unknown, status: unknown) => void;
@@ -328,11 +328,11 @@ export class SessionFollower {
         return;
       } catch (error) {
         const current = currentSessionFromError(error);
-        if (attempt === 0 && current && error instanceof AuroraApiError && error.code === 'REVISION_CONFLICT') {
+        if (attempt === 0 && current && error instanceof NorsonaApiError && error.code === 'REVISION_CONFLICT') {
           expectedRevision = current.revision;
           continue;
         }
-        this.options!.diagnostic?.('warn', 'sync-settings-refused', `code=${error instanceof AuroraApiError ? error.code : 'network'}`);
+        this.options!.diagnostic?.('warn', 'sync-settings-refused', `code=${error instanceof NorsonaApiError ? error.code : 'network'}`);
         this.adoptSettings(current ?? this.session);
         return;
       }
@@ -401,11 +401,11 @@ export class SessionFollower {
           return;
         } catch (error) {
           const current = currentSessionFromError(error);
-          if (attempt === 0 && current && error instanceof AuroraApiError && error.code === 'REVISION_CONFLICT') {
+          if (attempt === 0 && current && error instanceof NorsonaApiError && error.code === 'REVISION_CONFLICT') {
             expectedRevision = current.revision;
             continue;
           }
-          this.options!.diagnostic?.('warn', 'sync-queue-edit-refused', `code=${error instanceof AuroraApiError ? error.code : 'network'}`);
+          this.options!.diagnostic?.('warn', 'sync-queue-edit-refused', `code=${error instanceof NorsonaApiError ? error.code : 'network'}`);
           if (current) await this.apply(current, false);
           else this.fetchSession(session.id);
           return;
@@ -664,7 +664,7 @@ export class SessionFollower {
   }
 
   private onError(error: unknown) {
-    if (error instanceof AuroraApiError && error.code === 'PLAYBACK_SYNC_DISABLED') {
+    if (error instanceof NorsonaApiError && error.code === 'PLAYBACK_SYNC_DISABLED') {
       this.options!.onPlaybackSyncChanged?.(false);
       return;
     }

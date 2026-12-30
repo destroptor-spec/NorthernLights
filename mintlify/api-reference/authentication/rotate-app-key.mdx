@@ -8,14 +8,14 @@ description: "Replace an app key's secret, keeping its client record. The old se
 <RequestExample>
 
 ```bash cURL
-curl -X POST "https://aurora.example.com/api/v1/app-keys/71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368/rotate" \
-  -H "Cookie: $AURORA_WEB_COOKIE"
+curl -X POST "https://norsona.example.com/api/v1/app-keys/71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368/rotate" \
+  -H "Cookie: $NORSONA_WEB_COOKIE"
 ```
 
 ```javascript JavaScript
 // Runs in the Norsona web app, where the browser sends the session cookie.
 const id = "71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368";
-const res = await fetch(`${AURORA_URL}/api/v1/app-keys/${encodeURIComponent(id)}/rotate`, {
+const res = await fetch(`${NORSONA_URL}/api/v1/app-keys/${encodeURIComponent(id)}/rotate`, {
   method: "POST",
   credentials: "include", // the browser session cookie
 });
@@ -33,7 +33,7 @@ const { data } = await res.json();
 ```json 200
 {
   "data": {
-    "key": "aurora_app_Rt5nW1cY8bK3pM6qZ0vL2xH9sD4gF7jA_tU3iE5oN8k",
+    "key": "norsona_app_Rt5nW1cY8bK3pM6qZ0vL2xH9sD4gF7jA_tU3iE5oN8k",
     "clientId": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74"
   },
   "meta": {

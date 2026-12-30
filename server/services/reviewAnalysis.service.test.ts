@@ -163,7 +163,7 @@ const answer = (content: string) => ({ choices: [{ message: { role: 'assistant',
 const toolCall = (id: string, name: string, args: Record<string, unknown>) =>
   ({ choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }] });
 
-describe('lookups the AI asks Aurora for', () => {
+describe('lookups the AI asks Norsona for', () => {
   beforeEach(() => {
     forgetReviewAnalyses();
     forgetReviewToolResults();

@@ -3,7 +3,7 @@
 The smart Hub's **artist radio** and **daylist** live in `server/services/smartHub.service.ts`. They are built two different ways today:
 
 - **Artist radio** uses the scored mix (`scoredMix.service.ts`): the same score as AI playlists, around the artist's sound and styles. It won its blind comparison against the old pool radio (3–2, one tie, 14 Nov 2026), and the pool radio is gone.
-- **The daylist** still uses three candidate pools (`candidatePool.service.ts`, `buildPlaylistFromPools`) by default. A scored daylist exists behind the system setting `daylistEngine` (`'pools'` unless set to `'score'`), benched until the daylist is redesigned (see [Aurora genre and style redesign](Aurora%20genre%20and%20style%20redesign.md), AI playlists).
+- **The daylist** still uses three candidate pools (`candidatePool.service.ts`, `buildPlaylistFromPools`) by default. A scored daylist exists behind the system setting `daylistEngine` (`'pools'` unless set to `'score'`), benched until the daylist is redesigned (see [Norsona genre and style redesign](Norsona%20genre%20and%20style%20redesign.md), AI playlists).
 
 AI playlists don't use pools at all; they are scored in `recommendation.service.ts` + `aiPlaylistScore.service.ts` (see [Engine Settings & Hub Lifecycle](engine_settings_and_lifecycle.md)).
 

@@ -1,4 +1,4 @@
-import { auroraApiRequest } from '../api/auroraApi';
+import { norsonaApiRequest } from '../api/norsonaApi';
 
 /**
  * Save the play queue as a new playlist through API v1: create it, then set
@@ -16,7 +16,7 @@ export async function saveQueueAsPlaylist(
   const trackIds = Array.from(new Set(queueTrackIds.filter((id): id is string => Boolean(id))));
   if (trackIds.length === 0) throw new Error('Queue is empty.');
 
-  const created = await auroraApiRequest<{ id: string }>('/playlists', authHeaders, {
+  const created = await norsonaApiRequest<{ id: string }>('/playlists', authHeaders, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -27,13 +27,13 @@ export async function saveQueueAsPlaylist(
   if (!created?.id) throw new Error('Failed to create playlist.');
 
   try {
-    await auroraApiRequest(`/playlists/${encodeURIComponent(created.id)}/tracks`, authHeaders, {
+    await norsonaApiRequest(`/playlists/${encodeURIComponent(created.id)}/tracks`, authHeaders, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ trackIds }),
     });
   } catch (error) {
-    await auroraApiRequest(`/playlists/${encodeURIComponent(created.id)}`, authHeaders, { method: 'DELETE' })
+    await norsonaApiRequest(`/playlists/${encodeURIComponent(created.id)}`, authHeaders, { method: 'DELETE' })
       .catch((cleanupError: unknown) => console.warn('Could not remove the empty playlist after a failed save', cleanupError));
     throw error;
   }

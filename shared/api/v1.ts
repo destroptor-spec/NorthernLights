@@ -31,12 +31,12 @@ export const userSchema = z.object({
   id: z.string().uuid(),
   username: z.string(),
   role: z.enum(['admin', 'user']),
-}).meta({ id: 'AuroraUser' });
+}).meta({ id: 'NorsonaUser' });
 
 export const meSchema = z.object({
   user: userSchema,
   client: z.object({
-    id: z.string().describe('The calling client: the X-Aurora-Client-Id it sent, or a server-assigned id.'),
+    id: z.string().describe('The calling client: the X-Norsona-Client-Id it sent, or a server-assigned id.'),
     name: z.string(),
     authKind: z.enum(['jwt', 'appKey', 'scoped']),
     scope: z.literal('listener'),
@@ -54,7 +54,7 @@ export const clientSchema = z.object({
   createdAt: ISO_DATE_TIME,
   lastUsedAt: ISO_DATE_TIME.nullable(),
   revokedAt: ISO_DATE_TIME.nullable(),
-}).meta({ id: 'AuroraClient' });
+}).meta({ id: 'NorsonaClient' });
 
 export const appKeyCreateSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -562,7 +562,7 @@ export const playbackCommandResultSchema = z.object({
 
 export const CONNECTED_DEVICE_KINDS = ['browser', 'receiver', 'app'] as const;
 export const connectedDeviceSchema = z.object({
-  clientId: z.string().describe("The device's client ID (X-Aurora-Client-Id, or the event stream's clientId)."),
+  clientId: z.string().describe("The device's client ID (X-Norsona-Client-Id, or the event stream's clientId)."),
   name: z.string().nullable().describe('The name the device gave itself ("Chrome on Linux"), when it gave one.'),
   kind: z.enum(CONNECTED_DEVICE_KINDS).describe('browser: the web app. receiver: a Cast receiver following a session. app: another API v1 client.'),
 }).meta({ id: 'ConnectedDevice' });
@@ -638,7 +638,7 @@ export const listenerPreferencesSchema = z.object({
   subsonicProviderLoveSyncEnabled: z.boolean()
     .describe('Mirror stars from OpenSubsonic clients to Last.fm and MusicBrainz. Defaults to true.'),
   newBrowseEnabled: z.boolean()
-    .describe('Deprecated: always true. Aurora\'s genres and styles are the only Genres view; a value sent is ignored.'),
+    .describe('Deprecated: always true. Norsona\'s genres and styles are the only Genres view; a value sent is ignored.'),
 }).meta({ id: 'ListenerPreferences' });
 
 export const hubRegenerationSchema = z.object({
@@ -756,7 +756,7 @@ export const genreDetailSchema = z.object({
 }).meta({ id: 'GenreDetail' });
 
 // ── Browse: Genre → Style (docs/Aurora genre and style redesign.md) ──────
-// Aurora's own 15 genres and 400 styles. Style ids are numbers; a style name
+// Norsona's own 15 genres and 400 styles. Style ids are numbers; a style name
 // can exist under two genres ("Trip Hop" in Electronic and Hip Hop).
 
 export const browseStyleRefSchema = z.object({
@@ -1003,7 +1003,7 @@ export const soundMapSchema = z.object({
     .describe('Where each main genre sits: the median position of its tracks; genres with few tracks are left out.'),
 }).meta({ id: 'SoundMap' });
 
-/** "Aurora rays from {title}": everything Aurora knows about one track. */
+/** "Norsona rays from {title}": everything Norsona knows about one track. */
 const raysArtistSchema = z.object({
   id: z.string(), name: z.string(),
   imageUrl: z.string().nullable(), artworkUrl: z.string().nullable(),
@@ -1135,9 +1135,9 @@ export type LabelAbout = z.infer<typeof labelAboutSchema>;
 export type ArtistLabels = z.infer<typeof artistLabelsSchema>;
 
 export type ApiError = z.infer<typeof apiErrorSchema>;
-export type AuroraUser = z.infer<typeof userSchema>;
+export type NorsonaUser = z.infer<typeof userSchema>;
 export type Me = z.infer<typeof meSchema>;
-export type AuroraClient = z.infer<typeof clientSchema>;
+export type NorsonaClient = z.infer<typeof clientSchema>;
 export type Track = z.infer<typeof trackSchema>;
 export type ArtistSummary = z.infer<typeof artistSummarySchema>;
 export type AlbumSummary = z.infer<typeof albumSummarySchema>;

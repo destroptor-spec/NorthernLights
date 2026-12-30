@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { verifyToken } from '../services/auth.service';
-import { verifyAuroraAppKey } from '../services/auroraAppAuth.service';
+import { verifyNorsonaAppKey } from '../services/norsonaAppAuth.service';
 import {
   verifyOutputCredential,
   verifyReceiverCredential,
@@ -44,7 +44,7 @@ export function apiV1RequestContext(req: Request, res: Response, next: NextFunct
   const supplied = typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'].trim() : '';
   req.requestId = /^[A-Za-z0-9._:-]{1,128}$/.test(supplied) ? supplied : crypto.randomUUID();
   res.setHeader('X-Request-Id', req.requestId);
-  res.setHeader('X-Aurora-API-Version', '1');
+  res.setHeader('X-Norsona-API-Version', '1');
   next();
 }
 
@@ -117,10 +117,10 @@ const SCOPE_ALLOWED_ENDPOINTS: Record<string, (method: string, path: string) => 
 };
 
 const SCOPE_CLIENT_NAMES: Record<string, string> = {
-  media: 'Aurora artwork',
-  sse: 'Aurora event stream',
-  receiver: 'Aurora Cast receiver',
-  output: 'Aurora playback output',
+  media: 'Norsona artwork',
+  sse: 'Norsona event stream',
+  receiver: 'Norsona Cast receiver',
+  output: 'Norsona playback output',
 };
 
 export async function requireApiV1Auth(req: Request, res: Response, next: NextFunction) {
@@ -134,7 +134,7 @@ export async function requireApiV1Auth(req: Request, res: Response, next: NextFu
         username: scoped.username,
         role: scoped.role,
         clientId: `media:${scoped.userId}`,
-        clientName: 'Aurora artwork',
+        clientName: 'Norsona artwork',
         authKind: 'scoped',
         scope: 'media',
       };
@@ -155,7 +155,7 @@ export async function requireApiV1Auth(req: Request, res: Response, next: NextFu
         username: scoped.username,
         role: scoped.role,
         clientId: `events:${scoped.userId}`,
-        clientName: 'Aurora event stream',
+        clientName: 'Norsona event stream',
         authKind: 'scoped',
         scope: 'sse',
       };
@@ -164,16 +164,16 @@ export async function requireApiV1Auth(req: Request, res: Response, next: NextFu
     }
     if (!token) return sendApiV1Error(req, res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication required.');
 
-    if (token.startsWith('aurora_app_')) {
-      const principal = await verifyAuroraAppKey(token);
-      if (!principal) return sendApiV1Error(req, res, 401, 'INVALID_APP_KEY', 'The Aurora app key is invalid or revoked.');
+    if (/^(?:norsona|aurora)_app_/.test(token)) {
+      const principal = await verifyNorsonaAppKey(token);
+      if (!principal) return sendApiV1Error(req, res, 401, 'INVALID_APP_KEY', 'The Norsona app key is invalid or revoked.');
       req.apiV1 = principal;
       req.user = { userId: principal.userId, username: principal.username, role: principal.role };
       return next();
     }
 
     const payload = await verifyToken(token);
-    if (!payload) return sendApiV1Error(req, res, 401, 'INVALID_SESSION', 'The Aurora session is invalid or expired.');
+    if (!payload) return sendApiV1Error(req, res, 401, 'INVALID_SESSION', 'The Norsona session is invalid or expired.');
     const tokenScope = (payload as typeof payload & { scope?: unknown }).scope;
     if (tokenScope !== undefined) {
       const scopeName = typeof tokenScope === 'string' ? tokenScope : '';
@@ -235,13 +235,13 @@ export async function requireApiV1Auth(req: Request, res: Response, next: NextFu
       req.user = { userId: scoped.userId, username: scoped.username, role: scoped.role };
       return next();
     }
-    const headerClientId = typeof req.headers['x-aurora-client-id'] === 'string'
-      ? req.headers['x-aurora-client-id'].trim()
+    const headerClientId = typeof req.headers['x-norsona-client-id'] === 'string'
+      ? req.headers['x-norsona-client-id'].trim()
       : '';
     const clientId = /^[A-Za-z0-9._:-]{8,128}$/.test(headerClientId) ? headerClientId : `web:${payload.userId}`;
-    const clientName = typeof req.headers['x-aurora-client-name'] === 'string'
-      ? req.headers['x-aurora-client-name'].trim().slice(0, 120)
-      : 'Aurora Web';
+    const clientName = typeof req.headers['x-norsona-client-name'] === 'string'
+      ? req.headers['x-norsona-client-name'].trim().slice(0, 120)
+      : 'Norsona Web';
     req.apiV1 = { ...payload, clientId, clientName, authKind: 'jwt' };
     req.user = payload;
     next();
@@ -268,7 +268,7 @@ function setReceiverPrincipal(req: Request, receiver: ReceiverCredentialPayload)
 
 export function requireApiV1WebSession(req: Request, res: Response, next: NextFunction) {
   if (req.apiV1?.authKind !== 'jwt') {
-    return sendApiV1Error(req, res, 403, 'WEB_SESSION_REQUIRED', 'Manage app access from an authenticated Aurora web session.');
+    return sendApiV1Error(req, res, 403, 'WEB_SESSION_REQUIRED', 'Manage app access from an authenticated Norsona web session.');
   }
   next();
 }

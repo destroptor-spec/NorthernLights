@@ -3,7 +3,7 @@ import { PlaybackLoggingSettings } from './PlaybackLoggingSettings';
 import { usePlayerStore } from '../../store';
 import { castManager } from '../../utils/CastManager';
 import { resolveLoggingPreferences } from '../../utils/loggingPreferences';
-import * as auroraApi from '../../api/auroraApi';
+import * as norsonaApi from '../../api/norsonaApi';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -42,7 +42,7 @@ test('offers the receiver probe only while casting with Cast diagnostics on, and
   const addToast = jest.fn();
   usePlayerStore.setState({ castConnected: true, addToast });
   rerender(<PlaybackLoggingSettings />);
-  const mint = jest.spyOn(auroraApi, 'mintScopedToken').mockResolvedValue({ token: 'sse-15m', expiresAt: '' });
+  const mint = jest.spyOn(norsonaApi, 'mintScopedToken').mockResolvedValue({ token: 'sse-15m', expiresAt: '' });
   const probe = jest.spyOn(castManager, 'runReceiverProbe').mockResolvedValue('started');
   fireEvent.click(screen.getByRole('button', { name: 'Run probe' }));
   await waitFor(() => expect(probe).toHaveBeenCalledWith('sse-15m'));

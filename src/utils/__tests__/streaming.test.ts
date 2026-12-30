@@ -12,7 +12,7 @@ import {
 } from '../streaming';
 
 describe('streaming quality URL resolution', () => {
-  const sourceUrl = 'https://aurora.test/api/stream/track/playlist.m3u8?quality=128k&token=secret';
+  const sourceUrl = 'https://norsona.test/api/stream/track/playlist.m3u8?quality=128k&token=secret';
 
   it('preserves Auto for browser playback while Cast remains fixed at 128 kbps', () => {
     expect(resolveStreamingQuality('auto')).toBe('auto');

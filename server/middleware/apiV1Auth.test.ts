@@ -1,5 +1,5 @@
 jest.mock('../services/auth.service', () => ({ verifyToken: jest.fn() }));
-jest.mock('../services/auroraAppAuth.service', () => ({ verifyAuroraAppKey: jest.fn() }));
+jest.mock('../services/norsonaAppAuth.service', () => ({ verifyNorsonaAppKey: jest.fn() }));
 jest.mock('../services/scopedToken.service', () => ({
   verifyScopedToken: jest.fn(),
   verifyOutputCredential: jest.fn(),
@@ -20,7 +20,7 @@ function responseMock() {
   return res as unknown as Response & { status: jest.Mock; json: jest.Mock };
 }
 
-describe('Aurora API v1 authentication boundaries', () => {
+describe('Norsona API v1 authentication boundaries', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('rejects a valid scoped bearer token on web-session endpoints', async () => {
@@ -130,7 +130,7 @@ describe('scoped token endpoint allowlist', () => {
 
     it('names the receiver principal so logs and audits are readable', async () => {
       const { principal } = await attempt('receiver', 'POST', '/recommendations/next');
-      expect(principal?.clientName).toBe('Aurora Cast receiver');
+      expect(principal?.clientName).toBe('Norsona Cast receiver');
     });
   });
 
@@ -287,7 +287,7 @@ describe('receiver credentials', () => {
     expect(principal).toMatchObject({
       scope: 'receiver',
       clientId: 'receiver:cast-77',
-      clientName: 'Aurora Cast receiver',
+      clientName: 'Norsona Cast receiver',
       outputGrant: { sid: 's-1', oid: 'receiver:cast-77', gen: 3 },
       receiverCap: 1_900_000_000,
     });

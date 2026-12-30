@@ -67,7 +67,7 @@ Labels checked: Anjunadeep, Anjunabeats, Liquicity, mau5trap, Warner Records, Wa
 - **Every label in the files is kept.** Every value from every file, split where several were joined, becomes a label with its own page, whatever its size. The only exceptions:
   - publisher credits (section 1);
   - "no label" values: the existing `[no label]` list plus `self-released` and `not on label`.
-- **Nothing is lost.** The raw tag value is stored next to what Aurora made of it, so a filter or a split can be reviewed and undone.
+- **Nothing is lost.** The raw tag value is stored next to what Norsona made of it, so a filter or a split can be reviewed and undone.
 - **Files decide which releases belong to a label.** Providers give identity, artwork, facts and relations; they never add a release to a label or take one away.
 - **"Popular in your library" works exactly as on the artist page**: the admin's "Popular tracks" provider order, the same component, the same heading, the same rules, hidden when no provider has data.
 - **Bio links come from relations, not text.** A label is linked because MusicBrainz, Wikidata or the owned catalogue connects that artist to it (section 4).
@@ -152,7 +152,7 @@ New items in Settings → Metadata → Overview (`shared/metadataProviders.ts`, 
   - A colour logo is shown as is; fanart.tv's `colour` variant is preferred when there is one.
 - **Caching**: like `artists.hero_images`, 90 days, with the provider and source id stored with each asset. A provider without the asset is stamped and asked again after 90 days.
 - The page renders the catalogue at once and enrichment fills in. The hero keeps its geometry while it loads.
-- Wikimedia requests go out under Aurora's existing client name, the same as MusicBrainz requests.
+- Wikimedia requests go out under Norsona's existing client name, the same as MusicBrainz requests.
 
 ## 3. The label page
 
@@ -183,7 +183,7 @@ Links come from relations stored in `artist_labels`:
 
 1. **Owned catalogue**: the labels of the artist's own releases (`release`).
 2. **MusicBrainz**: add `label-rels` to the existing artist lookup (`musicbrainz.ts:48`), which costs no extra call. Keep recording contracts with years, label founder, owner and personal label. Drop staff positions.
-3. **Wikidata**: P264 (record label) for library artists with a Wikidata link. A value counts only when it resolves to a label Aurora knows by MBID (Wikidata P966). It is fetched with the artist's other metadata and cached 90 days.
+3. **Wikidata**: P264 (record label) for library artists with a Wikidata link. A value counts only when it resolves to a label Norsona knows by MBID (Wikidata P966). It is fetched with the artist's other metadata and cached 90 days.
 
 On the artist page:
 

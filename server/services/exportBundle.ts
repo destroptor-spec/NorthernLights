@@ -132,7 +132,7 @@ export async function unpackBundle(tarPath: string, destDir: string): Promise<st
       const size = readSize(header);
       const dumpName = name.endsWith('.json') ? name.replace(/\.json$/, '.dump') : name;
       if (prefix || (type !== '0' && type !== '\0') || !isExportName(dumpName) || path.basename(name) !== name) {
-        throw new BundleError(`The archive holds "${prefix ? `${prefix}/` : ''}${name}"; an Aurora export holds only <name>.json and <name>.dump.`);
+        throw new BundleError(`The archive holds "${prefix ? `${prefix}/` : ''}${name}"; a Norsona export holds only <name>.json and <name>.dump.`);
       }
       if (found.has(name)) throw new BundleError(`The archive holds "${name}" twice.`);
       const start = offset + BLOCK;

@@ -1,5 +1,5 @@
 /**
- * The PostgreSQL extensions Aurora needs, checked before the schema is set up
+ * The PostgreSQL extensions Norsona needs, checked before the schema is set up
  * (PKG-02, docs/archive/server-platform-m0.md M2-2). A database without them used to
  * fail in the middle of the boot schema block with a bare SQL error that the
  * start-up loop logged as a failed connection attempt; now it names what is
@@ -8,7 +8,7 @@
 
 export interface RequiredExtension {
   name: string;
-  /** The lowest version that has what Aurora uses. */
+  /** The lowest version that has what Norsona uses. */
   minVersion?: string;
   /** Where to get it, for the message. */
   hint: string;
@@ -25,7 +25,7 @@ export const REQUIRED_EXTENSIONS: RequiredExtension[] = [
 export class DatabaseExtensionError extends Error {
   /** problems: for the log. extensions: just the names, for /api/ready. */
   constructor(readonly problems: string[], readonly extensions: string[]) {
-    super(`The database lacks what Aurora needs: ${problems.join('; ')}`);
+    super(`The database lacks what Norsona needs: ${problems.join('; ')}`);
     this.name = 'DatabaseExtensionError';
   }
 }
@@ -87,7 +87,7 @@ export async function ensureExtensions(db: Queryable, required: RequiredExtensio
   for (const ext of required) {
     const installed = found.get(ext.name)?.installed_version;
     if (installed && ext.minVersion && compareVersions(installed, ext.minVersion) < 0) {
-      fail(ext.name, `extension "${ext.name}" is ${installed}, Aurora needs ${ext.minVersion} or later (ALTER EXTENSION ${ext.name} UPDATE; after upgrading it)`);
+      fail(ext.name, `extension "${ext.name}" is ${installed}, Norsona needs ${ext.minVersion} or later (ALTER EXTENSION ${ext.name} UPDATE; after upgrading it)`);
     }
   }
   if (problems.length > 0) throw new DatabaseExtensionError(problems, [...failed]);

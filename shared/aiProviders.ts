@@ -1,4 +1,4 @@
-// The AI providers Aurora can talk to (#21, #326): one catalog for the server
+// The AI providers Norsona can talk to (#21, #326): one catalog for the server
 // (which settings and environment variables make up each provider's
 // configuration) and for Settings → GenAI (which fields to show). Each
 // provider keeps its own settings, so switching back and forth loses nothing;

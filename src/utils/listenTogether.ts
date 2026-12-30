@@ -1,5 +1,5 @@
 import type { PlaybackSession, SessionInvitePreview, UserAvatar } from '../../shared/api/v1';
-import { AuroraApiError } from '../api/auroraApi';
+import { NorsonaApiError } from '../api/norsonaApi';
 import * as api from '../api/listenTogether';
 import { createPlaybackSession } from '../api/playbackSessions';
 import { usePlayerStore } from '../store/index';
@@ -26,7 +26,7 @@ export function listenUrl(path: string): string {
 }
 
 function failure(error: unknown, ownerName?: string | null): string {
-  const code = error instanceof AuroraApiError ? error.code : null;
+  const code = error instanceof NorsonaApiError ? error.code : null;
   const session = ownerName ? sessionTitle(ownerName) : 'This session';
   switch (code) {
     case 'SESSION_INVITE_NOT_FOUND': return "This invite link doesn't work any more.";
@@ -298,7 +298,7 @@ export async function joinNearby(preview: SessionInvitePreview): Promise<void> {
     await joined(await api.joinNearbyGig(auth(), preview.sessionId), preview);
     store.setState({ available: store.getState().available.filter((gig) => gig.sessionId !== preview.sessionId) });
   } catch (error) {
-    toast(error instanceof AuroraApiError && error.status === 404
+    toast(error instanceof NorsonaApiError && error.status === 404
       ? `${sessionTitle(preview.ownerName)} isn't available any more.`
       : failure(error, preview.ownerName));
     void refreshNearby();
@@ -314,7 +314,7 @@ export async function leaveSharedSession(): Promise<void> {
     await api.removeSessionMember(auth(), shared.sessionId, userId);
     clearShared();
   } catch (error) {
-    if (error instanceof AuroraApiError && error.status === 404) {
+    if (error instanceof NorsonaApiError && error.status === 404) {
       clearShared();
       return;
     }

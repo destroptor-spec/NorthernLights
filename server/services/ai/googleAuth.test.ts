@@ -9,7 +9,7 @@ import { createVerify, generateKeyPairSync } from 'crypto';
 import { forgetGoogleTokens, googleAccessToken, parseServiceAccount, serviceAccountAssertion } from './googleAuth';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
-const account = { client_email: 'aurora@p.iam.gserviceaccount.com', private_key: privateKey, token_uri: 'https://oauth2.googleapis.com/token' };
+const account = { client_email: 'norsona@p.iam.gserviceaccount.com', private_key: privateKey, token_uri: 'https://oauth2.googleapis.com/token' };
 
 it('signs a JWT Google accepts for the cloud-platform scope', () => {
   const jwt = serviceAccountAssertion(account, 1_700_000_000);

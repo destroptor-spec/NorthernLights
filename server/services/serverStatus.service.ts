@@ -2,8 +2,8 @@
  * Liveness, readiness and version (PKG-08, docs/archive/server-platform-m0.md M1-3).
  *
  *   GET /api/live     the process answers. For a container HEALTHCHECK.
- *   GET /api/ready    Aurora can serve listeners: the database answers, its
- *                     schema is set up, and the folders Aurora can't run
+ *   GET /api/ready    Norsona can serve listeners: the database answers, its
+ *                     schema is set up, and the folders Norsona can't run
  *                     without are writable. 503 otherwise. Metadata providers,
  *                     the AI and analysis are optional and never count.
  *   GET /api/version  version, commit and build date for anyone; with an
@@ -22,7 +22,7 @@ import type { BuildInfo } from './buildInfo';
 
 // ─── Readiness ──────────────────────────────────────────────────────
 
-/** unsupported: connected, but the database lacks an extension Aurora needs (database/extensions.ts). */
+/** unsupported: connected, but the database lacks an extension Norsona needs (database/extensions.ts). */
 export type DatabaseCheck = 'ok' | 'connecting' | 'unreachable' | 'unsupported';
 export type SchemaCheck = 'ok' | 'pending' | 'failed' | 'too-new';
 
@@ -35,12 +35,12 @@ export interface Readiness {
     /** With database 'unsupported': the extensions missing or too old (names only; the log says how to fix them). */
     extensions?: string[];
     /**
-     * ok: the schema is at the version this Aurora needs (database/migrations.ts).
+     * ok: the schema is at the version this Norsona needs (database/migrations.ts).
      * failed: a migration failed and was rolled back. too-new: the database
-     * needs a newer Aurora.
+     * needs a newer Norsona.
      */
     schema: SchemaCheck;
-    /** The settings naming folders Aurora can't write to; empty when all are fine. */
+    /** The settings naming folders Norsona can't write to; empty when all are fine. */
     folders: { ok: boolean; notWritable: string[] };
   };
 }
@@ -118,7 +118,7 @@ export interface VersionDetails {
   /** failed: the last download of a file failed or the file on disk doesn't match; retryAt: the next automatic attempt. */
   models: { state: ModelsState; ready: number; total: number; retryAt?: string };
   features: {
-    /** python-missing: no Python with Essentia (AURORA_PYTHON); analysis would store simulated features. */
+    /** python-missing: no Python with Essentia (NORSONA_PYTHON); analysis would store simulated features. */
     analysis: { available: boolean; reason?: 'python-missing' | 'models-missing' | 'models-downloading' };
     ffmpeg: ToolCheck;
     llm: { configured: boolean };
@@ -127,11 +127,11 @@ export interface VersionDetails {
 }
 
 export interface VersionInfo extends BuildInfo {
-  name: 'Aurora';
+  name: 'Norsona';
   apiVersion: string;
   /**
    * version: the newest schema migration in the database; known: the newest
-   * this Aurora has; floor: the oldest an Aurora must know to use the
+   * this Norsona has; floor: the oldest a Norsona must know to use the
    * database (database/migrations.ts). Absent until the database is up.
    */
   schema?: { version: number; known: number; floor: number };
@@ -157,7 +157,7 @@ export interface VersionDeps {
 export const API_VERSION = '1.0';
 
 export async function collectVersionInfo(deps: VersionDeps, { details }: { details: boolean }): Promise<VersionInfo> {
-  const info: VersionInfo = { name: 'Aurora', ...deps.build(), apiVersion: API_VERSION };
+  const info: VersionInfo = { name: 'Norsona', ...deps.build(), apiVersion: API_VERSION };
   const schema = deps.schema?.();
   if (schema) info.schema = { version: schema.version, known: schema.known, floor: schema.floor };
   if (!details) return info;

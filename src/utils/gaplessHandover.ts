@@ -2,7 +2,7 @@
  * When to start the next song so an album plays without a gap in the browser.
  *
  * Waiting for the `ended` event left 28 to 30 ms of silence on streams and 11
- * to 13 ms on original files. Aurora's streams are AAC, which puts one empty
+ * to 13 ms on original files. Norsona's streams are AAC, which puts one empty
  * frame before the music and fills the last frame up with silence. Neither can
  * be said in MPEG-TS, but the track's real length tells where the music stops.
  */

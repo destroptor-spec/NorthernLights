@@ -34,7 +34,7 @@ interface Props {
 }
 
 /**
- * Settings → Metadata → Overview: for each item, the providers Aurora asks, in
+ * Settings → Metadata → Overview: for each item, the providers Norsona asks, in
  * order. Drag to reorder, × to stop asking one, "Add provider" for a set-up
  * provider the list lacks. The server keeps the first one that has it.
  */

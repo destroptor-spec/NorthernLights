@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { usePlayerStore } from '../store';
-import type { Track } from '../api/auroraApi';
+import type { Track } from '../api/norsonaApi';
 import { Hub } from './Hub';
 // Resolve react-router through Jest's CommonJS loader, as the other component tests do.
 const { MemoryRouter } = require('react-router-dom') as typeof import('react-router-dom');
@@ -8,7 +8,7 @@ const { MemoryRouter } = require('react-router-dom') as typeof import('react-rou
 /**
  * The Hub moved from /api/hub/* to API v1: collections arrive as a bare array
  * in the v1 envelope, tracks as v1 Track DTOs, and POSTs need an explicit JSON
- * content type (auroraApiRequest doesn't add one; without it the body is
+ * content type (norsonaApiRequest doesn't add one; without it the body is
  * never parsed and v1 answers 400).
  */
 const apiTrack = (id: string): Track => ({

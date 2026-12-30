@@ -440,7 +440,7 @@ export class TrackStyleOverrideError extends Error {
 }
 
 /**
- * A hand correction on one track ("Aurora rays from {title}"): `remove`
+ * A hand correction on one track ("Norsona rays from {title}"): `remove`
  * takes back a style added by hand, or else excludes it from fusion; `add`
  * lifts an exclusion, or else adds it. The track is fused again at once.
  */

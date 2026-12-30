@@ -16,7 +16,7 @@ jest.mock('../shutdown', () => ({ onShutdown: jest.fn() }));
 import { getUpdateCheckState, pickUpdate, runUpdateCheck, setUpdateCheckEnabled, type GithubRelease } from './updateCheck.service';
 
 const release = (tag: string, extra: Partial<GithubRelease> = {}): GithubRelease => ({
-  tag_name: tag, draft: false, prerelease: tag.includes('-'), html_url: `https://github.com/destroptor-spec/NorthernLights/releases/tag/${tag}`, published_at: '2026-12-21T10:00:00Z', ...extra,
+  tag_name: tag, draft: false, prerelease: tag.includes('-'), html_url: `https://github.com/destroptor-spec/norsona/releases/tag/${tag}`, published_at: '2026-12-21T10:00:00Z', ...extra,
 });
 const RELEASES = [release('v1.1.0-rc.1'), release('v1.0.2'), release('v1.0.1'), release('v1.0.0'), release('v1.0.0-rc.11')];
 const answer = (body: unknown, status = 200) => jest.fn(async () => ({ ok: status === 200, status, json: async () => body }) as Response);
@@ -42,7 +42,7 @@ describe('which release is offered', () => {
   it('skips drafts (releases not promoted yet), tags that are no version, and odd links', () => {
     expect(pickUpdate('1.0.0', [release('v1.0.1', { draft: true }), release('nightly'), release('v1.0.0')])).toBeNull();
     expect(pickUpdate('1.0.0', [release('v1.0.1', { html_url: 'https://evil.test/x' })])!.url)
-      .toBe('https://github.com/destroptor-spec/NorthernLights/releases/tag/v1.0.1');
+      .toBe('https://github.com/destroptor-spec/norsona/releases/tag/v1.0.1');
     // A release GitHub marks as a pre-release isn't offered to a stable server either.
     expect(pickUpdate('1.0.0', [release('v1.0.1', { prerelease: true })])).toBeNull();
   });
@@ -58,7 +58,7 @@ describe('the check', () => {
     const state = await runUpdateCheck({ fetch, env: {}, now: () => new Date('2026-12-21T12:00:00Z') });
     expect(state).toMatchObject({ enabled: true, checkedAt: '2026-12-21T12:00:00.000Z', failed: false, available: { version: '1.0.2' } });
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://api.github.com/repos/destroptor-spec/NorthernLights/releases?per_page=30');
+    expect(url).toBe('https://api.github.com/repos/destroptor-spec/norsona/releases?per_page=30');
     expect(Object.keys(init.headers as Record<string, string>).map(name => name.toLowerCase())).not.toContain('authorization');
     // After an update, the old answer says nothing about the new version.
     running = '1.0.2';
@@ -73,7 +73,7 @@ describe('the check', () => {
 
   it('asks nothing when switched off, or off on the server', async () => {
     const fetch = answer(RELEASES);
-    await expect(runUpdateCheck({ fetch, env: { AURORA_UPDATE_CHECK: 'off' } })).resolves.toMatchObject({ enabled: false, disabledByEnvironment: true });
+    await expect(runUpdateCheck({ fetch, env: { NORSONA_UPDATE_CHECK: 'off' } })).resolves.toMatchObject({ enabled: false, disabledByEnvironment: true });
     settings.set('updateCheckEnabled', false);
     await expect(runUpdateCheck({ fetch, env: {} })).resolves.toMatchObject({ enabled: false, disabledByEnvironment: false });
     expect(fetch).not.toHaveBeenCalled();

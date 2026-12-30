@@ -24,26 +24,26 @@ An export keeps everything that would be slow or impossible to make again: accou
   </Tab>
   <Tab title="From the shell">
     ```bash
-    docker compose exec aurora node dist-server/scripts/db-export.js --label before-upgrade
+    docker compose exec norsona node dist-server/scripts/db-export.js --label before-upgrade
     ```
 
     It exits non-zero on failure, so scripts can rely on it.
   </Tab>
 </Tabs>
 
-Exports are kept on the server, in the `aurora-data` volume under `backups/` (`/data/backups` in the container), each as a `.dump` and its `.json` manifest. `aurora-update` also makes one, labelled `pre-update`, before every update.
+Exports are kept on the server, in the `norsona-data` volume under `backups/` (`/data/backups` in the container), each as a `.dump` and its `.json` manifest. `norsona-update` also makes one, labelled `pre-update`, before every update.
 
 ## Copy them off the server
 
 A backup on the same disk doesn't survive that disk. Copy the exports somewhere else as well, for example nightly from another machine:
 
 ```bash
-# Run on the server: copy the exports out of the volume into ./aurora-backups
-mkdir -p aurora-backups
-docker compose exec -T aurora tar -C /data/backups -cf - . | tar -C aurora-backups -xf -
+# Run on the server: copy the exports out of the volume into ./norsona-backups
+mkdir -p norsona-backups
+docker compose exec -T norsona tar -C /data/backups -cf - . | tar -C norsona-backups -xf -
 ```
 
-Then copy `aurora-backups` to a NAS or another machine with your usual tool (rsync, restic, borg).
+Then copy `norsona-backups` to a NAS or another machine with your usual tool (rsync, restic, borg).
 
 <Warning>
   An export contains the server's secrets: the JWT signing secret and stored API keys. Store and move it like a password file.
@@ -51,11 +51,11 @@ Then copy `aurora-backups` to a NAS or another machine with your usual tool (rsy
 
 ## What else to back up
 
-- `.env`, `aurora.env`, `secrets/db_password` and any `compose.override.yaml`, from the folder with `compose.yaml`.
+- `.env`, `norsona.env`, `secrets/db_password` and any `compose.override.yaml`, from the folder with `compose.yaml`.
 - Any self-hosted Chromecast receiver files.
-- Logs (`logs/` in `aurora-data`), if you need them for diagnostics.
+- Logs (`logs/` in `norsona-data`), if you need them for diagnostics.
 
-The cover cache (`art-cache` in `aurora-data`) doesn't need backing up: it rebuilds on the next scan or with **Settings → Library → Refresh Metadata**, though that is slow on a large library.
+The cover cache (`art-cache` in `norsona-data`) doesn't need backing up: it rebuilds on the next scan or with **Settings → Library → Refresh Metadata**, though that is slow on a large library.
 
 ## Restore
 
@@ -64,14 +64,14 @@ The cover cache (`art-cache` in `aurora-data`) doesn't need backing up: it rebui
     An export that is still in `/data/backups` needs nothing. To bring one in from outside, copy the `.tar` (or the `.dump` and its `.json`) from a folder on the host, here `~/import`:
 
     ```bash
-    docker compose run --rm --no-deps --user 0 -v "$HOME/import:/in:ro,z" --entrypoint sh aurora -c \
+    docker compose run --rm --no-deps --user 0 -v "$HOME/import:/in:ro,z" --entrypoint sh norsona -c \
       'mkdir -p /data/backups && cp /in/* /data/backups/ && chown -R 1000:1000 /data/backups && chmod 700 /data/backups && chmod 600 /data/backups/*'
     ```
   </Step>
   <Step title="Stop Norsona and import">
     ```bash
-    docker compose stop aurora
-    docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/aurora-….tar --keep-secrets
+    docker compose stop norsona
+    docker compose run --rm norsona node dist-server/scripts/db-import.js /data/backups/norsona-….tar --keep-secrets
     ```
 
     **Settings → Database → Backups** shows this command for the newest export, ready to copy. From a script or ssh without a terminal, add `-T` after `run` and `--yes` at the end.

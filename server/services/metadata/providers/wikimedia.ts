@@ -5,7 +5,7 @@ import { ProviderError, RateLimitError, messageWithCause } from '../errors';
 // Wikidata, English Wikipedia and Wikimedia Commons, for record labels
 // (docs/record-labels.md, sections 2 and 4). Always by the Wikidata id or
 // article a label's or artist's MusicBrainz entry links, never by name, so a
-// same-name artist or label can't leak in. No key; requests carry Aurora's client name, as MusicBrainz's do.
+// same-name artist or label can't leak in. No key; requests carry Norsona's client name, as MusicBrainz's do.
 
 const TIMEOUT_MS = 15_000;
 
@@ -100,7 +100,7 @@ function wikidataYear(snaks: any[] | undefined): string | null {
  * The record labels Wikidata gives an artist (P264, with start and end
  * qualifiers), each resolved to the MusicBrainz label ids its item lists
  * (P966): two requests, the second only when there are labels. A label with
- * no MusicBrainz id is dropped, as Aurora knows labels only by that id. Null
+ * no MusicBrainz id is dropped, as Norsona knows labels only by that id. Null
  * when Wikidata has no such item.
  */
 export async function wikidataArtistLabels(qid: string): Promise<WikidataArtistLabel[] | null> {

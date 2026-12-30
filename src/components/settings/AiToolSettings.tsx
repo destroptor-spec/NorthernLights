@@ -10,7 +10,7 @@ const FEATURE_ICON: Record<AiToolFeature, React.ReactNode> = {
 
 const TOUCHES_NOTE: Record<AiToolInfo['touches'], string> = {
   library: 'Reads your library only.',
-  musicbrainz: 'Aurora asks MusicBrainz, one request a second.',
+  musicbrainz: 'Norsona asks MusicBrainz, one request a second.',
   listening: "Sends the listener's own plays and loved songs to the AI provider.",
 };
 
@@ -40,7 +40,7 @@ function ToolSwitch({ feature, tool, on, disabled, onToggle }: {
 }
 
 /**
- * Settings → GenAI: which tools each AI feature may ask Aurora to run
+ * Settings → GenAI: which tools each AI feature may ask Norsona to run
  * (system setting `aiTools`, #324). Only features with tools are listed.
  */
 export function AiToolSettings() {
@@ -73,7 +73,7 @@ export function AiToolSettings() {
       <p className="settings-group-description">
         {unsupported
           ? "This model doesn't call tools, so the AI features ask it without them. Choose another model to use them."
-          : 'Lookups Aurora runs for the AI while it works, so it answers from facts rather than from memory.'}
+          : 'Lookups Norsona runs for the AI while it works, so it answers from facts rather than from memory.'}
       </p>
       <div className="grid gap-4">
       {features.map(feature => (

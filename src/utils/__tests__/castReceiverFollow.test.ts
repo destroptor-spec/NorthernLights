@@ -1,6 +1,6 @@
 import { CastManager } from '../CastManager';
 import { ReceiverFollowAcks } from '../receiverSessionFollow';
-import { getAuroraClientId } from '../../api/auroraApi';
+import { getNorsonaClientId } from '../../api/norsonaApi';
 
 jest.mock('../PlaybackManager', () => ({ playbackManager: {} }));
 jest.mock('../../store', () => ({ usePlayerStore: { getState: () => ({ playlist: [], currentIndex: 0 }), setState: jest.fn() } }));
@@ -246,7 +246,7 @@ it("takes the receiver's status, following this device's session, for the handov
     const result = manager.handOverSessionToReceiver(handover, 'claim');
     for (let i = 0; i < 10 && sent.length === 0; i += 1) await Promise.resolve();
     expect(sent).toHaveLength(1);
-    raw({ type: 'aurora.status', caps: ['control', 'session-follow'], queueEntryId: 'entry-1', following: true, castingClientId: getAuroraClientId() });
+    raw({ type: 'aurora.status', caps: ['control', 'session-follow'], queueEntryId: 'entry-1', following: true, castingClientId: getNorsonaClientId() });
     await expect(result).resolves.toBe(true);
 });
 

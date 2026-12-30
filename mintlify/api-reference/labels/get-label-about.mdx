@@ -3,7 +3,7 @@ title: "Get label about"
 openapi: "GET /labels/{id}/about"
 description: "What MusicBrainz, Wikipedia, Last.fm, fanart.tv and Wikimedia Commons say about a label: facts, owners, founders, description and logo."
 ---
-<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
 The providers on the admin's **Label info** and **Label logo** lists, found by the label's MusicBrainz id. The first request looks the label up and can take several seconds; show the catalogue first and fill this in when it arrives. The answer is kept 90 days.
 
@@ -17,18 +17,18 @@ The providers on the admin's **Label info** and **Label logo** lists, found by t
 <RequestExample>
 
 ```bash cURL
-curl "https://aurora.example.com/api/v1/labels/5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4/about" \
-  -H "Authorization: Bearer $AURORA_APP_KEY" \
-  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+curl "https://norsona.example.com/api/v1/labels/5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4/about" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID"
 ```
 
 ```javascript JavaScript
-// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+// NORSONA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
 const id = "5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4";
-const res = await fetch(`${AURORA_URL}/api/v1/labels/${encodeURIComponent(id)}/about`, {
+const res = await fetch(`${NORSONA_URL}/api/v1/labels/${encodeURIComponent(id)}/about`, {
   headers: {
     Authorization: `Bearer ${appKey}`,
-    "X-Aurora-Client-Id": clientId,
+    "X-Norsona-Client-Id": clientId,
   },
 });
 if (!res.ok) {

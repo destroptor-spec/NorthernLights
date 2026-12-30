@@ -19,22 +19,22 @@ describe('adaptive HLS runtime caching', () => {
 
     it('routes only adaptive segment requests through rendition fallback', () => {
         expect(isAdaptiveHlsSegmentRequest({
-            url: new URL('https://aurora.test/api/stream/track/segment000.ts?quality=auto&adaptive=1&rendition=320k'),
+            url: new URL('https://norsona.test/api/stream/track/segment000.ts?quality=auto&adaptive=1&rendition=320k'),
         })).toBe(true);
         expect(isAdaptiveHlsSegmentRequest({
-            url: new URL('https://aurora.test/api/stream/track/segment000.ts?quality=128k'),
+            url: new URL('https://norsona.test/api/stream/track/segment000.ts?quality=128k'),
         })).toBe(false);
     });
 
     it('routes the Auto master and adaptive media playlists through offline fallback', () => {
         expect(isAdaptiveHlsPlaylistRequest({
-            url: new URL('https://aurora.test/api/stream/track/playlist.m3u8?quality=auto'),
+            url: new URL('https://norsona.test/api/stream/track/playlist.m3u8?quality=auto'),
         })).toBe(true);
         expect(isAdaptiveHlsPlaylistRequest({
-            url: new URL('https://aurora.test/api/stream/track/media.m3u8?quality=auto&adaptive=1&rendition=64k'),
+            url: new URL('https://norsona.test/api/stream/track/media.m3u8?quality=auto&adaptive=1&rendition=64k'),
         })).toBe(true);
         expect(isAdaptiveHlsPlaylistRequest({
-            url: new URL('https://aurora.test/api/stream/track/playlist.m3u8?quality=128k'),
+            url: new URL('https://norsona.test/api/stream/track/playlist.m3u8?quality=128k'),
         })).toBe(false);
     });
 
@@ -55,7 +55,7 @@ describe('adaptive HLS runtime caching', () => {
             value: { open },
         });
         const request = {
-            url: `https://aurora.test/api/stream/track/${filename}?adaptive=1&rendition=320k`,
+            url: `https://norsona.test/api/stream/track/${filename}?adaptive=1&rendition=320k`,
         } as Request;
 
         await expect(fallback({ request, error: new Error('offline') })).resolves.toBe(cachedResponse);
@@ -70,7 +70,7 @@ describe('adaptive HLS runtime caching', () => {
             value: { open: jest.fn().mockResolvedValue({ match: jest.fn().mockResolvedValue(undefined) }) },
         });
         const request = {
-            url: 'https://aurora.test/api/stream/track/segment999.ts?adaptive=1&rendition=320k',
+            url: 'https://norsona.test/api/stream/track/segment999.ts?adaptive=1&rendition=320k',
         } as Request;
 
         await expect(reuseCachedAdaptiveAudioChunk({ request, error: networkError })).rejects.toBe(networkError);
@@ -80,10 +80,10 @@ describe('adaptive HLS runtime caching', () => {
 
 describe('public image caching boundary', () => {
     it.each(['/api/status', '/api/private.jpg', '/rest/getCoverArt.png', '/api/library/scan/status'])('does not capture authenticated/API requests: %s', (pathname) => {
-        expect(isPublicImageRequest({ url: new URL(pathname, 'https://aurora.test'), sameOrigin: true })).toBe(false);
+        expect(isPublicImageRequest({ url: new URL(pathname, 'https://norsona.test'), sameOrigin: true })).toBe(false);
     });
     it('retains public image caching', () => {
-        expect(isPublicImageRequest({ url: new URL('https://aurora.test/cover.jpg'), sameOrigin: true })).toBe(true);
+        expect(isPublicImageRequest({ url: new URL('https://norsona.test/cover.jpg'), sameOrigin: true })).toBe(true);
     });
     it.each([
         'https://images.genius.com/0d46b6d23734cdfc989af2eeb4730f9a.640x640x1.jpg',

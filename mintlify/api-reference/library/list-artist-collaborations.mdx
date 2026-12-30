@@ -5,22 +5,22 @@ description: "Every collaboration (an act such as \"Macklemore & Ryan Lewis\") w
 ---
 
 <Info>
-  Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).
+  Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).
 </Info>
 
 <RequestExample>
 
 ```bash cURL
-curl "https://aurora.example.com/api/v1/artists/collaborations" \
-  -H "Authorization: Bearer $AURORA_APP_KEY" \
-  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+curl "https://norsona.example.com/api/v1/artists/collaborations" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID"
 ```
 
 ```javascript JavaScript
-// aurora(): the request helper from /listener-api/authentication#a-request-helper
-import { aurora } from "./aurora.js";
+// norsona(): the request helper from /listener-api/authentication#a-request-helper
+import { norsona } from "./norsona.js";
 
-const { data } = await aurora("/artists/collaborations");
+const { data } = await norsona("/artists/collaborations");
 const membersByCollab = new Map(data.collaborations.map((c) => [c.id, c.members]));
 ```
 

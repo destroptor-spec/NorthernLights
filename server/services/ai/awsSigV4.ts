@@ -1,5 +1,5 @@
 // AWS Signature Version 4 for Amazon Bedrock (#326), with Node's crypto:
-// enough for JSON requests to one service in one region, so Aurora needs no
+// enough for JSON requests to one service in one region, so Norsona needs no
 // AWS SDK. Checked against AWS's published examples (awsSigV4.test.ts).
 import { createHash, createHmac } from 'crypto';
 

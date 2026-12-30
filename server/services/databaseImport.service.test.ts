@@ -14,10 +14,10 @@ import { pipeline } from 'stream/promises';
 
 jest.mock('./containerControl.service', () => ({ getContainerRuntime: () => null, getContainerStatus: jest.fn() }));
 
-const NAME = 'aurora-20261013T075850Z-11d14c3.dump';
+const NAME = 'norsona-20261013T075850Z-11d14c3.dump';
 
 function writeExport(overrides: Partial<ExportManifest> = {}, content = 'PGDMP-data') {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-import-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-import-'));
   const dumpPath = path.join(dir, NAME);
   fs.writeFileSync(dumpPath, content);
   const manifest: ExportManifest = {
@@ -96,7 +96,7 @@ describe('importDatabase', () => {
   it('imports a .tar downloaded from Settings, then removes what it unpacked', async () => {
     const dumpPath = writeExport();
     const bundle = openBundle(NAME, path.dirname(dumpPath));
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-import-tar-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-import-tar-'));
     const tar = path.join(dir, bundle.name);
     await pipeline(bundle.stream(), fs.createWriteStream(tar));
     const pg = fakePostgres();
@@ -115,12 +115,12 @@ describe('importDatabase', () => {
   });
 
   it('refuses a .tar that is not one export, and cleans up', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-import-tar-'));
-    const tar = path.join(dir, 'aurora-20261210T135618Z-abc1234.tar');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-import-tar-'));
+    const tar = path.join(dir, 'norsona-20261210T135618Z-abc1234.tar');
     fs.writeFileSync(tar, Buffer.alloc(1024));
     await expect(importDatabase(base(fakePostgres(), tar))).rejects.toBeInstanceOf(ImportRefusedError);
     await expect(importDatabase(base(fakePostgres(), path.join(dir, 'missing.tar')))).rejects.toBeInstanceOf(ImportRefusedError);
-    expect(fs.readdirSync(dir)).toEqual(['aurora-20261210T135618Z-abc1234.tar']);
+    expect(fs.readdirSync(dir)).toEqual(['norsona-20261210T135618Z-abc1234.tar']);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
@@ -150,7 +150,7 @@ describe('importDatabase', () => {
 
   it.each([
     ['a missing library folder', { rootExists: () => false }, {}, /library folders do not exist/],
-    ['Aurora still connected', {}, { connected: 1 }, /Stop Aurora first/],
+    ['Norsona still connected', {}, { connected: 1 }, /Stop Norsona first/],
     ['an older Postgres', {}, { serverVersionNum: '150004' }, /from Postgres 16; this server runs 15/],
   ])('refuses %s before creating anything', async (_label, extra, pgOptions, message) => {
     const pg = fakePostgres(pgOptions);
@@ -186,11 +186,11 @@ describe('importDatabase: schema', () => {
     expect(pg.adminSql.some(q => q.includes('RENAME TO'))).toBe(false);
   });
 
-  it('refuses an export whose schema needs a newer Aurora, before touching the database', async () => {
+  it('refuses an export whose schema needs a newer Norsona, before touching the database', async () => {
     const pg = fakePostgres();
     const dumpPath = writeExport({ schema: { version: 4, floor: 3 }, app: { version: '1.2.0', commit: 'f00ba12' } });
     await expect(importDatabase(base(pg, dumpPath, { knownSchema: 2 }))).rejects.toThrow(
-      "The export's schema (migration 4) needs an Aurora that knows migration 3 or later; this one knows up to 2. Import it with Aurora 1.2.0 or newer.",
+      "The export's schema (migration 4) needs a Norsona that knows migration 3 or later; this one knows up to 2. Import it with Norsona 1.2.0 or newer.",
     );
     expect(pg.adminSql.some(q => q.startsWith('CREATE DATABASE'))).toBe(false);
   });
@@ -200,7 +200,7 @@ describe('importDatabase: schema', () => {
     const lines: string[] = [];
     const result = await importDatabase(base(pg, writeExport({ schema: { version: 4, floor: 1 } }), { knownSchema: 2, log: (l: string) => lines.push(l) }));
     expect(result.switched).toBe(true);
-    expect(lines).toContain("The export's schema (migration 4) is newer than this Aurora's 2, and compatible with it.");
+    expect(lines).toContain("The export's schema (migration 4) is newer than this Norsona's 2, and compatible with it.");
   });
 
   it('takes exports made before the ledger (no schema field)', async () => {
@@ -213,8 +213,8 @@ describe('helpers', () => {
   it('reads only a matching manifest of a supported format', () => {
     expect(readManifest(writeExport()).name).toBe(NAME);
     expect(() => readManifest(writeExport({ formatVersion: 2 }))).toThrow('Unsupported export format 2');
-    expect(() => readManifest(writeExport({ name: 'aurora-20261013T000000Z-other.dump' }))).toThrow('describes');
-    expect(() => readManifest('/nowhere/aurora-20261013T075850Z-11d14c3.dump')).toThrow('manifest is missing');
+    expect(() => readManifest(writeExport({ name: 'norsona-20261013T000000Z-other.dump' }))).toThrow('describes');
+    expect(() => readManifest('/nowhere/norsona-20261013T075850Z-11d14c3.dump')).toThrow('manifest is missing');
   });
 
   it('reports library folders that are not on this host', () => {

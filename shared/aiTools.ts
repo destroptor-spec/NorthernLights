@@ -4,7 +4,7 @@
 export const AI_TOOL_FEATURES = ['reviewAnalysis', 'customPlaylist'] as const;
 export type AiToolFeature = typeof AI_TOOL_FEATURES[number];
 
-/** What a tool reaches: the library only, an outside service (asked by Aurora, at its pace), or a user's listening. */
+/** What a tool reaches: the library only, an outside service (asked by Norsona, at its pace), or a user's listening. */
 export type AiToolTouches = 'library' | 'musicbrainz' | 'listening';
 
 export interface AiToolInfo {

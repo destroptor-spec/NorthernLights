@@ -88,7 +88,7 @@ export async function lfmFetch(
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      'User-Agent': 'AuroraMediaServer/1.0'
+      'User-Agent': 'NorsonaMediaServer/1.0'
     },
     body: body.toString(),
     signal: AbortSignal.timeout(10000),
@@ -210,7 +210,7 @@ export async function getScrobblesInRange(userId: string, fromTs: number, toTs: 
         + `&user=${encodeURIComponent(username)}&api_key=${encodeURIComponent(apiKey)}`
         + `&format=json&limit=${LFM_HISTORY_PAGE_SIZE}&page=${page}&from=${fromTs}&to=${toTs}`;
       const res = await fetch(url, {
-        headers: { 'User-Agent': 'AuroraMediaServer/1.0' },
+        headers: { 'User-Agent': 'NorsonaMediaServer/1.0' },
         signal: AbortSignal.timeout(8000),
       });
       const json: any = await res.json().catch(() => null);

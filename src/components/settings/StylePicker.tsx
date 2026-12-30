@@ -13,7 +13,7 @@ export interface GenreTaxonomy {
 const optionText = (target: GenreTarget) => target.style ? `${target.style} · ${target.genre}` : target.genre;
 
 /**
- * Picks one or more of Aurora's genres and styles. Type to filter the list
+ * Picks one or more of Norsona's genres and styles. Type to filter the list
  * (the same input + datalist as Manual merge); an exact pick becomes a chip.
  */
 export const StylePicker: React.FC<{

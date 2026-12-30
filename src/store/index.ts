@@ -47,8 +47,8 @@ import { sessionTitle } from '../utils/listenTogetherText';
 import { normaliseMetadataProviderPriority, popularTracksAvailable, type MetadataProviderPriority } from '../../shared/metadataProviders';
 import { isLastFmPlan, lastFmProFeaturesOn, type LastFmPlan } from '../../shared/lastfmPlan';
 import {
-  auroraApiAllPages,
-  auroraApiRequest,
+  norsonaApiAllPages,
+  norsonaApiRequest,
   createUuid,
   fetchNextRecommendation,
   toArtworkSrc,
@@ -58,7 +58,7 @@ import {
   type Genre as ApiV1Genre,
   type Playlist as ApiV1Playlist,
   type PlaylistSummary as ApiV1PlaylistSummary,
-} from '../api/auroraApi';
+} from '../api/norsonaApi';
 
 export interface ToastItem {
   id: number;
@@ -478,7 +478,7 @@ const mapApiV1Genre = (genre: ApiV1Genre): EntityInfo => ({
  * must never disturb playback.
  */
 function reportPlayback(authHeaders: Record<string, string>, trackId: string, kind: 'nowPlaying' | 'played' | 'skipped', positionMs?: number): void {
-  auroraApiRequest('/playback/reports', authHeaders, {
+  norsonaApiRequest('/playback/reports', authHeaders, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ eventId: createUuid(), trackId, kind, ...(positionMs !== undefined ? { positionMs } : {}) }),
@@ -1054,7 +1054,7 @@ export interface PlayerState {
   resolvePlayWhere: (choice: 'remote' | 'here' | null) => Promise<void>;
   /** The device chip by "Playing on …": choose again where actions go. */
   openPlayWhere: () => void;
-  /** The user's devices with Aurora open now, kept live from the event stream (Connect menu). */
+  /** The user's devices with Norsona open now, kept live from the event stream (Connect menu). */
   connectedDevices: ConnectedDevice[];
   setConnectedDevices: (devices: ConnectedDevice[]) => void;
   /** Connect → another device: it takes the session over and plays it from where it is. */
@@ -1236,7 +1236,7 @@ export const usePlayerStore = create<PlayerState>()(
           // When unmuted, VOLUME_LEVEL_CHANGED fires with the restored value
         },
         onTrackChange: (index, how) => {
-          // The receiver, or Aurora's Android player, moved through the queue itself — sync the UI
+          // The receiver, or Norsona's Android player, moved through the queue itself — sync the UI
           const state = get();
           if ((index !== state.currentIndex || how?.restarted) && index >= 0 && index < state.playlist.length) {
             const left = state.currentIndex !== null ? state.playlist[state.currentIndex] : null;
@@ -1505,7 +1505,7 @@ export const usePlayerStore = create<PlayerState>()(
         const { authToken } = get();
         const writesBefore = playlistWrites.get(playlistId)?.latest ?? 0;
         const read = (async () => {
-          const playlist = await auroraApiRequest<ApiV1Playlist>(`/playlists/${encodeURIComponent(playlistId)}`, get().getAuthHeader());
+          const playlist = await norsonaApiRequest<ApiV1Playlist>(`/playlists/${encodeURIComponent(playlistId)}`, get().getAuthHeader());
           const { mediaAccessToken, streamingQuality } = get();
           const populated = mapApiV1Playlist(playlist, mediaAccessToken || '', streamingQuality);
           const writes = playlistWrites.get(playlistId);
@@ -2593,7 +2593,7 @@ export const usePlayerStore = create<PlayerState>()(
             ) => {
               const values: U[] = [];
               let lastPublish = -Infinity;
-              await auroraApiAllPages<T>(path, authHeaders, ac.signal, (items, complete) => {
+              await norsonaApiAllPages<T>(path, authHeaders, ac.signal, (items, complete) => {
                 values.push(...items.map(map));
                 const now = performance.now();
                 if (complete || (!hasExisting && now - lastPublish >= 150)) {
@@ -2722,7 +2722,7 @@ export const usePlayerStore = create<PlayerState>()(
                   set((state) => state.playlists.length > 0 ? {} : { playlists: mapApiV1PlaylistSummaries(seen, state.mediaAccessToken || '', []) });
                 });
               }
-              const playlists = await auroraApiRequest<ApiV1PlaylistSummary[]>('/playlists/summaries', authHeaders, { signal: ac.signal });
+              const playlists = await norsonaApiRequest<ApiV1PlaylistSummary[]>('/playlists/summaries', authHeaders, { signal: ac.signal });
               answered = true;
               rememberSeen(userId, PLAYLISTS_SEEN, playlists);
               set((state) => ({ playlists: mapApiV1PlaylistSummaries(playlists, state.mediaAccessToken || '', state.playlists) }));
@@ -2753,7 +2753,7 @@ export const usePlayerStore = create<PlayerState>()(
                   set((state) => state.discoverPlaylists.length > 0 ? {} : { discoverPlaylists: mapApiV1PlaylistSummaries(seen, state.mediaAccessToken || '', []) });
                 });
               }
-              const playlists = await auroraApiRequest<ApiV1PlaylistSummary[]>('/playlists/discover/summaries', authHeaders);
+              const playlists = await norsonaApiRequest<ApiV1PlaylistSummary[]>('/playlists/discover/summaries', authHeaders);
               answered = true;
               if (get().currentUser?.id === userId) rememberSeen(userId, DISCOVER_SEEN, playlists);
               set((state) => ({ discoverPlaylists: mapApiV1PlaylistSummaries(playlists, state.mediaAccessToken || '', state.discoverPlaylists) }));
@@ -2791,7 +2791,7 @@ export const usePlayerStore = create<PlayerState>()(
         createPlaylist: async (title: string, description?: string) => {
            try {
               const authHeaders = get().getAuthHeader();
-              const created = await auroraApiRequest<ApiV1Playlist>('/playlists', authHeaders, {
+              const created = await norsonaApiRequest<ApiV1Playlist>('/playlists', authHeaders, {
                  method: 'POST',
                  headers: { 'Content-Type': 'application/json' },
                  body: JSON.stringify({ title, description })
@@ -2809,7 +2809,7 @@ export const usePlayerStore = create<PlayerState>()(
          deletePlaylist: async (playlistId: string) => {
             try {
                const authHeaders = get().getAuthHeader();
-               await auroraApiRequest(`/playlists/${encodeURIComponent(playlistId)}`, authHeaders, { method: 'DELETE' });
+               await norsonaApiRequest(`/playlists/${encodeURIComponent(playlistId)}`, authHeaders, { method: 'DELETE' });
                set({ playlists: get().playlists.filter((p: Playlist) => p.id !== playlistId) });
             } catch (e) {
                console.error("Failed to delete playlist", e);
@@ -2819,7 +2819,7 @@ export const usePlayerStore = create<PlayerState>()(
          togglePin: async (playlistId: string, pinned: boolean) => {
             try {
                const authHeaders = get().getAuthHeader();
-               await auroraApiRequest(`/playlists/${encodeURIComponent(playlistId)}/state`, authHeaders, {
+               await norsonaApiRequest(`/playlists/${encodeURIComponent(playlistId)}/state`, authHeaders, {
                   method: 'PATCH',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ pinned })
@@ -2843,7 +2843,7 @@ export const usePlayerStore = create<PlayerState>()(
             });
             try {
                const authHeaders = get().getAuthHeader();
-               await auroraApiRequest(`/playlists/${encodeURIComponent(playlistId)}/state`, authHeaders, {
+               await norsonaApiRequest(`/playlists/${encodeURIComponent(playlistId)}/state`, authHeaders, {
                   method: 'PATCH',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ private: isPrivate }),
@@ -2869,7 +2869,7 @@ export const usePlayerStore = create<PlayerState>()(
 
             try {
                const authHeaders = get().getAuthHeader();
-               await auroraApiRequest(`/playlists/${encodeURIComponent(playlistId)}`, authHeaders, {
+               await norsonaApiRequest(`/playlists/${encodeURIComponent(playlistId)}`, authHeaders, {
                   method: 'PATCH',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify(updates),
@@ -2907,7 +2907,7 @@ export const usePlayerStore = create<PlayerState>()(
            }
 
            try {
-             const saved = await auroraApiRequest<ApiV1Playlist>(`/playlists/${encodeURIComponent(playlistId)}/tracks`, get().getAuthHeader(), {
+             const saved = await norsonaApiRequest<ApiV1Playlist>(`/playlists/${encodeURIComponent(playlistId)}/tracks`, get().getAuthHeader(), {
                method: 'PUT',
                headers: { 'Content-Type': 'application/json' },
                body: JSON.stringify({ trackIds: nextTrackIds }),
@@ -2982,7 +2982,7 @@ export const usePlayerStore = create<PlayerState>()(
 
           try {
             const authHeaders = get().getAuthHeader();
-            const data = await auroraApiRequest<{ providers?: Array<{ status?: string }> }>(
+            const data = await norsonaApiRequest<{ providers?: Array<{ status?: string }> }>(
               `/tracks/${encodeURIComponent(track.id)}/loved`,
               authHeaders,
               {

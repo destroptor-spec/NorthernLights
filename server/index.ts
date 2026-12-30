@@ -12,7 +12,7 @@ import './env.load';
 import { installShutdownHandlers, onShutdown, shutdownHttpServer } from './shutdown';
 installShutdownHandlers();
 // Right after .env (it reads LOG_DIR and the limits): the console is also
-// recorded in Aurora's rotating log files from here on.
+// recorded in Norsona's rotating log files from here on.
 import './logging.install';
 
 import express from 'express';
@@ -147,8 +147,8 @@ app.use(cors({
     'Accept-Encoding',
     'Authorization',
     'X-Request-Id',
-    'X-Aurora-Client-Id',
-    'X-Aurora-Client-Name',
+    'X-Norsona-Client-Id',
+    'X-Norsona-Client-Name',
   ],
   exposedHeaders: [
     'Content-Range',
@@ -157,7 +157,7 @@ app.use(cors({
     'Content-Type',
     'ETag',
     'X-Request-Id',
-    'X-Aurora-API-Version',
+    'X-Norsona-API-Version',
   ]
 }));
 // gzip JSON/text responses. The library/playlist/hub payloads are large,
@@ -340,8 +340,8 @@ if (fs.existsSync(distPath)) {
     }
 
     const safeInviterName = escapeHtml(inviterName);
-    const title = `${safeInviterName} invited you to Aurora`;
-    const description = `Join ${safeInviterName}'s Aurora music library — your own private, AI-powered music player.`;
+    const title = `${safeInviterName} invited you to Norsona`;
+    const description = `Join ${safeInviterName}'s Norsona music library — your own private, AI-powered music player.`;
     const imageUrl = `${origin}/apple-touch-icon.png`;
     const inviteUrl = `${origin}/invite/${encodeURIComponent(token)}`;
     const safeImageUrl = escapeHtml(imageUrl);
@@ -394,12 +394,12 @@ app.get('/api/client-config', (_req, res) => {
   });
 });
 
-// OpenSubsonic clients authenticate with Aurora-managed API keys, not JWTs.
+// OpenSubsonic clients authenticate with Norsona-managed API keys, not JWTs.
 // Mount /rest before the global JWT middleware so third-party clients can
-// reach it without Aurora browser session tokens.
+// reach it without Norsona browser session tokens.
 app.use('/rest', subsonicRoutes);
 
-// Aurora's in-development listener API supports browser JWT sessions, dedicated app
+// Norsona's in-development listener API supports browser JWT sessions, dedicated app
 // keys, and short-lived scoped tokens. Its router owns authentication so it
 // must be mounted before the browser-only global JWT middleware.
 app.use('/api/v1', apiV1Routes);
@@ -463,7 +463,7 @@ app.get('/api/health', async (req, res) => {
     if (probe.ok) dbLatency = probe.latencyMs;
   }
 
-  // An externally managed database (AURORA_DB_MANAGED=external) has no container to ask about.
+  // An externally managed database (NORSONA_DB_MANAGED=external) has no container to ask about.
   if (!isDatabaseExternal()) {
     try {
       containerStatus = await healthContainerStatus(getConfiguredDatabaseInfo().name);
@@ -481,7 +481,7 @@ app.get('/api/health', async (req, res) => {
       runtime: require('./services/containerControl.service').containerRuntime || 'unknown',
       image: containerStatus.image
     } : null,
-    message: 'Aurora Media Server is running!' 
+    message: 'Norsona Media Server is running!' 
   });
 });
 
@@ -501,7 +501,7 @@ function checkFfmpegAvailability() {
 }
 
 // Start server
-// The folders Aurora writes to (config/paths.ts): each must be writable. Without
+// The folders Norsona writes to (config/paths.ts): each must be writable. Without
 // the cover cache or the work folder the server can't run; the others warn.
 import { checkWritableDirs, describeDirProblem, paths, removeStaleDirs } from './config/paths';
 import { databaseManagement, isDatabaseExternal } from './config/database';
@@ -509,7 +509,7 @@ if (databaseManagement.error) {
   console.error(`[Config] ${databaseManagement.error}`);
   process.exit(1);
 }
-if (isDatabaseExternal()) console.log('[Config] Database managed outside Aurora (AURORA_DB_MANAGED=external): no container control.');
+if (isDatabaseExternal()) console.log('[Config] Database managed outside Norsona (NORSONA_DB_MANAGED=external): no container control.');
 for (const problem of checkWritableDirs()) {
   const message = describeDirProblem(problem);
   if (problem.required) {
@@ -547,7 +547,7 @@ containerEvents.on('containerRestarted', ({ name }) => {
 });
 
 const httpServer = app.listen(port, () => {
-  console.log(`Aurora Media Server listening at http://localhost:${port}`);
+  console.log(`Norsona Media Server listening at http://localhost:${port}`);
 });
 shutdownHttpServer(httpServer);
 

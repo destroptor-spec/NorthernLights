@@ -1,5 +1,5 @@
 // "At a glance" on the artist page: a short, plain summary written from what
-// Aurora knows (MusicBrainz or TheAudioDB facts, the library's credits and
+// Norsona knows (MusicBrainz or TheAudioDB facts, the library's credits and
 // counts, Last.fm listeners). Deterministic: the same facts always give the
 // same sentences, and nothing is said that the facts don't support. No
 // pronouns: the artist is named, so nobody is misgendered.

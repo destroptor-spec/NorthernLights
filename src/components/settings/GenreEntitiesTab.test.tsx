@@ -144,7 +144,7 @@ test('a lone artist\'s tags and the audio fill in a suggestion, and a style few 
   render(<GenreEntitiesTab />);
   // Each source says what it is and where it comes from.
   expect(await screen.findByText('How the tracks sound')).toBeTruthy();
-  expect(screen.getByText(/^From Aurora's analysis of the audio in all 135 tracks\./)).toBeTruthy();
+  expect(screen.getByText(/^From Norsona's analysis of the audio in all 135 tracks\./)).toBeTruthy();
   expect(screen.getByText('Instrumental (Hip Hop)')).toBeTruthy();
   expect(screen.getByText(/^What listeners tag Pretty Lights with on Last\.fm and MusicBrainz/)).toBeTruthy();
   expect(screen.getByText('downtempo')).toBeTruthy();

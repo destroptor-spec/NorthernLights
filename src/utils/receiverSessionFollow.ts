@@ -4,7 +4,7 @@
 // The receiver tells what it can do only in `aurora.status`, which it first
 // sends once something is loaded, so the sender cannot know at the first LOAD.
 // The LOAD therefore stays exactly as it is, and the credential travels in its
-// own acknowledged message on the Aurora channel, which also serves a joined
+// own acknowledged message on the Norsona channel, which also serves a joined
 // or rejoined session and every later refresh.
 
 /** In `aurora.status` caps: this receiver build follows a session itself. */

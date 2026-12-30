@@ -1,37 +1,37 @@
 ---
 title: "Updates"
-description: "Update Norsona with aurora-update: checks first, a backup, the new image, and a way back if it fails."
+description: "Update Norsona with norsona-update: checks first, a backup, the new image, and a way back if it fails."
 keywords:
   - "update"
   - "upgrade"
-  - "aurora-update"
+  - "norsona-update"
   - "rollback"
 ---
 
-The bundle's `aurora-update` command moves Norsona to another release with a database backup first, and goes back by itself if the new version doesn't start. It works with Docker Compose and podman-compose, and picks the one that runs this stack.
+The bundle's `norsona-update` command moves Norsona to another release with a database backup first, and goes back by itself if the new version doesn't start. It works with Docker Compose and podman-compose, and picks the one that runs this stack.
 
 ## Update
 
 From the folder with `compose.yaml` (with `sudo` if your containers need it):
 
 ```bash
-./aurora-update --check 1.0.1    # only the checks; changes nothing
-./aurora-update 1.0.1            # the release 1.0.1, or a full image name
+./norsona-update --check 1.0.1    # only the checks; changes nothing
+./norsona-update 1.0.1            # the release 1.0.1, or a full image name
 ```
 
-Releases are listed on [GitHub](https://github.com/destroptor-spec/NorthernLights/releases). Image tags never move across major versions: there is no `latest`. `1.2.3` is also tagged `1.2` and `1`; previews (`1.2.3-rc.4`) are also tagged `rc`.
+Releases are listed on [GitHub](https://github.com/destroptor-spec/norsona/releases). Image tags never move across major versions: there is no `latest`. `1.2.3` is also tagged `1.2` and `1`; previews (`1.2.3-rc.4`) are also tagged `rc`.
 
 ## Knowing when to update
 
-Once a day Norsona asks GitHub which releases are out. When there is a newer one, **Settings → System → Service** shows it with a link to its release notes and the command to run, for example `./aurora-update 1.0.1`. Nothing is installed for you.
+Once a day Norsona asks GitHub which releases are out. When there is a newer one, **Settings → System → Service** shows it with a link to its release notes and the command to run, for example `./norsona-update 1.0.1`. Nothing is installed for you.
 
 - A server on a stable release is offered stable releases only. A server on a preview (`-rc`) is offered newer previews and stable releases.
 - The request is anonymous and sends nothing about your server. GitHub sees the address it comes from, as with any request.
-- **Check now** asks straight away. The switch beside it turns the check off; `AURORA_UPDATE_CHECK=off` in `aurora.env` turns it off for the server, for one that must not reach the internet.
+- **Check now** asks straight away. The switch beside it turns the check off; `NORSONA_UPDATE_CHECK=off` in `norsona.env` turns it off for the server, for one that must not reach the internet.
 - Every release runs on the maintainer's own server before it is published, so a release is offered only once it has.
 
 <Note>
-  `aurora-update` changes the image only. When a release changes `compose.yaml`, its notes say so: replace `compose.yaml` from the new bundle first, and keep `.env`, `aurora.env`, `secrets/` and any `compose.override.yaml`.
+  `norsona-update` changes the image only. When a release changes `compose.yaml`, its notes say so: replace `compose.yaml` from the new bundle first, and keep `.env`, `norsona.env`, `secrets/` and any `compose.override.yaml`.
 </Note>
 
 ## What it does
@@ -63,18 +63,18 @@ Once a day Norsona asks GitHub which releases are out. When there is a newer one
 | `2` | The new image failed; Norsona is back on the old one. |
 | `3` | Norsona is stopped and needs the restore below. |
 
-Every run ends with a `result=` line in `aurora-update.log` beside `compose.yaml`; the container log of a failed start is there too.
+Every run ends with a `result=` line in `norsona-update.log` beside `compose.yaml`; the container log of a failed start is there too.
 
 ### Restore after status 3
 
 The command prints these with the backup's real name:
 
 ```bash
-docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/aurora-…-pre-update.dump --keep-secrets
+docker compose run --rm norsona node dist-server/scripts/db-import.js /data/backups/norsona-…-pre-update.dump --keep-secrets
 docker compose up -d
 ```
 
-The import asks before switching and keeps the replaced database as `aurora_prev_<time>`.
+The import asks before switching and keeps the replaced database as `norsona_prev_<time>`.
 
 ## Options
 
@@ -90,5 +90,5 @@ The import asks before switching and keeps the replaced database as `aurora_prev
 
 - podman-compose recreates both containers when the image changes, so the database restarts too; its data stays in its volume.
 - The `pre-update` exports count toward the newest 10 kept besides the automatic ones.
-- Images from before `aurora-update` (1.0.0-rc.7 and older) lack the checks it needs. Update those by hand once: export (**Settings → Database → Export now**), set `AURORA_IMAGE` in `.env`, then `docker compose up -d`.
+- Images from before `norsona-update` (1.0.0-rc.7 and older) lack the checks it needs. Update those by hand once: export (**Settings → Database → Export now**), set `NORSONA_IMAGE` in `.env`, then `docker compose up -d`.
 - Each new version migrates the database on its first start, before `/api/ready` turns 200. See [Schema migrations](/server/health-and-logs#schema-migrations).

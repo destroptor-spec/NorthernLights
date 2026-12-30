@@ -8,14 +8,14 @@ description: "Download cover art as AVIF. Use a signed link from the links endpo
 <RequestExample>
 
 ```bash cURL
-curl "https://aurora.example.com/api/v1/artwork/4f9a1c0e7b2d58e36a0c9f1b7e4d2a85?size=640&sig=Sx8k2Lq0" \
+curl "https://norsona.example.com/api/v1/artwork/4f9a1c0e7b2d58e36a0c9f1b7e4d2a85?size=640&sig=Sx8k2Lq0" \
   -o cover.avif
 ```
 
 ```javascript JavaScript
 const hash = "4f9a1c0e7b2d58e36a0c9f1b7e4d2a85";
 // Signed links load with no header, so a plain <img> works:
-img.src = `${AURORA_URL}/api/v1/artwork/${hash}?size=640&sig=${sig}`;
+img.src = `${NORSONA_URL}/api/v1/artwork/${hash}?size=640&sig=${sig}`;
 ```
 
 </RequestExample>

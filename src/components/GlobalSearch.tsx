@@ -6,7 +6,7 @@ import { Search as SearchIcon, X, Play, MoreHorizontal, ChevronDown, Building2 }
 import { artistEntryFromLink, forgetSearch, refreshRecentSearches, rememberSearch, useRecentSearches, type RecentSearchEntry } from '../utils/recentSearches';
 import { coverUrlFor } from '../utils/coverUrl';
 import { TrackInfo } from '../utils/fileSystem';
-import { auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
+import { norsonaApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/norsonaApi';
 import { toPlayableTracks } from '../utils/playableTracks';
 import { searchRecordingDetails } from '../utils/searchRecordingDetails';
 import { AlbumArt } from './AlbumArt';
@@ -339,7 +339,7 @@ function SearchPreview({ query, onSeeAll, ...actions }: Omit<ResultsProps, keyof
         const controller = new AbortController();
         const timer = window.setTimeout(async () => {
             try {
-                const data = await auroraApiRequest<{ artists: ArtistSummary[]; albums: AlbumSummary[]; tracks: Track[]; labels?: Array<{ id: string; name: string }> }>(
+                const data = await norsonaApiRequest<{ artists: ArtistSummary[]; albums: AlbumSummary[]; tracks: Track[]; labels?: Array<{ id: string; name: string }> }>(
                     `/search?q=${encodeURIComponent(query)}&artistLimit=5&albumLimit=5&trackLimit=10&labelLimit=3&types=${SEARCH_RESULT_TYPES}`,
                     usePlayerStore.getState().getAuthHeader(), { signal: controller.signal },
                 );

@@ -3,7 +3,7 @@
  *
  * While no account exists, whoever reaches a fresh server first could create
  * its owner. So creating the owner needs a one-time setup code: made when the
- * server finds no account, printed to its log (`docker compose logs aurora`),
+ * server finds no account, printed to its log (`docker compose logs norsona`),
  * kept in memory only, and gone once the owner exists. A restart makes a new
  * one.
  *
@@ -48,10 +48,10 @@ export function getSetupCode(log: (line: string) => void = line => console.log(l
   if (!current) {
     current = generateSetupCode();
     const url = (process.env.SERVER_URL || '').trim().replace(/\/+$/, '');
-    log('[Setup] No account exists yet. To create the owner, open Aurora in a browser and enter this setup code:');
+    log('[Setup] No account exists yet. To create the owner, open Norsona in a browser and enter this setup code:');
     log(`[Setup]     ${current}`);
     if (url) log(`[Setup] Or open ${url}/?setup=${current}`);
-    log('[Setup] The code works once and changes when Aurora restarts.');
+    log('[Setup] The code works once and changes when Norsona restarts.');
   }
   return current;
 }

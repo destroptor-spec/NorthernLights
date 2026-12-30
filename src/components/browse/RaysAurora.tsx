@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, type RefObject } from 'react';
-import { makeAurora, type AuroraSound } from '../../utils/auroraSignature';
+import { makeAurora, type NorsonaSound } from '../../utils/auroraSignature';
 
 /** The aurora is a soft backdrop: drawn at most this many pixels on its long side, then scaled by CSS. */
 const MAX_SIDE = 1600;
@@ -61,7 +61,7 @@ function starLayer(w: number, h: number, cell: number, id: string) {
  * changes; the stars are redrawn when the theme does.
  */
 export const RaysAurora: React.FC<{
-  sound: AuroraSound;
+  sound: NorsonaSound;
   /** The hero: the curtains are laid out over it alone, however far the stars reach below. */
   heroRef?: RefObject<HTMLElement | null>;
 }> = ({ sound, heroRef }) => {

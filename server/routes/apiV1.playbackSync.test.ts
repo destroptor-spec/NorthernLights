@@ -23,9 +23,9 @@ async function through(path: string, apiV1: Record<string, unknown>) {
 }
 
 const clients = [
-  { userId: 'u1', authKind: 'jwt', clientId: 'web-browser', clientName: 'Aurora Web' },
-  { userId: 'u1', authKind: 'appKey', clientId: 'aurora_app_1', clientName: 'Some listener app' },
-  { userId: 'u1', authKind: 'scoped', scope: 'output', clientId: 'phone', clientName: 'Aurora playback output' },
+  { userId: 'u1', authKind: 'jwt', clientId: 'web-browser', clientName: 'Norsona Web' },
+  { userId: 'u1', authKind: 'appKey', clientId: 'norsona_app_1', clientName: 'Some listener app' },
+  { userId: 'u1', authKind: 'scoped', scope: 'output', clientId: 'phone', clientName: 'Norsona playback output' },
 ];
 
 it('guards the session routes only', () => {

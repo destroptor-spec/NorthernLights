@@ -10,6 +10,6 @@
     "sourceMap": true,
     "resolveJsonModule": true
   },
-  "include": ["server", "shared", "scripts/db-export.ts", "scripts/db-import.ts", "scripts/aurora-info.ts"],
+  "include": ["server", "shared", "scripts/db-export.ts", "scripts/db-import.ts", "scripts/norsona-info.ts"],
   "exclude": ["**/*.test.ts", "**/__tests__/**"]
 }

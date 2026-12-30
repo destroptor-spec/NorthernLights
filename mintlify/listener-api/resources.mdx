@@ -148,16 +148,16 @@ The server also scrobbles these reports to the Last.fm and ListenBrainz accounts
 Every list answers `{ data: [...], page: { nextCursor }, meta: { requestId } }`. Follow `nextCursor` until it is `null`. Pages are keyed on the last item, so a scan that runs while you read cannot repeat an item, but it can add or remove items you have already passed. To be sure you have a consistent copy, read `libraryRevision` from `GET /meta` before and after: if it changed, read the list again. This uses the [request helper](/listener-api/authentication#a-request-helper).
 
 ```javascript
-import { aurora } from "./aurora.js";
+import { norsona } from "./norsona.js";
 
-const libraryRevision = async () => (await aurora("/meta")).data.libraryRevision;
+const libraryRevision = async () => (await norsona("/meta")).data.libraryRevision;
 
 export async function listAll(path, query = {}, attempts = 3) {
   const before = await libraryRevision();
   const items = [];
   let cursor;
   do {
-    const { data, page } = await aurora(path, { query: { ...query, limit: 100, cursor } });
+    const { data, page } = await norsona(path, { query: { ...query, limit: 100, cursor } });
     items.push(...data);
     cursor = page.nextCursor;
   } while (cursor);

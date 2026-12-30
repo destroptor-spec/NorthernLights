@@ -15,7 +15,7 @@
  *
  * It replaced the genre hop cost on 2026-11-10 after a blind comparison
  * (Styles 9, hop cost 8, no difference 3): as good, and it needs only the
- * genres and styles Aurora keeps.
+ * genres and styles Norsona keeps.
  */
 import type { Pool, PoolClient } from 'pg';
 import { resolveGenrePaths } from './genreTaxonomy/paths';

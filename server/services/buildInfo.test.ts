@@ -12,7 +12,7 @@ describe('readBuildInfo', () => {
 
   it('takes the commit and date from the environment first', () => {
     expect(readBuildInfo({
-      env: { AURORA_COMMIT: 'ABCDEF1234567890', AURORA_BUILD_DATE: '2026-12-06T10:00:00Z' },
+      env: { NORSONA_COMMIT: 'ABCDEF1234567890', NORSONA_BUILD_DATE: '2026-12-06T10:00:00Z' },
       appRoot: '/app',
       readFile: files({ 'package.json': pkg, 'build-info.json': JSON.stringify({ commit: '1111111', buildDate: '2020-01-01' }) }),
       gitCommit: () => '2222222',
@@ -37,7 +37,7 @@ describe('readBuildInfo', () => {
 
   it('drops values that are not a commit or a date', () => {
     expect(readBuildInfo({
-      env: { AURORA_COMMIT: 'main; rm -rf /', AURORA_BUILD_DATE: 'yesterday' },
+      env: { NORSONA_COMMIT: 'main; rm -rf /', NORSONA_BUILD_DATE: 'yesterday' },
       appRoot: '/app',
       readFile: files({ 'build-info.json': '{not json' }),
       gitCommit: () => null,

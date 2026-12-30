@@ -37,10 +37,10 @@ The week of 17–24 Nov 2026 logged no calls to any of the 41 routes (`productio
 
 ## Checking (for the next deprecation)
 
-On the server, after at least a week with the logging deployed. With the Compose bundle, from the folder with `compose.yaml` (the logs are in `/data/logs`, the `aurora-data` volume):
+On the server, after at least a week with the logging deployed. With the Compose bundle, from the folder with `compose.yaml` (the logs are in `/data/logs`, the `norsona-data` volume):
 
 ```
-docker compose exec aurora sh -c 'grep -h "\[Deprecated API\]" /data/logs/production.log* | sort'
+docker compose exec norsona sh -c 'grep -h "\[Deprecated API\]" /data/logs/production.log* | sort'
 ```
 
 In a development checkout:

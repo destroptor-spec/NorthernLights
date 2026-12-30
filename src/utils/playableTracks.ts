@@ -1,5 +1,5 @@
 import { usePlayerStore } from '../store/index';
-import { toLegacyTrack, type Track } from '../api/auroraApi';
+import { toLegacyTrack, type Track } from '../api/norsonaApi';
 import type { TrackInfo } from './fileSystem';
 
 /**

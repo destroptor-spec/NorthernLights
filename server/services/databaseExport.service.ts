@@ -42,7 +42,8 @@ export function getScheduledKeep(): number {
   return Number.isInteger(keep) && keep > 0 ? keep : 7;
 }
 
-const EXPORT_NAME = /^aurora-\d{8}T\d{6}Z-[0-9a-z]{1,12}(?:-[a-z0-9-]{1,40})?\.dump$/;
+/** Backups made before the rename start with `aurora-`. */
+const EXPORT_NAME = /^(?:norsona|aurora)-\d{8}T\d{6}Z-[0-9a-z]{1,12}(?:-[a-z0-9-]{1,40})?\.dump$/;
 
 export function isExportName(name: unknown): name is string {
   return typeof name === 'string' && EXPORT_NAME.test(name);
@@ -74,7 +75,7 @@ export function sanitizeLabel(label: unknown): string | null {
 export function exportNameFor(date: Date, commit: string, label: string | null): string {
   const stamp = date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   const safeCommit = /^[0-9a-z]{1,12}$/.test(commit) ? commit : 'unknown';
-  return `aurora-${stamp}-${safeCommit}${label ? `-${label}` : ''}.dump`;
+  return `norsona-${stamp}-${safeCommit}${label ? `-${label}` : ''}.dump`;
 }
 
 export interface ExportManifest {
@@ -137,7 +138,7 @@ export type DumpRunner = (plan: DumpPlan) => DumpProcess;
 const defaultRunner: DumpRunner = (plan) =>
   trackChild(spawn(plan.command, plan.args, { env: plan.env ?? process.env, stdio: ['ignore', 'pipe', 'pipe'] }));
 
-/** Aurora's database connection settings, the same defaults as server/database. */
+/** Norsona's database connection settings, the same defaults as server/database. */
 export function dbSettings() {
   return {
     user: process.env.DB_USER || 'musicuser',
@@ -155,7 +156,7 @@ export interface ConnectableClient extends QueryClient {
 }
 
 /**
- * Connect a command-line client with Aurora's settings. When the host is
+ * Connect a command-line client with Norsona's settings. When the host is
  * "localhost" and the connection fails, retry once on 127.0.0.1: Node resolves
  * localhost to ::1 first, and rootless Podman publishes the database port on
  * IPv4 only, so the IPv6 connection is accepted by the port forwarder and then
@@ -183,7 +184,7 @@ export async function connectDatabase(
 }
 
 /**
- * How pg_dump can run here: inside Aurora's managed container (its tools match
+ * How pg_dump can run here: inside Norsona's managed container (its tools match
  * the server exactly), else a host pg_dump. `null` with a reason when neither.
  */
 export async function planDump(snapshot?: string): Promise<{ plan: DumpPlan } | { plan: null; reason: string }> {
@@ -222,7 +223,7 @@ function readAppVersion(): string {
   return buildInfo().version;
 }
 
-/** The build's commit (AURORA_COMMIT, the image's build-info.json, or git in a checkout), shortened for file names. */
+/** The build's commit (NORSONA_COMMIT, the image's build-info.json, or git in a checkout), shortened for file names. */
 function readCommit(): string {
   return buildInfo().commit?.slice(0, 7) ?? 'unknown';
 }
@@ -446,7 +447,7 @@ export function listExports(dir = getExportDir()): ExportManifest[] {
 /**
  * Reads an export back from disk and checks it against its manifest: the same
  * size and SHA-256, and pg_dump's custom-format header. The update command
- * (deploy/aurora-update) counts a backup as its recovery point only after this.
+ * (deploy/norsona-update) counts a backup as its recovery point only after this.
  */
 export async function verifyExport(name: string, dir = getExportDir()): Promise<ExportManifest> {
   if (!isExportName(name)) throw new Error(`"${name}" is not an export name.`);

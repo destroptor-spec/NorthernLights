@@ -2,8 +2,8 @@
 // (artists and labels). The server writes the question itself, from what
 // the library already knows: the names, their MusicBrainz facts as cached, and
 // what each outcome would do to the pages (the queue's own preview). The AI
-// may look more up with the tools Aurora offers (reviewTools.ts: MusicBrainz,
-// run by Aurora, a few per question); an AI that refuses tools is asked again
+// may look more up with the tools Norsona offers (reviewTools.ts: MusicBrainz,
+// run by Norsona, a few per question); an AI that refuses tools is asked again
 // without them. It answers with one of the question's outcomes, or none, and
 // short reasons; nothing is applied. Answers are kept in memory per question
 // and signature, so reopening a question doesn't ask again.
@@ -102,7 +102,7 @@ async function toolsFor(scope: ReviewScope): Promise<ReviewTool[]> {
 
 /**
  * Asks the AI connected in Settings one review question. With `tools`, the AI
- * may ask Aurora to run them (OpenAI-style tool calls, which LM Studio, Ollama
+ * may ask Norsona to run them (OpenAI-style tool calls, which LM Studio, Ollama
  * and OpenAI take) before it answers.
  */
 async function askAi(
@@ -181,7 +181,7 @@ const ARTIST_QUESTION: Record<ArtistReviewKind, string> = {
   'compound-credit': `This credit begins with the name of an artist who has tracks of their own. Is it only a credit for that artist with someone else (merge into the artist), ${COLLAB}, or an unrelated act of its own (keep apart)?`,
   'joined-credit': `This joined name leads tracks of its own, and each of its parts is an artist in the library. Is it one act with its own name (keep together), ${COLLAB}, or just several artists credited together (split)?`,
   'people-credit': `This comma-separated list is stored as one artist name. Is it one artist whose name has a comma (keep together), ${COLLAB}, or several people who should each get the credit (split)?`,
-  'merged-collab': `This name was merged into one of its people earlier, before Aurora could keep collaborations. Is it ${COLLAB}, several artists credited together on these songs, each of whom should get the credit (split; for example a single by two solo artists), or only a credit for that one person, with nobody else to credit (keep merged)?`,
+  'merged-collab': `This name was merged into one of its people earlier, before Norsona could keep collaborations. Is it ${COLLAB}, several artists credited together on these songs, each of whom should get the credit (split; for example a single by two solo artists), or only a credit for that one person, with nobody else to credit (keep merged)?`,
 };
 
 const releaseLine = (release: ReleasePreview) =>

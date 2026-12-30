@@ -87,7 +87,7 @@ const CreditsImportPanel: React.FC<{ title: string; providerName: string; status
     if (status) {
         if (status.state === 'running') line = `Importing in the background. ${counts}`;
         else if (status.state === 'paused') line = status.pauseReason === 'rate-limit'
-            ? `Paused: ${providerName} asked Aurora to slow down. Carries on at ${formatTime(status.resumesAt ?? Date.now())}. ${counts}`
+            ? `Paused: ${providerName} asked Norsona to slow down. Carries on at ${formatTime(status.resumesAt ?? Date.now())}. ${counts}`
             : `Paused after repeated errors from ${providerName}. Tries again at ${formatTime(status.resumesAt ?? Date.now())}. ${counts}`;
         else if (status.state === 'off') line = `${providerName} isn\u2019t set up, so nothing is imported.`;
         else if (status.eligible === 0) line = `No tracks ${providerName} can look up yet.`;
@@ -159,7 +159,7 @@ export const MetadataTab: React.FC = () => {
     const { addToast } = useToast();
 
     // ─── Track-credit imports (MusicBrainz / Genius) ──────────────────
-    // Aurora fills track_artist_credits from on-disk tags during every scan.
+    // Norsona fills track_artist_credits from on-disk tags during every scan.
     // The server layers rows from connected providers on top, by itself; these
     // only read its progress.
     const mbCredits = useCreditsImport('musicbrainz', musicBrainzConnected, getAuthHeader);
@@ -420,7 +420,7 @@ export const MetadataTab: React.FC = () => {
                     <div className="mt-8 pt-6">
                         <h4 className="text-lg font-semibold text-[var(--color-text-primary)] mb-1">Provider order</h4>
                         <p className="text-sm text-[var(--color-text-muted)] mb-4">
-                            Aurora asks each item’s providers from the top and keeps the first one that has it. Drag to reorder. New order applies to new lookups; clear the cache below to look everything up again.
+                            Norsona asks each item’s providers from the top and keeps the first one that has it. Drag to reorder. New order applies to new lookups; clear the cache below to look everything up again.
                         </p>
                         <div className="mb-6">
                             <ProviderOrderEditor
@@ -512,13 +512,13 @@ export const MetadataTab: React.FC = () => {
                             />
                             <DependencyInfoBox
                                 title="Popular Artist Tracks"
-                                description="Ranks the artist's top Last.fm songs, then features the ones already in your Aurora library. Without Pro, ListenBrainz can rank them instead (Overview → Popular tracks)"
+                                description="Ranks the artist's top Last.fm songs, then features the ones already in your Norsona library. Without Pro, ListenBrainz can rank them instead (Overview → Popular tracks)"
                                 icon={<Headphones size={16} />}
                                 lockedReason={lastFmProLock}
                             />
                             <DependencyInfoBox
                                 title="Like Sync"
-                                description="Aurora's heart action sends Last.fm love/unlove in parallel with the local like"
+                                description="Norsona's heart action sends Last.fm love/unlove in parallel with the local like"
                                 icon={<Heart size={16} />}
                                 lockedReason={lastFmProLock}
                             />
@@ -561,7 +561,7 @@ export const MetadataTab: React.FC = () => {
                         <div className="flex flex-col gap-2 mt-2 pt-3">
                             <label className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">Callback URL</label>
                             <p className="text-xs text-[var(--color-text-muted)]">
-                                Register this exact URL as the callback URL in your Last.fm API account. Aurora appends one-time auth parameters automatically during connect.
+                                Register this exact URL as the callback URL in your Last.fm API account. Norsona appends one-time auth parameters automatically during connect.
                             </p>
                             <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--color-surface-variant)]">
                                 <code className="flex-1 text-xs text-[var(--color-text-primary)] break-all font-mono">
@@ -691,7 +691,7 @@ export const MetadataTab: React.FC = () => {
                             />
                             <DependencyInfoBox
                                 title="Favorite Rating Sync"
-                                description="Aurora's heart action writes a 5-star recording rating, and removes it when unhearted"
+                                description="Norsona's heart action writes a 5-star recording rating, and removes it when unhearted"
                                 icon={<Star size={16} />}
                             />
                             <DependencyInfoBox
@@ -867,7 +867,7 @@ export const MetadataTab: React.FC = () => {
                             <button onClick={() => testTheAudioDb(theAudioDbApiKey)} disabled={theAudioDbStatus === 'testing' || !theAudioDbApiKey} className="btn btn-ghost btn-sm whitespace-nowrap disabled:opacity-50">{theAudioDbStatus === 'testing' ? 'Testing...' : 'Test Connection'}</button>
                         </div>
                         <p className="text-xs text-[var(--color-text-muted)]">
-                            <code>123</code> is TheAudioDB’s free key: 30 lookups a minute, meant for personal and development use. A premium key from theaudiodb.com allows more. Aurora asks TheAudioDB about every artist it looks up while a key is set, so the artist picture backfill runs at about one artist every two seconds.
+                            <code>123</code> is TheAudioDB’s free key: 30 lookups a minute, meant for personal and development use. A premium key from theaudiodb.com allows more. Norsona asks TheAudioDB about every artist it looks up while a key is set, so the artist picture backfill runs at about one artist every two seconds.
                         </p>
                         {theAudioDbStatus === 'success' && <span className="text-green-500 font-semibold text-xs">✓ {theAudioDbMessage}</span>}
                         {theAudioDbStatus === 'error' && <span className="text-red-500 font-semibold text-xs">✗ {theAudioDbMessage}</span>}

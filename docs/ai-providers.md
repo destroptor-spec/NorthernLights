@@ -1,6 +1,6 @@
 # AI providers
 
-Aurora asks an AI for Hub playlists, custom playlists ("Generate a Playlist"), Special lists, the Daylist, and "Analyze with AI" in Library entities. The admin picks the provider in Settings → GenAI. Only that provider is ever asked: Aurora never falls back to another one, because that could change cost, privacy or where data goes without anyone choosing it.
+Norsona asks an AI for Hub playlists, custom playlists ("Generate a Playlist"), Special lists, the Daylist, and "Analyze with AI" in Library entities. The admin picks the provider in Settings → GenAI. Only that provider is ever asked: Norsona never falls back to another one, because that could change cost, privacy or where data goes without anyone choosing it.
 
 Each provider keeps its own settings, so switching back and forth loses nothing. Every field can also come from the server's environment. A value saved in Settings wins over the environment.
 
@@ -45,7 +45,7 @@ Example, Anthropic from the environment:
 
 ```sh
 LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY_FILE=/run/aurora/anthropic_key
+ANTHROPIC_API_KEY_FILE=/run/norsona/anthropic_key
 LLM_MODEL_NAME=claude-sonnet-5-5
 ```
 
@@ -55,7 +55,7 @@ Example, Bedrock with an access key:
 LLM_PROVIDER=bedrock
 AWS_REGION=eu-central-1
 AWS_ACCESS_KEY_ID=AKIA…
-AWS_SECRET_ACCESS_KEY_FILE=/run/aurora/aws_secret
+AWS_SECRET_ACCESS_KEY_FILE=/run/norsona/aws_secret
 LLM_MODEL_NAME=eu.anthropic.claude-sonnet-4-5-20250929-v1:0
 ```
 
@@ -72,7 +72,7 @@ An install set up before these providers existed keeps working unchanged. With n
 
 ## Privacy
 
-What goes to the provider: the feature's prompt (for playlists the request, the library's genre and style names and the listener's tuning; for Analyze with AI the open question and its preview), and, when tools are on, what Aurora's lookups return. A local server (LM Studio, Ollama) keeps all of it on your network. A cloud provider gets it under its own terms. "Listening history" for Generate a Playlist is off by default because it sends the listener's plays and loved songs.
+What goes to the provider: the feature's prompt (for playlists the request, the library's genre and style names and the listener's tuning; for Analyze with AI the open question and its preview), and, when tools are on, what Norsona's lookups return. A local server (LM Studio, Ollama) keeps all of it on your network. A cloud provider gets it under its own terms. "Listening history" for Generate a Playlist is off by default because it sends the listener's plays and loved songs.
 
 ## Tools
 

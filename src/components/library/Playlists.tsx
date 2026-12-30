@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { playlistPermissions } from '../../../shared/playlistPermissions';
 import { useNavigate } from 'react-router-dom';
 import { usePlayerStore } from '../../store';
-import { AuroraApiError, auroraApiRequest } from '../../api/auroraApi';
+import { NorsonaApiError, norsonaApiRequest } from '../../api/norsonaApi';
 import {
   Play, Plus, Sparkles, X, Loader2,
   Disc3, MoreHorizontal, Pin,
@@ -200,13 +200,13 @@ const GeneratePlaylistModal: React.FC<{ onClose: () => void; onGenerated: () => 
     try {
       let playlist: { title?: string };
       try {
-        playlist = await auroraApiRequest<{ title?: string }>('/hub/custom', getAuthHeader(), {
+        playlist = await norsonaApiRequest<{ title?: string }>('/hub/custom', getAuthHeader(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ prompt: prompt.trim() }),
         });
       } catch (err) {
-        if (!(err instanceof AuroraApiError)) throw err;
+        if (!(err instanceof NorsonaApiError)) throw err;
         setError(err.message || 'Generation failed. Check your LLM configuration in Settings.');
         return;
       }

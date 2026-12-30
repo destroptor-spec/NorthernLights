@@ -54,7 +54,7 @@ Details: [Audio Management](audio_management.md).
 
 ## 4. Genres and styles
 
-`server/services/genreTaxonomy/` maps file and artist tags to the 400-style Discogs taxonomy (`tag_map`), then fuses tags, the sound (style scores) and admin corrections into `track_styles`, album and artist profiles, and style centroids. The `track_genres` / `tracks.genre_id` that Subsonic apps, the API and filters show are derived from that. Last.fm and MusicBrainz tags help but are not required. Design and history: [Aurora genre and style redesign](Aurora%20genre%20and%20style%20redesign.md).
+`server/services/genreTaxonomy/` maps file and artist tags to the 400-style Discogs taxonomy (`tag_map`), then fuses tags, the sound (style scores) and admin corrections into `track_styles`, album and artist profiles, and style centroids. The `track_genres` / `tracks.genre_id` that Subsonic apps, the API and filters show are derived from that. Last.fm and MusicBrainz tags help but are not required. Design and history: [Norsona genre and style redesign](Norsona%20genre%20and%20style%20redesign.md).
 
 ## 5. Recommendations
 
@@ -81,11 +81,11 @@ With "Sync playback across devices" on, the server holds each user's playback se
 
 ## 8. API surfaces
 
-- **`/api/v1`**: the listener API used by the web app and other clients (library, search, playlists, Hub, Infinity, playback sessions, events). Its contract is [openapi/aurora-v1.json](openapi/aurora-v1.json).
+- **`/api/v1`**: the listener API used by the web app and other clients (library, search, playlists, Hub, Infinity, playback sessions, events). Its contract is [openapi/norsona-v1.json](openapi/norsona-v1.json).
 - **`/rest`**: OpenSubsonic, for Subsonic apps.
 - **`/api/...`**: admin and settings routes (library scans, settings, media streaming, providers). Listener features no longer live here; see [Legacy listener routes](legacy-listener-routes.md).
 
-All three: [Aurora APIs](API.md).
+All three: [Norsona APIs](API.md).
 
 ## 9. Runtime
 

@@ -54,13 +54,13 @@ const BlockedOriginScreen: React.FC<{
       </div>
       <p className="origin-access__eyebrow">Configuration required</p>
       <h1 id="blocked-origin-title">This address is not allowed</h1>
-      <p>Aurora is not configured to accept browser requests from this origin.</p>
+      <p>Norsona is not configured to accept browser requests from this origin.</p>
       <div className="origin-access__origin">
         <span>Current origin</span>
         <code>{origin}</code>
       </div>
       <p className="origin-access__instruction">
-        Add this exact origin to <code>ALLOWED_ORIGINS</code> in <code>.env</code>, restart Aurora, then try again.
+        Add this exact origin to <code>ALLOWED_ORIGINS</code> in <code>.env</code>, restart Norsona, then try again.
       </p>
       <button
         type="button"

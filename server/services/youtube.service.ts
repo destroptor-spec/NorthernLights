@@ -20,7 +20,7 @@ import { loadArtistVideoLinks } from './metadata/videoLinks';
 import type { TrackVideoLookup } from '../../shared/musicVideos';
 
 const YT_BASE = 'https://www.googleapis.com/youtube/v3';
-const USER_AGENT = 'AuroraMediaServer/1.0';
+const USER_AGENT = 'NorsonaMediaServer/1.0';
 
 // Gentle spacing between calls. YouTube has no strict per-second cap (the real
 // constraint is the daily quota), but we serialize to keep concurrent users

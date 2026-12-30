@@ -1,8 +1,8 @@
 import { getSystemSetting } from '../database';
 
-/** Aurora's client name towards MusicBrainz, and Wikimedia's APIs too. */
-export const MB_USER_AGENT = 'AuroraMediaServer/1.0 (https://github.com/aurora-music)';
-const MB_CLIENT_ID = 'aurora-1.0.0beta3';
+/** Norsona's client name towards MusicBrainz, and Wikimedia's APIs too. */
+export const MB_USER_AGENT = 'NorsonaMediaServer/1.0 (https://norsona.app)';
+const MB_CLIENT_ID = 'norsona-1.0.0beta3';
 const MB_API_ORIGIN = 'https://musicbrainz.org';
 const MB_API_PATH_PREFIX = '/ws/2/';
 

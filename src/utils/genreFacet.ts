@@ -1,5 +1,5 @@
 /**
- * The Artists and Albums Genre filter: Aurora's genres and styles (the fused profiles, as Genre
+ * The Artists and Albums Genre filter: Norsona's genres and styles (the fused profiles, as Genre
  * Browse and the Advanced query's Genre and Style fields have them), from GET /api/filter/genres/:view.
  * A genre's key is its name ("Electronic"); a style's is its label ("Electronic---House").
  */

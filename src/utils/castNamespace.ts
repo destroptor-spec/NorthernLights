@@ -1,6 +1,6 @@
 export const AURORA_STATUS_NAMESPACE = 'urn:x-cast:aurora.status';
 
-/** Discover a running older receiver's namespace without tying Aurora to a host. */
+/** Discover a running older receiver's namespace without tying Norsona to a host. */
 export function getAuroraStatusNamespace(session: {
   getApplicationMetadata?: () => { namespaces?: unknown } | null;
 }): string {

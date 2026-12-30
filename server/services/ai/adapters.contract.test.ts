@@ -17,10 +17,10 @@ type Answer = { status?: number; body: unknown; headers?: Record<string, string>
 type Call = { url: string; method: string; headers: Record<string, string>; body: any };
 
 const SECRET = 'sekret-key-0123456789';
-const PING = { name: 'aurora_ping', description: 'Answers pong.', parameters: { type: 'object', properties: { word: { type: ['string', 'null'] } }, required: ['word'], additionalProperties: false } };
+const PING = { name: 'norsona_ping', description: 'Answers pong.', parameters: { type: 'object', properties: { word: { type: ['string', 'null'] } }, required: ['word'], additionalProperties: false } };
 
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
-const SERVICE_ACCOUNT = JSON.stringify({ type: 'service_account', client_email: 'aurora@project.iam.gserviceaccount.com', private_key: privateKey, token_uri: 'https://oauth2.googleapis.com/token' });
+const SERVICE_ACCOUNT = JSON.stringify({ type: 'service_account', client_email: 'norsona@project.iam.gserviceaccount.com', private_key: privateKey, token_uri: 'https://oauth2.googleapis.com/token' });
 
 interface Spec {
   name: string;
@@ -39,19 +39,19 @@ interface Spec {
 }
 
 const openAiText = (content: string) => ({ id: 'x', object: 'chat.completion', choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content } }], usage: { prompt_tokens: 3, completion_tokens: 1 } });
-const openAiTool = () => ({ id: 'x', object: 'chat.completion', choices: [{ index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'aurora_ping', arguments: '{"word":"aurora"}' } }] } }] });
+const openAiTool = () => ({ id: 'x', object: 'chat.completion', choices: [{ index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'norsona_ping', arguments: '{"word":"norsona"}' } }] } }] });
 const openAiRoundTrip = (body: any, call: AiToolCall) => {
   expect(body.messages[0]).toEqual({ role: 'system', content: 'Be brief.' });
-  expect(body.messages[2].tool_calls[0]).toMatchObject({ id: call.id, function: { name: 'aurora_ping', arguments: '{"word":"aurora"}' } });
+  expect(body.messages[2].tool_calls[0]).toMatchObject({ id: call.id, function: { name: 'norsona_ping', arguments: '{"word":"norsona"}' } });
   expect(body.messages[3]).toEqual({ role: 'tool', tool_call_id: call.id, content: '{"pong":true}' });
   expect(body.tool_choice).toBe('none');
 };
 const geminiText = (content: string) => ({ candidates: [{ content: { role: 'model', parts: [{ text: 'thinking…', thought: true }, { text: content }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 1 } });
-const geminiTool = () => ({ candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'aurora_ping', args: { word: 'aurora' } }, thoughtSignature: 'SIG' }] }, finishReason: 'STOP' }] });
+const geminiTool = () => ({ candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'norsona_ping', args: { word: 'norsona' } }, thoughtSignature: 'SIG' }] }, finishReason: 'STOP' }] });
 const geminiRoundTrip = (body: any) => {
   expect(body.systemInstruction).toEqual({ parts: [{ text: 'Be brief.' }] });
-  expect(body.contents[1]).toEqual({ role: 'model', parts: [{ functionCall: { name: 'aurora_ping', args: { word: 'aurora' } }, thoughtSignature: 'SIG' }] });
-  expect(body.contents[2]).toEqual({ role: 'user', parts: [{ functionResponse: { name: 'aurora_ping', response: { pong: true } } }] });
+  expect(body.contents[1]).toEqual({ role: 'model', parts: [{ functionCall: { name: 'norsona_ping', args: { word: 'norsona' } }, thoughtSignature: 'SIG' }] });
+  expect(body.contents[2]).toEqual({ role: 'user', parts: [{ functionResponse: { name: 'norsona_ping', response: { pong: true } } }] });
   expect(body.toolConfig).toEqual({ functionCallingConfig: { mode: 'NONE' } });
   // Gemini's schema subset: ["string", "null"] as nullable, unknown keywords dropped.
   expect(body.tools[0].functionDeclarations[0].parameters).toEqual({ type: 'object', properties: { word: { type: 'string', nullable: true } }, required: ['word'] });
@@ -82,7 +82,7 @@ const SPECS: Spec[] = [
       id: 'resp_2', object: 'response', status: 'completed',
       output: [
         { type: 'reasoning', id: 'rs_1', summary: [], encrypted_content: 'ENCRYPTED' },
-        { type: 'function_call', id: 'fc_1', call_id: 'call_1', name: 'aurora_ping', arguments: '{"word":"aurora"}', status: 'completed' },
+        { type: 'function_call', id: 'fc_1', call_id: 'call_1', name: 'norsona_ping', arguments: '{"word":"norsona"}', status: 'completed' },
       ],
     }),
     checkRoundTrip: (body, call) => {
@@ -91,11 +91,11 @@ const SPECS: Spec[] = [
         { role: 'user', content: 'Ping it.' },
         // The model's own reasoning goes back before its call (nothing is stored at OpenAI).
         { type: 'reasoning', id: 'rs_1', summary: [], encrypted_content: 'ENCRYPTED' },
-        { type: 'function_call', call_id: call.id, name: 'aurora_ping', arguments: '{"word":"aurora"}' },
+        { type: 'function_call', call_id: call.id, name: 'norsona_ping', arguments: '{"word":"norsona"}' },
         { type: 'function_call_output', call_id: call.id, output: '{"pong":true}' },
       ]);
       expect(body).toMatchObject({ model: 'gpt-6.1-terra', store: false, include: ['reasoning.encrypted_content'], tool_choice: 'none' });
-      expect(body.tools[0]).toEqual({ type: 'function', name: 'aurora_ping', description: 'Answers pong.', parameters: PING.parameters, strict: false });
+      expect(body.tools[0]).toEqual({ type: 'function', name: 'norsona_ping', description: 'Answers pong.', parameters: PING.parameters, strict: false });
       expect(body.messages).toBeUndefined();
     },
     refusedTools: { status: 400, body: { error: { message: 'Function tools are not supported for this model.', type: 'invalid_request_error', param: 'tools' } } },
@@ -121,16 +121,16 @@ const SPECS: Spec[] = [
     secret: SECRET,
     chatUrl: /^https:\/\/api\.anthropic\.com\/v1\/messages$/,
     text: content => ({ content: [{ type: 'text', text: content }], stop_reason: 'end_turn', usage: { input_tokens: 3, output_tokens: 1 } }),
-    toolCall: () => ({ content: [{ type: 'text', text: 'Pinging.' }, { type: 'tool_use', id: 'toolu_1', name: 'aurora_ping', input: { word: 'aurora' } }], stop_reason: 'tool_use' }),
+    toolCall: () => ({ content: [{ type: 'text', text: 'Pinging.' }, { type: 'tool_use', id: 'toolu_1', name: 'norsona_ping', input: { word: 'norsona' } }], stop_reason: 'tool_use' }),
     checkRoundTrip: (body, call) => {
       expect(body.system).toBe('Be brief.');
       expect(body.messages).toEqual([
         { role: 'user', content: [{ type: 'text', text: 'Ping it.' }] },
-        { role: 'assistant', content: [{ type: 'text', text: 'Pinging.' }, { type: 'tool_use', id: call.id, name: 'aurora_ping', input: { word: 'aurora' } }] },
+        { role: 'assistant', content: [{ type: 'text', text: 'Pinging.' }, { type: 'tool_use', id: call.id, name: 'norsona_ping', input: { word: 'norsona' } }] },
         { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: '{"pong":true}' }] },
       ]);
       expect(body.tool_choice).toEqual({ type: 'none' });
-      expect(body.tools[0]).toEqual({ name: 'aurora_ping', description: 'Answers pong.', input_schema: PING.parameters });
+      expect(body.tools[0]).toEqual({ name: 'norsona_ping', description: 'Answers pong.', input_schema: PING.parameters });
       expect(body.max_tokens).toBeGreaterThan(0);
     },
     refusedTools: { status: 400, body: { type: 'error', error: { type: 'invalid_request_error', message: 'tools.0: unsupported tool type' } } },
@@ -172,13 +172,13 @@ const SPECS: Spec[] = [
     secret: SECRET,
     chatUrl: /^http:\/\/ollama\.test:11434\/api\/chat$/,
     text: content => ({ model: 'qwen3:8b', message: { role: 'assistant', content }, done: true, done_reason: 'stop', prompt_eval_count: 3, eval_count: 1 }),
-    toolCall: () => ({ model: 'qwen3:8b', message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'aurora_ping', arguments: { word: 'aurora' } } }] }, done: true, done_reason: 'stop' }),
+    toolCall: () => ({ model: 'qwen3:8b', message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'norsona_ping', arguments: { word: 'norsona' } } }] }, done: true, done_reason: 'stop' }),
     checkRoundTrip: body => {
       expect(body.messages).toEqual([
         { role: 'system', content: 'Be brief.' },
         { role: 'user', content: 'Ping it.' },
-        { role: 'assistant', content: '', tool_calls: [{ function: { name: 'aurora_ping', arguments: { word: 'aurora' } } }] },
-        { role: 'tool', content: '{"pong":true}', tool_name: 'aurora_ping' },
+        { role: 'assistant', content: '', tool_calls: [{ function: { name: 'norsona_ping', arguments: { word: 'norsona' } } }] },
+        { role: 'tool', content: '{"pong":true}', tool_name: 'norsona_ping' },
       ]);
       expect(body.stream).toBe(false);
       // No tool_choice in Ollama: the last round goes without tools.
@@ -195,16 +195,16 @@ const SPECS: Spec[] = [
     secret: SECRET,
     chatUrl: /^https:\/\/bedrock-runtime\.eu-central-1\.amazonaws\.com\/model\/eu\.anthropic\.claude-sonnet-4-5-20250929-v1%3A0\/converse$/,
     text: content => ({ output: { message: { role: 'assistant', content: [{ text: content }] } }, stopReason: 'end_turn', usage: { inputTokens: 3, outputTokens: 1 } }),
-    toolCall: () => ({ output: { message: { role: 'assistant', content: [{ toolUse: { toolUseId: 'tooluse_1', name: 'aurora_ping', input: { word: 'aurora' } } }] } }, stopReason: 'tool_use' }),
+    toolCall: () => ({ output: { message: { role: 'assistant', content: [{ toolUse: { toolUseId: 'tooluse_1', name: 'norsona_ping', input: { word: 'norsona' } } }] } }, stopReason: 'tool_use' }),
     checkRoundTrip: (body, call) => {
       expect(body.system).toEqual([{ text: 'Be brief.' }]);
       expect(body.messages).toEqual([
         { role: 'user', content: [{ text: 'Ping it.' }] },
-        { role: 'assistant', content: [{ toolUse: { toolUseId: call.id, name: 'aurora_ping', input: { word: 'aurora' } } }] },
+        { role: 'assistant', content: [{ toolUse: { toolUseId: call.id, name: 'norsona_ping', input: { word: 'norsona' } } }] },
         { role: 'user', content: [{ toolResult: { toolUseId: call.id, content: [{ text: '{"pong":true}' }] } }, { text: 'Answer now without calling any tool.' }] },
       ]);
       // Converse has no "none": the tools stay (earlier turns use them).
-      expect(body.toolConfig.tools[0].toolSpec).toMatchObject({ name: 'aurora_ping', inputSchema: { json: PING.parameters } });
+      expect(body.toolConfig.tools[0].toolSpec).toMatchObject({ name: 'norsona_ping', inputSchema: { json: PING.parameters } });
     },
     refusedTools: { status: 400, body: { message: "This model doesn't support tool use." }, headers: { 'x-amzn-errortype': 'ValidationException:http://internal.amazon.com/coral/com.amazon.bedrock/' } },
     missingModel: { status: 400, body: { message: 'The provided model identifier is invalid.' }, headers: { 'x-amzn-errortype': 'ValidationException:http://internal.amazon.com/coral/com.amazon.bedrock/' } },
@@ -245,7 +245,7 @@ function fakeFetch(answers: Answer[], options: { hang?: boolean; fail?: boolean 
 const conversation = (call: AiToolCall): AiMessage[] => [
   { role: 'system', content: 'Be brief.' },
   { role: 'user', content: 'Ping it.' },
-  { role: 'assistant', content: call.name === 'aurora_ping' && call.id === 'toolu_1' ? 'Pinging.' : null, toolCalls: [call] },
+  { role: 'assistant', content: call.name === 'norsona_ping' && call.id === 'toolu_1' ? 'Pinging.' : null, toolCalls: [call] },
   { role: 'tool', toolCallId: call.id, content: '{"pong":true}' },
 ];
 
@@ -272,8 +272,8 @@ describe.each(SPECS)('$name', spec => {
     const first = await ask(provider, { tools: [PING], toolChoice: 'auto' });
     expect(first.toolCalls).toHaveLength(1);
     const call = first.toolCalls[0];
-    expect(call).toMatchObject({ name: 'aurora_ping' });
-    expect(JSON.parse(call.arguments)).toEqual({ word: 'aurora' });
+    expect(call).toMatchObject({ name: 'norsona_ping' });
+    expect(JSON.parse(call.arguments)).toEqual({ word: 'norsona' });
     expect(call.id).toBeTruthy();
     const second = await provider.chat({ messages: conversation(call), tools: [PING], toolChoice: 'none', maxRetries: 0 });
     expect(second.text).toBe('pong');

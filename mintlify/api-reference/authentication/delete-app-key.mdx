@@ -8,14 +8,14 @@ description: "Revoke an app key. The first call revokes it (it stays in the list
 <RequestExample>
 
 ```bash cURL
-curl -X DELETE "https://aurora.example.com/api/v1/app-keys/71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368" \
-  -H "Cookie: $AURORA_WEB_COOKIE"
+curl -X DELETE "https://norsona.example.com/api/v1/app-keys/71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368" \
+  -H "Cookie: $NORSONA_WEB_COOKIE"
 ```
 
 ```javascript JavaScript
 // Runs in the Norsona web app, where the browser sends the session cookie.
 const id = "71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368";
-const res = await fetch(`${AURORA_URL}/api/v1/app-keys/${encodeURIComponent(id)}`, {
+const res = await fetch(`${NORSONA_URL}/api/v1/app-keys/${encodeURIComponent(id)}`, {
   method: "DELETE",
   credentials: "include", // the browser session cookie
 });

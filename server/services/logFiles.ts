@@ -1,5 +1,5 @@
 /**
- * Aurora's own log files: size-based rotation and age-based expiry, so logs
+ * Norsona's own log files: size-based rotation and age-based expiry, so logs
  * stay bounded however the server runs (pm2, systemd, a terminal, a
  * container) without relying on that process manager to rotate them.
  *
@@ -10,8 +10,8 @@
  *   LOG_RETENTION_DAYS  files not written for this long are deleted (30)
  *
  * Rotation: name.log → name.log.1 → … → name.log.(keep - 1); the oldest goes.
- * Expiry runs at start and hourly, and touches only the files Aurora writes
- * (AURORA_LOGS and their rotated copies, and hls-sessions/), never anything
+ * Expiry runs at start and hourly, and touches only the files Norsona writes
+ * (NORSONA_LOGS and their rotated copies, and hls-sessions/), never anything
  * else someone keeps in the folder.
  */
 import fs from 'fs';
@@ -44,8 +44,8 @@ export function logPolicyFromEnv(env: NodeJS.ProcessEnv = process.env): LogPolic
 
 export const logPolicy: LogPolicy = logPolicyFromEnv();
 
-/** The files Aurora writes under the log folder (each may have rotated copies). */
-export const AURORA_LOGS = [
+/** The files Norsona writes under the log folder (each may have rotated copies). */
+export const NORSONA_LOGS = [
   'production.log', 'scanner.log', 'analyzer.log', 'loudness.log', 'hls-server.log',
   'cast-receiver.log', 'auth.log', 'subsonic-api.log', 'lastfm-oauth.log',
 ] as const;
@@ -109,7 +109,7 @@ export class RotatingLogFile {
 const ROTATED = /\.log(?:\.\d+)?$/;
 
 /**
- * Deletes Aurora's log files not written within the retention period, and
+ * Deletes Norsona's log files not written within the retention period, and
  * rotated copies beyond the number kept (after LOG_KEEP_FILES was lowered).
  * Returns how many files went.
  */
@@ -120,7 +120,7 @@ export function pruneLogs(policy: LogPolicy = logPolicy, now = Date.now()): numb
   };
   let entries: string[] = [];
   try { entries = fs.readdirSync(policy.dir); } catch { return 0; }
-  for (const name of AURORA_LOGS) {
+  for (const name of NORSONA_LOGS) {
     for (const entry of entries) {
       const match = entry === name ? 0 : entry.startsWith(`${name}.`) ? Number(entry.slice(name.length + 1)) : NaN;
       if (!Number.isInteger(match)) continue;
@@ -156,7 +156,7 @@ export function startLogExpiry(policy: LogPolicy = logPolicy) {
 
 const files = new Map<string, RotatingLogFile>();
 
-/** The shared writer for one of Aurora's log files. */
+/** The shared writer for one of Norsona's log files. */
 export function logFile(name: string): RotatingLogFile {
   let file = files.get(name);
   if (!file) {

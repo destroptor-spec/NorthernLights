@@ -962,7 +962,7 @@ export async function getHubCollections(
 
       let topTracks: any[] = [];
       {
-        // One score over a bounded candidate set (docs/Aurora genre and style
+        // One score over a bounded candidate set (docs/Norsona genre and style
         // redesign.md, AI playlists): the nearest by sound, plus the target
         // styles' strong members nearest in sound (and their weaker members
         // when the library has few strong ones), then scored together.
@@ -994,7 +994,7 @@ export async function getHubCollections(
         let strongIds = new Set<string>();
         let counts = { sound: 0, strong: 0, weak: 0, mood: 0 };
         // A custom request is made only when the library has enough of what
-        // it asks for, otherwise Aurora says how much there is instead of
+        // it asks for, otherwise Norsona says how much there is instead of
         // padding the list: a theme with hard filters ("Dansk rap fra
         // 90'erne": any member of its styles that passes the filters counts),
         // or a request that names a style (focus ≥ 0.5, the AI's own rule:

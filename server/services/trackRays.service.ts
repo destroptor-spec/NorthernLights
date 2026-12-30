@@ -1,6 +1,6 @@
 /**
- * "Aurora rays from {title}" (docs/Aurora genre and style redesign.md, Three
- * levels): everything Aurora knows about one track, for the view of that name.
+ * "Norsona rays from {title}" (docs/Aurora genre and style redesign.md, Three
+ * levels): everything Norsona knows about one track, for the view of that name.
  * Reads the stored credits, the fused genres and styles, the analysis, and the
  * album and artist profiles; computes nothing heavy.
  */

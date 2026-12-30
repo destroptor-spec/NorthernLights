@@ -97,7 +97,7 @@ export type TakeoverVerdict =
   | 'wait';
 
 /**
- * The user picked a Cast device that runs Aurora's receiver already
+ * The user picked a Cast device that runs Norsona's receiver already
  * (docs/cast-takeover.md, PR 4). Last caster wins, like casting over any
  * other app: whatever plays there is replaced by this device's queue, except
  * this device's own cast (taken on) and, with sync on, another of the user's

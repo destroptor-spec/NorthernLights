@@ -27,7 +27,7 @@ let databaseProblems: string[] | null = null;
 let unsupportedExtensions: string[] | null = null;
 /** The extensions the database lacks or has too old, from the last attempt (names only); null when none. */
 export const getUnsupportedExtensions = (): string[] | null => unsupportedExtensions;
-/** failed: a schema migration failed; too-new: the database needs a newer Aurora (database/migrations.ts). */
+/** failed: a schema migration failed; too-new: the database needs a newer Norsona (database/migrations.ts). */
 let schemaProblem: 'failed' | 'too-new' | null = null;
 export const getSchemaProblem = () => schemaProblem;
 
@@ -132,12 +132,12 @@ export async function initDatabaseConnection(retries = 15, initialDelay = 1000) 
       setDbConnected(false);
       const delay = external ? Math.min(EXTERNAL_RETRY_MAX_DELAY_MS, initialDelay * Math.pow(2, i)) : initialDelay * Math.pow(2, i);
       if (e?.name === 'DatabaseExtensionError') {
-        // Connected, but the database can't hold Aurora's schema. Said once per
+        // Connected, but the database can't hold Norsona's schema. Said once per
         // change; the check runs again with every retry, so fixing the
         // database is enough.
         const problems: string[] = e.problems ?? [String(e.message)];
         if (databaseProblems?.join('\n') !== problems.join('\n')) {
-          console.error('[DB] The database lacks what Aurora needs; Aurora will check again until it is fixed:');
+          console.error('[DB] The database lacks what Norsona needs; Norsona will check again until it is fixed:');
           for (const p of problems) console.error(`[DB]   - ${p}`);
         }
         databaseProblems = problems;
@@ -145,11 +145,11 @@ export async function initDatabaseConnection(retries = 15, initialDelay = 1000) 
       } else if (e?.name === 'SchemaMigrationError' || e?.name === 'SchemaTooNewError') {
         // The database answers but its schema can't be brought to this
         // version. Nothing was changed (a failed migration rolls back);
-        // Aurora stays up, not ready, and tries again in case it's fixed.
+        // Norsona stays up, not ready, and tries again in case it's fixed.
         const problem = e.name === 'SchemaTooNewError' ? 'too-new' : 'failed';
         if (databaseProblems?.join('\n') !== String(e.message)) {
           console.error(`[DB] ${e.message}`);
-          if (problem === 'failed') console.error('[DB] Nothing was changed. Aurora stays not ready and tries again; restore a backup or fix the cause, see docs/production_guide.md.');
+          if (problem === 'failed') console.error('[DB] Nothing was changed. Norsona stays not ready and tries again; restore a backup or fix the cause, see docs/production_guide.md.');
         }
         databaseProblems = [String(e.message)];
         unsupportedExtensions = null;

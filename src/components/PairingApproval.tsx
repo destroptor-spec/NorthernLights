@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowLeft, Laptop, Link2, ShieldCheck } from 'lucide-react';
-import { auroraApiRequest } from '../api/auroraApi';
+import { norsonaApiRequest } from '../api/norsonaApi';
 import { usePlayerStore } from '../store';
 
 interface PairingPreview {
@@ -22,12 +22,12 @@ export const PairingApproval: React.FC = () => {
 
   React.useEffect(() => {
     if (!code) {
-      setError('No pairing code was provided. Enter the URL shown by the Aurora desktop app.');
+      setError('No pairing code was provided. Enter the URL shown by the Norsona desktop app.');
       setState('error');
       return;
     }
     let active = true;
-    void auroraApiRequest<PairingPreview>(`/pairing/requests/${encodeURIComponent(code)}`, getAuthHeader())
+    void norsonaApiRequest<PairingPreview>(`/pairing/requests/${encodeURIComponent(code)}`, getAuthHeader())
       .then(preview => {
         if (!active) return;
         setRequest(preview);
@@ -49,7 +49,7 @@ export const PairingApproval: React.FC = () => {
   const approve = async () => {
     setState('approving');
     try {
-      await auroraApiRequest(`/pairing/requests/${encodeURIComponent(code)}/approve`, getAuthHeader(), { method: 'POST' });
+      await norsonaApiRequest(`/pairing/requests/${encodeURIComponent(code)}/approve`, getAuthHeader(), { method: 'POST' });
       setState('approved');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The pairing request could not be approved.');
@@ -64,7 +64,7 @@ export const PairingApproval: React.FC = () => {
         <div className="pairing-card__mark" aria-hidden="true">
           {state === 'approved' ? <ShieldCheck size={27} /> : <Link2 size={27} />}
         </div>
-        <p className="pairing-card__eyebrow">Aurora secure pairing</p>
+        <p className="pairing-card__eyebrow">Norsona secure pairing</p>
         <h1 id="pairing-title">{state === 'approved' ? 'Desktop connected' : 'Connect this app?'}</h1>
 
         {state === 'loading' && <p className="pairing-card__lead" role="status">Checking the pairing code…</p>}
@@ -74,7 +74,7 @@ export const PairingApproval: React.FC = () => {
             <p className="pairing-card__lead">Only approve a request you started in the desktop app.</p>
             <div className="pairing-device">
               <Laptop size={22} aria-hidden="true" />
-              <div><strong>{request.clientName}</strong><span>{request.platform || 'Aurora desktop app'}</span></div>
+              <div><strong>{request.clientName}</strong><span>{request.platform || 'Norsona desktop app'}</span></div>
               <code>{request.userCode}</code>
             </div>
             <div className="pairing-permissions">
@@ -92,14 +92,14 @@ export const PairingApproval: React.FC = () => {
         {state === 'approved' && (
           <>
             <p className="pairing-card__lead" role="status">The desktop app can finish signing in. The new secret is delivered directly to that app and is never displayed here.</p>
-            <button type="button" className="btn btn-primary" onClick={() => window.location.assign('/library')}>Return to Aurora</button>
+            <button type="button" className="btn btn-primary" onClick={() => window.location.assign('/library')}>Return to Norsona</button>
           </>
         )}
 
         {state === 'error' && (
           <>
             <p className="pairing-card__lead pairing-card__lead--error" role="alert">{error}</p>
-            <button type="button" className="btn btn-ghost" onClick={() => window.location.assign('/library')}><ArrowLeft size={16} aria-hidden="true" />Back to Aurora</button>
+            <button type="button" className="btn btn-ghost" onClick={() => window.location.assign('/library')}><ArrowLeft size={16} aria-hidden="true" />Back to Norsona</button>
           </>
         )}
       </section>

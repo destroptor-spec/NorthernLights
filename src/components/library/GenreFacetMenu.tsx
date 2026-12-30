@@ -4,7 +4,7 @@ import { ContextMenuFrame } from '../ContextMenu';
 import type { GenreFacetKey } from '../../utils/genreFacet';
 
 // ─── Genre › style tree ───────────────────────────────────────────────────────
-// Aurora's genres and styles (see utils/genreFacet): a genre is a root, its
+// Norsona's genres and styles (see utils/genreFacet): a genre is a root, its
 // styles its children. A node is *selectable* when the listed artists or albums
 // have it; a genre none of them has outright still opens to its styles.
 

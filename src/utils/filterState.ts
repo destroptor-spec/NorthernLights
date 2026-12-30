@@ -90,7 +90,7 @@ export interface FacetDefinition<T = Record<string, any>> {
 }
 
 /**
- * Genre: Aurora's genres and styles (the fused profiles, at least a fifth of the artist or album),
+ * Genre: Norsona's genres and styles (the fused profiles, at least a fifth of the artist or album),
  * not the providers' tags (those are the Advanced query's Tags). Until the data has been read, nothing
  * is filtered out.
  */

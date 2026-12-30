@@ -102,7 +102,7 @@ export type ConnectedDevice = { clientId: string; name: string | null; kind: Con
 // (nearbyLocation.ts: the server's LAN, an IPv6 /64, or a public IPv4).
 const listening = new Map<string, Map<string, { count: number; name: string | null; kind: ConnectedDeviceKind; location: string | null }>>();
 
-/** The users with Aurora open somewhere now (an event stream open): who can be prompted to join. */
+/** The users with Norsona open somewhere now (an event stream open): who can be prompted to join. */
 export function listOnlineUserIds(): string[] {
   return Array.from(listening.keys());
 }
@@ -122,7 +122,7 @@ export function usersAt(locations: Set<string>): string[] {
     .map(([userId]) => userId);
 }
 
-/** The user's devices that have Aurora open now, one entry per device. */
+/** The user's devices that have Norsona open now, one entry per device. */
 export function listConnectedDevices(userId: string): ConnectedDevice[] {
   return Array.from(listening.get(userId)?.entries() ?? [], ([clientId, device]) => ({ clientId, name: device.name, kind: device.kind }));
 }

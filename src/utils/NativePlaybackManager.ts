@@ -43,7 +43,7 @@ const settingsOf = (state: PlayerState): NativePlayerSettings => ({
 });
 
 /**
- * PlaybackManager's stand-in inside Aurora's Android app. The Kotlin player
+ * PlaybackManager's stand-in inside Norsona's Android app. The Kotlin player
  * holds the whole queue and moves through it on its own, also while Android
  * has put this page to sleep or closed it. So this sends the queue and what
  * the listener does, and shows what the player says is happening.

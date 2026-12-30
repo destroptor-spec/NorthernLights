@@ -12,7 +12,7 @@ import { actionWhenReplaced, sessionMirror } from './utils/SessionMirror';
 import { sessionFollower } from './utils/SessionFollower';
 import { configureListenTogether, isSharedSession, noteOwnSession, noteSharedSession, onTogetherEvent, openedSharedSession } from './utils/listenTogether';
 import { useListenTogetherStore } from './store/listenTogether';
-import { getAuroraClientId } from './api/auroraApi';
+import { getNorsonaClientId } from './api/norsonaApi';
 import { toPlayableTracks } from './utils/playableTracks';
 import { applySessionCommand } from './utils/sessionCommands';
 import { getPlaybackSession } from './api/playbackSessions';
@@ -74,7 +74,7 @@ sessionMirror.start(usePlayerStore, {
 // Pictures for artists shown without one (ArtistInitial, the Hub's artist tile).
 setArtistImageLookupAuth(() => (usePlayerStore.getState().currentUser ? usePlayerStore.getState().getAuthHeader() : null));
 sessionFollower.start(usePlayerStore, {
-  clientId: getAuroraClientId,
+  clientId: getNorsonaClientId,
   clientName: describeThisDevice,
   onDevices: (devices) => usePlayerStore.getState().setConnectedDevices(devices),
   // The receiver's relayed status (docs/cast-takeover.md): heard by a sender

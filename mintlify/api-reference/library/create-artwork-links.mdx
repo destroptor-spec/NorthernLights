@@ -3,14 +3,14 @@ title: "Get signed artwork links"
 openapi: "POST /artwork/links"
 description: "Turn artwork ids (`artworkId` on tracks and albums) into signed links that load in an `<img>` with no credential."
 ---
-<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
 <RequestExample>
 
 ```bash cURL
-curl -X POST "https://aurora.example.com/api/v1/artwork/links" \
-  -H "Authorization: Bearer $AURORA_APP_KEY" \
-  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+curl -X POST "https://norsona.example.com/api/v1/artwork/links" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID" \
   -H "Content-Type: application/json" \
   -d '{
   "ids": [
@@ -21,12 +21,12 @@ curl -X POST "https://aurora.example.com/api/v1/artwork/links" \
 ```
 
 ```javascript JavaScript
-// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
-const res = await fetch(`${AURORA_URL}/api/v1/artwork/links`, {
+// NORSONA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${NORSONA_URL}/api/v1/artwork/links`, {
   method: "POST",
   headers: {
     Authorization: `Bearer ${appKey}`,
-    "X-Aurora-Client-Id": clientId,
+    "X-Norsona-Client-Id": clientId,
     "Content-Type": "application/json",
   },
   body: JSON.stringify({

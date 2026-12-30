@@ -22,7 +22,7 @@ async function main() {
     console.log(`Verified ${manifest.name} (${(manifest.dump.bytes / 1024 / 1024).toFixed(1)} MB, sha256 ${manifest.dump.sha256.slice(0, 16)}…)`);
     return;
   }
-  // A plain client with Aurora's settings; importing the server would run its schema statements.
+  // A plain client with Norsona's settings; importing the server would run its schema statements.
   const client = await connectDatabase();
   try {
     const started = Date.now();

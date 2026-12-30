@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { usePlayerStore } from '../../store';
-import { mintScopedToken } from '../../api/auroraApi';
+import { mintScopedToken } from '../../api/norsonaApi';
 import { castManager } from '../../utils/CastManager';
 import { MusicVideoDiagnostics } from './MusicVideoDiagnostics';
 

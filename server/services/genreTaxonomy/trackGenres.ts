@@ -2,7 +2,7 @@
  * The genres every other client sees (phase 4 of the genre redesign):
  * `track_genres` and `tracks.genre_id` are derived from the fused genres and
  * styles, so Subsonic apps, the API's track genre and the filters show
- * Aurora's taxonomy ("Grunge", "Alternative Rock", "Rock") instead of the raw
+ * Norsona's taxonomy ("Grunge", "Alternative Rock", "Rock") instead of the raw
  * file tags. The tags themselves stay in tracks.genre / tracks.genres and
  * track_tags, and raw spellings stay in `genres` for the spelling review.
  *

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 /**
- * The folder Aurora is installed in: the checkout, or /app in the container.
+ * The folder Norsona is installed in: the checkout, or /app in the container.
  * Relative paths in the configuration resolve against it, never against the
  * working directory the server happened to be started from (PATH-01).
  *

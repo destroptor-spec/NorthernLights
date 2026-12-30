@@ -118,13 +118,13 @@ ffmpeg -i <input> -vn \
 
 - `playUrl()` detects `.m3u8` URLs and routes to `playHls()`
 - `playHls()` creates an `Hls` instance with `maxBufferLength: 60` (buffers 60s ahead)
-- Auto seeds hls.js's ABR estimator from Network Information `downlink` when available; otherwise hls.js keeps Aurora's explicit 500 kbps cold-start estimate.
+- Auto seeds hls.js's ABR estimator from Network Information `downlink` when available; otherwise hls.js keeps Norsona's explicit 500 kbps cold-start estimate.
 - hls.js remains in normal automatic level selection. `MANIFEST_PARSED` and `LEVEL_SWITCHED` update active bitrate, estimated bandwidth, rendition count, and switch count in in-memory playback telemetry. Fragment samples do not write to Zustand.
 - A live Data Saver change caps `autoLevelCapping` at the 64 kbps level immediately. Native Safari HLS has no level-selection API, so it receives the capped master on the next load and reports `Auto` without an observable active rendition.
 - Waits for `MANIFEST_PARSED` event before calling `safePlay()`
 - iOS Safari fallback: uses native `<audio>` element with HLS src directly
 - `safePlay()` handles `NotAllowedError` (autoplay blocked) gracefully
-- If adaptive packaging or playback exhausts recovery, Aurora retries once at fixed 64 kbps with Data Saver or fixed 128 kbps otherwise, recording `fixed-quality-after-adaptive-failure`.
+- If adaptive packaging or playback exhausts recovery, Norsona retries once at fixed 64 kbps with Data Saver or fixed 128 kbps otherwise, recording `fixed-quality-after-adaptive-failure`.
 
 ### Prewarm and prepared-track behavior
 
@@ -132,7 +132,7 @@ ffmpeg -i <input> -vn \
 
 ### Packaging benchmark (2026-07-14)
 
-Measured with reproducible 60-second 44.1 kHz pink-noise fixtures, one FLAC and one 160 kbps MP3, on the development host. Readiness is Aurora's two-segment threshold. Peak RSS and CPU/storage are full-process measurements, so they describe packaging cost rather than steady playback memory.
+Measured with reproducible 60-second 44.1 kHz pink-noise fixtures, one FLAC and one 160 kbps MP3, on the development host. Readiness is Norsona's two-segment threshold. Peak RSS and CPU/storage are full-process measurements, so they describe packaging cost rather than steady playback memory.
 
 | Input / package | Renditions | Ready | Wall | User CPU | Peak RSS | Temp storage |
 |---|---:|---:|---:|---:|---:|---:|
@@ -236,7 +236,7 @@ Main Thread (Express Server)
   ...
 ```
 - **Process Isolation**: Node.js manages a pool of `analyzeTrack.ts` workers. Each worker keeps one Python `extractor.py` process alive and sends multiple track jobs over stdin/stdout so the TensorFlow models load once per worker.
-- **Resource Management**: `AURORA_ANALYSIS_THREADS` sets native threads per library (1–64, default 2), before NumPy/TensorFlow initialization.
+- **Resource Management**: `NORSONA_ANALYSIS_THREADS` sets native threads per library (1–64, default 2), before NumPy/TensorFlow initialization.
 - **Concurrency Control**: Worker counts are Background=1, Balanced=4, Performance=8, Intensive=16, Maximum=available CPUs. These selections are authoritative and independent of native thread counts or estimated memory usage. A batch with fewer tracks uses fewer workers. Setting changes resize an active pool.
 - **Protocol**: Newline-delimited JSON over stdin/stdout
 - **Process Lifetime**: Persistent child processes per worker, handling multiple tracks. On POSIX, each pool worker owns a separate process group. Timeouts, crashes, shrink, and shutdown kill that group (including Python/ffmpeg); pending jobs settle and timers clear. Windows uses `taskkill /t /f`. Unexpected failures respawn with a short backoff. Final stdout drains before exit settlement.
@@ -273,8 +273,8 @@ Infinity reads acoustic and embedding seed vectors together and restricts simila
 npx tsc --noEmit
 npm test -- --runInBand
 .venv/bin/python3 -B -m unittest discover -s server/workers -p 'test_*.py'
-AURORA_MODEL_TESTS=1 .venv/bin/python3 -B -m unittest discover -s server/workers -p 'test_*.py'
-AURORA_DB_TESTS=1 npm test -- --runInBand server/database/__tests__/readQueries.pg.test.ts
+NORSONA_MODEL_TESTS=1 .venv/bin/python3 -B -m unittest discover -s server/workers -p 'test_*.py'
+NORSONA_DB_TESTS=1 npm test -- --runInBand server/database/__tests__/readQueries.pg.test.ts
 ```
 
 Native model tests require the installed Essentia/TensorFlow environment (Python 3.14, `essentia-tensorflow==2.1b6.dev1438`), ffmpeg/ffprobe, and the model files in `server/models` (downloaded at server start). Database tests create and remove a temporary database. Unit coverage includes crash/timeout/shutdown settlement, process-group targeting, EPIPE, resizing, buffered final results, invalid model outputs, energy duration invariance, the classifier mapping, one decode and one inference for three windows, and middle-window tempo.
@@ -313,7 +313,7 @@ An asymmetric penalty applied in SQL: if the playlist targets EDM (acousticness 
 
 Local covers are encoded once, at ingestion time, instead of being extracted and resized on every request. This removes a per-request audio-file parse and, more importantly, caps decoded-bitmap memory in the browser (a full-resolution cover can be 1000–3000px; a grid of them decoded at full size used to consume hundreds of MB and could OOM mobile tabs).
 
-**Resolution and encoding (scan time).** During the Metadata Phase, the `scanTrack` worker validates every embedded picture with `sharp`. It prefers front-cover images, then square/high-resolution candidates. ASF/WMA recovery removes bytes before a recognized image header and reconstructs JPEG streams whose SOI/JFIF prefix was lost, accepting a repair only when `sharp` can decode it. If no embedded candidate is valid, Aurora checks the track directory in this order: `cover`, `folder`, `front`, `AlbumArt*_Large`, then `AlbumArt*_Small`/`AlbumArtSmall` (JPEG, PNG, WebP, or AVIF). Unrelated images are ignored.
+**Resolution and encoding (scan time).** During the Metadata Phase, the `scanTrack` worker validates every embedded picture with `sharp`. It prefers front-cover images, then square/high-resolution candidates. ASF/WMA recovery removes bytes before a recognized image header and reconstructs JPEG streams whose SOI/JFIF prefix was lost, accepting a repair only when `sharp` can decode it. If no embedded candidate is valid, Norsona checks the track directory in this order: `cover`, `folder`, `front`, `AlbumArt*_Large`, then `AlbumArt*_Small`/`AlbumArtSmall` (JPEG, PNG, WebP, or AVIF). Unrelated images are ignored.
 
 The chosen local image is hashed (SHA-256, first 32 hex chars) and encoded to AVIF variants at **256 / 640 / 1024 px** via `sharp` (`quality 62`, `effort 4`). Files are written to `ART_CACHE_DIR` (default `./art-cache`), sharded by hash prefix: `art-cache/<ab>/<hash>_<size>.avif`. Encoding is keyed by content hash and skips any variant already on disk, so an album's tracks that share identical art produce **one** file set.
 

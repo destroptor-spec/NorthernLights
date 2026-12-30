@@ -1,5 +1,5 @@
-// Tools Aurora offers the AI while it analyses a review question (Settings →
-// Library entities → Analyze with AI): lookups Aurora runs itself, through its
+// Tools Norsona offers the AI while it analyses a review question (Settings →
+// Library entities → Analyze with AI): lookups Norsona runs itself, through its
 // own MusicBrainz client (one request a second, shared with everything else).
 // They run only when the owner presses the button, at most a few per question,
 // and their results are remembered for an hour, so free metadata APIs are

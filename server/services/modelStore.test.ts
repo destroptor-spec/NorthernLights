@@ -40,7 +40,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   requests = [];
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-models-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-models-'));
   routes = {
     '/a.pb': (_req, res) => res.end(A),
     '/b.pb': (_req, res) => res.end(B),

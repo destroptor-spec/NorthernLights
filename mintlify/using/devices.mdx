@@ -51,7 +51,7 @@ Cast a single track or a whole queue from the **Connect** menu, in Chrome or a b
 
 For casting to work:
 
-- The Chromecast fetches the music from your server itself, so it must reach `AURORA_URL`. Serve Norsona over HTTPS; see [Reverse proxy](/server/reverse-proxy).
+- The Chromecast fetches the music from your server itself, so it must reach `NORSONA_URL`. Serve Norsona over HTTPS; see [Reverse proxy](/server/reverse-proxy).
 - Behind Cloudflare, let the Chromecast through Bot Fight Mode and JS challenges, or every launch times out with `SESSION_START_FAILED`.
 
 A custom receiver is optional: set `CAST_RECEIVER_APP_ID` and `CAST_RECEIVER_ORIGIN` in `.env` (see [Configuration](/server/configuration)).

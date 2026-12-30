@@ -8,13 +8,13 @@ description: "A Server-Sent Events stream of changes for the user: sessions, pla
 <RequestExample>
 
 ```bash cURL
-curl -N "https://aurora.example.com/api/v1/events?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzY29wZSI6Im1lZGlhIn0.Q2xhdWRlRXhhbXBsZVNpZ25hdHVyZQ&clientId=b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74&clientName=Norsona%20for%20Desktop" \
+curl -N "https://norsona.example.com/api/v1/events?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzY29wZSI6Im1lZGlhIn0.Q2xhdWRlRXhhbXBsZVNpZ25hdHVyZQ&clientId=b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74&clientName=Norsona%20for%20Desktop" \
   -H "Accept: text/event-stream"
 ```
 
 ```javascript JavaScript
 // 1. Mint an sse token with your app key
-const tokenRes = await fetch(`${AURORA_URL}/api/v1/auth/scoped-token`, {
+const tokenRes = await fetch(`${NORSONA_URL}/api/v1/auth/scoped-token`, {
   method: "POST",
   headers: { Authorization: `Bearer ${appKey}`, "Content-Type": "application/json" },
   body: JSON.stringify({ scope: "sse", expiresIn: "1h" }),
@@ -23,7 +23,7 @@ const { data: { token } } = await tokenRes.json();
 
 // 2. Open the stream (EventSource resends Last-Event-ID on reconnect by itself)
 const params = new URLSearchParams({ token, clientId, clientName: "Norsona for Desktop" });
-const events = new EventSource(`${AURORA_URL}/api/v1/events?${params}`);
+const events = new EventSource(`${NORSONA_URL}/api/v1/events?${params}`);
 
 events.addEventListener("playbackSession.updated", (e) => {
   const { data } = JSON.parse(e.data); // { id, type, occurredAt, data }

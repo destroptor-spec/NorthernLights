@@ -25,8 +25,8 @@ import { setTrackLovedAndSync } from '../services/lovedTrack.service';
 
 const router = Router();
 const SUBSONIC_VERSION = '1.16.1';
-const SERVER_VERSION = 'Aurora 1.0.0-rc.3';
-const DEFAULT_CLIENT = 'Aurora';
+const SERVER_VERSION = 'Norsona 1.0.0-rc.3';
+const DEFAULT_CLIENT = 'Norsona';
 const DEFAULT_HLS_QUALITY = '192';
 const DEFAULT_HLS_CODEC = 'aac';
 const SUBSONIC_KEY_PREFIX_LENGTH = 18;
@@ -95,7 +95,7 @@ const keyTouchCache = new Map<string, number>();
 // OpenSubsonic spec: getOpenSubsonicExtensions advertises which extensions the
 // server supports. Crucially it MUST be reachable WITHOUT authentication — it's
 // how a client discovers that `apiKeyAuthentication` exists *before* it has any
-// way to log in. Aurora is API-key-only (it stores one-way bcrypt password
+// way to log in. Norsona is API-key-only (it stores one-way bcrypt password
 // hashes, so it can't support Subsonic token/salt auth at all), which means
 // apiKey auth is the *only* path a client like Symfonium has. If this endpoint
 // requires auth, the client never learns apiKey auth is available, falls back
@@ -217,7 +217,7 @@ function authParamShape(req: Request): string {
 }
 
 // CodeQL false positive (js/insufficient-password-hash): a Subsonic API key is a
-// 256-bit CSPRNG token (`aurora_sub_` + randomBytes(32), see
+// 256-bit CSPRNG token (`norsona_sub_` + randomBytes(32), see
 // generateSubsonicApiKeySecret in auth.routes.ts), NOT a user-chosen password.
 // SHA-256 is the correct, standard storage for high-entropy secrets (cf. GitHub
 // PATs / session tokens): the 2^256 keyspace is infeasible to brute-force
@@ -311,13 +311,13 @@ export function parseSubsonicAuthParams(params: Record<string, unknown>): { apiK
     return { error: { code: 43, message: 'Conflicting authentication parameters. Use apiKey only.' } };
   }
   if (hasTokenAuth) {
-    return { error: { code: 42, message: 'Token/salt authentication is not supported. Use an Aurora Subsonic API key.' } };
+    return { error: { code: 42, message: 'Token/salt authentication is not supported. Use a Norsona Subsonic API key.' } };
   }
   if (hasPasswordAuth) {
-    return { error: { code: 41, message: 'Username/password authentication is not supported. Use an Aurora Subsonic API key.' } };
+    return { error: { code: 41, message: 'Username/password authentication is not supported. Use a Norsona Subsonic API key.' } };
   }
   if (!apiKey) {
-    return { error: { code: 43, message: 'Missing Aurora Subsonic API key.' } };
+    return { error: { code: 43, message: 'Missing Norsona Subsonic API key.' } };
   }
   return { apiKey };
 }
@@ -330,12 +330,12 @@ async function authenticateSubsonic(req: Request): Promise<{ ctx?: SubsonicConte
   const keyPrefix = parsed.apiKey!.slice(0, SUBSONIC_KEY_PREFIX_LENGTH);
   const key = await getActiveSubsonicApiKeyByPrefix(keyPrefix);
   if (!key) {
-    return { error: { code: 44, message: 'Invalid or revoked Aurora Subsonic API key.' } };
+    return { error: { code: 44, message: 'Invalid or revoked Norsona Subsonic API key.' } };
   }
 
   const verified = await verifySubsonicApiKey(parsed.apiKey!, key.key_hash);
   if (!verified.ok) {
-    return { error: { code: 44, message: 'Invalid or revoked Aurora Subsonic API key.' } };
+    return { error: { code: 44, message: 'Invalid or revoked Norsona Subsonic API key.' } };
   }
 
   if (verified.upgradedHash) {
@@ -381,7 +381,7 @@ function baseResponse(status: 'ok' | 'failed') {
   return {
     status,
     version: SUBSONIC_VERSION,
-    type: 'aurora',
+    type: 'norsona',
     serverVersion: SERVER_VERSION,
     openSubsonic: true,
   };
@@ -1110,7 +1110,7 @@ async function getAlbumSummaries(userId: string, where = '', params: unknown[] =
   return res.rows.map((row) => mapAlbum(row));
 }
 
-// Subsonic getUser: Aurora is apiKey-only with out-of-band user management, so
+// Subsonic getUser: Norsona is apiKey-only with out-of-band user management, so
 // remote user administration / password change are intentionally unsupported.
 // We still expose real capability flags derived from the account role so
 // clients can enable the right features on connect.
@@ -1313,7 +1313,7 @@ async function handleBrowsing(req: Request, res: Response, method: string, ctx: 
   const db = await initDB();
   switch (method) {
     case 'getmusicfolders':
-      return sendSubsonic(req, res, subsonicSuccess({ musicFolders: { musicFolder: [{ id: '1', name: 'Aurora Library' }] } }));
+      return sendSubsonic(req, res, subsonicSuccess({ musicFolders: { musicFolder: [{ id: '1', name: 'Norsona Library' }] } }));
     case 'getindexes': {
       const artists = await db.query(`
         SELECT a.*, COUNT(t.album_id)::int AS album_count
@@ -1353,7 +1353,7 @@ async function handleBrowsing(req: Request, res: Response, method: string, ctx: 
         return sendSubsonic(req, res, subsonicSuccess({
           directory: {
             id: 'root',
-            name: 'Aurora Library',
+            name: 'Norsona Library',
             child: artists.rows.map((row) => ({
               ...mapArtist(row, row.album_count),
               parent: 'root',
@@ -1447,7 +1447,7 @@ async function handleLists(req: Request, res: Response, method: string, ctx: Sub
     case 'getalbumlist':
     case 'getalbumlist2': {
       const type = (getParam(req, 'type') || 'alphabeticalByName').toLowerCase();
-      // Aurora tracks loved songs only, not starred albums (getStarred2 also
+      // Norsona tracks loved songs only, not starred albums (getStarred2 also
       // reports none); return an empty list rather than the whole catalogue.
       if (type === 'starred') {
         return sendSubsonic(req, res, subsonicSuccess(buildAlbumListPayload(method, [])));
@@ -1871,7 +1871,7 @@ router.all('/:method', subsonicRateLimiter, async (req, res) => {
     // are served before authentication so clients can discover apiKey auth
     // support before they have any way to log in. Without this, Symfonium can't
     // detect apiKeyAuthentication, falls back to token/password auth (which
-    // Aurora can't support), and the sync fails to initiate.
+    // Norsona can't support), and the sync fails to initiate.
     if (PUBLIC_SUBSONIC_METHODS.has(method)) {
       writeSubsonicLog(`public method=${method} ${clientInfo(req)} ${authParamShape(req)}`);
       return sendSubsonic(req, res, subsonicSuccess(openSubsonicExtensionsPayload()));

@@ -7,7 +7,7 @@ import { useKnownArtistKeys } from '../../hooks/useKnownArtistKeys';
 import { useEntityTracks } from '../../hooks/useEntityTracks';
 import { useApiV1EntityTracks } from '../../hooks/useApiV1TrackList';
 import { useLastSeenJson, useLastSeenV1 } from '../../hooks/useLastSeen';
-import { auroraApiRequest, type AlbumSummary, type ArtistSummary, type Playlist as ApiPlaylist } from '../../api/auroraApi';
+import { norsonaApiRequest, type AlbumSummary, type ArtistSummary, type Playlist as ApiPlaylist } from '../../api/norsonaApi';
 import { useProviderImages } from '../../hooks/useProviderImages';
 import { toPlayableTracks } from '../../utils/playableTracks';
 import { useArtistData } from '../../hooks/useArtistData';
@@ -336,7 +336,7 @@ const ArtistPage = ({ artistId }: { artistId?: string }) => {
         if (!artistId || radioLoading) return;
         setRadioLoading(true);
         try {
-            const playlist = await auroraApiRequest<ApiPlaylist>('/hub/artist-radio', getAuthHeader(), {
+            const playlist = await norsonaApiRequest<ApiPlaylist>('/hub/artist-radio', getAuthHeader(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ artistId }),

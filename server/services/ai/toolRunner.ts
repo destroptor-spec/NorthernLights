@@ -1,4 +1,4 @@
-// One question to the AI with tools it may ask Aurora to run (#324), for
+// One question to the AI with tools it may ask Norsona to run (#324), for
 // every feature: a cap on lookups, a deadline, the last round asking for the
 // answer, and a plain question again when the server or model takes no tools.
 import { AiError } from './errors';

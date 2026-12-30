@@ -208,13 +208,13 @@ export function pickFrontImage(images: CaaImage[]): CaaImage | null {
 // in the same request to avoid a second round-trip.
 
 export interface MbCreditRelation {
-  role: string;        // canonical Aurora role
+  role: string;        // canonical Norsona role
   name: string;        // artist display name
   artistMbid?: string;
   detail?: string;     // instrument (for performer-with-attribute)
 }
 
-// Maps MB relationship types to Aurora's canonical role taxonomy. Returns
+// Maps MB relationship types to Norsona's canonical role taxonomy. Returns
 // null when the relation isn't a per-track credit we surface.
 function mapMbRelationType(type: string | undefined, attributes?: string[]): { role: string; detail?: string } | null {
   if (!type) return null;

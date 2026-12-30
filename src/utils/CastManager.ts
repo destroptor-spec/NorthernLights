@@ -9,7 +9,7 @@ import { getAuroraStatusNamespace } from './castNamespace';
 import { CastDiagnosticsSync } from './castDiagnostics';
 import { browserPlayer, playbackManager } from './PlaybackManager';
 import { usePlayerStore } from '../store';
-import { getAuroraClientId, mintScopedToken, signArtworkLinks } from '../api/auroraApi';
+import { getNorsonaClientId, mintScopedToken, signArtworkLinks } from '../api/norsonaApi';
 import { CastMediaToken, withCastToken } from './castMediaToken';
 import { describeThisDevice, isPhoneOrTablet } from './deviceName';
 import { decideJoin, decideTakeoverJoin, isOwnLeaveDisconnect, JOIN_DEAF_AFTER_MS } from './castJoinPolicy';
@@ -239,7 +239,7 @@ let senderTag: string | null = null;
 export function castLogSenderTag(): string {
     if (senderTag) return senderTag;
     try {
-        senderTag = `${describeThisDevice().replace(/\s+/g, '-')}/${getAuroraClientId().slice(-4)}`;
+        senderTag = `${describeThisDevice().replace(/\s+/g, '-')}/${getNorsonaClientId().slice(-4)}`;
     } catch {
         senderTag = describeThisDevice().replace(/\s+/g, '-');
     }
@@ -336,7 +336,7 @@ export class CastManager {
     // the SDK relay had already staled. See #56.
     private lastAuroraStatus: AuroraReceiverStatus | null = null;
     private lastAuroraStatusAt = 0;
-    /** Anything from the receiver on the Aurora channel, current session only (the join's deaf check). */
+    /** Anything from the receiver on the Norsona channel, current session only (the join's deaf check). */
     private lastReceiverAnswerAt = 0;
     /** The same, heard on the Cast connection itself (not relayed). */
     private lastDirectAnswerAt = 0;
@@ -1237,7 +1237,7 @@ export class CastManager {
             ...handover,
             quality: resolveCastStreamingQuality(usePlayerStore.getState().streamingQuality),
             ...(mediaToken ? { mediaToken } : {}),
-            castingClientId: getAuroraClientId(),
+            castingClientId: getNorsonaClientId(),
         }, {
             send: (message) => session.sendMessage(getAuroraStatusNamespace(session), message),
             acks: this.receiverFollowAcks,
@@ -1310,7 +1310,7 @@ export class CastManager {
     private stepBackIfTakenOver(status: AuroraReceiverStatus, sessionId: string): boolean {
         const casting = typeof status.castingClientId === 'string' ? status.castingClientId : '';
         if (!casting || !sessionId) return false;
-        if (casting === getAuroraClientId()) {
+        if (casting === getNorsonaClientId()) {
             this.namedCasterSid = sessionId;
             return false;
         }
@@ -1389,7 +1389,7 @@ export class CastManager {
     /** A status of another device's cast while this device, just picked by the user, has not been named yet. */
     private isAboutToReplace(status: AuroraReceiverStatus, sessionId: string): boolean {
         const casting = typeof status.castingClientId === 'string' ? status.castingClientId : '';
-        return !!casting && casting !== getAuroraClientId() && this.namedCasterSid !== sessionId
+        return !!casting && casting !== getNorsonaClientId() && this.namedCasterSid !== sessionId
             && Date.now() - this.userCastIntentAt < TAKEOVER_JOIN_GRACE_MS;
     }
 
@@ -1933,7 +1933,7 @@ export class CastManager {
             this.lastAuroraStatusAt = Date.now();
             return;
         }
-        if (this.deafTakeoverSid === sessionId && status.castingClientId === getAuroraClientId()) this.reconnectAfterDeafTakeover(sessionId);
+        if (this.deafTakeoverSid === sessionId && status.castingClientId === getNorsonaClientId()) this.reconnectAfterDeafTakeover(sessionId);
         this.diagnosticsStatusSession = session;
         if (status.caps?.includes('control') && this.auroraControlCapLoggedSid !== sessionId) {
             this.auroraControlCapLoggedSid = sessionId;
@@ -1950,7 +1950,7 @@ export class CastManager {
         // Following this device's session is the handover's answer, also when
         // the ack itself never comes (a deaf join: prod 2026-11-03 10:08:24
         // and 10:16:19, the handover was taken for failed after 15 s).
-        if (following === true && (!status.castingClientId || status.castingClientId === getAuroraClientId())) {
+        if (following === true && (!status.castingClientId || status.castingClientId === getNorsonaClientId())) {
             this.receiverFollowAcks.acknowledgeWaiting(true);
         }
         if (typeof following === 'boolean' && this.receiverFollowsSession()) {
@@ -3782,7 +3782,7 @@ export class CastManager {
         // Every receiver answers this; a session that never does is deaf.
         this.sendJoinPing(session);
         this.requestReceiverStatus(session);
-        const myClientId = getAuroraClientId();
+        const myClientId = getNorsonaClientId();
         const name = this.getCastDeviceName();
         for (;;) {
             if (this.castContext?.getCurrentSession?.() !== session) return 'stop';
@@ -4244,7 +4244,7 @@ export class CastManager {
     private loadRequestCustomData(url: string): Record<string, string> | undefined {
         if (!this.customAppId) return undefined; // Google's default receiver takes none of it
         const token = this.castTokenFor(url);
-        return { ...(token ? { token } : {}), castingClientId: getAuroraClientId() };
+        return { ...(token ? { token } : {}), castingClientId: getNorsonaClientId() };
     }
 
     /**
@@ -4485,7 +4485,7 @@ export class CastManager {
 
         const request = new chrome.cast.media.LoadRequest(mediaInfo);
         request.autoplay = true;
-        if (this.customAppId) request.customData = { ...(useHls && authToken ? { token: authToken } : {}), castingClientId: getAuroraClientId() };
+        if (this.customAppId) request.customData = { ...(useHls && authToken ? { token: authToken } : {}), castingClientId: getNorsonaClientId() };
         else if (useHls && authToken) request.customData = { token: authToken };
 
         try {
