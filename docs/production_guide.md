@@ -218,7 +218,7 @@ NORSONA_DATA_DIR=/home/norsona/norsona-data
 
 Notes:
 
-- `ALLOWED_ORIGINS` must include the browser origin that loads the app.
+- `ALLOWED_ORIGINS` must include the browser origin that loads the app. Connecting Last.fm or MusicBrainz returns only to these, or to the server's own address.
 - `SERVER_URL` should be the public HTTPS base URL when using Last.fm or MusicBrainz OAuth.
 - Keep `DB_DATA_DIR` and `NORSONA_DATA_DIR` on a disk with enough free space.
 - Secrets can come from files instead: `DB_PASSWORD_FILE`, `LLM_API_KEY_FILE`, `JAMBASE_API_KEY_FILE`, `NORSONA_DB_RECOVERY_TOKEN_FILE`, and the AI providers' keys listed in [AI providers](ai-providers.md) (Docker/Podman secrets). A value set directly wins; a file that can't be read stops the server at start.

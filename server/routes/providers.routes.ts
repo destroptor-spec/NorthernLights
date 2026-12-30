@@ -12,6 +12,7 @@ import { getPopularTracks } from '../services/popularTracks.service';
 import { validateToken as validateLbToken } from '../services/listenbrainz.service';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { mbFetch, checkMbEnabled } from '../services/musicbrainz.service';
+import { returnBaseFor, sameState, startMusicBrainzSignIn, takeMusicBrainzSignIn } from '../services/providerSignIn';
 import { writeDebugLog } from '../services/debugLogger.service';
 import { enrichArtistImagesInBackground } from '../services/artistImageEnrichment.service';
 import {
@@ -155,20 +156,6 @@ function finishLastFmCallback(
   }
 }
 
-// Sanitize a user-supplied app origin (http[s]://host[:port]). Returns null if invalid.
-// Used to redirect the browser back to the frontend origin after OAuth callbacks,
-// since in dev the frontend runs on a different port from the backend.
-function sanitizeOrigin(raw: unknown): string | null {
-  if (typeof raw !== 'string' || !raw.trim()) return null;
-  try {
-    const u = new URL(raw.trim());
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-    return `${u.protocol}//${u.host}`;
-  } catch {
-    return null;
-  }
-}
-
 // ─── MusicBrainz Routes ──────────────────────────────────────────────
 
 router.get('/providers/musicbrainz/test', async (req, res) => {
@@ -201,19 +188,13 @@ router.get('/providers/musicbrainz/test', async (req, res) => {
 
 // ─── MusicBrainz OAuth2 Routes ────────────────────────────────────────
 
-router.get('/providers/musicbrainz/authorize', async (req, res) => {
+// The connection is the server's, not one user's: only admins may start or end it.
+router.get('/providers/musicbrainz/authorize', requireAdmin, async (req, res) => {
   try {
     const clientId = await getSystemSetting('musicBrainzClientId');
     if (!clientId) return res.status(400).json({ error: 'MusicBrainz Client ID not configured' });
 
-    const userId = req.user?.userId;
     const redirectUri = await getMbRedirectUri(req);
-
-    // Remember where the user came from for the post-callback redirect
-    const appOrigin = sanitizeOrigin(req.query.origin);
-    if (appOrigin) {
-      await setSystemSetting('musicBrainzAppOrigin', appOrigin);
-    }
 
     const url = new URL('https://musicbrainz.org/oauth2/authorize');
     url.searchParams.set('response_type', 'code');
@@ -225,8 +206,9 @@ router.get('/providers/musicbrainz/authorize', async (req, res) => {
     // expires in ~1h with no way to refresh, silently breaking the connection).
     url.searchParams.set('scope', 'profile tag rating collection');
     url.searchParams.set('access_type', 'offline');
-    // Encode userId in state so the unauthenticated callback can identify the user
-    url.searchParams.set('state', userId ? `uid:${userId}` : 'norsona');
+    // The callback carries no session: this one-time state is what ties it to
+    // the admin who started here, and remembers where their app runs.
+    url.searchParams.set('state', startMusicBrainzSignIn(req.query.origin));
 
     res.json({ url: url.toString() });
   } catch (err: any) {
@@ -235,17 +217,19 @@ router.get('/providers/musicbrainz/authorize', async (req, res) => {
 });
 
 router.get('/providers/musicbrainz/callback', async (req, res) => {
-  try {
-    const appOrigin = (await getSystemSetting('musicBrainzAppOrigin')) as string | null;
-    const returnBase = (appOrigin && typeof appOrigin === 'string' && appOrigin.trim()) ? appOrigin.trim() : getServerOrigin(req);
+  // Checked before anything else: a callback nobody here started changes nothing.
+  const signIn = takeMusicBrainzSignIn(req.query.state);
+  if (!signIn) return res.redirect('/?mb_error=state_mismatch');
+  const { returnBase } = signIn;
 
-    const { code, state, error } = req.query;
+  try {
+    const { code, error } = req.query;
 
     if (error) {
-      return res.redirect(`${returnBase}/?mb_error=${encodeURIComponent(error as string)}`);
+      return res.redirect(`${returnBase}/?mb_error=${encodeURIComponent(String(error))}`);
     }
 
-    if (!code) {
+    if (typeof code !== 'string' || !code) {
       return res.redirect(`${returnBase}/?mb_error=missing_code`);
     }
 
@@ -262,7 +246,7 @@ router.get('/providers/musicbrainz/callback', async (req, res) => {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         grant_type: 'authorization_code',
-        code: code as string,
+        code,
         redirect_uri: redirectUri,
         client_id: clientId,
         client_secret: clientSecret,
@@ -306,11 +290,11 @@ router.get('/providers/musicbrainz/callback', async (req, res) => {
     res.redirect(`${returnBase}/?mb_connected=1`);
   } catch (err: any) {
     console.error('[MusicBrainz OAuth] Callback error:', err.message);
-    res.redirect(`${getServerOrigin(req)}/?mb_error=internal_error`);
+    res.redirect(`${returnBase}/?mb_error=internal_error`);
   }
 });
 
-router.post('/providers/musicbrainz/disconnect', async (req, res) => {
+router.post('/providers/musicbrainz/disconnect', requireAdmin, async (req, res) => {
   try {
     const token = await getSystemSetting('musicBrainzAccessToken');
     const clientId = await getSystemSetting('musicBrainzClientId');
@@ -429,10 +413,8 @@ router.get('/providers/lastfm/authorize', async (req, res) => {
 
     // Remember where the user came from so we can redirect back to the frontend
     // after the callback (in dev the backend and frontend run on different ports).
-    const appOrigin = sanitizeOrigin(req.query.origin);
-    if (appOrigin) {
-      await setUserSetting(userId, 'lastFmAppOrigin', appOrigin);
-    }
+    const appOrigin = returnBaseFor(req.query.origin);
+    await setUserSetting(userId, 'lastFmAppOrigin', appOrigin);
 
     const tokenRes = await lfmFetch(userId, 'auth.getToken', {}, { apiKey, sharedSecret, sessionKey: '' });
     const requestToken = tokenRes.token;
@@ -505,13 +487,13 @@ router.post('/providers/lastfm/complete', async (req, res) => {
 });
 
 router.get('/providers/lastfm/callback', async (req, res) => {
+  // Until the state matches, the browser only goes to this server's own address.
+  let returnBase = '';
+  const userId = typeof req.query.cb_user === 'string' ? req.query.cb_user : '';
+  const callbackState = typeof req.query.cb_state === 'string' ? req.query.cb_state : '';
   try {
-    const userId = req.query.cb_user as string;
-    const callbackState = req.query.cb_state as string;
-    const appOrigin = userId ? (await getUserSetting(userId, 'lastFmAppOrigin')) as string | null : null;
-    const returnBase = (appOrigin && typeof appOrigin === 'string' && appOrigin.trim()) ? appOrigin.trim() : getServerOrigin(req);
-    const hasToken = typeof req.query.token === 'string' && req.query.token.length > 0;
-    logLastFmOAuth(`callback_hit user=${userId || 'missing'} hasState=${callbackState ? 'yes' : 'no'} hasToken=${hasToken ? 'yes' : 'no'} returnBase=${returnBase}`);
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
+    logLastFmOAuth(`callback_hit user=${userId || 'missing'} hasState=${callbackState ? 'yes' : 'no'} hasToken=${token ? 'yes' : 'no'}`);
 
     if (!userId) {
       logLastFmOAuth('callback_reject reason=missing_user');
@@ -522,23 +504,23 @@ router.get('/providers/lastfm/callback', async (req, res) => {
       return finishLastFmCallback(res, returnBase, false, 'missing_state');
     }
 
-    const { token, error } = req.query;
+    // Verify the callback belongs to the auth flow we initiated for this user.
+    const pendingState = await getUserSetting(userId, 'lastFmPendingState');
+    if (!sameState(pendingState, callbackState)) {
+      logLastFmOAuth(`callback_reject user=${userId} reason=state_mismatch pending=${pendingState ? 'yes' : 'no'}`);
+      return finishLastFmCallback(res, returnBase, false, 'state_mismatch');
+    }
+    returnBase = returnBaseFor(await getUserSetting(userId, 'lastFmAppOrigin'));
 
+    const { error } = req.query;
     if (error) {
-      logLastFmOAuth(`callback_reject user=${userId} reason=lastfm_error error=${error as string}`);
-      return finishLastFmCallback(res, returnBase, false, error as string);
+      logLastFmOAuth(`callback_reject user=${userId} reason=lastfm_error error=${String(error)}`);
+      return finishLastFmCallback(res, returnBase, false, String(error));
     }
 
     if (!token) {
       logLastFmOAuth(`callback_reject user=${userId} reason=missing_token`);
       return finishLastFmCallback(res, returnBase, false, 'missing_token');
-    }
-
-    // Verify the callback belongs to the auth flow we initiated for this user.
-    const pendingState = await getUserSetting(userId, 'lastFmPendingState');
-    if (!pendingState || pendingState !== callbackState) {
-      logLastFmOAuth(`callback_reject user=${userId} reason=state_mismatch pending=${pendingState ? 'yes' : 'no'}`);
-      return finishLastFmCallback(res, returnBase, false, 'state_mismatch');
     }
 
     const apiKey = await getSystemSetting('lastFmApiKey');
@@ -552,7 +534,7 @@ router.get('/providers/lastfm/callback', async (req, res) => {
     // Exchange token for session key
     let sessionRes: any;
     try {
-      sessionRes = await lfmFetch(userId, 'auth.getSession', { token: token as string }, { apiKey, sharedSecret, sessionKey: '' });
+      sessionRes = await lfmFetch(userId, 'auth.getSession', { token }, { apiKey, sharedSecret, sessionKey: '' });
     } catch (err: any) {
       logLastFmOAuth(`callback_reject user=${userId} reason=session_exchange_failed apiKey=${maskLastFmApiKey(apiKey)} error=${err.message || 'unknown'}`);
       return finishLastFmCallback(res, returnBase, false, err.message || 'session_exchange_failed');
@@ -573,9 +555,6 @@ router.get('/providers/lastfm/callback', async (req, res) => {
     finishLastFmCallback(res, returnBase, true);
   } catch (err: any) {
     console.error('[Last.fm] callback error:', err.message);
-    const userId = req.query.cb_user as string;
-    const appOrigin = userId ? (await getUserSetting(userId, 'lastFmAppOrigin')) as string | null : null;
-    const returnBase = (appOrigin && typeof appOrigin === 'string' && appOrigin.trim()) ? appOrigin.trim() : getServerOrigin(req);
     logLastFmOAuth(`callback_error user=${userId || 'missing'} error=${err.message || 'unknown'}`);
     finishLastFmCallback(res, returnBase, false, 'internal_error');
   }
