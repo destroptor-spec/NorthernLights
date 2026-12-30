@@ -6,9 +6,13 @@
 - **One new table:** `track_waveforms` (schema migration 9), about 110 MB for 36,000 tracks. After the update Aurora makes the waveforms of the songs you have in the background, those played last first, on at most half a CPU core; it goes on where it was after a restart. A song played before its turn gets its waveform then.
 
 ### Changes
+- **Auto starts sooner:** the first play of a song on Auto waited for the server to encode 20 seconds of it at four bitrates. Three seconds are enough now, in pieces cut so that seeking lands closer too. In tests with the Android app the first sound comes after about 0.4 s instead of 0.8 s, and after about 0.8 s on a slow mobile connection.
+- **Songs follow each other without a gap in the browser:** each change left about 30 ms of silence (12 ms at Source), heard on live albums and mixes. The next song now starts where the music ends. Safari keeps the short gap on streams.
 - **The waveform no longer downloads the song:** the player used to fetch and decode the whole original file for its waveform, on every play. The server now makes it once, and the player gets a few kilobytes, kept on the device. It shows sooner, works for WMA files too, and the next song's is ready when it starts. Bars keep their width when the window is resized: there are more or fewer of them.
 
 ### Fixes
+- **Infinity's songs come last:** with fewer than three songs left in the queue, Infinity's next pick was put right after the playing song, in the middle of the album. It now follows the rest of the queue.
+- **Infinity on a new server:** until the owner had saved Infinity's settings once, it never added a song.
 - **Albums in search show their covers:** album results in the search and on the results page showed "No art" unless a provider picture was stored for the album. They now show the cover from the album's own files, as album pages and cards do.
 
 ## [v1.0.0] - 2026-12-22

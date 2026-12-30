@@ -187,7 +187,7 @@ Record each choice with its reason (signals, buffer, chosen bitrate) in a local 
 | Speed swinging up and down for 10 minutes | No stops, and no more than one quality change a minute on average |
 | Data Saver, roaming or a listener's limit | Never exceeds the ceiling |
 
-**Open decision.** Auto offers 64, 128, 160 and 320 kbps (fewer when the source file is smaller). It never reaches the original lossless file, which is the separate Source setting. Decide whether Auto should use Source on good, unmetered Wi-Fi. Switching from Source to a lower stream mid-song is a different kind of change from switching between the four, so start by choosing it per song.
+**The original file on Auto (decided 2026-12-30).** On Wi-Fi without a data limit, with a good signal and at least twice the file's bitrate in measured speed, Auto plays the original file. A switch in Settings → Playback, on by default, turns this off. It is chosen per song. When Wi-Fi goes, the held music plays on while the server makes a stream, and the player changes over before it runs out. An original that arrives too slowly is left the same way, and Auto keeps to streams for five minutes.
 
 ### Choosing where the sound comes out
 
@@ -304,7 +304,7 @@ This measures edit scope and order only. It gives no historical labor estimate o
 
 ## Gate 4 · Can an Android phone play saved music offline?
 
-**Prerequisite — an agreed, implemented download contract. Limit — 5 engineering days for verification.** The server currently advertises `offlineDownloads: false`. Before testing, define format and quality, resume and validation, per-account storage, encryption, quotas, playlist changes, sign-out, revocation and maximum disconnected lifetime. A disconnected device cannot immediately observe revocation.
+**Prerequisite — an agreed, implemented download contract. Limit — 5 engineering days for verification.** The server currently advertises `offlineDownloads: false`. The proposal is in [offline-downloads.md](offline-downloads.md), with its decisions made on 2026-12-30. Before testing, define format and quality, resume and validation, per-account storage, encryption, quotas, playlist changes, sign-out, revocation and maximum disconnected lifetime. A disconnected device cannot immediately observe revocation.
 
 Keep deliberate downloads separate from the evictable playback cache. Each download carries the titles, artwork and track order it needs. Offline, the app shows downloads only, and only complete tracks can play. Preserve the online queue separately and journal listens with stable IDs.
 
