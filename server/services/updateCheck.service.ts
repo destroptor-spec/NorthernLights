@@ -1,16 +1,16 @@
 /**
  * "Update available" for the Server card (Settings → System → Service).
  *
- * Once a day Aurora asks GitHub for the repository's published releases: one
+ * Once a day Norsona asks GitHub for the repository's published releases: one
  * anonymous request to api.github.com that sends nothing about this server.
  * A release counts once it is promoted (docs/releasing.md): a release that is
  * still a draft, being tried on the maintainer's own server, is never listed
  * by GitHub, so it is never offered. A stable server is offered stable
  * releases only; a server on a preview (-rc, -beta) is offered newer previews
- * too. Nothing is installed: the card shows the version and the aurora-update
+ * too. Nothing is installed: the card shows the version and the norsona-update
  * command to run.
  *
- * Off with the admin's switch on the card, or with AURORA_UPDATE_CHECK=off
+ * Off with the admin's switch on the card, or with NORSONA_UPDATE_CHECK=off
  * (for a server that must not reach the internet).
  */
 import { getSystemSetting, setSystemSetting } from '../database';
@@ -38,7 +38,7 @@ export interface AvailableUpdate {
 
 export interface UpdateCheckState {
   enabled: boolean;
-  /** Turned off by AURORA_UPDATE_CHECK: the switch can't turn it on. */
+  /** Turned off by NORSONA_UPDATE_CHECK: the switch can't turn it on. */
   disabledByEnvironment: boolean;
   checkedAt: string | null;
   available: AvailableUpdate | null;
@@ -90,7 +90,7 @@ export function pickUpdate(current: string, releases: GithubRelease[]): Availabl
 }
 
 export function disabledByEnvironment(env: NodeJS.ProcessEnv = process.env): boolean {
-  return /^(off|false|0|no)$/i.test(env.AURORA_UPDATE_CHECK?.trim() ?? '');
+  return /^(off|false|0|no)$/i.test(env.NORSONA_UPDATE_CHECK?.trim() ?? '');
 }
 
 async function switchedOn(): Promise<boolean> {
@@ -130,7 +130,7 @@ export async function runUpdateCheck({ fetch: fetchImpl = fetch, now = () => new
   let result: StoredCheck;
   try {
     const res = await fetchImpl(RELEASES_URL, {
-      headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Aurora-update-check' },
+      headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Norsona-update-check' },
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) throw new Error(`GitHub answered ${res.status}`);

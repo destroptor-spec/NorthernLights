@@ -1,4 +1,4 @@
-import { auroraApiRequest } from '../api/auroraApi';
+import { norsonaApiRequest } from '../api/norsonaApi';
 import { usePlayerStore } from '../store';
 import { closeTopLayer } from './backLayers';
 import { nativeBridge, type NativeBridge } from './nativeBridge';
@@ -16,7 +16,7 @@ export function goBack(): boolean {
 
 /** Takes the app's key off the account, before the session that may do so is gone. */
 export async function revokeAppKey(appKeyId: string, authHeaders: Record<string, string>): Promise<void> {
-  const remove = () => auroraApiRequest(`/app-keys/${encodeURIComponent(appKeyId)}`, authHeaders, { method: 'DELETE', keepalive: true });
+  const remove = () => norsonaApiRequest(`/app-keys/${encodeURIComponent(appKeyId)}`, authHeaders, { method: 'DELETE', keepalive: true });
   await remove(); // revokes it
   await remove(); // and takes it off the list
 }
@@ -32,7 +32,7 @@ export function connectNativeApp(bridge: NativeBridge): void {
   let dark: boolean | null = null;
 
   const approve = (code: string) =>
-    auroraApiRequest(`/pairing/requests/${encodeURIComponent(code)}/approve`, usePlayerStore.getState().getAuthHeader(), { method: 'POST' })
+    norsonaApiRequest(`/pairing/requests/${encodeURIComponent(code)}/approve`, usePlayerStore.getState().getAuthHeader(), { method: 'POST' })
       .then(() => bridge.send({ type: 'pairingApproved' }))
       // The app asks again when it next needs its key.
       .catch((error) => console.warn('[NativeApp] pairing was not approved:', error));

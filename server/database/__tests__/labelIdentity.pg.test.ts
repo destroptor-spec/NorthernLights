@@ -7,7 +7,7 @@
  * admin's provider lists, Last.fm text only when it is about the label, and
  * nothing lost when a provider fails. Providers mocked; the real schema.
  *
- * Gated on AURORA_DB_TESTS=1 like the other *.pg tests.
+ * Gated on NORSONA_DB_TESTS=1 like the other *.pg tests.
  */
 import { Pool } from 'pg';
 
@@ -42,7 +42,7 @@ import { fanartLabel } from '../../services/metadata/providers/fanarttv';
 import { lastFmArtistInfo } from '../../services/metadata/providers/lastfm';
 import { readLogo } from '../../services/labelLogo';
 
-const ENABLED = process.env.AURORA_DB_TESTS === '1';
+const ENABLED = process.env.NORSONA_DB_TESTS === '1';
 const describeDb = ENABLED ? describe : describe.skip;
 const ADMIN = { user: process.env.DB_USER || 'musicuser', password: process.env.DB_PASSWORD || 'musicpass', host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 5432) };
 const suffix = `${process.pid}_${Date.now().toString(36)}`;
@@ -73,7 +73,7 @@ const mbLabel = (patch: Partial<MbLabel> & { mbid: string; name: string }): MbLa
 
 describeDb('record label identity and enrichment', () => {
   jest.setTimeout(120_000);
-  const DB_NAME = `aurora_label_identity_test_${suffix}`;
+  const DB_NAME = `norsona_label_identity_test_${suffix}`;
   let admin: Pool;
   let db: typeof import('../index');
   let sync: typeof import('../../services/labelCatalogue.service');

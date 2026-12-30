@@ -6,7 +6,7 @@ import { castManager } from '../utils/CastManager';
 import { sessionMirror } from '../utils/SessionMirror';
 import { useCastStatus } from '../hooks/useCastStatus';
 import { isFollowedOutputPlaying } from '../utils/sessionFollow';
-import { getAuroraClientId } from '../api/auroraApi';
+import { getNorsonaClientId } from '../api/norsonaApi';
 import { isPhoneOrTablet } from '../utils/deviceName';
 import { nativeBridge } from '../utils/nativeBridge';
 import { ContextMenuFrame, ContextMenuPortal } from './ContextMenu';
@@ -179,10 +179,10 @@ export const ConnectMenuContent: React.FC<{ onDone: () => void }> = ({ onDone })
   // follows the session itself) belongs with Cast at the top; any other
   // device that plays is listed with the user's devices.
   const followedCast = !!follow && (follow.kind === 'cast' || follow.kind === 'receiver');
-  // The user's other devices with Aurora open (live: devices.changed), minus
+  // The user's other devices with Norsona open (live: devices.changed), minus
   // Cast receivers (reached by casting), plus the one that plays even when it
   // has no event stream open right now.
-  const myId = getAuroraClientId();
+  const myId = getNorsonaClientId();
   const otherDevices = useMemo(() => {
     if (!syncOn) return [];
     const devices = connectedDevices.filter((device) => device.clientId !== myId && device.kind !== 'receiver');

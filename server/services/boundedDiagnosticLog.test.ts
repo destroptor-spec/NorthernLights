@@ -5,7 +5,7 @@ import path from 'path';
 import { BoundedDiagnosticLog, HLS_LOG_RETENTION_MS } from './boundedDiagnosticLog';
 
 let root: string;
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-log-test-')); });
+beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-log-test-')); });
 afterEach(() => { jest.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }); });
 
 test('redacts query, bearer and JSON credentials before writing or rotating', () => {

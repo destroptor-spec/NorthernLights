@@ -66,7 +66,7 @@ function detectRuntime(): 'podman' | 'docker' | null {
 }
 
 // Initial detection at import time; never with an externally managed database
-// (AURORA_DB_MANAGED=external), which runs no container CLI at all.
+// (NORSONA_DB_MANAGED=external), which runs no container CLI at all.
 containerRuntime = isDatabaseExternal() ? null : detectRuntime();
 
 /** The detected container runtime and the binary to spawn, for callers that stream (pg_dump). */
@@ -128,7 +128,7 @@ function getDefaultPort(): string {
 
 async function runContainer(args: string[], timeout = 60000): Promise<string> {
   if (isDatabaseExternal()) {
-    throw new Error('The database is managed outside Aurora (AURORA_DB_MANAGED=external).');
+    throw new Error('The database is managed outside Norsona (NORSONA_DB_MANAGED=external).');
   }
   if (!containerRuntime) {
     containerRuntime = detectRuntime();

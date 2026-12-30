@@ -43,14 +43,14 @@ function picture(folder) {
 
 export function makeMusic(folder) {
   for (const { album, number, title, input, codec, extension } of files()) {
-    const file = path.join(folder, 'Aurora Harness', album, `${String(number).padStart(2, '0')} ${title}.${extension}`);
+    const file = path.join(folder, 'Norsona Harness', album, `${String(number).padStart(2, '0')} ${title}.${extension}`);
     if (fs.existsSync(file)) continue;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const partial = `${file}.part.${extension}`;
     // One album has a cover, for the notification.
     const cover = album === 'Pictures' ? ['-i', picture(folder), '-map', '0:a', '-map', '1:v', '-c:v', 'copy', '-disposition:v', 'attached_pic'] : [];
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', input, ...cover, ...codec,
-      '-metadata', `title=${title}`, '-metadata', 'artist=Aurora Harness', '-metadata', `album=${album}`,
+      '-metadata', `title=${title}`, '-metadata', 'artist=Norsona Harness', '-metadata', `album=${album}`,
       '-metadata', `track=${number}`, partial]);
     fs.renameSync(partial, file);
   }

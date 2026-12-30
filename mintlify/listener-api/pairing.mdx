@@ -41,7 +41,7 @@ Pairing requests expire after ten minutes. Approval binds the request to the use
 This runs as is in a browser, in Electron and in Node 18 or later (all have `fetch` and `crypto.subtle`). Replace `openInBrowser`, `showCode` and `keychain` with your platform's own.
 
 ```javascript pair.js
-const AURORA_URL = "https://aurora.example.com";
+const NORSONA_URL = "https://norsona.example.com";
 
 function base64url(bytes) {
   let s = "";
@@ -58,7 +58,7 @@ export async function pair() {
   );
 
   // 2. Start pairing. No credential is needed.
-  const startRes = await fetch(`${AURORA_URL}/api/v1/pairing/requests`, {
+  const startRes = await fetch(`${NORSONA_URL}/api/v1/pairing/requests`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ clientName: "Norsona for Desktop", platform: "linux", verifierChallenge }),
@@ -69,7 +69,7 @@ export async function pair() {
   const { data: pairing } = await startRes.json();
 
   // 3. Send the user to the browser and show the code they must see there.
-  openInBrowser(pairing.verificationUri); // https://aurora.example.com/pair?code=WDJB-MJHT
+  openInBrowser(pairing.verificationUri); // https://norsona.example.com/pair?code=WDJB-MJHT
   showCode(pairing.userCode);             // WDJB-MJHT
 
   // 4. Poll until the user approves, cancels, or the request expires.
@@ -77,7 +77,7 @@ export async function pair() {
     await sleep(pairing.intervalSeconds);
     if (Date.now() > Date.parse(pairing.expiresAt)) throw new Error("PAIRING_EXPIRED");
 
-    const res = await fetch(`${AURORA_URL}/api/v1/pairing/exchange`, {
+    const res = await fetch(`${NORSONA_URL}/api/v1/pairing/exchange`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ requestId: pairing.requestId, requestSecret: pairing.requestSecret, verifier }),
@@ -91,7 +91,7 @@ export async function pair() {
     if (!res.ok) throw new Error(body.error.code); // PAIRING_CANCELLED, PAIRING_EXPIRED, PAIRING_INVALID…
 
     // 5. The key is shown exactly once: store it before anything else.
-    await keychain.set("aurora-app-key", body.data.key);
+    await keychain.set("norsona-app-key", body.data.key);
     return body.data; // { status: "authorized", key, client }
   }
 }
@@ -103,11 +103,11 @@ To try pairing from a terminal, make the verifier and challenge with OpenSSL:
 VERIFIER=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
 CHALLENGE=$(printf '%s' "$VERIFIER" | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '=')
 
-curl -X POST "$AURORA_URL/api/v1/pairing/requests" \
+curl -X POST "$NORSONA_URL/api/v1/pairing/requests" \
   -H "Content-Type: application/json" \
   -d "{\"clientName\":\"curl test\",\"verifierChallenge\":\"$CHALLENGE\"}"
 # Open data.verificationUri, approve, then exchange:
-curl -X POST "$AURORA_URL/api/v1/pairing/exchange" \
+curl -X POST "$NORSONA_URL/api/v1/pairing/exchange" \
   -H "Content-Type: application/json" \
   -d "{\"requestId\":\"$REQUEST_ID\",\"requestSecret\":\"$REQUEST_SECRET\",\"verifier\":\"$VERIFIER\"}"
 ```

@@ -226,7 +226,7 @@ router.get('/providers/musicbrainz/authorize', async (req, res) => {
     url.searchParams.set('scope', 'profile tag rating collection');
     url.searchParams.set('access_type', 'offline');
     // Encode userId in state so the unauthenticated callback can identify the user
-    url.searchParams.set('state', userId ? `uid:${userId}` : 'aurora');
+    url.searchParams.set('state', userId ? `uid:${userId}` : 'norsona');
 
     res.json({ url: url.toString() });
   } catch (err: any) {
@@ -848,7 +848,7 @@ router.get('/providers/external/proxy-image', async (req, res) => {
     }
 
     const imageRes = await fetch(parsed.toString(), {
-      headers: { 'User-Agent': 'AuroraMediaServer/1.0' },
+      headers: { 'User-Agent': 'NorsonaMediaServer/1.0' },
       signal: AbortSignal.timeout(10000),
     });
 

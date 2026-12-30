@@ -1,4 +1,4 @@
-// Which metadata providers Aurora asks for each kind of artwork and text, in
+// Which metadata providers Norsona asks for each kind of artwork and text, in
 // the admin's order (Settings → Metadata → Overview). The server asks them in
 // that order and keeps the first one that has it; a provider left off a list is
 // never asked for that item. Shared so the settings screen and the server read
@@ -16,7 +16,7 @@ export interface MetadataItemInfo {
   id: MetadataItem;
   label: string;
   description: string;
-  /** The providers Aurora can get this item from. */
+  /** The providers Norsona can get this item from. */
   providers: readonly MetadataProvider[];
 }
 

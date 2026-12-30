@@ -1,6 +1,6 @@
 # Cast Design Compliance Checklist
 
-Source of truth for Google Cast compliance across Aurora.
+Source of truth for Google Cast compliance across Norsona.
 
 ## Checklist Matrix
 
@@ -167,14 +167,14 @@ Implementation note: queue mutation actions keep Cast queue API paths for append
 | Attribute | Specification |
 |-----------|--------------|
 | Scene | TV or speaker display across a living room; user glances from several meters away, often in dim ambient light |
-| Strategy | Restrained dark Aurora surface, matte glass only where it clarifies hierarchy, large readable metadata, minimal motion |
+| Strategy | Restrained dark Norsona surface, matte glass only where it clarifies hierarchy, large readable metadata, minimal motion |
 | Performance | Keep CPU/GPU light for Chromecast Gen 2 and Google TV |
 
 ### Receiver States
 
 | State | UI behavior |
 |-------|-------------|
-| App loading | Aurora mark + spinner |
+| App loading | Norsona mark + spinner |
 | Idle | App identity, "Ready to cast", subtle rotating tips or artwork every 30–60 s |
 | Content loading | Title/artwork + spinner |
 | Playback | Current title, artist, artwork, progress, app logo |
@@ -232,8 +232,8 @@ Implementation note: `public/receiver.html` now starts in an explicit app-loadin
 ### Browser Limitations
 
 - Chrome/Android PWA has the best Media Session support: metadata, artwork, play/pause, previous/next, seek actions, and position state are exposed when the browser decides to surface a media notification.
-- Safari/iOS Media Session support is partial and may ignore some action handlers or position updates. Aurora still sets metadata/actions defensively and degrades without errors.
-- Browser Media Session is sender-side only. If the PWA/tab is fully killed by the OS, lock-screen controls may disappear even though the Cast receiver continues playback. Reopening Aurora should hydrate sender state from Cast and refresh metadata.
+- Safari/iOS Media Session support is partial and may ignore some action handlers or position updates. Norsona still sets metadata/actions defensively and degrades without errors.
+- Browser Media Session is sender-side only. If the PWA/tab is fully killed by the OS, lock-screen controls may disappear even though the Cast receiver continues playback. Reopening Norsona should hydrate sender state from Cast and refresh metadata.
 - Artwork rendering in OS notifications is browser-controlled and may be cached, cropped, or replaced by app icons depending on platform policy.
 
 ### Acceptance Criteria
@@ -276,7 +276,7 @@ Keep JWT redaction in logs. The Cast diagnostics switch is in Settings > Playbac
 
 - [x] `logs/cast-receiver.log` can reconstruct sender, receiver, queue, and lifecycle state
 
-Implementation note: the sender emits checklist markers for the Cast state (`cast-button-state`, kept as the name since the Cast button went) and stale transport recovery. The receiver emits `receiver-state`, `receiver-idle-timeout`, and `receiver-paused-timeout` markers independent of verbose network logging. Playback settings now expose separate Browser playback diagnostics and Cast diagnostics switches; Cast diagnostics updates capable active receivers over the Aurora namespace and retains Cast `customData` for initial loads and older receivers. `/api/cast/log` also performs server-side JWT/token/Bearer redaction and newline cleanup before writing to `logs/cast-receiver.log`.
+Implementation note: the sender emits checklist markers for the Cast state (`cast-button-state`, kept as the name since the Cast button went) and stale transport recovery. The receiver emits `receiver-state`, `receiver-idle-timeout`, and `receiver-paused-timeout` markers independent of verbose network logging. Playback settings now expose separate Browser playback diagnostics and Cast diagnostics switches; Cast diagnostics updates capable active receivers over the Norsona namespace and retains Cast `customData` for initial loads and older receivers. `/api/cast/log` also performs server-side JWT/token/Bearer redaction and newline cleanup before writing to `logs/cast-receiver.log`.
 
 ---
 
@@ -291,7 +291,7 @@ Run these against at least one Chromecast and one Google TV target when availabl
 | # | Case | Expected result | Key log evidence |
 |---|------|-----------------|------------------|
 | 1 | Cast from the Connect menu (no Cast button since Connect step 2; the coach mark went with it) | "Cast to a device" appears in the Connect card when receivers are available and opens Chrome's picker; a second tap while the picker is up does nothing; cancelling lets a later tap open it again | `cast-button-state`, `cast-picker … result=opened`, `cast-picker … result=ignored-pending` for the second tap, `cast-picker-answered … outcome=…`; no `SESSION_START_FAILED errorCode=invalid_parameter` |
-| 2 | Cast from desktop | Custom NorthernLights receiver opens, HLS starts, existing desktop player controls remain usable | `cast-button-state`, `receiver-state` |
+| 2 | Cast from desktop | Custom Norsona receiver opens, HLS starts, existing desktop player controls remain usable | `cast-button-state`, `receiver-state` |
 | 3 | Cast from Android PWA | Android can connect to the custom receiver and maintain sender control after background/foreground | `cast-button-state`, `receiver-state` |
 | 4 | Put phone away, reopen, change track | Sender hydrates from remote session and changes the active Cast track without snapping back to stale local state | hydration/reconcile log lines plus `receiver-state` |
 | 5 | Add queue item while casting | Queue item is inserted/appended without full playback interruption | queue mutation log lines plus `receiver-state` |

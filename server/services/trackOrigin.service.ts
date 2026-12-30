@@ -160,7 +160,7 @@ let fileBackfill: Promise<void> | null = null;
 let stopRequested = false;
 
 /**
- * Reads the extra tags of files scanned before Aurora stored them
+ * Reads the extra tags of files scanned before Norsona stored them
  * (origin_read_version older than the scanner's): release country, lyrics
  * language and original year; since version 3 also the label, release dates,
  * medium and the file's links; since 4 the catalog number, barcode, release

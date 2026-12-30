@@ -3,9 +3,11 @@
 ## [Unreleased]
 
 ### Updating
-- **One new table:** `track_waveforms` (schema migration 9), about 110 MB for 36,000 tracks. After the update Aurora makes the waveforms of the songs you have in the background, those played last first, on at most half a CPU core; it goes on where it was after a restart. A song played before its turn gets its waveform then.
+- **Aurora is now Norsona.** The image, the bundle and its volumes have new names, so this one version can't be reached with `./aurora-update`: follow [Moving from Aurora](docs/moving-to-norsona.md). Accounts, playlists, sign-ins, app keys and backups carry over, and settings by their old names (`AURORA_…`) still work.
+- **One new table:** `track_waveforms` (schema migration 9), about 110 MB for 36,000 tracks. After the update Norsona makes the waveforms of the songs you have in the background, those played last first, on at most half a CPU core; it goes on where it was after a restart. A song played before its turn gets its waveform then.
 
 ### Changes
+- **For API clients:** the headers are `X-Norsona-Client-Id`, `X-Norsona-Client-Name` and `X-Norsona-API-Version`, new app keys start with `norsona_app_`, and the OpenAPI file is `docs/openapi/norsona-v1.json`.
 - **Auto starts sooner:** the first play of a song on Auto waited for the server to encode 20 seconds of it at four bitrates. Three seconds are enough now, in pieces cut so that seeking lands closer too. In tests with the Android app the first sound comes after about 0.4 s instead of 0.8 s, and after about 0.8 s on a slow mobile connection.
 - **Songs follow each other without a gap in the browser:** each change left about 30 ms of silence (12 ms at Source), heard on live albums and mixes. The next song now starts where the music ends. Safari keeps the short gap on streams.
 - **The waveform no longer downloads the song:** the player used to fetch and decode the whole original file for its waveform, on every play. The server now makes it once, and the player gets a few kilobytes, kept on the device. It shows sooner, works for WMA files too, and the next song's is ready when it starts. Bars keep their width when the window is resized: there are more or fewer of them.

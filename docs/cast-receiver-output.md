@@ -6,7 +6,7 @@ and #122). PRs B–E, the probe and #137 merged as one stack in #138
 Infinity for receivers came with #140. Verified on the NAD (checklist rows
 22–26) and a speaker group. The Beoplay A9 (row 27) followed the session
 itself and played for about 2.5 hours without issue with the phone locked
-and no other device running Aurora, so with only the receiver and the server
+and no other device running Norsona, so with only the receiver and the server
 at work (2026-10-19, `receiver-session-follow :: started`, credential renewed while
 playing), and its plays were scrobbled to Last.fm by the server (#158);
 remote commands and queue edits (rows 24–25) were not run on it separately. Of the
@@ -44,7 +44,7 @@ playing and reporting on its own.
   within a second or two.
 - The phone can be locked or closed for an hour; the NAD plays on.
 - If no device has refreshed the receiver's credential for 12 h, the NAD plays
-  out what it already has, then shows *Open Aurora to keep playing*.
+  out what it already has, then shows *Open Norsona to keep playing*.
 
 ## Plan: five PRs, receiver last
 
@@ -116,7 +116,7 @@ Phase 1's leftover "session-bound receiver tokens".
   sender claims the output for the receiver (`kind: "receiver"`, with the
   Cast session ID) and hands it `{ sessionId, outputId, generation, token,
   expiresAt, renewableUntil }` in an acknowledged `aurora.session.follow`
-  message on the Aurora channel (`aurora.session.follow.ack` with the
+  message on the Norsona channel (`aurora.session.follow.ack` with the
   `requestId` and `ok`). Three tries, five seconds each.
 - **Not in the LOAD** (changed while building): the receiver names its caps
   only in `aurora.status`, which it first sends once something is loaded, so
@@ -127,7 +127,7 @@ Phase 1's leftover "session-bound receiver tokens".
   reports as today, and does not try that Cast session again.
 - While the receiver holds the output, the sender mirrors queue edits but no
   longer reports (the receiver does). Each renewed credential is handed over
-  again with the same message (no separate `aurora.auth.refresh`), and the
+  again with the same message (no separate `norsona.auth.refresh`), and the
   sender refreshes on every wake (at most once a minute), which also renews
   the 24-hour cap.
 - When the sender leaves the Cast session, it lets go of the output and the
@@ -156,7 +156,7 @@ ES2017 and to Chrome 62's APIs by `npm run verify:receiver`), loaded by
 `receiver.html` and served `no-cache` with it. `receiver.html` itself only
 creates the follower (when the module loaded and EventSource and fetch
 exist), advertises `session-follow`, answers `aurora.session.follow`, tells
-the follower about media status changes, and shows *Open Aurora to keep
+the follower about media status changes, and shows *Open Norsona to keep
 playing.* when the credential has run out. It does not stop following on a
 LOAD: CAF moving to the next queue item runs through the same LOAD
 interceptor, and treating that as a sender's LOAD ended following at every
@@ -292,7 +292,7 @@ them the receiver runs today's code path, unchanged.
   on into that LOAD. CAF's own queue advances and the follower's own loads
   name nobody and change nothing. Marker: `receiver-cast-taken-over`.
 - **Expiry** (401 on its own calls, past `renewableUntil`): stop following,
-  play out the window, then the idle state *Open Aurora to keep playing*.
+  play out the window, then the idle state *Open Norsona to keep playing*.
   Never stop mid-track, never fall back to another credential.
 - New log markers: `receiver-session-follow`, `receiver-window-reconciled`,
   `receiver-command-applied`, `receiver-report-failed`,
@@ -453,7 +453,7 @@ changes the receiver.
 - **PR C:** a sender rollback stops handing over credentials, so new sessions
   use today's path.
 - **PR D:** `receiver.html` ships in the server image, so the way back is
-  the previous image (`./aurora-update <previous version>`, when that image
+  the previous image (`./norsona-update <previous version>`, when that image
   can still use the database) or a release with the fix. The receiver page
   is fetched on each Cast launch, so either reaches the next session.
 - **PRs A and B:** additive API; unused when C is off.

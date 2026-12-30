@@ -12,7 +12,7 @@ export const SETTINGS_SEARCH_TERMS: Record<string, string> = {
     danger zone delete account remove`,
   Scrobbling: `listening services scrobble scrobbling scrobbles accounts last.fm lastfm listenbrainz listen brainz
     connect disconnect now playing love loved history opensubsonic subsonic clients symfonium bridge`,
-  'API Keys': `api keys key aurora app access apps connected clients subsonic opensubsonic rest token rotate rotated revoke
+  'API Keys': `api keys key norsona app access apps connected clients subsonic opensubsonic rest token rotate rotated revoke
     delete pairing pair phone`,
   'Live Music': `live music concerts concert gigs tour tours tickets ticket cards hub events location city radius
     distance subscribed subscribe artists auto-add add an artist won't dismissed jambase`,
@@ -34,7 +34,7 @@ export const SETTINGS_SEARCH_TERMS: Record<string, string> = {
     protection artist amnesia strict standard llm ai playlists number tracks per playlist banned genre handling veto
     hard adaptive penalty style match receiver probe browser diagnostics cast chromecast logging debug sync`,
   System: `system processing audio analysis cpu usage processes cores scanner concurrency hdd ssd nvme loudness
-    computation lazy full both update updates check new releases release version upgrade aurora-update hub generation schedule manual hourly daily playlists system personalized rails
+    computation lazy full both update updates check new releases release version upgrade norsona-update hub generation schedule manual hourly daily playlists system personalized rails
     up next vault jump back mix genre heavy rotation rediscovery decade mixes uniquely yours wrapped reset service sync
     playback across devices off everyone each user decides opensubsonic subsonic api server version update security
     sign-in login captcha cloudflare turnstile site secret key logging logs log level hls diagnostics library

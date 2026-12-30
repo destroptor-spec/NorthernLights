@@ -9,9 +9,9 @@ jest.mock('../../store', () => ({
     setState: jest.fn(),
   },
 }));
-jest.mock('../../api/auroraApi', () => ({
-  ...jest.requireActual('../../api/auroraApi'),
-  getAuroraClientId: () => 'web:phone-a',
+jest.mock('../../api/norsonaApi', () => ({
+  ...jest.requireActual('../../api/norsonaApi'),
+  getNorsonaClientId: () => 'web:phone-a',
 }));
 
 /**

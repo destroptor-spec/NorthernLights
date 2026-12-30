@@ -3,9 +3,9 @@ import { Database, Power, PowerOff, RotateCcw, Loader2, AlertTriangle, CheckCirc
 import { usePlayerStore } from '../store';
 
 interface DatabaseStatus {
-  /** unreachable: an externally managed database Aurora can't connect to. */
+  /** unreachable: an externally managed database Norsona can't connect to. */
   status: 'running' | 'stopped' | 'not_found' | 'error' | 'unreachable';
-  /** external: something other than Aurora runs it (AURORA_DB_MANAGED=external). */
+  /** external: something other than Norsona runs it (NORSONA_DB_MANAGED=external). */
   managed?: 'container' | 'external';
   /** host:port, for an externally managed database. */
   host?: string;
@@ -70,7 +70,7 @@ const LoadingOverlay = ({ action }: { action: string | null }) => (
   </div>
 );
 
-/** Is the database managed outside Aurora? From the public health answer, which works while the database is down. */
+/** Is the database managed outside Norsona? From the public health answer, which works while the database is down. */
 async function fetchDatabaseManagement(): Promise<'container' | 'external'> {
   try {
     const res = await fetch('/api/health', { cache: 'no-store' });
@@ -91,7 +91,7 @@ const ExternalDatabaseDown = () => (
     </div>
     <h2 className="text-xl font-bold tracking-tight">Can't reach the database</h2>
     <p className="text-sm text-[var(--color-text-secondary)] max-w-xs">
-      Aurora's database runs outside Aurora. Check that it is running and reachable; Aurora keeps trying and carries on as soon as it answers.
+      Norsona's database runs outside Norsona. Check that it is running and reachable; Norsona keeps trying and carries on as soon as it answers.
     </p>
   </div>
 );
@@ -156,7 +156,7 @@ export function DatabaseControl({ onReady, inline = false, variant = 'full' }: D
   const apiFetch = useCallback(async (endpoint: string, method = 'GET') => {
     const headers: Record<string, string> = { ...getAuthHeader() };
     if (!authToken && recoveryToken.trim()) {
-      headers['X-Aurora-Recovery-Token'] = recoveryToken.trim();
+      headers['X-Norsona-Recovery-Token'] = recoveryToken.trim();
     }
 
     const res = await fetch(endpoint, {
@@ -292,7 +292,7 @@ export function DatabaseControl({ onReady, inline = false, variant = 'full' }: D
               type="password"
               value={recoveryToken}
               onChange={(event) => setRecoveryToken(event.target.value)}
-              placeholder="Set AURORA_DB_RECOVERY_TOKEN on the server"
+              placeholder="Set NORSONA_DB_RECOVERY_TOKEN on the server"
               className="w-full bg-[var(--color-bg-tertiary)] border border-[var(--glass-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-primary/50"
               autoComplete="off"
             />
@@ -328,7 +328,7 @@ export function DatabaseControl({ onReady, inline = false, variant = 'full' }: D
             )}
             {dbStatus?.managed === 'external' && (
               <p className="text-sm text-[var(--color-text-muted)] mt-1 font-medium bg-black/10 px-3 py-0.5 rounded-full inline-block">
-                {dbStatus.name} • {dbStatus.host} • managed outside Aurora
+                {dbStatus.name} • {dbStatus.host} • managed outside Norsona
               </p>
             )}
           </div>

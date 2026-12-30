@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import type { PlaybackSession, PlaybackSessionPatch } from '../../../shared/api/v1';
-import { AuroraApiError } from '../../api/auroraApi';
+import { NorsonaApiError } from '../../api/norsonaApi';
 import type * as sessionApi from '../../api/playbackSessions';
 import { actionWhenReplaced, CAST_KIND_SETTLE_MS, isSameCastDevice, SessionMirror, REPORT_INTERVAL_PAUSED_MS, REPORT_INTERVAL_PLAYING_MS, type MirroredPlayerState } from '../SessionMirror';
 import type { TrackInfo } from '../fileSystem';
@@ -165,7 +165,7 @@ it('on a conflict, plans again from the session the server sent back', async () 
   await play(store);
   const current = sessionOf([track(1), track(2), track(3)], 9);
   api.patchPlaybackSession.mockClear();
-  api.patchPlaybackSession.mockRejectedValueOnce(new AuroraApiError('changed', 409, 'REVISION_CONFLICT', 'r', { current }));
+  api.patchPlaybackSession.mockRejectedValueOnce(new NorsonaApiError('changed', 409, 'REVISION_CONFLICT', 'r', { current }));
   store.setState((state) => ({ playlist: [...state.playlist, track(4)] }));
   await jest.advanceTimersByTimeAsync(300);
   expect(api.patchPlaybackSession).toHaveBeenCalledTimes(2);
@@ -226,7 +226,7 @@ it('reports its volume, and a change of it soon, so other devices can show and c
 it('stops when another device takes the output, until Play is pressed here', async () => {
   const { api, store, mirror } = setup();
   await play(store);
-  api.reportPlaybackOutput.mockRejectedValueOnce(new AuroraApiError('replaced', 409, 'OUTPUT_GRANT_REPLACED'));
+  api.reportPlaybackOutput.mockRejectedValueOnce(new NorsonaApiError('replaced', 409, 'OUTPUT_GRANT_REPLACED'));
   await jest.advanceTimersByTimeAsync(REPORT_INTERVAL_PLAYING_MS);
   api.reportPlaybackOutput.mockClear();
   api.patchPlaybackSession.mockClear();
@@ -295,7 +295,7 @@ it('does not mirror a queue still keyed for a rejoinable Cast session', async ()
 
 it('stops mirroring a queue with a track the server does not have', async () => {
   const { api, store } = setup();
-  api.patchPlaybackSession.mockRejectedValueOnce(new AuroraApiError('missing', 409, 'TRACKS_UNAVAILABLE', 'r', { missingIds: ['track-2'] }));
+  api.patchPlaybackSession.mockRejectedValueOnce(new NorsonaApiError('missing', 409, 'TRACKS_UNAVAILABLE', 'r', { missingIds: ['track-2'] }));
   await play(store);
   api.patchPlaybackSession.mockClear();
   store.setState((state) => ({ playlist: [...state.playlist, track(4)] }));
@@ -383,7 +383,7 @@ describe('another device claiming the output', () => {
 
 it('stops at once, without retrying, when the server says sync is off for the account', async () => {
   const { api, store, mirror, onSyncDisabled } = setup();
-  api.claimPlaybackOutput.mockRejectedValueOnce(new AuroraApiError('off', 403, 'PLAYBACK_SYNC_DISABLED'));
+  api.claimPlaybackOutput.mockRejectedValueOnce(new NorsonaApiError('off', 403, 'PLAYBACK_SYNC_DISABLED'));
   await play(store);
   expect(onSyncDisabled).toHaveBeenCalledTimes(1);
   await jest.advanceTimersByTimeAsync(120_000);
@@ -394,7 +394,7 @@ it('stops at once, without retrying, when the server says sync is off for the ac
   mirror.notePlayIntent();
   await jest.advanceTimersByTimeAsync(0);
   expect(mirror.holdsOutput()).toBe(true);
-  api.reportPlaybackOutput.mockRejectedValueOnce(new AuroraApiError('off', 403, 'PLAYBACK_SYNC_DISABLED'));
+  api.reportPlaybackOutput.mockRejectedValueOnce(new NorsonaApiError('off', 403, 'PLAYBACK_SYNC_DISABLED'));
   await jest.advanceTimersByTimeAsync(REPORT_INTERVAL_PLAYING_MS);
   expect(mirror.holdsOutput()).toBe(false);
   expect(onSyncDisabled).toHaveBeenCalledTimes(2);
@@ -428,7 +428,7 @@ describe('a take-over on the same Cast device', () => {
     mirror.notePlayIntent();
     await jest.advanceTimersByTimeAsync(0);
     const current = sessionOf([], 9, { output: { id: 'desktop', kind: 'cast', name: 'NAD Forstærker', generation: 7, claimedAt: '2026-10-13T19:50:38.000Z', status: 'active', report: null } });
-    api.reportPlaybackOutput.mockRejectedValueOnce(new AuroraApiError('replaced', 409, 'OUTPUT_GRANT_REPLACED', undefined, { current }));
+    api.reportPlaybackOutput.mockRejectedValueOnce(new NorsonaApiError('replaced', 409, 'OUTPUT_GRANT_REPLACED', undefined, { current }));
     await jest.advanceTimersByTimeAsync(REPORT_INTERVAL_PLAYING_MS);
     expect(onDisplaced).toHaveBeenLastCalledWith(current.output);
   });
@@ -722,7 +722,7 @@ describe('while the receiver follows the session (Phase 5, PR E)', () => {
     await play(store);
     await jest.advanceTimersByTimeAsync(0);
     const newer = sessionOf([track(1), track(9)], 9);
-    api.patchPlaybackSession.mockRejectedValueOnce(new AuroraApiError('anchor', 409, 'ANCHOR_NOT_FOUND', undefined, { current: newer }));
+    api.patchPlaybackSession.mockRejectedValueOnce(new NorsonaApiError('anchor', 409, 'ANCHOR_NOT_FOUND', undefined, { current: newer }));
     store.setState({ playlist: [track(1), track(2)] });
     await jest.advanceTimersByTimeAsync(300);
     expect(adoptSession).toHaveBeenCalledWith(newer);
@@ -827,7 +827,7 @@ describe('a receiver that stopped following', () => {
     const { api, mirror, handOverToReceiver, onDisplaced, following } = stoppedSetup();
     await following();
     const phone = { id: 'phone-2', kind: 'browser' as const, name: 'Chrome on Android', generation: 2 };
-    api.refreshOutputCredential.mockRejectedValueOnce(new AuroraApiError('replaced', 409, 'OUTPUT_GRANT_REPLACED', undefined,
+    api.refreshOutputCredential.mockRejectedValueOnce(new NorsonaApiError('replaced', 409, 'OUTPUT_GRANT_REPLACED', undefined,
       { current: sessionOf([], 9, { output: phone as unknown as PlaybackSession['output'] }) }));
     mirror.noteReceiverFollowState(false);
     await jest.advanceTimersByTimeAsync(0);
@@ -880,7 +880,7 @@ describe("the session's queue counts on every output (Phase 3)", () => {
     const base = api.patchPlaybackSession.mock.calls.length;
     // Another device put 9 at the head meanwhile.
     const newer = sessionOf([track(9), track(1), track(2), track(3)], 9);
-    api.patchPlaybackSession.mockRejectedValueOnce(new AuroraApiError('conflict', 409, 'REVISION_CONFLICT', undefined, { current: newer }));
+    api.patchPlaybackSession.mockRejectedValueOnce(new NorsonaApiError('conflict', 409, 'REVISION_CONFLICT', undefined, { current: newer }));
     const merged = sessionOf([track(9), track(1), track(2), track(3), track(4)], 10);
     api.patchPlaybackSession.mockResolvedValueOnce(merged);
     store.setState({ playlist: [track(1), track(2), track(3), track(4)] }); // this device appended 4
@@ -901,7 +901,7 @@ describe("the session's queue counts on every output (Phase 3)", () => {
     const base = api.patchPlaybackSession.mock.calls.length;
     const newer = sessionOf([track(1), track(3)], 9); // another device removed 2
     for (let i = 0; i < 3; i += 1) {
-      api.patchPlaybackSession.mockRejectedValueOnce(new AuroraApiError('conflict', 409, 'REVISION_CONFLICT', undefined, { current: { ...newer, revision: 9 + i } }));
+      api.patchPlaybackSession.mockRejectedValueOnce(new NorsonaApiError('conflict', 409, 'REVISION_CONFLICT', undefined, { current: { ...newer, revision: 9 + i } }));
     }
     store.setState({ playlist: [track(1), track(2), track(3), track(4)] });
     await jest.advanceTimersByTimeAsync(300);

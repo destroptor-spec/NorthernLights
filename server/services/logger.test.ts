@@ -3,7 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-logger-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-logger-'));
 process.env.LOG_DIR = dir;
 // Imported after LOG_DIR is set: the policy is read when the module loads.
 // eslint-disable-next-line @typescript-eslint/no-var-requires

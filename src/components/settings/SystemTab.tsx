@@ -5,7 +5,7 @@ import { usePlayerStore } from '../../store/index';
 import { useToast } from '../../hooks/useToast';
 import { ConfirmModal } from '../ConfirmModal';
 import { Dropdown } from '../Dropdown';
-import { auroraApiRequest } from '../../api/auroraApi';
+import { norsonaApiRequest } from '../../api/norsonaApi';
 import type { PlaybackSyncMode } from '../../../shared/playbackSync';
 import { SettingsPageHeader } from './SettingsPageHeader';
 
@@ -125,7 +125,7 @@ export const SystemTab: React.FC = () => {
                 try {
                     // Same endpoint as the Hub's own generate button. It waits for
                     // the regeneration, so the toast can report what happened.
-                    const result = await auroraApiRequest<{ skipped: boolean; reason: string | null; generated: number }>(
+                    const result = await norsonaApiRequest<{ skipped: boolean; reason: string | null; generated: number }>(
                         '/hub/regenerate', getAuthHeader(),
                         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: true }) },
                     );
@@ -412,7 +412,7 @@ export const SystemTab: React.FC = () => {
                             <div className="min-w-0">
                                 <h4 className="text-lg font-semibold text-[var(--color-text-primary)]">OpenSubsonic API</h4>
                                 <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
-                                    Allow third-party Subsonic clients to use Aurora API keys against the /rest endpoint. Disabling this blocks existing keys without deleting them.
+                                    Allow third-party Subsonic clients to use Norsona API keys against the /rest endpoint. Disabling this blocks existing keys without deleting them.
                                 </p>
                             </div>
                             <button

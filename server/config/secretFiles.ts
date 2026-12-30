@@ -18,7 +18,7 @@ export const SECRET_FILE_VARS = [
   'AWS_SECRET_ACCESS_KEY',
   'AWS_SESSION_TOKEN',
   'JAMBASE_API_KEY',
-  'AURORA_DB_RECOVERY_TOKEN',
+  'NORSONA_DB_RECOVERY_TOKEN',
 ] as const;
 
 export class SecretFileError extends Error {}

@@ -19,7 +19,7 @@ async function call(method: 'get' | 'patch', body?: unknown) {
 
 beforeEach(() => stored.clear());
 
-/** Aurora's genres and styles are the only Genres view: the old preview switch stays in the contract for older clients. */
+/** Norsona's genres and styles are the only Genres view: the old preview switch stays in the contract for older clients. */
 it('always answers newBrowseEnabled: true, even with an old stored false', async () => {
   stored.set('newBrowseEnabled', false);
   const { body } = await call('get');

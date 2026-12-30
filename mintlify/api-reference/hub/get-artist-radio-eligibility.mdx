@@ -3,22 +3,22 @@ title: "Check artist radio"
 openapi: "GET /hub/artist-radio/eligibility"
 description: "Ask whether an artist radio can be built before you show the button."
 ---
-<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
 <RequestExample>
 
 ```bash cURL
-curl "https://aurora.example.com/api/v1/hub/artist-radio/eligibility?artistId=3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1" \
-  -H "Authorization: Bearer $AURORA_APP_KEY" \
-  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+curl "https://norsona.example.com/api/v1/hub/artist-radio/eligibility?artistId=3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID"
 ```
 
 ```javascript JavaScript
-// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
-const res = await fetch(`${AURORA_URL}/api/v1/hub/artist-radio/eligibility?${new URLSearchParams({"artistId": "3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1"})}`, {
+// NORSONA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${NORSONA_URL}/api/v1/hub/artist-radio/eligibility?${new URLSearchParams({"artistId": "3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1"})}`, {
   headers: {
     Authorization: `Bearer ${appKey}`,
-    "X-Aurora-Client-Id": clientId,
+    "X-Norsona-Client-Id": clientId,
   },
 });
 if (!res.ok) {

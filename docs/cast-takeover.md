@@ -55,7 +55,7 @@ I cast to my speaker. Another person casts to it and takes it over.
 
 ## Why it isn't simple
 
-- **Same app joins.** A Cast device already running Aurora's receiver hands a
+- **Same app joins.** A Cast device already running Norsona's receiver hands a
   joining sender that running instance. Spotify is replaced in one press only
   because it's a different app.
 - **The join is often deaf.** Desktop Chrome joining a session another device
@@ -71,8 +71,8 @@ I cast to my speaker. Another person casts to it and takes it over.
 
 ### 1. The receiver knows whose cast plays
 
-- **Every load carries its sender.** Every Aurora load carries the sending
-  device's id (`castingClientId`, the app's `getAuroraClientId`) in its
+- **Every load carries its sender.** Every Norsona load carries the sending
+  device's id (`castingClientId`, the app's `getNorsonaClientId`) in its
   customData, next to the token it already carries.
 - **The receiver remembers it** and puts `castingClientId` in every
   `aurora.status`.
@@ -239,7 +239,7 @@ for the deaf check.
 | T2 | T1 with A's phone locked; unlock it a minute later | As T1 | On unlock the phone shows not casting and paused, not B's music |
 | T3 | After T1, B taps Stop casting (app, or Chrome's dialog) | The NAD stops; the desktop shows not casting and keeps playing here from the same track, as any Stop does (#102; Andreas, 2026-11-05) | — |
 | T4 | Sync on, same account: the phone casts and the desktop picks the NAD | As today: the desktop becomes the remote, the phone plays on | — |
-| T5 | The idle receiver app: the phone's last song ends (repeat off; don't tap Stop, which closes the app), and within 5 minutes the desktop picks the NAD. On a speaker, Chrome's Cast dialog still lists Aurora under it | B's music plays within about 6 s, with no Cast again | Shows not casting |
+| T5 | The idle receiver app: the phone's last song ends (repeat off; don't tap Stop, which closes the app), and within 5 minutes the desktop picks the NAD. On a speaker, Chrome's Cast dialog still lists Norsona under it | B's music plays within about 6 s, with no Cast again | Shows not casting |
 | T6 | T1 on the A9 and on Stue TV | As T1 (the A9 may take a few seconds longer) | As T1 |
 | T7 | Sync off: T1 between two devices of the same account | As T1 | As T1 |
 | T8 | Sync off: T2 between two devices of the same account | As T2 | As T2 |

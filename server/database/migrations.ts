@@ -9,14 +9,14 @@
  * databases right while the block still changes on its way to being frozen.
  * Every later migration runs exactly once.
  *
- * - One Aurora migrates at a time: a Postgres advisory lock, held for the
- *   whole run; a second Aurora on the same database waits for it.
+ * - One Norsona migrates at a time: a Postgres advisory lock, held for the
+ *   whole run; a second Norsona on the same database waits for it.
  * - Each migration runs in its own transaction with its ledger row, without
  *   the pool's 30 s statement timeout. A failure rolls both back and is
  *   reported (SchemaMigrationError): the ledger shows what really ran.
- * - Bounds: a migration that older Aurora versions can't run against (a
+ * - Bounds: a migration that older Norsona versions can't run against (a
  *   dropped or renamed column) says so with `breaksOlderApps`. The database
- *   then records that apps must know at least that migration. An Aurora that
+ *   then records that apps must know at least that migration. A Norsona that
  *   knows fewer refuses to use the database (SchemaTooNewError); one that knows
  *   fewer but is still compatible runs without touching the schema.
  */
@@ -31,16 +31,16 @@ export interface Migration {
   sql: string;
   /** Run again when the SQL changes (only the idempotent baseline). */
   rerunWhenChanged?: boolean;
-  /** Aurora versions that don't know this migration can't use the database after it. */
+  /** Norsona versions that don't know this migration can't use the database after it. */
   breaksOlderApps?: boolean;
 }
 
 export interface SchemaState {
   /** The highest migration recorded in the database. */
   version: number;
-  /** The highest migration this Aurora knows. */
+  /** The highest migration this Norsona knows. */
   known: number;
-  /** The lowest migration an Aurora must know to use the database. */
+  /** The lowest migration a Norsona must know to use the database. */
   floor: number;
   /** Migrations this start ran (including a changed baseline run again). */
   ran: number[];
@@ -55,7 +55,7 @@ export class SchemaMigrationError extends Error {
 
 export class SchemaTooNewError extends Error {
   constructor(readonly version: number, readonly floor: number, readonly known: number) {
-    super(`The database's schema (migration ${version}) needs an Aurora that knows migration ${floor} or later; this one knows up to ${known}. Update Aurora, or restore a backup made for this version.`);
+    super(`The database's schema (migration ${version}) needs a Norsona that knows migration ${floor} or later; this one knows up to ${known}. Update Norsona, or restore a backup made for this version.`);
     this.name = 'SchemaTooNewError';
   }
 }
@@ -64,7 +64,7 @@ interface Queryable {
   query: (text: string, values?: unknown[]) => Promise<{ rows: any[] }>;
 }
 
-/** The advisory lock key: any constant, the same in every Aurora (a safe integer, so it reaches Postgres exactly). */
+/** The advisory lock key: any constant, the same in every Norsona (a safe integer, so it reaches Postgres exactly). */
 export const MIGRATION_LOCK_KEY = 4_242_017_001;
 
 const LEDGER_SQL = `
@@ -98,7 +98,7 @@ export interface MigrateOptions {
 }
 
 /**
- * Brings the database to the newest migration this Aurora knows, or checks a
+ * Brings the database to the newest migration this Norsona knows, or checks a
  * newer database is still compatible. `client` is one connection, used for
  * the lock and every migration; it's back to its session defaults afterwards.
  */
@@ -111,7 +111,7 @@ export async function migrateSchema(client: Queryable, list: Migration[], { appV
   try {
     const got = await client.query('SELECT pg_try_advisory_lock($1) AS ok', [MIGRATION_LOCK_KEY]);
     if (!got.rows[0]?.ok) {
-      log('[DB] Another Aurora is migrating this database; waiting for it to finish…');
+      log('[DB] Another Norsona is migrating this database; waiting for it to finish…');
       await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY]);
     }
     try {
@@ -126,7 +126,7 @@ export async function migrateSchema(client: Queryable, list: Migration[], { appV
       if (floorOf() > known) throw new SchemaTooNewError(version(), floorOf(), known);
       if (version() > known) {
         // Newer, but its migrations left older versions able to run: use it as it is.
-        log(`[DB] The database's schema is at migration ${version()}, newer than this Aurora's ${known}; it's compatible, so Aurora uses it unchanged.`);
+        log(`[DB] The database's schema is at migration ${version()}, newer than this Norsona's ${known}; it's compatible, so Norsona uses it unchanged.`);
         return { version: version(), known, floor: floorOf(), ran: [] };
       }
 

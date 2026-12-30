@@ -5,7 +5,7 @@ import { previewLabel } from '../utils/listenTogetherText';
 
 /**
  * A user's avatar: the picture when the server has one (later: Gravatar or
- * an upload, served through Aurora), else the initial, as on the account
+ * an upload, served through Norsona), else the initial, as on the account
  * page (docs/listen-together.md, "Avatars in API v1"), on the user's own
  * aurora colors (avatarAuroraColors).
  */

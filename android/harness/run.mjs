@@ -17,7 +17,7 @@ import { breaks, level } from './sound.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APK = path.join(HERE, '../app/build/outputs/apk/debug/app-debug.apk');
-const PROXY_PORT = Number(process.env.AURORA_ANDROID_PROXY_PORT || 3192);
+const PROXY_PORT = Number(process.env.NORSONA_ANDROID_PROXY_PORT || 3192);
 const option = (name) => { const at = process.argv.indexOf(`--${name}`); return at > 0 ? process.argv[at + 1] : undefined; };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const median = (values) => [...values].sort((a, b) => a - b)[values.length >> 1];
@@ -84,7 +84,7 @@ function checksFor(device, network) {
     let mark = device.mark();
     await device.send('forget-network');
     await device.wait('the command', mark, (event) => event.event === 'command', 5);
-    await device.shell('am force-stop app.aurora.player');
+    await device.shell('am force-stop app.norsona');
     mark = device.mark();
     await device.open();
     await device.wait('the player service', mark, (event) => event.event === 'service', 20);
@@ -351,7 +351,7 @@ async function prepare(serial, index) {
   const device = await connectDevice(serial);
   await device.install(APK);
   await device.adb('reverse', `tcp:${port}`, `tcp:${port}`);
-  await device.shell('am force-stop app.aurora.player');
+  await device.shell('am force-stop app.norsona');
   await firstStart(device, server, `http://127.0.0.1:${port}`);
   console.log(`${serial}: ${device.name}, installed and signed in`);
   return { device, network, checks: checksFor(device, network) };

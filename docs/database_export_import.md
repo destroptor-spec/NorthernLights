@@ -2,7 +2,7 @@
 
 **Status:** built and in use: export from Settings → Database → Backups, a
 daily scheduled export and the command line; import from the command line;
-the update command (`aurora-update`) exports before every update. Browser
+the update command (`norsona-update`) exports before every update. Browser
 upload and path remapping are not built.
 
 ## Why
@@ -15,7 +15,7 @@ upload and path remapping are not built.
 - **Rehearse a schema change** against a real copy of a production database in
   a second container before it touches the real one.
 
-An export is a consistent `pg_dump`, made while Aurora keeps running. Unlike a
+An export is a consistent `pg_dump`, made while Norsona keeps running. Unlike a
 copy of the Postgres data directory it isn't tied to one Postgres major version
 or disk layout, and it needs no downtime. How to schedule, keep and copy them:
 [production_guide.md § Backups](production_guide.md#backups).
@@ -36,11 +36,11 @@ or disk layout, and it needs no downtime. How to schedule, keep and copy them:
 - **Nothing large is derived enough to skip.** The art cache lives outside the
   database and rebuilds itself; it is not exported.
 - **The database may not be local.** In the container image it is external
-  (`AURORA_DB_MANAGED=external`, the Compose bundle's `db` service), and the
+  (`NORSONA_DB_MANAGED=external`, the Compose bundle's `db` service), and the
   image carries the PostgreSQL 16 client, so `pg_dump` and `pg_restore` run
   over the network. A development checkout runs them inside the
-  `music-postgres` container Aurora manages when it is running, else uses the
-  host's tools when installed. If neither is available, Aurora says so up
+  `music-postgres` container Norsona manages when it is running, else uses the
+  host's tools when installed. If neither is available, Norsona says so up
   front instead of failing halfway.
 - **Track IDs come from file paths.** A new track's ID is `base64(path)`; a
   file that moves keeps its track's ID (move detection,
@@ -61,9 +61,9 @@ the daily schedule and a command line.
 
 **What it does:**
 - Runs `pg_dump --format=custom` of the whole database. `pg_dump` takes a
-  consistent snapshot, so Aurora keeps running and the scanner may keep
+  consistent snapshot, so Norsona keeps running and the scanner may keep
   writing.
-- Writes `aurora-<UTC timestamp>-<short commit>[-<label>].dump` into
+- Writes `norsona-<UTC timestamp>-<short commit>[-<label>].dump` into
   `DB_EXPORT_DIR` (`/data/backups` in the image, `backups/` in a checkout)
   next to a `.json` manifest:
   - format version;
@@ -114,7 +114,7 @@ an hour later. The last success and failure are kept in system settings
 
 **Command line:**
 - In the image (from the folder with `compose.yaml`):
-  `docker compose exec aurora node dist-server/scripts/db-export.js [--label before-upgrade]`
+  `docker compose exec norsona node dist-server/scripts/db-export.js [--label before-upgrade]`
 - In a checkout: `npm run db:export [-- --label before-upgrade]`
 - `--verify <name>.dump` reads an existing export back against its manifest
   (size and SHA-256) without touching the database.
@@ -124,13 +124,13 @@ an hour later. The last success and failure are kept in system settings
 
 ## Import
 
-Import is a command-line step, run on the target host with Aurora **stopped**.
+Import is a command-line step, run on the target host with Norsona **stopped**.
 In the image, from the folder with `compose.yaml`, with the file in the
-`aurora-data` volume's `backups/` folder:
+`norsona-data` volume's `backups/` folder:
 
 ```bash
-docker compose stop aurora
-docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/<export.tar|export.dump> --keep-secrets
+docker compose stop norsona
+docker compose run --rm norsona node dist-server/scripts/db-import.js /data/backups/<export.tar|export.dump> --keep-secrets
 docker compose up -d
 ```
 
@@ -170,7 +170,7 @@ migration path.
    with progress reported per table and while indexes build.
 4. **Verify** each table's row count and the schema fingerprint against the
    manifest. Before restoring, the import also refuses an export whose schema
-   needs a newer Aurora (its `schema.floor` is above the migrations this build
+   needs a newer Norsona (its `schema.floor` is above the migrations this build
    knows); a newer schema that older versions can still run is taken, with a
    note.
 5. **With `--rotate-secrets`:** replace the JWT secret (signing out every
@@ -184,11 +184,11 @@ migration path.
 
    On a fresh host with an empty database this step simply replaces the empty
    one.
-7. **Start Aurora.** Its schema migrations bring an older dump up to the
+7. **Start Norsona.** Its schema migrations bring an older dump up to the
    current schema (a dump from before the ledger gets the baseline, which
    only adds what is missing).
 
-**Rollback:** stop Aurora, rename `<target>_prev_<timestamp>` back, and start
+**Rollback:** stop Norsona, rename `<target>_prev_<timestamp>` back, and start
 it again.
 
 ## Library paths
@@ -202,9 +202,9 @@ since move detection updates a track's path in place and keeps its ID
 ## A second container
 
 There is no separate feature for this; it is the same import with a different
-target. The import connects with Aurora's database settings (`DB_HOST`,
+target. The import connects with Norsona's database settings (`DB_HOST`,
 `DB_PORT`, `DB_USER`, `DB_NAME`), so:
-- run it from a second Aurora instance (a second Compose bundle, or a checkout)
+- run it from a second Norsona instance (a second Compose bundle, or a checkout)
   whose settings point at its own database; or
 - `--target` names another database on the same Postgres server.
 
@@ -213,7 +213,7 @@ database, and to test a migration before switching the real host.
 
 ## Before an update
 
-`aurora-update` exports the database (label `pre-update`) and reads the export
+`norsona-update` exports the database (label `pre-update`) and reads the export
 back before it starts a new image, and prints the restore if a migration
 leaves the old image unable to run
 ([production_guide.md § Updates](production_guide.md#updates)). A migration
@@ -227,5 +227,5 @@ container.
 2. **Import from the command line:** checks, library-root guard, restore into
    a new database, verification, secret rotation, and the confirmed switch.
    Done; rehearsed by restoring a production export onto a second host.
-3. **Before updates:** the export and check in `aurora-update`. Done.
+3. **Before updates:** the export and check in `norsona-update`. Done.
 4. **Later:** browser upload for small installs; path remapping.

@@ -2,7 +2,7 @@
 jest.mock('./boundedDiagnosticLog', () => ({ BoundedDiagnosticLog: jest.fn().mockImplementation(() => ({ append: jest.fn() })) }));
 const serverLogWrite = jest.fn();
 jest.mock('./logFiles', () => ({
-  logPolicy: { dir: '/tmp/aurora-test-logs', maxFileBytes: 1, keepFiles: 1, retentionMs: 1 },
+  logPolicy: { dir: '/tmp/norsona-test-logs', maxFileBytes: 1, keepFiles: 1, retentionMs: 1 },
   logFile: jest.fn(() => ({ write: serverLogWrite })),
 }));
 import { BoundedDiagnosticLog } from './boundedDiagnosticLog';

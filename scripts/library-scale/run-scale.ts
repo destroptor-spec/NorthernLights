@@ -4,7 +4,7 @@
  * library database. Nothing is saved except the Discover rail's system
  * playlists, which belong to that database's test user.
  *
- *   DB_NAME=aurora_small npx tsx scripts/library-scale/run-scale.ts <userId> [--tracks]
+ *   DB_NAME=norsona_small npx tsx scripts/library-scale/run-scale.ts <userId> [--tracks]
  *
  * --tracks also prints the first tracks of each playlist (for judging a
  * small library by eye).

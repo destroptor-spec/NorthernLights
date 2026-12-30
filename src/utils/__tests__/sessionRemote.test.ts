@@ -1,4 +1,4 @@
-import { AuroraApiError } from '../../api/auroraApi';
+import { NorsonaApiError } from '../../api/norsonaApi';
 import type * as sessionApi from '../../api/playbackSessions';
 import { sendRemoteAction, startOnFollowingReceiver } from '../sessionRemote';
 import type { FollowedOutput } from '../sessionFollow';
@@ -47,7 +47,7 @@ it('starts something new there: replaces the session queue, then loads it at the
 it('replaces the queue anyway when the playing device moved on meanwhile', async () => {
   const { api, deps: d } = deps();
   api.patchPlaybackSession
-    .mockRejectedValueOnce(new AuroraApiError('conflict', 409, 'REVISION_CONFLICT', undefined, { current: { revision: 15, queue: [] } }))
+    .mockRejectedValueOnce(new NorsonaApiError('conflict', 409, 'REVISION_CONFLICT', undefined, { current: { revision: 15, queue: [] } }))
     .mockResolvedValueOnce({ revision: 16 });
   expect(await sendRemoteAction({ type: 'load', tracks: [{ id: 'x', path: 'x' }], startIndex: 0 }, target, d)).toBe('sent');
   expect(((api.patchPlaybackSession.mock.calls[1] as unknown[])[2] as { expectedRevision: number }).expectedRevision).toBe(15);
@@ -56,11 +56,11 @@ it('replaces the queue anyway when the playing device moved on meanwhile', async
 
 it('says when that device no longer plays, or could not be reached', async () => {
   const { api, deps: d } = deps();
-  api.issuePlaybackCommand.mockRejectedValueOnce(new AuroraApiError('gone', 409, 'OUTPUT_GRANT_REPLACED'));
+  api.issuePlaybackCommand.mockRejectedValueOnce(new NorsonaApiError('gone', 409, 'OUTPUT_GRANT_REPLACED'));
   expect(await sendRemoteAction({ type: 'next' }, target, d)).toBe('replaced');
-  api.issuePlaybackCommand.mockRejectedValueOnce(new AuroraApiError('idle', 409, 'OUTPUT_NOT_ACTIVE'));
+  api.issuePlaybackCommand.mockRejectedValueOnce(new NorsonaApiError('idle', 409, 'OUTPUT_NOT_ACTIVE'));
   expect(await sendRemoteAction({ type: 'next' }, target, d)).toBe('replaced');
-  api.issuePlaybackCommand.mockRejectedValueOnce(new AuroraApiError('closed', 409, 'OUTPUT_UNREACHABLE'));
+  api.issuePlaybackCommand.mockRejectedValueOnce(new NorsonaApiError('closed', 409, 'OUTPUT_UNREACHABLE'));
   expect(await sendRemoteAction({ type: 'next' }, target, d)).toBe('unreachable');
   api.issuePlaybackCommand.mockRejectedValueOnce(new TypeError('Failed to fetch'));
   expect(await sendRemoteAction({ type: 'next' }, target, d)).toBe('failed');
@@ -101,9 +101,9 @@ describe('starting a track on a receiver that follows the session (PR E)', () =>
   it('tells a replaced or unreachable receiver apart', async () => {
     const { api, issuePlaybackCommand } = setup();
     const flush = async () => session(31);
-    issuePlaybackCommand.mockRejectedValueOnce(new AuroraApiError('x', 409, 'OUTPUT_UNREACHABLE'));
+    issuePlaybackCommand.mockRejectedValueOnce(new NorsonaApiError('x', 409, 'OUTPUT_UNREACHABLE'));
     await expect(startOnFollowingReceiver(entry, { api, auth: {}, grant, flush })).resolves.toBe('unreachable');
-    issuePlaybackCommand.mockRejectedValueOnce(new AuroraApiError('x', 409, 'OUTPUT_GRANT_REPLACED'));
+    issuePlaybackCommand.mockRejectedValueOnce(new NorsonaApiError('x', 409, 'OUTPUT_GRANT_REPLACED'));
     await expect(startOnFollowingReceiver(entry, { api, auth: {}, grant, flush })).resolves.toBe('replaced');
   });
 });

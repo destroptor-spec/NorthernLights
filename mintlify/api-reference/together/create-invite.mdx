@@ -3,14 +3,14 @@ title: "Create a join link"
 openapi: "POST /playback-sessions/{id}/invites"
 description: "Make a join link with given guest permissions (owner only). Anyone signed in on this server who opens it can join."
 ---
-<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
 <RequestExample>
 
 ```bash cURL
-curl -X POST "https://aurora.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017/invites" \
-  -H "Authorization: Bearer $AURORA_APP_KEY" \
-  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+curl -X POST "https://norsona.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017/invites" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID" \
   -H "Content-Type: application/json" \
   -d '{
   "permissions": [
@@ -20,13 +20,13 @@ curl -X POST "https://aurora.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-
 ```
 
 ```javascript JavaScript
-// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+// NORSONA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
 const id = "5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017";
-const res = await fetch(`${AURORA_URL}/api/v1/playback-sessions/${encodeURIComponent(id)}/invites`, {
+const res = await fetch(`${NORSONA_URL}/api/v1/playback-sessions/${encodeURIComponent(id)}/invites`, {
   method: "POST",
   headers: {
     Authorization: `Bearer ${appKey}`,
-    "X-Aurora-Client-Id": clientId,
+    "X-Norsona-Client-Id": clientId,
     "Content-Type": "application/json",
   },
   body: JSON.stringify({

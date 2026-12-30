@@ -1,5 +1,5 @@
 // Record labels (API v1, docs/record-labels.md): from the files alone.
-import { auroraApiPage, auroraApiRequest, type Track } from './auroraApi';
+import { norsonaApiPage, norsonaApiRequest, type Track } from './norsonaApi';
 import type {
   ArtistLabels, LabelAbout, LabelArtist, LabelDetail, LabelPopularTracks, LabelRadio, LabelRelease, LabelStyleProfile,
 } from '../../shared/api/v1';
@@ -22,35 +22,35 @@ function query(filter?: LabelPageFilter | null, extra: Record<string, string | n
 }
 
 export const fetchLabel = (auth: Auth, labelId: string, filter?: LabelPageFilter | null) =>
-  auroraApiRequest<LabelDetail>(`${base(labelId)}${query(filter)}`, auth);
+  norsonaApiRequest<LabelDetail>(`${base(labelId)}${query(filter)}`, auth);
 
 export const fetchLabelReleases = (auth: Auth, labelId: string, cursor?: string | null, limit = 24, filter?: LabelPageFilter | null) =>
-  auroraApiPage<LabelRelease[]>(`${base(labelId)}/releases${query(filter, { limit, cursor })}`, auth);
+  norsonaApiPage<LabelRelease[]>(`${base(labelId)}/releases${query(filter, { limit, cursor })}`, auth);
 
 export const fetchLabelArtists = (auth: Auth, labelId: string, cursor?: string | null, limit = 24, filter?: LabelPageFilter | null) =>
-  auroraApiPage<LabelArtist[]>(`${base(labelId)}/artists${query(filter, { limit, cursor })}`, auth);
+  norsonaApiPage<LabelArtist[]>(`${base(labelId)}/artists${query(filter, { limit, cursor })}`, auth);
 
 export const fetchLabelPopular = (auth: Auth, labelId: string, limit = 10, filter?: LabelPageFilter | null) =>
-  auroraApiRequest<LabelPopularTracks>(`${base(labelId)}/popular${query(filter, { limit })}`, auth);
+  norsonaApiRequest<LabelPopularTracks>(`${base(labelId)}/popular${query(filter, { limit })}`, auth);
 
 export const fetchLabelStyles = (auth: Auth, labelId: string) =>
-  auroraApiRequest<LabelStyleProfile>(`${base(labelId)}/styles`, auth);
+  norsonaApiRequest<LabelStyleProfile>(`${base(labelId)}/styles`, auth);
 
 /** Facts, links, description and logo from the providers; the first request may take several seconds. */
 export const fetchLabelAbout = (auth: Auth, labelId: string) =>
-  auroraApiRequest<LabelAbout>(`${base(labelId)}/about`, auth);
+  norsonaApiRequest<LabelAbout>(`${base(labelId)}/about`, auth);
 
 /** What Play (catalogue order) or Shuffle (a random sample) queues: up to 500 tracks. */
 export const fetchLabelQueue = (auth: Auth, labelId: string, shuffle: boolean, filter?: LabelPageFilter | null) =>
-  auroraApiRequest<Track[]>(`${base(labelId)}/play${query(filter, { shuffle: shuffle ? 'true' : undefined })}`, auth);
+  norsonaApiRequest<Track[]>(`${base(labelId)}/play${query(filter, { shuffle: shuffle ? 'true' : undefined })}`, auth);
 
 /** Label Radio: a new mix on every call, when LabelDetail.radioAvailable. */
 export const fetchLabelRadio = (auth: Auth, labelId: string, filter?: LabelPageFilter | null) =>
-  auroraApiRequest<LabelRadio>(`${base(labelId)}/radio${query(filter)}`, auth, { method: 'POST' });
+  norsonaApiRequest<LabelRadio>(`${base(labelId)}/radio${query(filter)}`, auth, { method: 'POST' });
 
 /** An artist's labels: its own releases' (from the files) and those the providers relate it to. */
 export const fetchArtistLabels = (auth: Auth, artistId: string) =>
-  auroraApiRequest<ArtistLabels>(`/artists/${encodeURIComponent(artistId)}/labels`, auth);
+  norsonaApiRequest<ArtistLabels>(`/artists/${encodeURIComponent(artistId)}/labels`, auth);
 
 /** Route of a label page; with a filter, narrowed to that genre or style. */
 export const labelPath = (labelId: string, filter?: LabelPageFilter | null) =>

@@ -4,7 +4,7 @@ import { lastFmPlanProbe } from './metadata/providers/lastfm';
 
 /**
  * Which Last.fm plan the admin's API key is on (shared/lastfmPlan.ts), so the
- * methods that need Pro are only called when they can work. Aurora finds out
+ * methods that need Pro are only called when they can work. Norsona finds out
  * itself: one call to a Pro-only method when the key changes and now and then
  * after, and any "Pro Required" answer on the way switches the plan to free.
  *

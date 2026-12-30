@@ -117,8 +117,8 @@ function splashSvg(width, height) {
   <svg x="${(width - icon) / 2}" y="${top}" width="${icon}" height="${icon}" viewBox="0 0 512 512">
     ${iconSvg(512, { maskable: false }).replace(/^[\s\S]*?<svg[^>]*>|<\/svg>$/g, '')}
   </svg>
-  <text x="${width / 2}" y="${top + icon + min * 0.13}" text-anchor="middle" fill="${colors.text}" font-size="${titleSize}" font-family="Syne, Avenir Next, Arial, sans-serif" font-weight="800">Aurora</text>
-  <text x="${width / 2}" y="${top + icon + min * 0.19}" text-anchor="middle" fill="${colors.muted}" font-size="${subtitleSize}" font-family="DM Sans, Arial, sans-serif" font-weight="700" letter-spacing="${subtitleSize * 0.22}">NORTHERNLIGHTS</text>
+  <text x="${width / 2}" y="${top + icon + min * 0.13}" text-anchor="middle" fill="${colors.text}" font-size="${titleSize}" font-family="Syne, Avenir Next, Arial, sans-serif" font-weight="800">Norsona</text>
+  <text x="${width / 2}" y="${top + icon + min * 0.19}" text-anchor="middle" fill="${colors.muted}" font-size="${subtitleSize}" font-family="DM Sans, Arial, sans-serif" font-weight="700" letter-spacing="${subtitleSize * 0.22}">NORSONA</text>
 </svg>`;
 }
 

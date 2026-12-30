@@ -1,13 +1,13 @@
 /**
- * The line to Aurora's Android app (android/), which shows these same screens
- * and plays the sound in Kotlin. Android puts `window.AuroraAndroid` only on
+ * The line to Norsona's Android app (android/), which shows these same screens
+ * and plays the sound in Kotlin. Android puts `window.NorsonaAndroid` only on
  * pages from the server the app is connected to, so in a browser this is null
  * and nothing here runs.
  *
  * It carries commands and state, never a credential: the player signs in with
  * its own app key, which this page only approves (nativeApp.ts).
  *
- * The other end is android/app/src/main/java/app/aurora/player/WebBridge.kt.
+ * The other end is android/app/src/main/java/app/norsona/WebBridge.kt.
  */
 
 /** One queue entry as the player needs it. `track` is handed back untouched after a reload. */
@@ -88,7 +88,7 @@ interface MessagePort {
 }
 
 declare global {
-  interface Window { AuroraAndroid?: MessagePort }
+  interface Window { NorsonaAndroid?: MessagePort }
 }
 
 export interface NativeBridge {
@@ -114,4 +114,4 @@ export function connectNativeBridge(port: MessagePort): NativeBridge {
 
 /** Null in every browser, and in the installed web app. */
 export const nativeBridge: NativeBridge | null =
-  typeof window !== 'undefined' && window.AuroraAndroid ? connectNativeBridge(window.AuroraAndroid) : null;
+  typeof window !== 'undefined' && window.NorsonaAndroid ? connectNativeBridge(window.NorsonaAndroid) : null;

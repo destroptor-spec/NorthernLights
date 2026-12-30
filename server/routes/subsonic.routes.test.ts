@@ -101,14 +101,14 @@ describe('subsonic route helpers', () => {
   });
 
   it('accepts API-key-only auth params', () => {
-    expect(parseSubsonicAuthParams({ apiKey: 'aurora_sub_test' })).toEqual({ apiKey: 'aurora_sub_test' });
-    expect(parseSubsonicAuthParams({ api_key: 'aurora_sub_test' })).toEqual({ apiKey: 'aurora_sub_test' });
+    expect(parseSubsonicAuthParams({ apiKey: 'norsona_sub_test' })).toEqual({ apiKey: 'norsona_sub_test' });
+    expect(parseSubsonicAuthParams({ api_key: 'norsona_sub_test' })).toEqual({ apiKey: 'norsona_sub_test' });
   });
 
   it('rejects unsupported and conflicting auth params with OpenSubsonic codes', () => {
     expect(parseSubsonicAuthParams({ u: 'alice', p: 'secret' }).error?.code).toBe(41);
     expect(parseSubsonicAuthParams({ t: 'token', s: 'salt' }).error?.code).toBe(42);
-    expect(parseSubsonicAuthParams({ apiKey: 'aurora_sub_test', u: 'alice' }).error?.code).toBe(43);
+    expect(parseSubsonicAuthParams({ apiKey: 'norsona_sub_test', u: 'alice' }).error?.code).toBe(43);
     expect(parseSubsonicAuthParams({}).error?.code).toBe(43);
   });
 
@@ -176,7 +176,7 @@ describe('subsonic route helpers', () => {
     expect(ok['subsonic-response']).toMatchObject({
       status: 'ok',
       version: '1.16.1',
-      type: 'aurora',
+      type: 'norsona',
       openSubsonic: true,
       ping: true,
     });
@@ -282,7 +282,7 @@ describe('subsonic route helpers', () => {
     expect(xml).toContain('<error code="41" message="Use API keys"></error>');
   });
 
-  it('maps Aurora tracks to Subsonic song fields without leaking file paths', () => {
+  it('maps Norsona tracks to Subsonic song fields without leaking file paths', () => {
     const song = mapTrackToSubsonic({
       id: 'track/with+unsafe=chars',
       path: '/music/Artist/Album/song.flac',
@@ -380,7 +380,7 @@ describe('subsonic route helpers', () => {
     });
   });
 
-  it('maps Aurora albums to ID3 album fields expected by sync clients', () => {
+  it('maps Norsona albums to ID3 album fields expected by sync clients', () => {
     const album = mapAlbum({
       id: 'album-1',
       title: 'Album',
@@ -735,7 +735,7 @@ describe('setSubsonicSongsStarred', () => {
     expect(setTrackLovedAndSync).toHaveBeenCalledWith('u1', 'abc', false, { source: 'openSubsonic', syncProviders: true });
   });
 
-  it('accepts the song ids Aurora itself hands to Symfonium', async () => {
+  it('accepts the song ids Norsona itself hands to Symfonium', async () => {
     const encoded = String(mapTrackToSubsonic({ id: 'L3Zhci9tdXNpYy9hLmZsYWM=', title: 'A', artist: 'B' }).id);
     expect(encoded.startsWith('song:')).toBe(true);
     await setSubsonicSongsStarred('u1', [encoded], true);

@@ -1,4 +1,4 @@
-// Aurora's release versions (docs/releasing.md): MAJOR.MINOR.PATCH, with
+// Norsona's release versions (docs/releasing.md): MAJOR.MINOR.PATCH, with
 // -rc.N, -beta.N or -alpha.N for previews. Shared by the update check and its
 // tests; the release workflows apply the same rules in shell.
 

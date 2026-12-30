@@ -54,7 +54,7 @@ An older image on a database migrated by a newer one is fine as long as `floor` 
 
 If `/api/ready` stays `503`:
 
-- **`"schema": "failed"`**: a migration failed and was rolled back, so the database is as it was. The log says which migration and why. Go back to the image you ran before (`AURORA_IMAGE` in `.env`), or fix the cause and restart. Norsona also retries every 30 seconds.
+- **`"schema": "failed"`**: a migration failed and was rolled back, so the database is as it was. The log says which migration and why. Go back to the image you ran before (`NORSONA_IMAGE` in `.env`), or fix the cause and restart. Norsona also retries every 30 seconds.
 - **`"schema": "too-new"`**: a newer Norsona migrated the database in a way older versions can't use. Run that newer image again, or [restore](/server/backups#restore) the backup taken before the update.
 
 ## Logs
@@ -62,10 +62,10 @@ If `/api/ready` stays `503`:
 The console output:
 
 ```bash
-docker compose logs -f aurora
+docker compose logs -f norsona
 ```
 
-The container engine rotates it at 10 MB, three files per container. Norsona also writes its own files in the `aurora-data` volume, under `/data/logs`:
+The container engine rotates it at 10 MB, three files per container. Norsona also writes its own files in the `norsona-data` volume, under `/data/logs`:
 
 | File | What |
 | --- | --- |
@@ -77,14 +77,14 @@ The container engine rotates it at 10 MB, three files per container. Norsona als
 | `subsonic-api.log` | Subsonic requests |
 
 ```bash
-docker compose exec aurora tail -f /data/logs/production.log
+docker compose exec norsona tail -f /data/logs/production.log
 ```
 
 **Levels.** Errors and warnings are always recorded. **Settings → System → Logging → Log level** sets the rest: Warnings and errors, Info (the default) or Debug. The switches below it add an area's detail (scanner, analyzer, loudness, HLS, FFmpeg).
 
-**Rotation.** Each file rotates at 50 MB and keeps 5 files; files not written for 30 days are deleted. Only Norsona's own files are touched. Change it in `aurora.env`:
+**Rotation.** Each file rotates at 50 MB and keeps 5 files; files not written for 30 days are deleted. Only Norsona's own files are touched. Change it in `norsona.env`:
 
-```bash aurora.env
+```bash norsona.env
 LOG_MAX_FILE_MB=50
 LOG_KEEP_FILES=5
 LOG_RETENTION_DAYS=30

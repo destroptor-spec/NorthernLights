@@ -4,7 +4,7 @@
  * replace the MusicBrainz tree paths ("electronic.dance.house.deep house")
  * that the AI playlists, the library's genre health, artist radio and the
  * banned-genre veto used to read, so that code keeps its prefix logic
- * ("electronic" covers every Electronic style) on Aurora's own taxonomy.
+ * ("electronic" covers every Electronic style) on Norsona's own taxonomy.
  *
  * A track has one path per fused membership (track_styles), so a track in
  * Rock › Punk and Pop has both "rock.punk" and "pop"; its primary path is its

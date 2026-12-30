@@ -6,19 +6,19 @@
  * left without an administrator. The guard lives in SQL under a row lock, so
  * these run against the real schema.
  *
- * Gated on AURORA_DB_TESTS=1 like the other *.pg tests; with the gate on and
+ * Gated on NORSONA_DB_TESTS=1 like the other *.pg tests; with the gate on and
  * Postgres unreachable they FAIL rather than skip.
  */
 import { Pool } from 'pg';
 
-const ENABLED = process.env.AURORA_DB_TESTS === '1';
+const ENABLED = process.env.NORSONA_DB_TESTS === '1';
 const describeDb = ENABLED ? describe : describe.skip;
 const ADMIN = { user: process.env.DB_USER || 'musicuser', password: process.env.DB_PASSWORD || 'musicpass', host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 5432) };
 const suffix = `${process.pid}_${Date.now().toString(36)}`;
 
 describeDb('account protection', () => {
   jest.setTimeout(120_000);
-  const DB_NAME = `aurora_owner_test_${suffix}`;
+  const DB_NAME = `norsona_owner_test_${suffix}`;
   let admin: Pool;
   let db: typeof import('../index');
   let pool: Pool;
@@ -115,7 +115,7 @@ describeDb('account protection', () => {
 
 describeDb('owner backfill on an existing server', () => {
   jest.setTimeout(120_000);
-  const DB_NAME = `aurora_owner_upgrade_${suffix}`;
+  const DB_NAME = `norsona_owner_upgrade_${suffix}`;
   let admin: Pool;
   let pool: Pool;
 

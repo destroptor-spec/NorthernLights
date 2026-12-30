@@ -71,7 +71,7 @@ describe('ensureExtensions', () => {
 
   it('refuses a pgvector older than 0.5.0 (no HNSW), whether found or just created', async () => {
     const old = await problemsOf(ensureExtensions(fakeDb(all({ vector: { installed_version: '0.4.4' } }))));
-    expect(old?.problems[0]).toMatch(/is 0\.4\.4, Aurora needs 0\.5\.0/);
+    expect(old?.problems[0]).toMatch(/is 0\.4\.4, Norsona needs 0\.5\.0/);
     const created = await problemsOf(ensureExtensions(fakeDb(all({ vector: { default_version: '0.4.1' } }))));
     expect(created?.extensions).toEqual(['vector']);
   });

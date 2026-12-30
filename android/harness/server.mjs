@@ -1,4 +1,4 @@
-// A throwaway Aurora server for the Android tests: its own database container,
+// A throwaway Norsona server for the Android tests: its own database container,
 // its own account and generated music. It never touches the development
 // database, its library or anyone's login.
 //
@@ -14,11 +14,11 @@ import { makeMusic } from './music.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
-export const STATE = path.resolve(process.env.AURORA_ANDROID_STATE || path.join(HERE, '.state'));
-export const PORT = Number(process.env.AURORA_ANDROID_PORT || 3191);
-const DB_PORT = Number(process.env.AURORA_ANDROID_DB_PORT || 5544);
-const DB_NAME = 'aurora_android_test';
-const CONTAINER = 'aurora-android-test-db';
+export const STATE = path.resolve(process.env.NORSONA_ANDROID_STATE || path.join(HERE, '.state'));
+export const PORT = Number(process.env.NORSONA_ANDROID_PORT || 3191);
+const DB_PORT = Number(process.env.NORSONA_ANDROID_DB_PORT || 5544);
+const DB_NAME = 'norsona_android_test';
+const CONTAINER = 'norsona-android-test-db';
 const DB_IMAGE = 'docker.io/pgvector/pgvector:pg16';
 const URL_ = `http://127.0.0.1:${PORT}`;
 const PID = path.join(STATE, 'server.pid');
@@ -80,9 +80,9 @@ export async function up({ fresh = false } = {}) {
   const exists = podman('ps', '-a', '--filter', `name=^${CONTAINER}$`, '--format', '{{.State}}');
   if (!exists) {
     podman('run', '-d', '--name', CONTAINER, '-p', `127.0.0.1:${DB_PORT}:5432`,
-      '-e', 'POSTGRES_USER=aurora', '-e', `POSTGRES_PASSWORD=${secret.db}`, '-e', `POSTGRES_DB=${DB_NAME}`, DB_IMAGE);
+      '-e', 'POSTGRES_USER=norsona', '-e', `POSTGRES_PASSWORD=${secret.db}`, '-e', `POSTGRES_DB=${DB_NAME}`, DB_IMAGE);
   } else if (exists !== 'running') podman('start', CONTAINER);
-  await until('test database', 40, () => podman('exec', CONTAINER, 'pg_isready', '-U', 'aurora', '-d', DB_NAME).includes('accepting'));
+  await until('test database', 40, () => podman('exec', CONTAINER, 'pg_isready', '-U', 'norsona', '-d', DB_NAME).includes('accepting'));
 
   if (!runningPid()) {
     const log = fs.openSync(path.join(STATE, 'server.log'), 'a');
@@ -96,10 +96,10 @@ export async function up({ fresh = false } = {}) {
         PORT: String(PORT), SERVER_URL: URL_, 
         // The app reaches the server through the harness's proxies.
         ALLOWED_ORIGINS: [URL_, ...[3192, 3193, 3194, 3195].map((port) => `http://127.0.0.1:${port}`)].join(','),
-        AURORA_DB_MANAGED: 'external', DB_HOST: '127.0.0.1', DB_PORT: String(DB_PORT),
-        DB_USER: 'aurora', DB_PASSWORD: secret.db, DB_NAME,
-        AURORA_DATA_DIR: inState('data'), AURORA_CACHE_DIR: inState('cache'), LOG_DIR: inState('logs'),
-        AURORA_UPDATE_CHECK: 'off',
+        NORSONA_DB_MANAGED: 'external', DB_HOST: '127.0.0.1', DB_PORT: String(DB_PORT),
+        DB_USER: 'norsona', DB_PASSWORD: secret.db, DB_NAME,
+        NORSONA_DATA_DIR: inState('data'), NORSONA_CACHE_DIR: inState('cache'), LOG_DIR: inState('logs'),
+        NORSONA_UPDATE_CHECK: 'off',
       },
     });
     child.unref();

@@ -48,7 +48,7 @@ import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
 import type { TrackInfo } from '../../utils/fileSystem';
 import { getSuggestedPlaylistTracks } from '../../utils/playlistSuggestions';
 import { useApiV1TrackList } from '../../hooks/useApiV1TrackList';
-import { auroraApiRequest } from '../../api/auroraApi';
+import { norsonaApiRequest } from '../../api/norsonaApi';
 import { playlistPermissions } from '../../../shared/playlistPermissions';
 import { useNowPlayingState } from '../../hooks/useNowPlaying';
 import { NowPlayingBadge } from '../now-playing/NowPlayingBadge';
@@ -569,7 +569,7 @@ export const PlaylistDetail: React.FC = () => {
       if (!found && preparationUrl) {
         setIsPreparingGeneratedPlaylist(true);
         try {
-          await auroraApiRequest(preparationUrl, getAuthHeader());
+          await norsonaApiRequest(preparationUrl, getAuthHeader());
           if (!cancelled) {
             found = await fetchPlaylistFromServer(playlistId);
           }
@@ -767,7 +767,7 @@ export const PlaylistDetail: React.FC = () => {
   const handleShare = useCallback(async () => {
     if (!playlist?.id) return;
     const share = (enabled: boolean) =>
-      auroraApiRequest<{ enabled: boolean; sharePath: string | null }>(
+      norsonaApiRequest<{ enabled: boolean; sharePath: string | null }>(
         `/playlists/${encodeURIComponent(playlist.id!)}/share`,
         getAuthHeader(),
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }) },

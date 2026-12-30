@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Play } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
-import { auroraApiRequest, type Track } from '../../api/auroraApi';
+import { norsonaApiRequest, type Track } from '../../api/norsonaApi';
 import { fetchDisputedStyles, raysPath, setTrackStyle } from '../../api/browse';
 import { toPlayableTracks } from '../../utils/playableTracks';
 import { BrowseError, coverUrlFor, CoverThumb } from './browseParts';
@@ -59,7 +59,7 @@ export const DisputedTags: React.FC = () => {
     const { getAuthHeader, setPlaylist, addToast } = usePlayerStore.getState();
     setPlaying(d.trackId);
     try {
-      const track = await auroraApiRequest<Track>(`/tracks/${encodeURIComponent(d.trackId)}`, getAuthHeader());
+      const track = await norsonaApiRequest<Track>(`/tracks/${encodeURIComponent(d.trackId)}`, getAuthHeader());
       await setPlaylist(toPlayableTracks([track]), 0, null);
     } catch {
       addToast('Could not play this track.', 'error');

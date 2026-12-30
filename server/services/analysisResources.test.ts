@@ -2,18 +2,18 @@
 import { analysisWorkerCount } from './analysisResources';
 
 test('explicit process selections are independent of CPU count and native threads', () => {
-  const previous = process.env.AURORA_ANALYSIS_THREADS;
-  process.env.AURORA_ANALYSIS_THREADS = '2';
+  const previous = process.env.NORSONA_ANALYSIS_THREADS;
+  process.env.NORSONA_ANALYSIS_THREADS = '2';
   try {
     expect(analysisWorkerCount('Intensive', 16)).toBe(16);
     expect(analysisWorkerCount('Intensive', 8)).toBe(16);
     expect(analysisWorkerCount('Maximum', 16)).toBe(16);
-    process.env.AURORA_ANALYSIS_THREADS = '4';
+    process.env.NORSONA_ANALYSIS_THREADS = '4';
     expect(analysisWorkerCount('Maximum', 32)).toBe(32);
     expect(analysisWorkerCount('Intensive', 16)).toBe(16);
   } finally {
-    if (previous === undefined) delete process.env.AURORA_ANALYSIS_THREADS;
-    else process.env.AURORA_ANALYSIS_THREADS = previous;
+    if (previous === undefined) delete process.env.NORSONA_ANALYSIS_THREADS;
+    else process.env.NORSONA_ANALYSIS_THREADS = previous;
   }
 });
 

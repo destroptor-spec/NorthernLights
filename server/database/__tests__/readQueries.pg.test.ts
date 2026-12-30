@@ -17,14 +17,14 @@
  * wrong fails at parse time whatever arguments it receives, which is precisely
  * why the outage was reachable on page one.
  *
- * Gated on AURORA_DB_TESTS=1 so `npm test` stays runnable without Postgres.
+ * Gated on NORSONA_DB_TESTS=1 so `npm test` stays runnable without Postgres.
  * When the gate is on and the database is unreachable, these FAIL rather than
  * skip — a silently-skipped guard is worse than none.
  */
 import { Pool } from 'pg';
 import { AUDIO_FEATURE_VERSION } from '../../services/audioFeatureVersion';
 
-const ENABLED = process.env.AURORA_DB_TESTS === '1';
+const ENABLED = process.env.NORSONA_DB_TESTS === '1';
 const describeDb = ENABLED ? describe : describe.skip;
 
 // Postgres codes meaning "this statement is wrong regardless of its arguments".
@@ -41,7 +41,7 @@ const SQL_DEFECT_CODES: Record<string, string> = {
   '42P10': 'invalid_column_reference',
 };
 
-const DB_NAME = `aurora_test_${process.pid}_${Date.now().toString(36)}`;
+const DB_NAME = `norsona_test_${process.pid}_${Date.now().toString(36)}`;
 const ADMIN = { user: process.env.DB_USER || 'musicuser', password: process.env.DB_PASSWORD || 'musicpass', host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 5432) };
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';

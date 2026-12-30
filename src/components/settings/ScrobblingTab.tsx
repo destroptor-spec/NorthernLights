@@ -111,7 +111,7 @@ export const ScrobblingTab: React.FC = () => {
             } else {
                 window.open(data.url, '_blank', 'noopener,noreferrer');
             }
-            showToast('Approve Aurora in the Last.fm window to finish connecting', 'info');
+            showToast('Approve Norsona in the Last.fm window to finish connecting', 'info');
             await pollLastFmCompletion();
         } catch (e: any) {
             authWindow?.close();
@@ -196,7 +196,7 @@ export const ScrobblingTab: React.FC = () => {
                         <Radio size={17} aria-hidden="true" />
                         <h4>Scrobble Accounts</h4>
                     </div>
-                    <p>Connect scrobbling accounts to submit the tracks you play from Aurora.</p>
+                    <p>Connect scrobbling accounts to submit the tracks you play from Norsona.</p>
                 </div>
 
                 <div className="account-provider-list">
@@ -256,7 +256,7 @@ export const ScrobblingTab: React.FC = () => {
                                         <span className="account-status">Not connected</span>
                                     )}
                                 </div>
-                                <p>Scrobble played tracks from Aurora to your personal Last.fm account.</p>
+                                <p>Scrobble played tracks from Norsona to your personal Last.fm account.</p>
                             </div>
 
                             {lastFmConnected ? (

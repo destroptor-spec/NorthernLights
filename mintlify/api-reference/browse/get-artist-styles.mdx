@@ -3,23 +3,23 @@ title: "Get artist styles"
 openapi: "GET /artists/{id}/styles"
 description: "An artist's genres and styles (each album counted once), and the tags listeners give them."
 ---
-<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
 <RequestExample>
 
 ```bash cURL
-curl "https://aurora.example.com/api/v1/artists/3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1/styles" \
-  -H "Authorization: Bearer $AURORA_APP_KEY" \
-  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+curl "https://norsona.example.com/api/v1/artists/3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1/styles" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID"
 ```
 
 ```javascript JavaScript
-// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+// NORSONA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
 const id = "3f0c9a52-6f43-4c1e-9d0a-1b7e2a64c8d1";
-const res = await fetch(`${AURORA_URL}/api/v1/artists/${encodeURIComponent(id)}/styles`, {
+const res = await fetch(`${NORSONA_URL}/api/v1/artists/${encodeURIComponent(id)}/styles`, {
   headers: {
     Authorization: `Bearer ${appKey}`,
-    "X-Aurora-Client-Id": clientId,
+    "X-Norsona-Client-Id": clientId,
   },
 });
 if (!res.ok) {

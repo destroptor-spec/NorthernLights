@@ -8,9 +8,9 @@ description: "The output tells the server what it is playing: state, entry, posi
 <RequestExample>
 
 ```bash cURL
-curl -X POST "https://aurora.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017/reports" \
+curl -X POST "https://norsona.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017/reports" \
   -H "Authorization: Bearer $OUTPUT_TOKEN" \
-  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID" \
   -H "Content-Type: application/json" \
   -d '{
   "seq": 42,
@@ -26,11 +26,11 @@ curl -X POST "https://aurora.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-
 ```javascript JavaScript
 // credential: from POST /playback-sessions/{id}/output (keep it in memory).
 const id = "5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017";
-const res = await fetch(`${AURORA_URL}/api/v1/playback-sessions/${encodeURIComponent(id)}/reports`, {
+const res = await fetch(`${NORSONA_URL}/api/v1/playback-sessions/${encodeURIComponent(id)}/reports`, {
   method: "POST",
   headers: {
     Authorization: `Bearer ${credential.token}`,
-    "X-Aurora-Client-Id": clientId,
+    "X-Norsona-Client-Id": clientId,
     "Content-Type": "application/json",
   },
   body: JSON.stringify({

@@ -90,7 +90,7 @@ const renderRays = () => render(
 test('says where each genre and style came from, groups credits by person, and sets the track in its album', async () => {
   renderRays();
   const heading = await screen.findByRole('heading', { level: 1 });
-  expect(heading.textContent).toBe('Aurora rays from Finally Moving');
+  expect(heading.textContent).toBe('Norsona rays from Finally Moving');
   // One card per person in the credits rail: every role in order, then the
   // instruments; the first role is the badge; the stored image when there is one.
   expect(screen.getAllByText('John Shanks')).toHaveLength(1);

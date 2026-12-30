@@ -1,5 +1,5 @@
 import { get, set } from 'idb-keyval';
-import { auroraApiRequest } from '../api/auroraApi';
+import { norsonaApiRequest } from '../api/norsonaApi';
 import type { PlayerState } from '../store';
 
 type Catalog = Pick<PlayerState, 'artists' | 'albums' | 'genres'>;
@@ -21,7 +21,7 @@ let opening: { userId: string; read: Promise<Snapshot | undefined> } | null = nu
 
 export async function loadCatalogSnapshot(userId: string, headers: Record<string, string>, signal: AbortSignal, onStored?: (catalog: Catalog) => void) {
   const key = keyOf(userId);
-  const revision = async () => (await auroraApiRequest<{ revision: string }>('/catalog/revision', headers, {
+  const revision = async () => (await norsonaApiRequest<{ revision: string }>('/catalog/revision', headers, {
     signal, cache: 'no-store',
   })).revision;
   const read = opening?.userId === userId ? opening.read : get<Snapshot>(key).catch(() => undefined);

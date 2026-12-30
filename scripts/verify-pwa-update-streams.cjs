@@ -1,6 +1,6 @@
 // Optional integration test: requires separately installed Playwright/Chromium.
 // Usage and fixture-build instructions: docs/archive/pwa-update-verification.md
-const { chromium, devices } = require(process.env.AURORA_PLAYWRIGHT_MODULE || 'playwright');
+const { chromium, devices } = require(process.env.NORSONA_PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');

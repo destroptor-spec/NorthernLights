@@ -2,9 +2,9 @@ import { CastManager } from '../CastManager';
 
 jest.mock('../PlaybackManager', () => ({ playbackManager: {} }));
 jest.mock('../../store', () => ({ usePlayerStore: { getState: () => ({ authToken: 'jwt', addToast: jest.fn() }), setState: jest.fn() } }));
-jest.mock('../../api/auroraApi', () => ({
-  ...jest.requireActual('../../api/auroraApi'),
-  getAuroraClientId: () => 'web:desktop-b',
+jest.mock('../../api/norsonaApi', () => ({
+  ...jest.requireActual('../../api/norsonaApi'),
+  getNorsonaClientId: () => 'web:desktop-b',
 }));
 
 /**

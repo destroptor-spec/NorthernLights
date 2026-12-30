@@ -6,7 +6,7 @@ product
 
 ## Users
 
-Aurora is built for people who own their music library and want it to feel alive again.
+Norsona is built for people who own their music library and want it to feel alive again.
 
 The canonical user owns thousands to hundreds of thousands of local tracks across mixed formats, runs or understands a home server, and listens across desktop, phone, Chromecast, speakers, and TV. They may have tried Plexamp, Navidrome, Jellyfin, Subsonic-style apps, or Roon, but want stronger library-native discovery and a more premium daily listening surface.
 
@@ -14,13 +14,13 @@ Secondary users are household members or invited listeners. They should get a cl
 
 Some listeners primarily use a phone and expect music to keep playing with the screen locked or the network unavailable. Others want to browse and play their library on a TV using only its remote.
 
-Aurora is not for users who primarily want a cloud streaming catalog, social music feeds, DJ tooling, generic media-server browsing, or deep audiophile DSP.
+Norsona is not for users who primarily want a cloud streaming catalog, social music feeds, DJ tooling, generic media-server browsing, or deep audiophile DSP.
 
 ## Product Purpose
 
-Aurora is a self-hosted music player for owned files. It scans and enriches a local library, streams it reliably through browser and Cast-compatible HLS, and uses local metadata, audio analysis, genre intelligence, and optional AI to make the user's own collection feel endless.
+Norsona is a self-hosted music player for owned files. It scans and enriches a local library, streams it reliably through browser and Cast-compatible HLS, and uses local metadata, audio analysis, genre intelligence, and optional AI to make the user's own collection feel endless.
 
-The product exists to combine ownership with flow. Streaming apps made listening feel contextual and immediate; self-hosted music apps preserved ownership but often shipped file-browser UX. Aurora should make a large owned library feel as easy to start, continue, and rediscover as a premium streaming app, without giving up control of files or data.
+The product exists to combine ownership with flow. Streaming apps made listening feel contextual and immediate; self-hosted music apps preserved ownership but often shipped file-browser UX. Norsona should make a large owned library feel as easy to start, continue, and rediscover as a premium streaming app, without giving up control of files or data.
 
 Success looks like this:
 
@@ -32,7 +32,7 @@ Success looks like this:
 
 ## First-party listeners
 
-The web app and installable PWA remain first-class listeners. Server setup and administration stay on the web. All first-party listeners use the same Aurora server and library.
+The web app and installable PWA remain first-class listeners. Server setup and administration stay on the web. All first-party listeners use the same Norsona server and library.
 
 Android is the first native target and iOS follows. Follow the mobile PWA's navigation and listening experience, with reliable background playback, system media controls and deliberate offline downloads. Standalone Google TV, Android TV and Apple TV apps are optional and come later. A TV listener should be able to start music without a phone.
 
@@ -40,7 +40,7 @@ Keep the cost of a new feature low by sharing listening rules, types and design 
 
 ## Brand Personality
 
-Aurora is premium, calm, and luminous.
+Norsona is premium, calm, and luminous.
 
 The product voice is factual and quiet. It should feel confident without hype, technical without leaking implementation detail, and polished without becoming decorative. Copy should use direct music language: track, album, artist, genre, queue, playlist, Hub, Cast, receiver.
 
@@ -55,7 +55,7 @@ Reference traits:
 
 ## Anti-references
 
-Aurora must not look or behave like:
+Norsona must not look or behave like:
 
 - A Spotify clone with flat green buttons and generic streaming-app layout.
 - A Plex, Jellyfin, or file-server admin panel with media thumbnails attached.
@@ -101,7 +101,7 @@ No telemetry by default. No required cloud account for core use. Open standards 
 
 ## Accessibility & Inclusion
 
-Aurora targets accessible product UI, not decorative showpieces. Primary text and controls should meet WCAG AA expectations. Critical state must never rely on color alone. Keyboard navigation, focus-visible rings, screen-reader labels, reduced motion handling, and tabular numerics are required across playback and settings surfaces.
+Norsona targets accessible product UI, not decorative showpieces. Primary text and controls should meet WCAG AA expectations. Critical state must never rely on color alone. Keyboard navigation, focus-visible rings, screen-reader labels, reduced motion handling, and tabular numerics are required across playback and settings surfaces.
 
 Mobile touch targets should be at least 44px, with safe-area handling on pinned controls. TV and Cast UI must remain legible at living-room distance and lightweight enough for older Chromecast hardware.
 

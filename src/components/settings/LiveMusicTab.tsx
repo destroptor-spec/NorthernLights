@@ -331,7 +331,7 @@ export const LiveMusicTab: React.FC = () => {
                 <div>
                     <p className="live-music-settings__eyebrow">Discovery</p>
                     <h3>Live Music</h3>
-                    <p>Track shows near you from artists in your Aurora library.</p>
+                    <p>Track shows near you from artists in your Norsona library.</p>
                 </div>
                 <span className="live-music-status" data-state={concertsEnabled ? 'on' : 'off'}>
                     {concertsEnabled ? 'Enabled' : 'Disabled'}

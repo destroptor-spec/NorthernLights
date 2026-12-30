@@ -1,6 +1,6 @@
 # Library Data Loading
 
-How the client loads and renders library data. Aurora is designed to scale from
+How the client loads and renders library data. Norsona is designed to scale from
 a few thousand to 100k+ tracks, so the browser **never loads the full track
 list up front**. Views render from lightweight entity lists, tracks are fetched
 per entity on demand, search and suggestions run server-side, and the play queue

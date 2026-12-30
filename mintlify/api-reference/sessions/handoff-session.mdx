@@ -3,14 +3,14 @@ title: "Hand off (legacy)"
 openapi: "POST /playback-sessions/{id}/handoff"
 description: "Legacy alias: claim the output for the calling browser at an expected revision. New clients use the claim-output endpoint."
 ---
-<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
 <RequestExample>
 
 ```bash cURL
-curl -X POST "https://aurora.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017/handoff" \
-  -H "Authorization: Bearer $AURORA_APP_KEY" \
-  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID" \
+curl -X POST "https://norsona.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017/handoff" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID" \
   -H "Content-Type: application/json" \
   -d '{
   "expectedRevision": 14
@@ -18,13 +18,13 @@ curl -X POST "https://aurora.example.com/api/v1/playback-sessions/5d2f8c41-7b9e-
 ```
 
 ```javascript JavaScript
-// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+// NORSONA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
 const id = "5d2f8c41-7b9e-4a63-91c0-e8a4b6d2f017";
-const res = await fetch(`${AURORA_URL}/api/v1/playback-sessions/${encodeURIComponent(id)}/handoff`, {
+const res = await fetch(`${NORSONA_URL}/api/v1/playback-sessions/${encodeURIComponent(id)}/handoff`, {
   method: "POST",
   headers: {
     Authorization: `Bearer ${appKey}`,
-    "X-Aurora-Client-Id": clientId,
+    "X-Norsona-Client-Id": clientId,
     "Content-Type": "application/json",
   },
   body: JSON.stringify({

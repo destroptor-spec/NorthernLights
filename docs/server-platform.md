@@ -1,4 +1,4 @@
-# Aurora server platform and distribution
+# Norsona server platform and distribution
 
 Status: specification, accepted for v1 on 2026-11-19 (decisions in section 9). **M0 to M3 are done and shipped** in the released images 1.0.0-rc.8 and 1.0.0-rc.9 (GHCR, public), and production runs the image. M4 and M5 remain. The M0 baseline and the M1–M3 work log, with acceptance tests and results: [server-platform-m0.md](archive/server-platform-m0.md). How to run it: [production_guide.md](production_guide.md); tested runtimes: [server-platform-matrix.md](server-platform-matrix.md).
 
@@ -6,9 +6,9 @@ Direction confirmed: Linux containers first. API v1 is already mostly built for 
 
 ## 1. Outcome and scope
 
-An administrator can install Aurora from published artifacts, connect their music, and update or move the server without rebuilding source, reconfiguring clients, or repeating audio analysis. Web, iOS, Android, and future clients use the same listening services and rules. Maintaining a new client should primarily mean maintaining presentation, local playback, and platform integration.
+An administrator can install Norsona from published artifacts, connect their music, and update or move the server without rebuilding source, reconfiguring clients, or repeating audio analysis. Web, iOS, Android, and future clients use the same listening services and rules. Maintaining a new client should primarily mean maintaining presentation, local playback, and platform integration.
 
-The first supported deployment is one Linux host running an Aurora application container and a separate PostgreSQL container. The application includes the web client and manages its existing child-process workers. An external PostgreSQL database is an advanced alternative. Start with one application instance; horizontal scaling, a separate worker fleet, Kubernetes, and additional brokers are outside the first release.
+The first supported deployment is one Linux host running a Norsona application container and a separate PostgreSQL container. The application includes the web client and manages its existing child-process workers. An external PostgreSQL database is an advanced alternative. Start with one application instance; horizontal scaling, a separate worker fleet, Kubernetes, and additional brokers are outside the first release.
 
 `MUST` requirements block the relevant milestone. `SHOULD` requirements may be deferred only with a recorded reason and consequence. Targets below are proposed release gates, not measured current performance.
 
@@ -16,7 +16,7 @@ This document complements [API.md](API.md), [playback_sessions.md](playback_sess
 
 ## 2. Starting point and gaps (November 2026)
 
-The starting point when this specification was written, inspected on 2026-11-06; kept as the record of what the work set out to change. The runtime packaging, paths, database ownership and update rows were closed by M1–M3 (the image, the Compose bundle with `aurora-update`, a migration ledger); `install.sh`, the PM2 guide and `scripts/deploy-prod.sh` have since been removed. The other rows are M4 work.
+The starting point when this specification was written, inspected on 2026-11-06; kept as the record of what the work set out to change. The runtime packaging, paths, database ownership and update rows were closed by M1–M3 (the image, the Compose bundle with `norsona-update`, a migration ledger); `install.sh`, the PM2 guide and `scripts/deploy-prod.sh` have since been removed. The other rows are M4 work.
 
 | Area | Existing foundation | Work required |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ flowchart LR
   W[Web / PWA] --> API[Listener API v1 and events]
   N[iOS / Android / future clients] --> API
   A[Web administration] --> ADMIN[Authenticated admin API]
-  API --> S[Aurora shared services]
+  API --> S[Norsona shared services]
   ADMIN --> S
   S --> DB[(PostgreSQL)]
   S --> J[Bounded background workers]
@@ -89,9 +89,9 @@ Centralization MUST NOT introduce a server round trip for every progress tick or
 | ID | Requirement |
 | --- | --- |
 | PKG-01 | Publish a versioned OCI application image with the built web client, executable server, FFmpeg, required Node/Python runtime and compatible native dependencies. Installation MUST require no Git, npm, compiler or Python environment on the host. Build in CI; choose compilation or a packaged runner based on worker/runtime tests. |
-| PKG-02 | Ship a versioned Compose bundle with Aurora and PostgreSQL, pinned compatible images, persistent mounts, health checks, restart policy and a configuration example. Database extensions required by Aurora MUST be checked before migration. Database ports MUST NOT be published by default. |
+| PKG-02 | Ship a versioned Compose bundle with Norsona and PostgreSQL, pinned compatible images, persistent mounts, health checks, restart policy and a configuration example. Database extensions required by Norsona MUST be checked before migration. Database ports MUST NOT be published by default. |
 | PKG-03 | Docker Compose and rootless Podman are target deployment paths; each advertised runtime/provider version MUST pass the release matrix. OCI image portability alone is not evidence that the Compose lifecycle works on Podman. |
-| PKG-04 | In externally managed mode, Aurora MUST connect/retry/report database health without attempting to create, restart or upgrade the DB container. The app MUST NOT require a container socket, privileged mode, or host container CLI. Backups must also work in this mode. |
+| PKG-04 | In externally managed mode, Norsona MUST connect/retry/report database health without attempting to create, restart or upgrade the DB container. The app MUST NOT require a container socket, privileged mode, or host container CLI. Backups must also work in this mode. |
 | PKG-05 | Application code MUST be immutable, with explicit writable mounts. Run the application as a non-root identity with documented UID/GID, rootless mapping and SELinux volume handling. Music mounts default to read-only; optional tag writing requires explicit writable configuration. |
 | PKG-06 | Runtime, database and model versions MUST be recorded in release metadata. Models must have version/checksum verification, atomic downloads, persistent caching and visible failure state. Restart MUST NOT redownload valid models. Distribution/licence review gates bundled models and codecs. |
 | PKG-07 | Initial required architecture is Linux amd64. Arm64 is a desired follow-up, advertised only after native analysis dependencies and model execution pass on that architecture. GPU support is optional and separate from CPU installation success. |
@@ -102,13 +102,13 @@ Container path contract, as shipped (`Dockerfile`: `VOLUME ["/data", "/cache", "
 | Path | Contents | Persistence / backup |
 | --- | --- | --- |
 | `/app` | Built application, `node_modules`, data files; the Python venv in `/opt/venv` | Immutable image; no user state; the root filesystem can be read-only |
-| Configuration | No volume: environment values from `.env` (fills `compose.yaml`) and `aurora.env` (`env_file`, any other setting), both beside `compose.yaml` on the host; user-editable settings live in the database | The two files are backed up by the administrator |
-| `/run/aurora/db_password` | The database password, `secrets/db_password` on the host, bind-mounted read-only into both containers (`DB_PASSWORD_FILE`) | Backed up with the two files |
-| `/data` (`aurora-data`) | Art cache (`art-cache/`), logs (`logs/`), database exports (`backups/`) | Persistent; back it up. The art cache is rebuildable but slow to rebuild |
-| `/models` (`aurora-models`) | Verified versioned analysis models | Persistent; downloaded again via the pinned manifest, or an offline copy |
-| `/cache` (`aurora-cache`) | HLS sessions, temporary work (`TMPDIR=/cache/tmp`) | Disposable; stale sessions removed at start |
+| Configuration | No volume: environment values from `.env` (fills `compose.yaml`) and `norsona.env` (`env_file`, any other setting), both beside `compose.yaml` on the host; user-editable settings live in the database | The two files are backed up by the administrator |
+| `/run/norsona/db_password` | The database password, `secrets/db_password` on the host, bind-mounted read-only into both containers (`DB_PASSWORD_FILE`) | Backed up with the two files |
+| `/data` (`norsona-data`) | Art cache (`art-cache/`), logs (`logs/`), database exports (`backups/`) | Persistent; back it up. The art cache is rebuildable but slow to rebuild |
+| `/models` (`norsona-models`) | Verified versioned analysis models | Persistent; downloaded again via the pinned manifest, or an offline copy |
+| `/cache` (`norsona-cache`) | HLS sessions, temporary work (`TMPDIR=/cache/tmp`) | Disposable; stale sessions removed at start |
 | Music | Host folders bind-mounted read-only at the same absolute path as on the host (PATH-02) | The administrator backs up music separately |
-| PostgreSQL volume (`aurora-db`) | Catalog, features, users, playlists, sessions | Database's own volume; logical backup (database export) and restore tested |
+| PostgreSQL volume (`norsona-db`) | Catalog, features, users, playlists, sessions | Database's own volume; logical backup (database export) and restore tested |
 
 **PATH-01:** Configuration MUST use explicit paths and validated precedence (deployment environment/secret files for deployment settings; persisted settings for user-editable application settings). Current working directory must not determine persistent state. Reject invalid or unwritable paths with useful diagnostics.
 
@@ -192,7 +192,7 @@ Decided 2026-11-19 (maintainer):
 - **Scope before v1.0:** M0 through M3 — the container release *and* safe operations (migration ledger, guarded update command, backup manifest, tested restore). M4 (client independence) and M5 (distribution expansion) follow v1.
 - **Registry:** GitHub Container Registry (`ghcr.io/destroptor-spec/…`), public images built and pushed by GitHub Actions on tagged releases.
 - **Models:** downloaded on first start into the persistent `/models` volume (verified against a pinned manifest with checksums, atomic, once); browsing and playback work meanwhile. A documented offline-copy procedure covers hosts without internet. Not bundled in the image.
-- **Prod:** prod moves to the containers before v1.0 as the first real installation, once M2's fresh-install gate passes on a test host: music bind-mounted at the same absolute paths (track ids stay valid, PATH-02), the existing PostgreSQL data carried over, and future deploys become image updates. Done: production runs the image and updates with `aurora-update`.
+- **Prod:** prod moves to the containers before v1.0 as the first real installation, once M2's fresh-install gate passes on a test host: music bind-mounted at the same absolute paths (track ids stay valid, PATH-02), the existing PostgreSQL data carried over, and future deploys become image updates. Done: production runs the image and updates with `norsona-update`.
 - **Architecture:** Linux amd64 first (PKG-07); arm64 after.
 
 Resolved during M0–M3 (details in the archived work log, "Support matrix"):

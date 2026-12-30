@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace = "app.aurora.player"
+    namespace = "app.norsona"
     compileSdk = 37
     defaultConfig {
         // Not final: settle the id before the first build anyone else installs.
-        applicationId = "app.aurora.player"
+        applicationId = "app.norsona"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

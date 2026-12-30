@@ -1,8 +1,8 @@
-# Aurora Media Server
+# Norsona Media Server
 
 <p align="center">
-  <a href="https://github.com/destroptor-spec/NorthernLights/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/destroptor-spec/NorthernLights/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white" alt="CI status"></a>
-  <a href="https://github.com/destroptor-spec/NorthernLights/releases"><img src="https://img.shields.io/github/v/release/destroptor-spec/NorthernLights?include_prereleases&sort=semver&label=release&logo=github" alt="Latest release"></a>
+  <a href="https://github.com/destroptor-spec/norsona/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/destroptor-spec/norsona/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white" alt="CI status"></a>
+  <a href="https://github.com/destroptor-spec/norsona/releases"><img src="https://img.shields.io/github/v/release/destroptor-spec/norsona?include_prereleases&sort=semver&label=release&logo=github" alt="Latest release"></a>
   <a href="LICENCE.md"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg" alt="License: AGPL-3.0-only"></a>
   <img src="https://img.shields.io/badge/node-22-5FA04E.svg?logo=nodedotjs&logoColor=white" alt="Node.js 22">
   <img src="https://img.shields.io/badge/PostgreSQL-pgvector-4169E1.svg?logo=postgresql&logoColor=white" alt="PostgreSQL with pgvector">
@@ -11,70 +11,70 @@
   <a href="https://webstack.mintlify.site/listener-api/overview"><img src="https://img.shields.io/badge/docs-Listener%20API%20v1-0D9373.svg?logo=mintlify&logoColor=white" alt="Listener API documentation"></a>
 </p>
 
-Aurora is a self-hosted web music player for local libraries. It scans folders on your server, streams your files through a React web app, enriches metadata from external providers, and builds library-aware AI playlists from your own collection.
+Norsona is a self-hosted web music player for local libraries. It scans folders on your server, streams your files through a React web app, enriches metadata from external providers, and builds library-aware AI playlists from your own collection.
 
 ## Status
 
-Current release: see [Releases](https://github.com/destroptor-spec/NorthernLights/releases). A running server says when a newer one is out (**Settings → System → Service**).
+Current release: see [Releases](https://github.com/destroptor-spec/norsona/releases). A running server says when a newer one is out (**Settings → System → Service**).
 
-Aurora is ready for early self-hosted production use. Expect fast iteration and occasional migrations before the first stable `1.0.0` release.
+Norsona is ready for early self-hosted production use. Expect fast iteration and occasional migrations before the first stable `1.0.0` release.
 
 ## Documentation
 
-The [knowledge base](https://webstack.mintlify.site/) explains how to run and use Aurora:
+The [knowledge base](https://webstack.mintlify.site/) explains how to run and use Norsona:
 
 - **Get started:** [Install](https://webstack.mintlify.site/get-started/install) and [First launch](https://webstack.mintlify.site/get-started/first-launch).
-- **Running Aurora:** [Configuration](https://webstack.mintlify.site/server/configuration), [Reverse proxy](https://webstack.mintlify.site/server/reverse-proxy), [Rootless Podman](https://webstack.mintlify.site/server/rootless-podman), [Updates](https://webstack.mintlify.site/server/updates), [Backups and restore](https://webstack.mintlify.site/server/backups), [Move to a new server](https://webstack.mintlify.site/server/moving), [Health and logs](https://webstack.mintlify.site/server/health-and-logs) and [Troubleshooting](https://webstack.mintlify.site/server/troubleshooting).
-- **Using Aurora:** [Library and scanning](https://webstack.mintlify.site/using/library), [Playback](https://webstack.mintlify.site/using/playback), [Hub, radio and AI playlists](https://webstack.mintlify.site/using/discovery), [Connect, Listen together and Cast](https://webstack.mintlify.site/using/devices) and [Integrations](https://webstack.mintlify.site/using/integrations).
-- **Building on Aurora:** the [Listener API](https://webstack.mintlify.site/listener-api/overview) guide, with a [Quickstart](https://webstack.mintlify.site/listener-api/quickstart), and the [API reference](https://webstack.mintlify.site/api-reference/server/get-meta) for every v1 endpoint.
+- **Running Norsona:** [Configuration](https://webstack.mintlify.site/server/configuration), [Reverse proxy](https://webstack.mintlify.site/server/reverse-proxy), [Rootless Podman](https://webstack.mintlify.site/server/rootless-podman), [Updates](https://webstack.mintlify.site/server/updates), [Backups and restore](https://webstack.mintlify.site/server/backups), [Move to a new server](https://webstack.mintlify.site/server/moving), [Health and logs](https://webstack.mintlify.site/server/health-and-logs) and [Troubleshooting](https://webstack.mintlify.site/server/troubleshooting).
+- **Using Norsona:** [Library and scanning](https://webstack.mintlify.site/using/library), [Playback](https://webstack.mintlify.site/using/playback), [Hub, radio and AI playlists](https://webstack.mintlify.site/using/discovery), [Connect, Listen together and Cast](https://webstack.mintlify.site/using/devices) and [Integrations](https://webstack.mintlify.site/using/integrations).
+- **Building on Norsona:** the [Listener API](https://webstack.mintlify.site/listener-api/overview) guide, with a [Quickstart](https://webstack.mintlify.site/listener-api/quickstart), and the [API reference](https://webstack.mintlify.site/api-reference/server/get-meta) for every v1 endpoint.
 
 ## Screenshots
 
 The Hub opens on a daylist for this time of day, the albums, playlists and artists to jump back into, and, with an AI provider set up, playlists made from your library.
 
-![The Hub](docs/screenshots/aurora-hub.png)
+![The Hub](docs/screenshots/norsona-hub.png)
 
-Browse sorts the library into Aurora's own genres and styles, worked out from the files' tags and from how the music sounds.
+Browse sorts the library into Norsona's own genres and styles, worked out from the files' tags and from how the music sounds.
 
-![Browse: genres](docs/screenshots/aurora-genres.png)
+![Browse: genres](docs/screenshots/norsona-genres.png)
 
 A genre opens its styles, with Play and filters for decade, country, vocals and mood. Album and artist pages bring together the files' own details and what metadata providers add.
 
 | Genre | Album | Artist |
 | :---: | :---: | :---: |
-| ![Electronic genre page](docs/screenshots/aurora-genre.png) | ![Album page: Rumours](docs/screenshots/aurora-album.png) | ![Artist page: Fleetwood Mac](docs/screenshots/aurora-artist.png) |
+| ![Electronic genre page](docs/screenshots/norsona-genre.png) | ![Album page: Rumours](docs/screenshots/norsona-album.png) | ![Artist page: Fleetwood Mac](docs/screenshots/norsona-artist.png) |
 
 On a phone the same pages sit under one bottom bar, Browse swipes between Artists, Genres and Albums, and search opens at the bottom, in reach of a thumb.
 
 | Hub | Genres | Album | Artist | Albums | Playlists | Search |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| ![Hub (phone)](docs/screenshots/aurora-phone-hub.png) | ![Genres (phone)](docs/screenshots/aurora-phone-genres.png) | ![Album (phone)](docs/screenshots/aurora-phone-album.png) | ![Artist (phone)](docs/screenshots/aurora-phone-artist.png) | ![Albums (phone)](docs/screenshots/aurora-phone-albums.png) | ![Playlists (phone)](docs/screenshots/aurora-phone-playlists.png) | ![Search (phone)](docs/screenshots/aurora-phone-search.png) |
+| ![Hub (phone)](docs/screenshots/norsona-phone-hub.png) | ![Genres (phone)](docs/screenshots/norsona-phone-genres.png) | ![Album (phone)](docs/screenshots/norsona-phone-album.png) | ![Artist (phone)](docs/screenshots/norsona-phone-artist.png) | ![Albums (phone)](docs/screenshots/norsona-phone-albums.png) | ![Playlists (phone)](docs/screenshots/norsona-phone-playlists.png) | ![Search (phone)](docs/screenshots/norsona-phone-search.png) |
 
 Settings cover library scanning, metadata providers, playback, LLM credentials, and user administration.
 
-![Settings](docs/screenshots/NorthernLights-settings.png)
+![Settings](docs/screenshots/norsona-settings.png)
 
 ## Quick Install
 
-Aurora runs as a container image, next to its own PostgreSQL/pgvector database, from the Compose bundle attached to each [GitHub release](https://github.com/destroptor-spec/NorthernLights/releases) (`aurora-compose-<version>.tar.gz`). On a Linux x86-64 host with Docker or Podman:
+Norsona runs as a container image, next to its own PostgreSQL/pgvector database, from the Compose bundle attached to each [GitHub release](https://github.com/destroptor-spec/norsona/releases) (`norsona-compose-<version>.tar.gz`). On a Linux x86-64 host with Docker or Podman:
 
 ```bash
-mkdir -p /opt/aurora && cd /opt/aurora
-tar -xzf ~/aurora-compose-<version>.tar.gz
-cp .env.example .env          # set AURORA_URL and MUSIC_DIR
+mkdir -p /opt/norsona && cd /opt/norsona
+tar -xzf ~/norsona-compose-<version>.tar.gz
+cp .env.example .env          # set NORSONA_URL and MUSIC_DIR
 mkdir -m 700 secrets
 head -c 32 /dev/urandom | base64 | tr -d '/+=\n' > secrets/db_password
 chmod 644 secrets/db_password
 docker compose up -d          # or: podman compose up -d
 ```
 
-Open `AURORA_URL`. A fresh server asks for its setup code first (`docker compose logs aurora | grep Setup` shows it), then you create the first admin account. To update later, run `./aurora-update <version>` in the same folder: it backs up the database first and goes back if the new version doesn't start.
+Open `NORSONA_URL`. A fresh server asks for its setup code first (`docker compose logs norsona | grep Setup` shows it), then you create the first admin account. To update later, run `./norsona-update <version>` in the same folder: it backs up the database first and goes back if the new version doesn't start.
 
 For rootless Podman, reverse proxies, backups and updates, see the knowledge base: [Rootless Podman](https://webstack.mintlify.site/server/rootless-podman), [Reverse proxy](https://webstack.mintlify.site/server/reverse-proxy), [Backups and restore](https://webstack.mintlify.site/server/backups) and [Updates](https://webstack.mintlify.site/server/updates).
 
 ## Features
 
-Aurora is built to feel like a premium music service that happens to run on your own hardware — not just a folder with a play button.
+Norsona is built to feel like a premium music service that happens to run on your own hardware — not just a folder with a play button.
 
 ### Playback that respects your files
 - **Bit-perfect when you want it, adaptive when you need it.** Play your original files untouched (lossless passthrough for FLAC, ALAC, Opus, WAV, and more) or transcode on the fly across quality tiers, selected automatically from network and device. Broad format support including MP3, FLAC, OGG/Opus, M4A/AAC/ALAC, WAV, and FFmpeg-backed WMA.
@@ -92,7 +92,7 @@ Aurora is built to feel like a premium music service that happens to run on your
 - **Acoustic similarity from real machine-learning embeddings** — 1280-dimension Discogs-EffNet embeddings from three windows per track, an 8D acoustic vector, 400 style scores and mood scores, indexed with pgvector — so songs are matched by how they actually sound, not by their genre labels.
 - **A Rays page for every track:** its sound fingerprint against the rest of your library, its styles, and where it sits on a map of your library's sound.
 - **A Hub of auto-curated surfaces:** a time-of-day daylist, on-repeat, a long-tail "repeat rewind," artist radio, decade and genre mixes, special lists built around themes your library is rich in, and yearly & seasonal **Wrapped** recaps of your top tracks (blended with your Last.fm / ListenBrainz history when connected).
-- **AI playlists from a prompt or a mood,** grounded in your own library — matched on sound and style, with diversity / artist-spread / discovery-bias controls and banned genres. When your library can't fill a request, Aurora says so instead of padding the list. Recommendations come from your music's actual audio fingerprint, never a cloud catalog.
+- **AI playlists from a prompt or a mood,** grounded in your own library — matched on sound and style, with diversity / artist-spread / discovery-bias controls and banned genres. When your library can't fill a request, Norsona says so instead of padding the list. Recommendations come from your music's actual audio fingerprint, never a cloud catalog.
 
 ### Plays on every screen
 - **Installable PWA** with offline replay of tracks you've already played.
@@ -100,7 +100,7 @@ Aurora is built to feel like a premium music service that happens to run on your
 - **Listen together** — invite people on the same server into your session, or let nearby listeners find it; you choose where it plays, guests help choose what.
 - **Chromecast** — cast a single track or a whole queue from the Connect menu, with an optional custom receiver and automatic session recovery if the connection drops. Cast streams AAC, which plays reliably on every Cast device.
 - **OpenSubsonic-compatible API** with per-user, rotatable API keys, so third-party Subsonic clients work out of the box.
-- **A documented Listener API (v1)** with per-device app keys, for Aurora's own apps and anyone building one.
+- **A documented Listener API (v1)** with per-device app keys, for Norsona's own apps and anyone building one.
 
 ### Connected to the wider ecosystem
 - **Scrobbling and now-playing** to Last.fm and ListenBrainz, with clear feedback if a scrobble fails.
@@ -127,8 +127,8 @@ The image carries everything else: Node.js 22, FFmpeg, and the Python 3.14 envir
 A checkout is for development; servers run the image. It needs Node.js 22, FFmpeg, Podman or Docker for the database container, and `uv` for the Python 3.14 environment (`essentia-tensorflow==2.1b6.dev1438`, pinned with hashes in `server/workers/requirements.txt`):
 
 ```bash
-git clone https://github.com/destroptor-spec/NorthernLights.git
-cd NorthernLights
+git clone https://github.com/destroptor-spec/norsona.git
+cd norsona
 cp .env.example .env
 npm ci
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -156,15 +156,15 @@ In a checkout, copy `.env.example` to `.env` and review at least (the Compose bu
 
 Most provider keys and AI settings can also be configured from the app settings UI.
 
-Third-party Subsonic clients should connect to the Aurora base URL and use an API key from Settings -> API Keys. Username/password and token/salt Subsonic auth are intentionally disabled. Admins can disable OpenSubsonic client access from Settings -> System -> Service without deleting existing keys.
+Third-party Subsonic clients should connect to the Norsona base URL and use an API key from Settings -> API Keys. Username/password and token/salt Subsonic auth are intentionally disabled. Admins can disable OpenSubsonic client access from Settings -> System -> Service without deleting existing keys.
 
 ## Production
 
 Recommended production shape:
 
 1. Run the image with the Compose bundle (Quick Install above).
-2. Put Caddy, Nginx, or another TLS reverse proxy in front of port `3001`. With the proxy on the same host, set `AURORA_PUBLISH=127.0.0.1:3001` so nothing can go around it; with the proxy on another host, keep the default.
-3. Set `AURORA_URL` in the bundle's `.env` to your public HTTPS URL.
+2. Put Caddy, Nginx, or another TLS reverse proxy in front of port `3001`. With the proxy on the same host, set `NORSONA_PUBLISH=127.0.0.1:3001` so nothing can go around it; with the proxy on another host, keep the default.
+3. Set `NORSONA_URL` in the bundle's `.env` to your public HTTPS URL.
 4. Set `TRUSTED_PROXY_MODE` to match your ingress (`cloudflare` behind Cloudflare, `proxy` behind a bare reverse proxy) so login rate limiting sees real client IPs instead of the proxy's.
 5. Keep the daily database export on (Settings → Database → Backups) and copy the exports off the host now and then.
 
@@ -173,8 +173,8 @@ See [Configuration](https://webstack.mintlify.site/server/configuration) and [Re
 ## Updating
 
 ```bash
-cd /opt/aurora
-./aurora-update <version>     # or --check to see whether it would go ahead
+cd /opt/norsona
+./norsona-update <version>     # or --check to see whether it would go ahead
 ```
 
 It checks first, backs up the database, switches the image, and goes back to the old one if the new one doesn't become ready. See [Updates](https://webstack.mintlify.site/server/updates) in the knowledge base.
@@ -202,7 +202,7 @@ npx vite build
 Contributions are welcome. Before opening a pull request, read the project guidance so the change fits the product and its conventions:
 
 - [AGENTS.md](AGENTS.md) — project structure, coding standards, and the workflow this repo follows.
-- [PRODUCT.md](PRODUCT.md) — what Aurora is, who it's for, and the non-goals that decide what ships.
+- [PRODUCT.md](PRODUCT.md) — what Norsona is, who it's for, and the non-goals that decide what ships.
 - [DESIGN.md](DESIGN.md) — the design system: brand, color, typography, glass, and component rules.
 
 Keep pull requests focused. Run typecheck and build before submitting, and prefer extending existing systems over introducing parallel patterns.
@@ -213,6 +213,6 @@ Keep pull requests focused. Run typecheck and build before submitting, and prefe
 
 Copyright (c) 2026 Andreas Destroptor-spec
 
-Aurora is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License, version 3](LICENCE.md) (AGPL-3.0-only). If you run a modified Aurora for other people over a network, you must offer them its source code. Releases up to and including 1.0.0-rc.9 were published under the MIT License.
+Norsona is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License, version 3](LICENCE.md) (AGPL-3.0-only). If you run a modified Norsona for other people over a network, you must offer them its source code. Releases up to and including 1.0.0-rc.9 were published under the MIT License.
 
 The container image also carries third-party software under its own terms, notably [Essentia](https://essentia.upf.edu) (AGPL-3.0) and ffmpeg. The audio analysis models are downloaded on first start and are licensed CC BY-NC-SA 4.0 (non-commercial) by the Essentia project.

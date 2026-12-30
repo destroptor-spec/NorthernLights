@@ -7,7 +7,7 @@ import { AlbumArt } from '../AlbumArt';
 import { AlbumCoverDisc } from './AlbumCoverDisc';
 import { useApiV1EntityTracks } from '../../hooks/useApiV1TrackList';
 import { useLastSeenJson, useLastSeenV1 } from '../../hooks/useLastSeen';
-import { auroraApiRequest } from '../../api/auroraApi';
+import { norsonaApiRequest } from '../../api/norsonaApi';
 import { useProviderImages } from '../../hooks/useProviderImages';
 import { parseArtistsForDisplay } from '../../utils/artistUtils';
 import { useKnownArtistKeys } from '../../hooks/useKnownArtistKeys';
@@ -331,7 +331,7 @@ AlbumTrackRow.displayName = 'AlbumTrackRow';
 // reliably differentiates editions (remaster, deluxe, etc.) that often
 // share an album-level image_url cached from another provider. The
 // network request only fires when the user has opted into MusicBrainz —
-// per Aurora's "usable without 3rd-party integrations" constraint.
+// per Norsona's "usable without 3rd-party integrations" constraint.
 
 interface EditionArtProps {
     mbReleaseId?: string | null;

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
-import { auroraApiRequest, type Track } from '../../api/auroraApi';
+import { norsonaApiRequest, type Track } from '../../api/norsonaApi';
 import {
   fetchBrowseAlbums,
   fetchBrowseArtists,
@@ -48,7 +48,7 @@ export function useBrowsePlayer() {
     fetchBrowseMix(usePlayerStore.getState().getAuthHeader(), filter)), [run]);
 
   const playAlbum = useCallback((albumId: string) => run(`album:${albumId}`, async () =>
-    (await auroraApiRequest<{ tracks: Track[] }>(`/albums/${encodeURIComponent(albumId)}`, usePlayerStore.getState().getAuthHeader())).tracks,
+    (await norsonaApiRequest<{ tracks: Track[] }>(`/albums/${encodeURIComponent(albumId)}`, usePlayerStore.getState().getAuthHeader())).tracks,
   { kind: 'album', id: albumId }), [run]);
 
   return { busy, playFilter, playAlbum };

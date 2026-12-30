@@ -1,6 +1,6 @@
 import { isClientListening, listConnectedDevices, noteClientListening, publishApiV1Event, replayApiV1Events, subscribeApiV1Events } from './apiV1Events.service';
 
-describe('Aurora API v1 event stream', () => {
+describe('Norsona API v1 event stream', () => {
   it('isolates listeners and replay history by user', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeApiV1Events('user-a', listener);
@@ -40,7 +40,7 @@ describe('Aurora API v1 event stream', () => {
     expect(isClientListening('user-l', 'phone-1234')).toBe(false);
   });
 
-  it('lists the devices with Aurora open by name, and tells every stream when one comes or goes', () => {
+  it('lists the devices with Norsona open by name, and tells every stream when one comes or goes', () => {
     const heard = jest.fn();
     const unsubscribe = subscribeApiV1Events('user-d', heard);
     const closeLaptop = noteClientListening('user-d', 'laptop-0001', { name: 'Chrome on Linux', kind: 'browser' });

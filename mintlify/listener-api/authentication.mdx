@@ -7,15 +7,15 @@ keywords:
   - "jwt"
   - "bearer"
   - "scoped token"
-  - "aurora_app"
+  - "norsona_app"
 ---
 
 Authenticated calls send either a web JWT or app key as a bearer token, plus stable client identity headers:
 
 ```http
-Authorization: Bearer aurora_app_...
-X-Aurora-Client-Id: 3ad0dcad-b445-4b5a-a217-f9de3dd86ad5
-X-Aurora-Client-Name: Norsona Desktop on Linux
+Authorization: Bearer norsona_app_...
+X-Norsona-Client-Id: 3ad0dcad-b445-4b5a-a217-f9de3dd86ad5
+X-Norsona-Client-Name: Norsona Desktop on Linux
 ```
 
 ## App keys
@@ -33,7 +33,7 @@ App keys are listener-scoped, stored as SHA-256 digests, shown only when created
   Those four operations require a normal web JWT; an app key cannot mint or manage other app keys.
 </Note>
 
-App keys use the `aurora_app_…` prefix and are separate from `aurora_sub_…` OpenSubsonic keys. Neither key works on the other API.
+App keys use the `norsona_app_…` prefix and are separate from `norsona_sub_…` OpenSubsonic keys. Neither key works on the other API.
 
 ## Scoped tokens
 
@@ -55,26 +55,26 @@ Browser `EventSource` callers mint an `sse` token with `POST /api/v1/auth/scoped
 
 Every listener call has the same shape, so wrap it once. This helper sends the credential and identity headers, unwraps the `{ data, meta, page }` envelope, turns errors into exceptions that carry `code`, and waits out `429` answers. The guides and the API reference build on it.
 
-```javascript aurora.js
-export const AURORA_URL = "https://aurora.example.com";
+```javascript norsona.js
+export const NORSONA_URL = "https://norsona.example.com";
 
 // Make the client id once per install and keep it: it names this device everywhere.
-export const clientId = localStorage.getItem("aurora-client-id") ?? crypto.randomUUID();
-localStorage.setItem("aurora-client-id", clientId);
+export const clientId = localStorage.getItem("norsona-client-id") ?? crypto.randomUUID();
+localStorage.setItem("norsona-client-id", clientId);
 
 // The app key from pairing. Load it from the OS keychain at start-up and call setAppKey once.
 let appKey = null;
 export const setAppKey = (key) => { appKey = key; };
 
-export class AuroraError extends Error {
+export class NorsonaError extends Error {
   constructor(status, code, message, details, requestId) {
     super(`${code}: ${message}`);
     Object.assign(this, { status, code, details, requestId });
   }
 }
 
-export async function aurora(path, { method = "GET", query, body, token = appKey, retries = 2 } = {}) {
-  const url = new URL(`/api/v1${path}`, AURORA_URL);
+export async function norsona(path, { method = "GET", query, body, token = appKey, retries = 2 } = {}) {
+  const url = new URL(`/api/v1${path}`, NORSONA_URL);
   for (const [k, v] of Object.entries(query ?? {})) {
     if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
   }
@@ -82,8 +82,8 @@ export async function aurora(path, { method = "GET", query, body, token = appKey
     method,
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-Aurora-Client-Id": clientId,
-      "X-Aurora-Client-Name": "Norsona for Desktop on Linux",
+      "X-Norsona-Client-Id": clientId,
+      "X-Norsona-Client-Name": "Norsona for Desktop on Linux",
       ...(body !== undefined && { "Content-Type": "application/json" }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -93,16 +93,16 @@ export async function aurora(path, { method = "GET", query, body, token = appKey
     // The request was refused, not run, so sending it again is safe.
     const seconds = Number(res.headers.get("Retry-After")) || 1;
     await new Promise((r) => setTimeout(r, seconds * 1000));
-    return aurora(path, { method, query, body, token, retries: retries - 1 });
+    return norsona(path, { method, query, body, token, retries: retries - 1 });
   }
   if (res.status === 204) return null; // DELETE on playlists, sessions, members and links
 
   const json = await res.json();
   if (!res.ok) {
     // A 429 body is {"error": "Too many requests. Try again later."}; every other error is an object.
-    if (typeof json.error === "string") throw new AuroraError(res.status, "RATE_LIMITED", json.error);
+    if (typeof json.error === "string") throw new NorsonaError(res.status, "RATE_LIMITED", json.error);
     const { code, message, details, requestId } = json.error;
-    throw new AuroraError(res.status, code, message, details, requestId);
+    throw new NorsonaError(res.status, code, message, details, requestId);
   }
   return json; // { data, meta: { requestId, … }, page? }
 }
@@ -111,13 +111,13 @@ export async function aurora(path, { method = "GET", query, body, token = appKey
 Use it like this:
 
 ```javascript
-import { aurora, AuroraError } from "./aurora.js";
+import { norsona, NorsonaError } from "./norsona.js";
 
 try {
-  const { data: me } = await aurora("/me");
+  const { data: me } = await norsona("/me");
   console.log(`Signed in as ${me.user.username} on ${me.client.name}`);
 } catch (e) {
-  if (e instanceof AuroraError && (e.code === "INVALID_APP_KEY" || e.code === "AUTHENTICATION_REQUIRED")) {
+  if (e instanceof NorsonaError && (e.code === "INVALID_APP_KEY" || e.code === "AUTHENTICATION_REQUIRED")) {
     await pair(); // the key was revoked or rotated elsewhere: pair again
   } else {
     throw e;

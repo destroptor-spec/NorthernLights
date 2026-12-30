@@ -3,7 +3,7 @@ import { resetProviderHealth, noteProviderTrouble } from './providerHealth';
 
 const dirs = () => [
   { dir: '/data/art-cache', setting: 'ART_CACHE_DIR', required: true },
-  { dir: '/cache', setting: 'AURORA_CACHE_DIR', required: true },
+  { dir: '/cache', setting: 'NORSONA_CACHE_DIR', required: true },
   { dir: '/data/logs', setting: 'LOG_DIR', required: false },
 ];
 
@@ -60,7 +60,7 @@ describe('checkReadiness', () => {
   it('names the setting of a required folder it cannot write, never the path; optional folders do not count', async () => {
     const result = await readiness({ isWritable: dir => dir !== '/cache' && dir !== '/data/logs' });
     expect(result.ready).toBe(false);
-    expect(result.checks.folders).toEqual({ ok: false, notWritable: ['AURORA_CACHE_DIR'] });
+    expect(result.checks.folders).toEqual({ ok: false, notWritable: ['NORSONA_CACHE_DIR'] });
     expect(JSON.stringify(result)).not.toContain('/cache');
   });
 });
@@ -87,7 +87,7 @@ describe('collectVersionInfo', () => {
   it('gives anyone the version, commit and build date only', async () => {
     const databaseVersions = jest.fn();
     expect(await collectVersionInfo(versionDeps({ databaseVersions }), { details: false })).toEqual({
-      name: 'Aurora', version: '1.0.0', commit: 'abc1234', buildDate: null, apiVersion: '1.0',
+      name: 'Norsona', version: '1.0.0', commit: 'abc1234', buildDate: null, apiVersion: '1.0',
     });
     expect(databaseVersions).not.toHaveBeenCalled();
   });

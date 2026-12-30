@@ -1,6 +1,6 @@
 /**
- * Notices an externally managed database going away while Aurora runs
- * (AURORA_DB_MANAGED=external, PKG-04). With a managed container the health
+ * Notices an externally managed database going away while Norsona runs
+ * (NORSONA_DB_MANAGED=external, PKG-04). With a managed container the health
  * monitor restarts the container and reconnects; with an external database
  * nothing did, so the server kept saying "connected" through an outage.
  *

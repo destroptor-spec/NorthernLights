@@ -11,7 +11,7 @@
  */
 import { AURORA_FALLBACK_PALETTE } from './coverGradient';
 
-export interface AuroraSound {
+export interface NorsonaSound {
   id: string;
   bpm: number | null;
   mix: Array<{ genre: string; share: number }>;
@@ -35,7 +35,7 @@ const palettes = [
   { until: 1, name: 'Red', fold: '#ff423f', veil: '#ed3977' },
 ];
 
-export function signatureStyle(track: AuroraSound) {
+export function signatureStyle(track: NorsonaSound) {
   const palette = palettes.find(p => track.percentiles.brightness < p.until) ?? palettes[palettes.length - 1];
   const streams = Math.min(4, 1 + Math.floor(track.percentiles.danceability * 4));
   return { palette, streams };
@@ -139,7 +139,7 @@ function filament(fold: string, veil: string, soft: number) {
  * proportions without cropping. The night still fills the canvas.
  */
 export function makeAurora(
-  w: number, h: number, track: AuroraSound,
+  w: number, h: number, track: NorsonaSound,
   { landscape = true, sky = true, frame }: { landscape?: boolean; sky?: boolean; frame?: { x: number; y: number; width: number; height: number } } = {},
 ) {
   const fx = frame?.x ?? 0, fy = frame?.y ?? 0, fw = frame?.width ?? w, fh = frame?.height ?? h;

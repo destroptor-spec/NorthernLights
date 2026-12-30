@@ -5,7 +5,7 @@
  *   dist-server/server/index.js        the server: npm start
  *   dist-server/server/workers/*.js    scan and analysis workers
  *   dist-server/scripts/db-*.js        database export and import
- *   dist-server/scripts/aurora-info.js version and known schema, for aurora-update
+ *   dist-server/scripts/norsona-info.js version and known schema, for norsona-update
  *
  * Data files (server/data, server/workers/extractor.py) stay where they are
  * and are found from the app folder (server/config/appRoot.ts), so the
@@ -25,7 +25,7 @@ const tsc = path.join(root, 'node_modules', 'typescript', 'bin', 'tsc');
 const result = spawnSync(process.execPath, [tsc, '-p', path.join(root, 'tsconfig.server.json')], { cwd: root, stdio: 'inherit' });
 if (result.status !== 0) process.exit(result.status ?? 1);
 
-for (const file of ['server/index.js', 'server/workers/scanTrack.js', 'server/workers/analyzeTrack.js', 'scripts/db-export.js', 'scripts/db-import.js', 'scripts/aurora-info.js']) {
+for (const file of ['server/index.js', 'server/workers/scanTrack.js', 'server/workers/analyzeTrack.js', 'scripts/db-export.js', 'scripts/db-import.js', 'scripts/norsona-info.js']) {
   if (!existsSync(path.join(out, file))) {
     console.error(`build:server: dist-server/${file} is missing`);
     process.exit(1);

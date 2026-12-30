@@ -8,13 +8,13 @@ description: "List the signed-in user's app keys, for a settings screen. Needs a
 <RequestExample>
 
 ```bash cURL
-curl "https://aurora.example.com/api/v1/app-keys" \
-  -H "Cookie: $AURORA_WEB_COOKIE"
+curl "https://norsona.example.com/api/v1/app-keys" \
+  -H "Cookie: $NORSONA_WEB_COOKIE"
 ```
 
 ```javascript JavaScript
 // Runs in the Norsona web app, where the browser sends the session cookie.
-const res = await fetch(`${AURORA_URL}/api/v1/app-keys`, {
+const res = await fetch(`${NORSONA_URL}/api/v1/app-keys`, {
   credentials: "include", // the browser session cookie
 });
 if (!res.ok) {
@@ -38,7 +38,7 @@ const { data } = await res.json();
       "kind": "desktop",
       "platform": "linux",
       "scope": "listener",
-      "prefix": "aurora_app_x7Qm",
+      "prefix": "norsona_app_x7Qm",
       "createdAt": "2026-11-02T09:12:44.000Z",
       "lastUsedAt": "2026-12-09T14:30:00.000Z",
       "revokedAt": null

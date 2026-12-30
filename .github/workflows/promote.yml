@@ -39,8 +39,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/destroptor-spec/aurora
-  REPOSITORY: destroptor-spec/aurora
+  IMAGE: ghcr.io/destroptor-spec/norsona
+  REPOSITORY: destroptor-spec/norsona
 
 jobs:
   promote:
@@ -146,7 +146,7 @@ jobs:
           fi
           LINE="$line" node -e "
             const fs = require('fs');
-            const body = fs.readFileSync('body.md', 'utf8').replace(/<!-- aurora-channels -->[\s\S]*?<!-- \/aurora-channels -->/, '<!-- aurora-channels -->' + process.env.LINE + '<!-- /aurora-channels -->');
+            const body = fs.readFileSync('body.md', 'utf8').replace(/<!-- norsona-channels -->[\s\S]*?<!-- \/norsona-channels -->/, '<!-- norsona-channels -->' + process.env.LINE + '<!-- /norsona-channels -->');
             fs.writeFileSync('body.md', body);
           "
           flags=(--draft=false "--latest=$LATEST")

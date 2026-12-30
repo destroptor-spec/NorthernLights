@@ -8,7 +8,7 @@ description: "Download or stream the original file, with HTTP Range support. Use
 <RequestExample>
 
 ```bash cURL
-curl "https://aurora.example.com/api/v1/media/tracks/L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzY29wZSI6Im1lZGlhIn0.Q2xhdWRlRXhhbXBsZVNpZ25hdHVyZQ" \
+curl "https://norsona.example.com/api/v1/media/tracks/L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzY29wZSI6Im1lZGlhIn0.Q2xhdWRlRXhhbXBsZVNpZ25hdHVyZQ" \
   -H "Range: bytes=0-1048575" \
   -o first-megabyte.flac
 ```
@@ -16,11 +16,11 @@ curl "https://aurora.example.com/api/v1/media/tracks/L211c2ljL0F1cm9yYS9Cb3JlYWx
 ```javascript JavaScript
 // `url` comes from a `direct` source of POST /tracks/{id}/playback
 const source = descriptor.sources.find((s) => s.kind === "direct");
-const audio = new Audio(new URL(source.url, AURORA_URL).href);
+const audio = new Audio(new URL(source.url, NORSONA_URL).href);
 await audio.play(); // the browser sends Range requests itself
 
 // Or fetch one byte range yourself:
-const res = await fetch(new URL(source.url, AURORA_URL), { headers: { Range: "bytes=0-1048575" } });
+const res = await fetch(new URL(source.url, NORSONA_URL), { headers: { Range: "bytes=0-1048575" } });
 console.log(res.status, res.headers.get("Content-Range")); // 206 "bytes 0-1048575/32184512"
 ```
 

@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { useApiV1EntityTracks, useApiV1TrackList } from '../useApiV1TrackList';
 import { usePlayerStore } from '../../store';
 
-import type { Track } from '../../api/auroraApi';
+import type { Track } from '../../api/norsonaApi';
 
 // A complete v1 Track, as the server sends it.
 const apiTrack = (id: string): Track => ({

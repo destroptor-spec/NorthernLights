@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePlayerStore } from '../store/index';
-import { auroraApiPage, type Track } from '../api/auroraApi';
+import { norsonaApiPage, type Track } from '../api/norsonaApi';
 import { toPlayableTracks } from '../utils/playableTracks';
 import type { TrackInfo } from '../utils/fileSystem';
 
@@ -35,7 +35,7 @@ export function useRecentlyPlayed(active: boolean) {
     const query = new URLSearchParams({ limit: String(RECENTLY_PLAYED_PAGE) });
     if (cursor) query.set('cursor', cursor);
     try {
-      const page = await auroraApiPage<Track[]>(
+      const page = await norsonaApiPage<Track[]>(
         `/me/recently-played?${query}`,
         usePlayerStore.getState().getAuthHeader(),
         controller.signal,

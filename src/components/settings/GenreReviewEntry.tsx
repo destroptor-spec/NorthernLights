@@ -102,7 +102,7 @@ const CountList: React.FC<{ label: string; rows: Array<{ key: string; name: stri
   </div>
 );
 
-/** What Aurora's own analysis of the audio files says about the tracks. */
+/** What Norsona's own analysis of the audio files says about the tracks. */
 const SoundSection: React.FC<{ audio: GenreAudioEvidence | null; totalTracks: number }> = ({ audio, totalTracks }) => {
   if (!audio) {
     return (
@@ -122,7 +122,7 @@ const SoundSection: React.FC<{ audio: GenreAudioEvidence | null; totalTracks: nu
     <section className="genre-review-source">
       <h4 className="genre-review-source__title">How the tracks sound</h4>
       <p className="genre-review-source__desc">
-        From Aurora's analysis of the audio in {counted}. Each track counts once, for the genre and style it sounds most like.
+        From Norsona's analysis of the audio in {counted}. Each track counts once, for the genre and style it sounds most like.
       </p>
       <div className="genre-review-source__lists">
         <CountList

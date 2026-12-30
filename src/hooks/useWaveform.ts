@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Waveform } from '../../shared/api/v1';
-import { auroraApiRequest } from '../api/auroraApi';
+import { norsonaApiRequest } from '../api/norsonaApi';
 import { usePlayerStore } from '../store/index';
 
 // Its own small store: in utils/lastSeen, one per song would push out the pages.
@@ -11,7 +11,7 @@ const asked = new Map<string, Promise<number[] | null>>();
 function load(trackId: string): Promise<number[] | null> {
   let request = asked.get(trackId);
   if (!request) {
-    request = auroraApiRequest<Waveform>(`/tracks/${encodeURIComponent(trackId)}/waveform`, usePlayerStore.getState().getAuthHeader())
+    request = norsonaApiRequest<Waveform>(`/tracks/${encodeURIComponent(trackId)}/waveform`, usePlayerStore.getState().getAuthHeader())
       .then(({ peaks }) => {
         known.set(trackId, peaks);
         if (known.size > KEEP) known.delete(known.keys().next().value!);

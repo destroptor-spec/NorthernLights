@@ -6,7 +6,7 @@
 // one comes back. One request per batch, never one per card: per-card lookups
 // once flooded the rate-limited providers and made the Artists grid janky.
 import { useCallback, useSyncExternalStore } from 'react';
-import { auroraApiRequest } from '../api/auroraApi';
+import { norsonaApiRequest } from '../api/norsonaApi';
 import type { ArtistImageLookups, ArtistImageLookupStatus } from '../../shared/api/v1';
 
 interface Entry {
@@ -85,7 +85,7 @@ async function sendBatch() {
 
   inFlight = true;
   try {
-    const result = await auroraApiRequest<ArtistImageLookups>('/artists/image-lookups', headers, {
+    const result = await norsonaApiRequest<ArtistImageLookups>('/artists/image-lookups', headers, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ names }),

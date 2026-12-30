@@ -14,7 +14,7 @@ export const SECRET_SERVER_SETTINGS: readonly string[] = [
   ...AI_SECRET_SETTINGS.filter(key => key !== 'llmApiKey'),
 ];
 
-/** Credentials Aurora holds on its own: its signing key and tokens from connect flows. */
+/** Credentials Norsona holds on its own: its signing key and tokens from connect flows. */
 export const SECRET_SYSTEM_SETTINGS: readonly string[] = ['jwtSecret', 'musicBrainzAccessToken', 'musicBrainzRefreshToken'];
 
 /** A listener's own scrobbling credentials (user_settings). */

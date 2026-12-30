@@ -386,7 +386,7 @@ export async function endListeningTogether(userId: string, sessionId: string): P
   return serializeSession(db, updated.rows[0], { userId, access });
 }
 
-/** Users of this server with Aurora open now, other than the caller: whom the owner can prompt. Names only. */
+/** Users of this server with Norsona open now, other than the caller: whom the owner can prompt. Names only. */
 export async function listOnlineUsers(userId: string): Promise<OnlineUser[]> {
   const db = await initDB();
   const users = await usersById(db, listOnlineUserIds().filter((id) => id !== userId));

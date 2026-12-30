@@ -9,7 +9,7 @@ import {
 } from './v1';
 
 const track = {
-  id: 'track-1', title: 'Night Drive', artist: 'Aurora', albumArtist: null, artists: ['Aurora'],
+  id: 'track-1', title: 'Night Drive', artist: 'Norsona', albumArtist: null, artists: ['Norsona'],
   album: 'North', genre: 'Electronic', genres: ['Electronic'], durationSeconds: 180,
   trackNumber: 1, discNumber: 1, year: 2026, releaseType: 'Album', compilation: false,
   bitrate: 1000, format: 'FLAC', lossless: true, fileSize: 42, mediaEtag: 'etag',
@@ -18,7 +18,7 @@ const track = {
   musicBrainz: { recordingId: null, trackId: null, albumId: null, artistId: null, albumArtistId: null, releaseGroupId: null, workId: null },
 };
 
-describe('Aurora API v1 contracts', () => {
+describe('Norsona API v1 contracts', () => {
   it('defaults recommendation context for existing clients and retains explicit zero tuning', () => {
     expect(nextRecommendationSchema.parse({})).toEqual({ sessionHistoryTrackIds: [], exclude: [], settings: {} });
     expect(nextRecommendationSchema.parse({ exclude: ['queued'], settings: { discoveryLevel: 0 } }))

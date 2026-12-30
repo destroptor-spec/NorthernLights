@@ -22,7 +22,7 @@ export interface ServerCardBackups {
 }
 
 export interface ServerCard extends VersionInfo {
-  /** Running from the image (AURORA_CONTAINER=1): updates go through aurora-update. */
+  /** Running from the image (NORSONA_CONTAINER=1): updates go through norsona-update. */
   container: boolean;
   /** The build that ran before this one, and when this one took over. */
   updatedFrom: (BuildRef & { at: string }) | null;
@@ -55,7 +55,7 @@ export async function collectServerCard(deps: ServerCardDeps): Promise<ServerCar
   } catch {
     // an unreadable backups folder: no last backup to show
   }
-  // A record for another build (written by a newer or older Aurora since) says nothing about this one.
+  // A record for another build (written by a newer or older Norsona since) says nothing about this one.
   const sameBuild = record && record.version === version.version && record.commit === version.commit;
   return {
     ...version,

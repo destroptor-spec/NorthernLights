@@ -1,14 +1,14 @@
 import fs from 'fs';
 import path from 'path';
-import { generateAuroraApiDocument } from '../api/v1/openapi';
+import { generateNorsonaApiDocument } from '../api/v1/openapi';
 
-describe('Aurora API v1 OpenAPI inventory', () => {
+describe('Norsona API v1 OpenAPI inventory', () => {
   it('contains every implemented route and no removed routes', () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/apiV1.routes.ts'), 'utf8');
     const implemented = Array.from(source.matchAll(/router\.(get|post|put|patch|delete)\('([^']+)'/g))
       .map(match => `${match[1].toUpperCase()} ${match[2].replace(/:([A-Za-z]+)/g, '{$1}')}`)
       .sort();
-    const document = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'docs/openapi/aurora-v1.json'), 'utf8')) as {
+    const document = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'docs/openapi/norsona-v1.json'), 'utf8')) as {
       paths: Record<string, Record<string, unknown>>;
     };
     const documented = Object.entries(document.paths).flatMap(([routePath, operations]) =>
@@ -21,7 +21,7 @@ describe('Aurora API v1 OpenAPI inventory', () => {
   });
 
   it('describes the concrete playlist and revision-delete response contracts', () => {
-    const document = generateAuroraApiDocument() as any;
+    const document = generateNorsonaApiDocument() as any;
     const dataRef = (routePath: string, method: string, status = '200') =>
       document.paths[routePath][method].responses[status].content['application/json'].schema
         .properties.data.$ref;
@@ -34,7 +34,7 @@ describe('Aurora API v1 OpenAPI inventory', () => {
   });
 
   it('documents the bounded Infinity request instead of an untyped object', () => {
-    const document = generateAuroraApiDocument() as any;
+    const document = generateNorsonaApiDocument() as any;
     const operation = document.paths['/recommendations/next'].post;
     expect(operation.requestBody.content['application/json'].schema.$ref)
       .toBe('#/components/schemas/NextRecommendationRequest');
@@ -53,7 +53,7 @@ describe('Aurora API v1 OpenAPI inventory', () => {
   // when the store migrated off the legacy endpoint, which silently emptied the
   // Wrapped and Radios rails, so the contract is pinned here.
   it('exposes the playlist generation source clients group rails by', () => {
-    const document = generateAuroraApiDocument() as any;
+    const document = generateNorsonaApiDocument() as any;
     const playlist = document.components.schemas.Playlist;
 
     expect(playlist.properties.generationSource).toEqual({ $ref: '#/components/schemas/PlaylistGenerationSource' });

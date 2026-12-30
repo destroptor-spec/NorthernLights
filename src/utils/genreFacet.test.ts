@@ -24,7 +24,7 @@ const artists: ArtistInfo[] = [
 const names = (list: { name?: string; title?: string }[]) => list.map(a => a.name ?? a.title);
 const withGenres = (base: FilterState, genres: string[]): FilterState => ({ ...base, facets: { genre: genres } });
 
-describe('Genre filter: Aurora\'s genres and styles', () => {
+describe('Genre filter: Norsona\'s genres and styles', () => {
   it('counts each genre and style among the items listed', () => {
     expect(genreFacetCounts(artists.slice(0, 2), data)).toEqual([
       { value: 'Electronic', count: 1 }, { value: 'Electronic---House', count: 1 },

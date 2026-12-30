@@ -1,5 +1,5 @@
 import type { PlaybackCommand, PlaybackSession } from '../../shared/api/v1';
-import { AuroraApiError } from '../api/auroraApi';
+import { NorsonaApiError } from '../api/norsonaApi';
 import * as sessionApi from '../api/playbackSessions';
 import { currentSessionFromError } from '../api/playbackSessions';
 import type { TrackInfo } from './fileSystem';
@@ -61,8 +61,8 @@ export async function sendRemoteAction(action: RemoteAction, target: FollowedOut
     });
     return 'sent';
   } catch (error) {
-    if (error instanceof AuroraApiError && (error.code === 'OUTPUT_GRANT_REPLACED' || error.code === 'OUTPUT_NOT_ACTIVE')) return 'replaced';
-    if (error instanceof AuroraApiError && error.code === 'OUTPUT_UNREACHABLE') return 'unreachable';
+    if (error instanceof NorsonaApiError && (error.code === 'OUTPUT_GRANT_REPLACED' || error.code === 'OUTPUT_NOT_ACTIVE')) return 'replaced';
+    if (error instanceof NorsonaApiError && error.code === 'OUTPUT_UNREACHABLE') return 'unreachable';
     return 'failed';
   }
 }
@@ -89,7 +89,7 @@ async function replaceQueue(
     } catch (error) {
       // The playing device moved on meanwhile: the queue is replaced anyway.
       const current = currentSessionFromError(error);
-      if (!current || !(error instanceof AuroraApiError) || error.code !== 'REVISION_CONFLICT') throw error;
+      if (!current || !(error instanceof NorsonaApiError) || error.code !== 'REVISION_CONFLICT') throw error;
       expectedRevision = current.revision;
     }
   }
@@ -121,8 +121,8 @@ export async function startOnFollowingReceiver(entryId: string, deps: {
     });
     return 'sent';
   } catch (error) {
-    if (error instanceof AuroraApiError && (error.code === 'OUTPUT_GRANT_REPLACED' || error.code === 'OUTPUT_NOT_ACTIVE')) return 'replaced';
-    if (error instanceof AuroraApiError && error.code === 'OUTPUT_UNREACHABLE') return 'unreachable';
+    if (error instanceof NorsonaApiError && (error.code === 'OUTPUT_GRANT_REPLACED' || error.code === 'OUTPUT_NOT_ACTIVE')) return 'replaced';
+    if (error instanceof NorsonaApiError && error.code === 'OUTPUT_UNREACHABLE') return 'unreachable';
     return 'failed';
   }
 }

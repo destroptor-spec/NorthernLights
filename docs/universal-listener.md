@@ -1,10 +1,10 @@
-# Aurora Universal Listener Architecture
+# Norsona Universal Listener Architecture
 
-**29 December 2026. Direction agreed: a Kotlin app that shows Aurora's web screens. Implementation pending.**
+**29 December 2026. Direction agreed: a Kotlin app that shows Norsona's web screens. Implementation pending.**
 
 ## Why build a native app
 
-The app exists to carry what already makes Aurora different: Rays, moving from a track to its artist, label and Label Radio, Infinity, the Hub and its playlists, Connect and Listen together. A Subsonic client can play the library. It cannot offer these. Native also gives phones reliable locked playback and deliberate downloads.
+The app exists to carry what already makes Norsona different: Rays, moving from a track to its artist, label and Label Radio, Infinity, the Hub and its playlists, Connect and Listen together. A Subsonic client can play the library. It cannot offer these. Native also gives phones reliable locked playback and deliberate downloads.
 
 **Feel is the first requirement.** The app must be as fluent and responsive as Symfonium and Spotify on the same phone. A feature that cannot meet that bar is not ready to ship. When feel conflicts with shared code or delivery speed, feel wins.
 
@@ -16,7 +16,7 @@ The app exists to carry what already makes Aurora different: Rays, moving from a
 
 **No loading screens, skeletons, placeholder cards or page spinners after the first launch.** Content never jumps after it appears. Every tap responds at once.
 
-Measure Symfonium and Spotify first, on the same mid-range Android phone and network. For each row, Aurora must match the slower of the two or meet the starting target, whichever is stricter. Use a release build and a 100,000-track library, with ten runs per row.
+Measure Symfonium and Spotify first, on the same mid-range Android phone and network. For each row, Norsona must match the slower of the two or meet the starting target, whichever is stricter. Use a release build and a 100,000-track library, with ten runs per row.
 
 | Moment | Starting target |
 | --- | --- |
@@ -30,7 +30,7 @@ Measure Symfonium and Spotify first, on the same mid-range Android phone and net
 | Start any other track | Audible within 500 ms on the home network and 1.5 seconds on mobile data |
 | Weight | Download size, memory after 30 minutes of browsing and battery per locked hour no worse than the heavier reference app |
 
-The numbers are proposals until the reference apps are measured. Finish with a side-by-side test in the hand: if Aurora feels slower, it has not passed, whatever the table says.
+The numbers are proposals until the reference apps are measured. Finish with a side-by-side test in the hand: if Norsona feels slower, it has not passed, whatever the table says.
 
 ### How to get there
 
@@ -72,7 +72,7 @@ Without a library on the phone, every new screen depends on the server's answer 
 
   The playlist list answered in about 70 ms but weighed 342 KB compressed for 55 playlists, because it carried every track.
 
-  Improved the same day in [#361](https://github.com/destroptor-spec/NorthernLights/pull/361), after the table was measured. Database time for genre pages fell from 227 to 84 ms (95% within). The first similarity search behind Rays fell from 66 to 4 ms (95% within). The new playlist summaries weigh 6.6 KB for the same 55 playlists. The table has not been measured again since. Labels, On Repeat and Daylist, and a 100,000-track library are still to be measured.
+  Improved the same day in [#361](https://github.com/destroptor-spec/norsona/pull/361), after the table was measured. Database time for genre pages fell from 227 to 84 ms (95% within). The first similarity search behind Rays fell from 66 to 4 ms (95% within). The new playlist summaries weigh 6.6 KB for the same 55 playlists. The table has not been measured again since. Labels, On Repeat and Daylist, and a 100,000-track library are still to be measured.
 - **Screen-sized answers.** Check that each main screen needs one request and carries nothing it does not show. Split slow parts into their own request.
 - **Jumping in long lists.** Artists and albums are paged with opaque cursors, so a client cannot jump to a letter or the middle of a list. Add a way to do that.
 - **Artwork starts at 256 pixels, as AVIF.** Check decoding speed on the phone and add a smaller size if lists need it.
@@ -95,7 +95,7 @@ A change to where an album enters the queue should require one rule and one set 
 
 | Owner | Maintain once |
 | --- | --- |
-| Aurora server | Library, permissions, search ranking, Hub, recommendations, radio, transcoding, synchronized sessions and scrobbling |
+| Norsona server | Library, permissions, search ranking, Hub, recommendations, radio, transcoding, synchronized sessions and scrobbling |
 | Shared TypeScript | Listener API client, types, queue and Infinity decisions, fetch-ahead and cache rules, session reconciliation, action availability and tests |
 | Shared design tokens | Colors, type scale, spacing and motion from the [design system](../DESIGN.md), with CSS and native representations |
 | Web views | Every screen, in the PWA and in the app. Settings and administration always stay here |
@@ -112,11 +112,11 @@ At `7a27a79` the listener has about 27,000 lines of screens outside Settings, pl
 
 The features that need Kotlin sit below the screens: playback, downloads, Android Auto, widgets, Cast and headset handling. A full Kotlin app stays possible, and the work below the screens carries over to it.
 
-React Native is no longer planned. It would also need its own screens. Its best-known player, [Track Player](https://github.com/doublesymmetry/react-native-track-player), requires a paid licence for commercial use from version 5, which would need checking against Aurora's AGPL licence.
+React Native is no longer planned. It would also need its own screens. Its best-known player, [Track Player](https://github.com/doublesymmetry/react-native-track-player), requires a paid licence for commercial use from version 5, which would need checking against Norsona's AGPL licence.
 
 ## Order of work
 
-**Status, 29 December 2026.** A first version of the app exists in [`android/`](../android/README.md): the gate 1 player with Aurora's web screens on top, checked on an emulator only. Neither gate is passed: both need the physical phone, and the first play of a song on Auto is still slower than its target.
+**Status, 29 December 2026.** A first version of the app exists in [`android/`](../android/README.md): the gate 1 player with Norsona's web screens on top, checked on an emulator only. Neither gate is passed: both need the physical phone, and the first play of a song on Auto is still slower than its target.
 
 1. **Gate 1.** The Kotlin player on a real phone.
 2. **Gate 2.** The web screens in the app, held to the feel targets.
@@ -130,9 +130,9 @@ Gates 1 and 2 come first because they settle the two largest risks: the audio an
 
 The time limits are proposed. Record the commit, devices, versions and results of each gate. If evidence is missing at the deadline, follow the gate's stop outcome.
 
-## Gate 1 · Can the Kotlin player carry Aurora's audio?
+## Gate 1 · Can the Kotlin player carry Norsona's audio?
 
-**Limit: 10 engineering days.** Build a minimal Kotlin app with one plain test screen and a Media3 player in a media playback service. Use one physical mid-range phone. Pair over HTTPS with a revocable app key and play real Aurora streams with sync off. Locked playback with sync on has its own check under Connect.
+**Limit: 10 engineering days.** Build a minimal Kotlin app with one plain test screen and a Media3 player in a media playback service. Use one physical mid-range phone. Pair over HTTPS with a revocable app key and play real Norsona streams with sync off. Locked playback with sync on has its own check under Connect.
 
 The player takes a list of upcoming tracks and holds enough of them to keep playing while the rest of the app sleeps. Keep its interface small (set the queue, play, pause, seek, skip, report state), so web screens, Kotlin screens or Android Auto can all drive it.
 
@@ -145,7 +145,7 @@ The player takes a list of upcoming tracks and holds enough of them to keep play
 | Media expiry | Fetch an uncached segment after minute 15, then separately pause for 16 minutes and seek beyond the buffer. Playback resumes without restarting the song. |
 | HLS session expiry | Pause for at least 40 minutes with no media requests, then resume beyond the buffer. The player loads a fresh manifest and returns to the position within 2 seconds of it. |
 | Gapless | Listen to three continuous albums, direct and over HLS. No audible gap or overlap. |
-| Loudness | Aurora's loudness adjustment sounds the same as in the PWA. |
+| Loudness | Norsona's loudness adjustment sounds the same as in the PWA. |
 | Notification and controls | Title, artwork, progress, previous, next and pause work from the notification, the lock screen and a Bluetooth headset. |
 | Output switching | Passes every case under [Choosing where the sound comes out](#choosing-where-the-sound-comes-out). |
 | Interruption | A call pauses the music and it returns afterwards. A headset disconnect pauses and never starts the speaker. |
@@ -156,7 +156,7 @@ The player reads the phone's situation and keeps judging it while it plays. No s
 
 | Signal | Used for |
 | --- | --- |
-| Measured download speed and response time from the Aurora server | The main choice, updated with every segment |
+| Measured download speed and response time from the Norsona server | The main choice, updated with every segment |
 | Seconds of music buffered, and how fast that shrinks | Stepping down before the music stops, and stepping up only with a safe reserve |
 | Connection type (Wi-Fi, 5G, 4G, 3G, wired) and Android's own speed estimate | The first song, and the moment the network changes |
 | Cell or Wi-Fi signal strength, and whether it is falling | Early warning: buffer further ahead and hold back from stepping up. Never a reason to step up |
@@ -168,7 +168,7 @@ Rules:
 - **Down fast, up slowly.** One good segment is not enough to step up, so quality does not swing back and forth.
 - **Keep a deep buffer.** Music is small, so load minutes ahead when the connection is good and ride through tunnels and lifts. Load less ahead on a metered connection.
 - **A network change starts a new estimate.** The buffer covers the switch from Wi-Fi to mobile data.
-- **Do not confuse a slow server with a slow network.** Aurora creates the streams while the song starts, and audio segments are small, so early measurements can be misleading. Leave out time spent waiting for the server where it can be told apart.
+- **Do not confuse a slow server with a slow network.** Norsona creates the streams while the song starts, and audio segments are small, so early measurements can be misleading. Leave out time spent waiting for the server where it can be told apart.
 - **Choose again for the next song.** A prepared next track must not lock in a quality from an older network.
 
 Start with Media3's own bandwidth measurement and adaptive selection. Its [bandwidth meter](https://developer.android.com/reference/kotlin/androidx/media3/exoplayer/upstream/DefaultBandwidthMeter) already starts from the connection type and can reset when the network changes, and since [Media3 1.11](https://developer.android.com/jetpack/androidx/releases/media3) an app can supply its own first estimate. Add the other signals where the tests show they help. Check which of them Android gives without asking the listener for location or phone permissions, and leave out any that need it.
@@ -193,17 +193,17 @@ Record each choice with its reason (signals, buffer, chosen bitrate) in a local 
 
 Switching between the phone, Bluetooth headphones, a speaker and the car belongs in Connect, next to the listener's other devices and Cast.
 
-**Today.** In a desktop browser, Aurora can send its sound to another output through [AudioOutputManager](../src/utils/AudioOutputManager.ts). Most browsers ask for microphone access before they name the outputs, the choice sits in Settings, and Aurora forgets it when the device disconnects. On phones and tablets [Connect](../src/components/ConnectMenu.tsx) leaves the row out, because the system routes the sound there.
+**Today.** In a desktop browser, Norsona can send its sound to another output through [AudioOutputManager](../src/utils/AudioOutputManager.ts). Most browsers ask for microphone access before they name the outputs, the choice sits in Settings, and Norsona forgets it when the device disconnects. On phones and tablets [Connect](../src/components/ConnectMenu.tsx) leaves the row out, because the system routes the sound there.
 
 **In the app.** Kotlin follows Android's audio outputs, and Connect shows the result:
 
-1. **Always show where it plays.** The Output row names the current device with a fitting icon and changes the moment the sound moves, also when the listener switched outside Aurora.
-2. **Tapping it opens Android's own output switcher** over Aurora, through [AndroidX MediaRouter](https://developer.android.com/reference/androidx/mediarouter/app/SystemOutputSwitcherDialogController). It is the panel the listener knows from the media notification. The call reports whether the panel opened. If it did not, open Android's Bluetooth settings.
-3. **Then try Aurora's own list.** Android's MediaRouter lets an app [see the system's outputs and move its playback](https://developer.android.com/reference/android/media/MediaRouter2). If this works well on the test phone, list the connected devices directly in Connect and keep the system panel behind "More". If not, the system panel stays the way to switch.
-4. **Pairing stays in Android.** Aurora links to Bluetooth settings and never scans for devices itself. Check on the phone whether paired but disconnected devices can be offered, since Android's documentation is unclear about it.
+1. **Always show where it plays.** The Output row names the current device with a fitting icon and changes the moment the sound moves, also when the listener switched outside Norsona.
+2. **Tapping it opens Android's own output switcher** over Norsona, through [AndroidX MediaRouter](https://developer.android.com/reference/androidx/mediarouter/app/SystemOutputSwitcherDialogController). It is the panel the listener knows from the media notification. The call reports whether the panel opened. If it did not, open Android's Bluetooth settings.
+3. **Then try Norsona's own list.** Android's MediaRouter lets an app [see the system's outputs and move its playback](https://developer.android.com/reference/android/media/MediaRouter2). If this works well on the test phone, list the connected devices directly in Connect and keep the system panel behind "More". If not, the system panel stays the way to switch.
+4. **Pairing stays in Android.** Norsona links to Bluetooth settings and never scans for devices itself. Check on the phone whether paired but disconnected devices can be offered, since Android's documentation is unclear about it.
 5. **Ask for no permission up front.** Naming and switching between connected outputs should not need Android's Bluetooth permission. Confirm this on the phone.
 
-An output is not another Aurora device: moving the sound to headphones does not hand over the playback session. Cast devices join the same system panel once the app uses Google's Cast SDK (Android 13 and later), so check then that Connect and the panel agree.
+An output is not another Norsona device: moving the sound to headphones does not hand over the playback session. Cast devices join the same system panel once the app uses Google's Cast SDK (Android 13 and later), so check then that Connect and the panel agree.
 
 Test each case three times, with one pair of headphones and one Bluetooth speaker:
 
@@ -214,7 +214,7 @@ Test each case three times, with one pair of headphones and one Bluetooth speake
 | Headphones switched off or out of range | Music pauses and never starts on the phone's speaker |
 | Headphones back again | They become the output, and music starts only when the listener asks |
 | Switch with the screen locked, then unlock | The right device is shown |
-| Volume buttons, and Aurora's own volume if shown | Change the device that plays |
+| Volume buttons, and Norsona's own volume if shown | Change the device that plays |
 | Switch just before the next track | The next track starts on the new device, still gapless |
 | A car's Bluetooth | Title, artwork and controls appear, and nothing plays by itself |
 
@@ -224,11 +224,11 @@ Test each case three times, with one pair of headphones and one Bluetooth speake
 
 **Session lifetime.** The token is only one of two expiries. The server also removes an [HLS session](../server/services/hlsStream.service.ts#L30) after 30 minutes without a request, checking every 5 minutes. Segment requests then return 404 even with a valid token, so a longer token alone cannot cover a long pause. Loading the manifest again creates a new session. The player needs to treat a missing session like an expired token: resolve the source again and return to the saved position.
 
-**Stop** if a test still fails at the deadline, and record which one. The screens cannot make up for a weak player, so do not start gate 2 until the cause is known: Aurora's streams, the Media3 setup or the phone.
+**Stop** if a test still fails at the deadline, and record which one. The screens cannot make up for a weak player, so do not start gate 2 until the cause is known: Norsona's streams, the Media3 setup or the phone.
 
 ## Gate 2 · Do the web screens feel right in the app?
 
-**Prerequisite: gate 1. Limit: 10 engineering days, plus 5 to rebuild one screen in Kotlin if needed.** This gate decides how much of the interface can stay web. Show Aurora's web screens inside the Kotlin app and let them control the gate 1 player. Test this path on the same phone:
+**Prerequisite: gate 1. Limit: 10 engineering days, plus 5 to rebuild one screen in Kotlin if needed.** This gate decides how much of the interface can stay web. Show Norsona's web screens inside the Kotlin app and let them control the gate 1 player. Test this path on the same phone:
 
 **Hub → play a playlist → Rays → artist → label → Label Radio → back to the Hub**
 
@@ -237,7 +237,7 @@ Include an album, the mini player, Now Playing and the queue.
 ### What to build
 
 1. **One player interface in the web app.** The store calls [PlaybackManager](../src/utils/PlaybackManager.ts) directly. Put the calls the app needs behind an interface, with the browser player and the Kotlin player as its two versions. Screens must not know which one they use.
-2. **A narrow bridge.** Only the paired Aurora server's own pages may reach it, never another address or an embedded page. It carries player commands and state, not credentials. The Kotlin player keeps its own app key.
+2. **A narrow bridge.** Only the paired Norsona server's own pages may reach it, never another address or an embedded page. It carries player commands and state, not credentials. The Kotlin player keeps its own app key.
 3. **State that survives.** Kotlin holds what is playing. When Android removes the screens to save memory, they come back showing the right track and position.
 4. **The Output row in Connect.** Show it where the app says an output can be chosen, instead of testing for a phone or tablet.
 5. **System behavior.** Back, the status bar, the keyboard, safe areas and theme act as in any Android app.
@@ -316,7 +316,7 @@ Keep deliberate downloads separate from the evictable playback cache. Each downl
 
 ### A paused phone can become unreachable
 
-**Proposed behavior** — Connect offers a phone as a live target while its event stream is registered. Remove disconnected phones from available targets. If the last output was that phone, keep its last known position visibly stale and offer **Play here** or instructions to reopen Aurora. Do not silently move playback, promise to wake a suspended app or replay a missed command.
+**Proposed behavior** — Connect offers a phone as a live target while its event stream is registered. Remove disconnected phones from available targets. If the last output was that phone, keep its last known position visibly stale and offer **Play here** or instructions to reopen Norsona. Do not silently move playback, promise to wake a suspended app or replay a missed command.
 
 The [command handler](../server/services/playbackSession.service.ts#L737) can return `409 OUTPUT_UNREACHABLE` when an active output has lost its stream, or `409 OUTPUT_NOT_ACTIVE` when reports have gone stale. A `202` means the server accepted the request. Only an output report confirms playback. See [events and commands](API.md#durable-playback-sessions-and-handoff).
 
@@ -329,12 +329,12 @@ The [command handler](../server/services/playbackSession.service.ts#L737) can re
 
 ### Which receiver can an iOS store build discover?
 
-**Open product decision before iOS Cast work.** [Google's discovery instructions](https://developers.google.com/cast/docs/ios_sender/permissions_and_discovery) require the receiver-specific Bonjour service in the shipped `Info.plist`. [Aurora's server](../server/index.ts#L390) reads `CAST_RECEIVER_APP_ID` per installation. A single store build cannot assume discovery works for arbitrary owner IDs supplied later. This concerns the iPhone sender, independently of the standalone Apple TV app.
+**Open product decision before iOS Cast work.** [Google's discovery instructions](https://developers.google.com/cast/docs/ios_sender/permissions_and_discovery) require the receiver-specific Bonjour service in the shipped `Info.plist`. [Norsona's server](../server/index.ts#L390) reads `CAST_RECEIVER_APP_ID` per installation. A single store build cannot assume discovery works for arbitrary owner IDs supplied later. This concerns the iPhone sender, independently of the standalone Apple TV app.
 
 | Choice | Consequence |
 | --- | --- |
-| One registered Aurora receiver | Declare a known ID in the app. Decide who hosts and updates the receiver, how it reaches each server and how credentials and privacy are protected. Assess the dependency against Aurora's self-hosting principle. |
-| No custom receiver support on iOS | Keep owner-specific receivers on existing supported senders. Hide unsupported iOS launch actions. Control an already active receiver through the Aurora session when permitted. |
+| One registered Norsona receiver | Declare a known ID in the app. Decide who hosts and updates the receiver, how it reaches each server and how credentials and privacy are protected. Assess the dependency against Norsona's self-hosting principle. |
+| No custom receiver support on iOS | Keep owner-specific receivers on existing supported senders. Hide unsupported iOS launch actions. Control an already active receiver through the Norsona session when permitted. |
 
 **Recommendation** — Leave custom launch off on iOS until a shared receiver is approved and verified. Do not silently substitute the default receiver. In the iPhone Cast trial, allow 3 engineering days to test discovery, launch and rejoin on two server configurations. Require five successful cycles each for every advertised configuration and a 60-minute [receiver autonomy](cast-receiver-output.md) run with the sender closed. Withhold the failing capability at the deadline.
 
@@ -344,9 +344,9 @@ Start after gates 1 to 4 pass on Android and the review below is done. The web s
 
 ### Licence and distribution, before any iOS work
 
-Record a rights review for the actual shared files, dependencies and planned signing and distribution route. Compare [Aurora's AGPL-3.0-only licence](../LICENCE.md), particularly section 10, with [Apple's agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) on open-source terms, signing and content protection. A private build alone settles none of those questions.
+Record a rights review for the actual shared files, dependencies and planned signing and distribution route. Compare [Norsona's AGPL-3.0-only licence](../LICENCE.md), particularly section 10, with [Apple's agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) on open-source terms, signing and content protection. A private build alone settles none of those questions.
 
-Git history identifies [one outside contribution, d7ff4f6](https://github.com/destroptor-spec/NorthernLights/commit/d7ff4f6a0b47dca964f59361ccd403b2c542b745), merged in PR #5. It changed only desktop volume wheel and keyboard controls in [PlayerControls.tsx](../src/components/PlayerControls.tsx#L358). Some lines remain. The [README at that commit](https://github.com/destroptor-spec/NorthernLights/blob/d7ff4f6/README.md#license) carried MIT terms. The AGPL change came later in `0398b57`.
+Git history identifies [one outside contribution, d7ff4f6](https://github.com/destroptor-spec/norsona/commit/d7ff4f6a0b47dca964f59361ccd403b2c542b745), merged in PR #5. It changed only desktop volume wheel and keyboard controls in [PlayerControls.tsx](../src/components/PlayerControls.tsx#L358). Some lines remain. The [README at that commit](https://github.com/destroptor-spec/norsona/blob/d7ff4f6/README.md#license) carried MIT terms. The AGPL change came later in `0398b57`.
 
 The proposed queue extraction excludes those controls. No need for additional consent from that contributor is apparent for that extraction. If reusing the controls, verify the applicable contribution terms and any separate agreement. [GitHub's contribution terms](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#6-contributions-under-repository-license) and the [MIT permission to sublicense with notices](https://opensource.org/license/mit) are relevant. Authorship alone does not establish a need for fresh consent. Preserve required notices and check the provenance of later changes separately.
 
@@ -365,7 +365,7 @@ The phone app's player can be the base for Android TV. The web screens are not m
 Build on [Listener API v1](API.md) and [playback sessions](playback_sessions.md). Use one independent app-key client with injected server URL, credentials and client identity. Keep browser storage outside the shared client.
 
 - Do the server work listed under feel, with its documentation and generated contract.
-- Type the generic discovery, pairing, Hub and ranked search responses in [OpenAPI](openapi/aurora-v1.json). Define native local playback alongside the existing `browser`, `cast` and `receiver` output kinds without breaking installed clients.
+- Type the generic discovery, pairing, Hub and ranked search responses in [OpenAPI](openapi/norsona-v1.json). Define native local playback alongside the existing `browser`, `cast` and `receiver` output kinds without breaking installed clients.
 - Audit PWA-only filters, concerts, videos, preferences and receiver configuration. Add listener coverage where needed.
 - Preserve the server's sync policy. Count session listens through output reports and isolated listens through idempotent playback reports. Test takeover, restart and [Listen together](listen-together.md) separately from the local audio trial.
 - Build from one source tree. Check current and previous supported client/server combinations and release signed builds independently. Defer desktop installers, Tizen, webOS, Android Auto and CarPlay. Keep the gate 1 player usable without any screen, since Android Auto draws its own.

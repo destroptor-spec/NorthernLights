@@ -22,7 +22,7 @@ function sanitizeSegment(value: string): string {
   return value.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 80) || 'unknown';
 }
 
-/** One line in one of Aurora's rotating log files (logFiles.ts), redacted and on one line. */
+/** One line in one of Norsona's rotating log files (logFiles.ts), redacted and on one line. */
 function appendLine(name: string, line: string) {
   const clean = redactLogSecrets(line).replace(/[\r\n]+/g, ' ').slice(0, 16384);
   logFile(name).write(`[${timestamp()}] ${clean}`);

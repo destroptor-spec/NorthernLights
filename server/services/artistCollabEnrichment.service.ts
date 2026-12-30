@@ -1,9 +1,9 @@
 // Collaborations from MusicBrainz (database/artistCollabs.ts): MusicBrainz
 // relates an act like "Macklemore & Ryan Lewis" to each of its people with a
 // "collaboration" relation. When every one of them is an artist in the
-// library, Aurora links them itself; otherwise the review asks.
+// library, Norsona links them itself; otherwise the review asks.
 //
-// The relations come with the artist lookups Aurora already makes
+// The relations come with the artist lookups Norsona already makes
 // (metadata/index.ts asks for artist-rels). Collaboration names with a
 // MusicBrainz id that leads tracks of its own are also checked once in the
 // background, at MusicBrainz's pace (scheduleCollabBackfill).

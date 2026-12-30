@@ -8,13 +8,13 @@ keywords:
   - "self-hosted"
 ---
 
-Norsona runs as one container image, `ghcr.io/destroptor-spec/aurora`, next to its own PostgreSQL/pgvector database. Each [GitHub release](https://github.com/destroptor-spec/NorthernLights/releases) carries a Compose bundle, `aurora-compose-<version>.tar.gz`, that starts both. It contains three files:
+Norsona runs as one container image, `ghcr.io/destroptor-spec/norsona`, next to its own PostgreSQL/pgvector database. Each [GitHub release](https://github.com/destroptor-spec/norsona/releases) carries a Compose bundle, `norsona-compose-<version>.tar.gz`, that starts both. It contains three files:
 
 | File | What it is |
 | --- | --- |
 | `compose.yaml` | The two services, set to this release's image |
 | `.env.example` | The settings you fill in: the address, the music folder, the port |
-| `aurora-update` | The command that [updates Norsona](/server/updates) with a backup first |
+| `norsona-update` | The command that [updates Norsona](/server/updates) with a backup first |
 
 The Compose bundle is the only supported way to run a server. A source checkout is for development.
 
@@ -51,14 +51,14 @@ Size the host for your library. Audio analysis is the heavy part, and runs once 
 
 <Steps>
   <Step title="Unpack the bundle in a folder of its own">
-    Download the bundle of the release you want and unpack it, for example in `/opt/aurora`:
+    Download the bundle of the release you want and unpack it, for example in `/opt/norsona`:
 
     ```bash
     VERSION=1.0.0
-    sudo mkdir -p /opt/aurora && sudo chown "$USER" /opt/aurora && cd /opt/aurora
-    curl -fsSLO "https://github.com/destroptor-spec/NorthernLights/releases/download/v$VERSION/aurora-compose-$VERSION.tar.gz"
-    tar -xzf "aurora-compose-$VERSION.tar.gz"
-    ls -A   # .env.example  aurora-compose-….tar.gz  aurora-update  compose.yaml
+    sudo mkdir -p /opt/norsona && sudo chown "$USER" /opt/norsona && cd /opt/norsona
+    curl -fsSLO "https://github.com/destroptor-spec/norsona/releases/download/v$VERSION/norsona-compose-$VERSION.tar.gz"
+    tar -xzf "norsona-compose-$VERSION.tar.gz"
+    ls -A   # .env.example  norsona-compose-….tar.gz  norsona-update  compose.yaml
     ```
 
     Every command below runs in this folder.
@@ -73,12 +73,12 @@ Size the host for your library. Audio analysis is the heavy part, and runs once 
 
     ```bash .env
     # The address people type in the browser: scheme, host and port, no path.
-    AURORA_URL=http://192.168.1.10:3001
+    NORSONA_URL=http://192.168.1.10:3001
     # The music folder on this host.
     MUSIC_DIR=/srv/music
     ```
 
-    - **`AURORA_URL`** must be exactly what people type in the browser. Norsona refuses requests from any other address ("This address is not allowed"). If people use more than one address, list the others, comma-separated, in `AURORA_EXTRA_ORIGINS`. Behind an HTTPS proxy, this is the proxy's `https://` address; see [Reverse proxy](/server/reverse-proxy).
+    - **`NORSONA_URL`** must be exactly what people type in the browser. Norsona refuses requests from any other address ("This address is not allowed"). If people use more than one address, list the others, comma-separated, in `NORSONA_EXTRA_ORIGINS`. Behind an HTTPS proxy, this is the proxy's `https://` address; see [Reverse proxy](/server/reverse-proxy).
     - **`MUSIC_DIR`** is mounted read-only at the same path inside the container. Track IDs are made from file paths, so pick the path you will keep. For more than one music folder, see [Several music folders](/server/configuration#several-music-folders).
 
     The rest of `.env` is optional and described in [Configuration](/server/configuration).
@@ -114,7 +114,7 @@ Size the host for your library. Audio analysis is the heavy part, and runs once 
       </Tab>
     </Tabs>
 
-    The first start pulls both images, creates the database and downloads the analysis models. Wait until `aurora` reports `healthy`, or check from the host:
+    The first start pulls both images, creates the database and downloads the analysis models. Wait until `norsona` reports `healthy`, or check from the host:
 
     ```bash
     curl -fsS http://localhost:3001/api/ready    # {"ready":true,"checks":{…}}
@@ -127,21 +127,21 @@ Size the host for your library. Audio analysis is the heavy part, and runs once 
     A fresh server won't let anyone create the first account without its one-time **setup code**, so nobody who reaches it before you can claim it. Norsona prints the code, and a link that fills it in, to its log:
 
     ```bash
-    docker compose logs aurora | grep Setup     # or: podman compose logs aurora | grep Setup
+    docker compose logs norsona | grep Setup     # or: podman compose logs norsona | grep Setup
     ```
 
     ```text
-    [Setup] No account exists yet. To create the owner, open Aurora in a browser and enter this setup code:
+    [Setup] No account exists yet. To create the owner, open Norsona in a browser and enter this setup code:
     [Setup]     K7QM-2XHD-…
     [Setup] Or open http://192.168.1.10:3001/?setup=K7QM2XHD…
-    [Setup] The code works once and changes when Aurora restarts.
+    [Setup] The code works once and changes when Norsona restarts.
     ```
 
     Case, spaces and dashes don't matter when you type it. A browser running on the server itself doesn't need it.
   </Step>
 
   <Step title="Run the setup wizard">
-    Open `AURORA_URL` (or the link from the log) and follow [First launch](/get-started/first-launch): create the admin account, download the analysis models and point Norsona at your music.
+    Open `NORSONA_URL` (or the link from the log) and follow [First launch](/get-started/first-launch): create the admin account, download the analysis models and point Norsona at your music.
   </Step>
 </Steps>
 
@@ -169,21 +169,21 @@ After a restart Norsona picks up library work that was cut short: an unfinished 
 
 ```mermaid
 flowchart LR
-  B[Browser / apps] -->|AURORA_URL| A[aurora container :3001]
+  B[Browser / apps] -->|NORSONA_URL| A[norsona container :3001]
   A --> D[(db container: PostgreSQL 16 + pgvector)]
   A -->|read-only| M[MUSIC_DIR]
-  A --> V1[aurora-data: covers, logs, backups]
-  A --> V2[aurora-cache: HLS work files]
-  A --> V3[aurora-models: analysis models]
+  A --> V1[norsona-data: covers, logs, backups]
+  A --> V2[norsona-cache: HLS work files]
+  A --> V3[norsona-models: analysis models]
 ```
 
-- The database has **no published port**: only Norsona reaches it, on the project's own network. Its data is in the `aurora-db` volume.
+- The database has **no published port**: only Norsona reaches it, on the project's own network. Its data is in the `norsona-db` volume.
 - `docker compose down` keeps every volume. `docker compose down -v` **deletes** them, your database included.
-- Back up `aurora-data` and the database with exports; `aurora-cache` and `aurora-models` are rebuilt when lost. See [Backups](/server/backups).
+- Back up `norsona-data` and the database with exports; `norsona-cache` and `norsona-models` are rebuilt when lost. See [Backups](/server/backups).
 
 ## Licence
 
-Norsona is free software under the [GNU AGPL-3.0-only](https://github.com/destroptor-spec/NorthernLights/blob/main/LICENCE.md): if you run a modified Norsona for other people over a network, you must offer them its source code. Releases up to and including 1.0.0-rc.9 were published under the MIT License. The image also carries third-party software under its own terms, notably Essentia (AGPL-3.0) and ffmpeg. The analysis models it downloads are from the Essentia project, under CC BY-NC-SA 4.0 (non-commercial).
+Norsona is free software under the [GNU AGPL-3.0-only](https://github.com/destroptor-spec/norsona/blob/main/LICENCE.md): if you run a modified Norsona for other people over a network, you must offer them its source code. Releases up to and including 1.0.0-rc.9 were published under the MIT License. The image also carries third-party software under its own terms, notably Essentia (AGPL-3.0) and ffmpeg. The analysis models it downloads are from the Essentia project, under CC BY-NC-SA 4.0 (non-commercial).
 
 ## Next steps
 

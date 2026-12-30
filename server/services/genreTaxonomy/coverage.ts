@@ -1,5 +1,5 @@
 /**
- * Mapping coverage and the phase-1 gate (docs/Aurora genre and style
+ * Mapping coverage and the phase-1 gate (docs/Norsona genre and style
  * redesign.md): at least 95 % of tagged tracks have a mapping, and every
  * mapping used by a track tag has been reviewed. Tracks whose only tags are
  * ignored placeholders ("Other", "None") count as untagged, not unmapped.

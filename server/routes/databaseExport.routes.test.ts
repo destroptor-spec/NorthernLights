@@ -36,14 +36,14 @@ describe('database export routes', () => {
     };
     expect(await attempt('/api/admin/db/exports/download')).toBe(true);
     expect(await attempt('/api/admin/db/exports')).toBe(false);
-    expect(await attempt('/api/admin/db/exports/aurora-20261013T074103Z-2fb18b6.dump/download-ticket')).toBe(false);
+    expect(await attempt('/api/admin/db/exports/norsona-20261013T074103Z-2fb18b6.dump/download-ticket')).toBe(false);
   });
 
   describe('GET /db/exports/download', () => {
-    const name = 'aurora-20261013T074103Z-2fb18b6.dump';
+    const name = 'norsona-20261013T074103Z-2fb18b6.dump';
     let dir: string;
     beforeEach(() => {
-      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-export-route-'));
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-export-route-'));
       process.env.DB_EXPORT_DIR = dir;
       fs.writeFileSync(path.join(dir, name), 'PGDMP-data');
       fs.writeFileSync(path.join(dir, name.replace('.dump', '.json')), '{"name":"x"}');
@@ -81,7 +81,7 @@ describe('database export routes', () => {
       expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'application/x-tar');
       expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
       expect(res.setHeader).toHaveBeenCalledWith('Content-Length', String(body.length));
-      const out = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-export-route-out-'));
+      const out = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-export-route-out-'));
       fs.writeFileSync(path.join(out, tar), body);
       expect(fs.readFileSync(await unpackBundle(path.join(out, tar), out), 'utf8')).toBe('PGDMP-data');
       expect(fs.readFileSync(path.join(out, name.replace('.dump', '.json')), 'utf8')).toBe('{"name":"x"}');

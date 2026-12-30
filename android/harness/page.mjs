@@ -3,7 +3,7 @@
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function openPage(device) {
-  const pid = (await device.shell('pidof app.aurora.player')).trim();
+  const pid = (await device.shell('pidof app.norsona')).trim();
   const port = (await device.adb('forward', 'tcp:0', `localabstract:webview_devtools_remote_${pid}`)).trim();
   let target;
   for (let attempt = 0; attempt < 40 && !target; attempt++) {

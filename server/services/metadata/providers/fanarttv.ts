@@ -28,7 +28,7 @@ export interface FanartArtist {
 
 // The admin's project API key only. fanart.tv also offers a personal key
 // (client_key) that shows newly added images sooner; a personal key belongs to
-// one fanart.tv user, so Aurora doesn't use one for the whole server.
+// one fanart.tv user, so Norsona doesn't use one for the whole server.
 async function fanartGet<T>(path: string, apiKey: string): Promise<T | null> {
   return fanartTvThrottle.run(async () => {
     const params = new URLSearchParams({ api_key: apiKey });

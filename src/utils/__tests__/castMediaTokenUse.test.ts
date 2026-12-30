@@ -3,8 +3,8 @@ import { ReceiverFollowAcks } from '../receiverSessionFollow';
 
 jest.mock('../PlaybackManager', () => ({ playbackManager: {} }));
 jest.mock('../../store', () => ({ usePlayerStore: { getState: () => ({ streamingQuality: 'auto', playlist: [], currentIndex: 0, getAuthHeader: () => ({ Authorization: 'Bearer login' }) }), setState: jest.fn() } }));
-jest.mock('../../api/auroraApi', () => ({ ...jest.requireActual('../../api/auroraApi'), signArtworkLinks: jest.fn() }));
-import { signArtworkLinks } from '../../api/auroraApi';
+jest.mock('../../api/norsonaApi', () => ({ ...jest.requireActual('../../api/norsonaApi'), signArtworkLinks: jest.fn() }));
+import { signArtworkLinks } from '../../api/norsonaApi';
 
 /**
  * 6a-2 (docs/listen-together.md): what a Cast session shows every sender
@@ -38,8 +38,8 @@ function manager(token: string | null, customAppId: string | null = '041FEA05') 
 
 const track = {
   queueEntryId: 'e1', title: 'Lonely', artist: 'A',
-  url: 'https://aurora.example/api/stream/t1/playlist.m3u8?quality=auto&token=login-30d',
-  artUrl: 'https://aurora.example/api/v1/artwork/h1?token=login-30d',
+  url: 'https://norsona.example/api/stream/t1/playlist.m3u8?quality=auto&token=login-30d',
+  artUrl: 'https://norsona.example/api/v1/artwork/h1?token=login-30d',
 };
 
 it('our receiver: no token in the URL or the media customData; the Cast token in the LOAD request (6a-3)', () => {
@@ -60,7 +60,7 @@ it("the LOAD request falls back to the URL's own token when no Cast token could 
 
 it('the default receiver fetches the URL as given: it keeps a token, the Cast one', () => {
   const m = manager('cast-12h', null);
-  expect(m.buildMediaInfo({ ...track, rawUrl: 'https://aurora.example/api/stream/t1/raw?token=login-30d' }).contentId).toContain('token=cast-12h');
+  expect(m.buildMediaInfo({ ...track, rawUrl: 'https://norsona.example/api/stream/t1/raw?token=login-30d' }).contentId).toContain('token=cast-12h');
   expect(m.loadRequestCustomData(track.url)).toBeUndefined();
 });
 
@@ -106,8 +106,8 @@ it('hands the receiver the Cast token with the session', async () => {
 });
 
 it('a signed artwork link goes without a token: it opens its one image by itself (6a-4)', () => {
-  const info = manager('cast-12h').buildMediaInfo({ ...track, artUrl: 'https://aurora.example/api/v1/artwork/h1?sig=abcdefghijklmnopqrstuv&token=login-30d' });
-  expect(info.metadata.images[0].url).toBe('https://aurora.example/api/v1/artwork/h1?sig=abcdefghijklmnopqrstuv');
+  const info = manager('cast-12h').buildMediaInfo({ ...track, artUrl: 'https://norsona.example/api/v1/artwork/h1?sig=abcdefghijklmnopqrstuv&token=login-30d' });
+  expect(info.metadata.images[0].url).toBe('https://norsona.example/api/v1/artwork/h1?sig=abcdefghijklmnopqrstuv');
 });
 
 it('counts artwork with a token as broadcast (6a-4)', () => {
@@ -119,7 +119,7 @@ it('counts artwork with a token as broadcast (6a-4)', () => {
 
 describe('artwork held unsigned, from a queue saved before links were signed (6a-4)', () => {
   // Prod 2026-10-27 15:22: cast-broadcast-token seen=artwork on a saved queue.
-  const unsigned = 'https://aurora.example/api/v1/artwork/ab12?token=login-30d';
+  const unsigned = 'https://norsona.example/api/v1/artwork/ab12?token=login-30d';
   const ready = (m: any, urls: Array<string | undefined>) => m.readySignedArtwork(urls);
 
   it('fetches signed links in one request, then uses them with no token', async () => {
@@ -128,7 +128,7 @@ describe('artwork held unsigned, from a queue saved before links were signed (6a
     await ready(m, [unsigned, unsigned, undefined]);
     expect(signArtworkLinks).toHaveBeenCalledWith({ Authorization: 'Bearer login' }, ['ab12']);
     const info = m.buildMediaInfo({ ...track, artUrl: unsigned });
-    expect(info.metadata.images[0].url).toBe('https://aurora.example/api/v1/artwork/ab12?sig=abcdefghijklmnopqrstuv');
+    expect(info.metadata.images[0].url).toBe('https://norsona.example/api/v1/artwork/ab12?sig=abcdefghijklmnopqrstuv');
     expect(ready(m, [unsigned])).toBeNull(); // known: no second request, no wait
   });
 
@@ -141,6 +141,6 @@ describe('artwork held unsigned, from a queue saved before links were signed (6a
   });
 
   it('asks for nothing when every link is signed', () => {
-    expect(ready(manager('cast-12h'), ['https://aurora.example/api/v1/artwork/ab12?sig=abcdefghijklmnopqrstuv'])).toBeNull();
+    expect(ready(manager('cast-12h'), ['https://norsona.example/api/v1/artwork/ab12?sig=abcdefghijklmnopqrstuv'])).toBeNull();
   });
 });

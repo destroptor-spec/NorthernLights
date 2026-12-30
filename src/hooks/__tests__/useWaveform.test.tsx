@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 
 const mockRequest = jest.fn();
-jest.mock('../../api/auroraApi', () => ({ auroraApiRequest: (path: string) => mockRequest(path) }));
+jest.mock('../../api/norsonaApi', () => ({ norsonaApiRequest: (path: string) => mockRequest(path) }));
 const mockState = { playlist: [] as { id: string }[], currentIndex: 0 as number | null, getAuthHeader: () => ({}) };
 jest.mock('../../store/index', () => {
   const usePlayerStore = (select: (s: unknown) => unknown) => select(mockState);

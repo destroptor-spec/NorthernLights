@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Aurora Cast Receiver</title>
+  <title>Norsona Cast Receiver</title>
   <style>
     :root {
       --bg: #030208;
@@ -695,7 +695,7 @@
       <div class="brand">
         <div class="brand-mark" aria-hidden="true"></div>
         <div class="brand-copy">
-          <div class="brand-title">Aurora</div>
+          <div class="brand-title">Norsona</div>
           <div class="brand-subtitle">Cast Receiver</div>
         </div>
       </div>
@@ -719,15 +719,15 @@
           <span class="kicker-line" aria-hidden="true"></span>
           <span id="meta-kicker">Ready for playback</span>
         </div>
-        <h1 id="track-title">Aurora Receiver</h1>
+        <h1 id="track-title">Norsona Receiver</h1>
         <p id="track-artist">Starting Cast session</p>
-        <p id="track-album">Preparing the Aurora receiver.</p>
+        <p id="track-album">Preparing the Norsona receiver.</p>
 
         <div class="state-banner is-visible" id="state-banner" data-state="APP_LOADING" aria-live="polite">
           <span class="state-spinner" aria-hidden="true"></span>
           <span id="state-banner-text">Starting receiver</span>
         </div>
-        <div class="idle-tip" id="idle-tip">Connect from Aurora to start playback.</div>
+        <div class="idle-tip" id="idle-tip">Connect from Norsona to start playback.</div>
 
         <div class="progress">
           <div class="progress-times">
@@ -769,7 +769,7 @@
     };
 
     try {
-      var LOG_TAG = 'NorthernLights';
+      var LOG_TAG = 'Norsona';
       var FORCED_CAST_CODEC = 'aac';
 
       var context = cast.framework.CastReceiverContext.getInstance();
@@ -818,10 +818,10 @@
       var BURNIN_SHIFT_MS = 60 * 1000;
       var IDLE_TIP_MS = 45 * 1000;
       var IDLE_TIPS = [
-        'Connect from Aurora to start playback.',
-        'Open Aurora on your phone to control this receiver.',
+        'Connect from Norsona to start playback.',
+        'Open Norsona on your phone to control this receiver.',
         'Queue changes appear here without interrupting playback.',
-        'Aurora is ready on this screen.'
+        'Norsona is ready on this screen.'
       ];
       var currentAuthToken = '';
       // The device whose cast plays here: the sender of the last LOAD that
@@ -837,7 +837,7 @@
       var pendingMediaInfo = null;
       var receiverStopReason = '';
       // Set when following the session ended because its credential ran out:
-      // the idle screen then asks for Aurora instead of rotating tips.
+      // the idle screen then asks for Norsona instead of rotating tips.
       var followEndedTip = '';
       var lastPlaybackActivityAt = Date.now();
       var dimmedLogged = false;
@@ -1039,7 +1039,7 @@
         }
       }
 
-      // ── Aurora status channel (diagnostic stage) ─────────────────────────
+      // ── Norsona status channel (diagnostic stage) ─────────────────────────
       // The SDK's own MEDIA_STATUS relay drops queue-item customData, so the
       // sender cannot see the queueEntryId it assigned and has to reconstruct
       // track identity by URL-matching a contentId that goes stale mid-track.
@@ -1535,7 +1535,7 @@
             },
             setVolume: function(level) { context.setSystemVolumeLevel(level); },
             onStopped: function(reason) {
-              if (reason === 'expired') followEndedTip = 'Open Aurora to keep playing.';
+              if (reason === 'expired') followEndedTip = 'Open Norsona to keep playing.';
               syncUi(true);
               broadcastAuroraStatus('follow-stopped');
             }
@@ -1767,9 +1767,9 @@
         var now = Date.now();
         var mediaInfo = getActiveMediaInfo();
         var hasMedia = Boolean(mediaInfo);
-        var title = hasMedia ? getDisplayTitle(mediaInfo) : 'Aurora Receiver';
+        var title = hasMedia ? getDisplayTitle(mediaInfo) : 'Norsona Receiver';
         var artist = hasMedia ? getDisplayArtist(mediaInfo) : 'Waiting for media';
-        var album = hasMedia ? getDisplayAlbum(mediaInfo) : 'Start casting from Aurora.';
+        var album = hasMedia ? getDisplayAlbum(mediaInfo) : 'Start casting from Norsona.';
         var imageUrl = hasMedia ? getImageUrl(mediaInfo) : '';
         var currentTime = playerManager.getCurrentTimeSec ? playerManager.getCurrentTimeSec() : 0;
         var duration = playerManager.getDurationSec ? playerManager.getDurationSec() : NaN;
@@ -1827,7 +1827,7 @@
         }
 
         if (force || lastRender.title !== title) {
-          ui.title.textContent = title || 'Aurora Receiver';
+          ui.title.textContent = title || 'Norsona Receiver';
           lastRender.title = title;
         }
         if (force || lastRender.artist !== artist) {
@@ -1835,7 +1835,7 @@
           lastRender.artist = artist;
         }
         if (force || lastRender.album !== album) {
-          ui.album.textContent = album || 'Start casting from Aurora.';
+          ui.album.textContent = album || 'Start casting from Norsona.';
           lastRender.album = album;
         }
 
@@ -2194,7 +2194,7 @@
             }
           }
 
-          // Something plays again: the "Open Aurora" idle hint no longer applies.
+          // Something plays again: the "Open Norsona" idle hint no longer applies.
           followEndedTip = '';
           // Whose cast this LOAD starts. CAF's own queue advances and the
           // loads the follower builds (auroraFollow) name nobody and change
@@ -2368,7 +2368,7 @@
         } catch (broadcastError) { /* ignore */ }
       }, 15000);
 
-      // Finer cadence for the Aurora status channel: the sender needs position
+      // Finer cadence for the Norsona status channel: the sender needs position
       // often enough to interpolate a progress bar between messages.
       setInterval(function() {
         try {

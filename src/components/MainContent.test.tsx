@@ -27,13 +27,13 @@ it.each([
 ])('mounts %s while artist pages are pending', (path, text) => {
   render(<MemoryRouter initialEntries={[path]}><MainContent /></MemoryRouter>);
   expect(screen.getByText(text)).toBeTruthy();
-  expect(screen.queryByText('NorthernLights')).toBeNull();
+  expect(screen.queryByText('Norsona')).toBeNull();
 });
 
 it('shows folder setup on home only after a successful empty load', () => {
   mockState.isLibraryLoading = false;
   render(<MemoryRouter initialEntries={['/library']}><MainContent /></MemoryRouter>);
-  expect(screen.getByText('NorthernLights')).toBeTruthy();
+  expect(screen.getByText('Norsona')).toBeTruthy();
 });
 
 it('does not mistake a failed load for an empty library', () => {
@@ -41,5 +41,5 @@ it('does not mistake a failed load for an empty library', () => {
   mockState.libraryError = 'Offline';
   render(<MemoryRouter initialEntries={['/library/artists']}><MainContent /></MemoryRouter>);
   expect(screen.getByText('Library route')).toBeTruthy();
-  expect(screen.queryByText('NorthernLights')).toBeNull();
+  expect(screen.queryByText('Norsona')).toBeNull();
 });

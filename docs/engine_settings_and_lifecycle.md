@@ -1,6 +1,6 @@
 # Engine Settings & Hub Lifecycle
 
-What the listener's recommendation settings do, and how the Hub's AI playlists are refreshed. How the score itself works is in [Aurora genre and style redesign](Aurora%20genre%20and%20style%20redesign.md) (AI playlists; its "Settings" table is the reference for each setting's role).
+What the listener's recommendation settings do, and how the Hub's AI playlists are refreshed. How the score itself works is in [Norsona genre and style redesign](Norsona%20genre%20and%20style%20redesign.md) (AI playlists; its "Settings" table is the reference for each setting's role).
 
 ## 1. Settings
 

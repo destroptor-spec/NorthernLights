@@ -67,12 +67,12 @@ This uses the [request helper](/listener-api/authentication#a-request-helper) an
 
 ```javascript
 import Hls from "hls.js";
-import { aurora, AURORA_URL } from "./aurora.js";
+import { norsona, NORSONA_URL } from "./norsona.js";
 
 const canPlayHls = (audio) => audio.canPlayType("application/vnd.apple.mpegurl") !== "";
 
 export async function resolve(trackId, quality = "auto") {
-  const { data } = await aurora(`/tracks/${encodeURIComponent(trackId)}/playback`, {
+  const { data } = await norsona(`/tracks/${encodeURIComponent(trackId)}/playback`, {
     method: "POST",
     body: {
       quality,
@@ -92,7 +92,7 @@ export async function play(audio, trackId, quality = "auto") {
   // Prefer a direct source when one came back (only for quality "source").
   const source = descriptor.sources.find((s) => s.kind === "direct")
     ?? descriptor.sources.find((s) => s.kind === "hls");
-  const url = new URL(source.url, AURORA_URL).href;   // sources are relative
+  const url = new URL(source.url, NORSONA_URL).href;   // sources are relative
 
   hls?.destroy();
   hls = undefined;
@@ -144,7 +144,7 @@ A direct source serves byte ranges, so a native player can seek without download
 ```bash
 curl -s -D - -o part.flac \
   -H "Range: bytes=0-1048575" \
-  "$AURORA_URL/api/v1/media/tracks/L211c2ljL0JvcmVhbGlzLzAxLmZsYWM?token=$MEDIA_TOKEN"
+  "$NORSONA_URL/api/v1/media/tracks/L211c2ljL0JvcmVhbGlzLzAxLmZsYWM?token=$MEDIA_TOKEN"
 ```
 
 ```http

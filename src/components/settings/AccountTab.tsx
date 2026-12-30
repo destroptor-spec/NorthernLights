@@ -9,7 +9,7 @@ import type { AccountProtection } from '../../../shared/accountProtection';
 
 // Why this account can't be deleted, in the owner's own words.
 const OWN_ACCOUNT_PROTECTION: Record<AccountProtection, string> = {
-    owner: 'You own this Aurora server, so this account can\'t be deleted.',
+    owner: 'You own this Norsona server, so this account can\'t be deleted.',
     'last-admin': 'You\'re the only admin. Make another user an admin before deleting this account.',
 };
 
@@ -107,7 +107,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({ onClose }) => {
                         Signed in as
                     </div>
                     <h4>{username}</h4>
-                    <p>{roleLabel} access on this Aurora server</p>
+                    <p>{roleLabel} access on this Norsona server</p>
                 </div>
             </section>
 

@@ -1,5 +1,5 @@
 import type { PlaybackSession, SessionInvitePreview, SessionMembers } from '../../../shared/api/v1';
-import { AuroraApiError } from '../../api/auroraApi';
+import { NorsonaApiError } from '../../api/norsonaApi';
 import * as api from '../../api/listenTogether';
 import { usePlayerStore } from '../../store';
 import { useListenTogetherStore } from '../../store/listenTogether';
@@ -89,12 +89,12 @@ describe('the invitee', () => {
   });
 
   it('says why a link or a join failed, and only then', async () => {
-    mocked.previewSessionInvite.mockRejectedValue(new AuroraApiError('gone', 404, 'SESSION_INVITE_NOT_FOUND'));
+    mocked.previewSessionInvite.mockRejectedValue(new NorsonaApiError('gone', 404, 'SESSION_INVITE_NOT_FOUND'));
     await openInviteLink('tok');
     expect(addToast).toHaveBeenLastCalledWith("This invite link doesn't work any more.", 'error');
 
     useListenTogetherStore.setState({ prompt: { token: 'tok', preview: preview() } });
-    mocked.joinSessionByInvite.mockRejectedValue(new AuroraApiError('private', 409, 'SESSION_NOT_JOINABLE'));
+    mocked.joinSessionByInvite.mockRejectedValue(new NorsonaApiError('private', 409, 'SESSION_NOT_JOINABLE'));
     expect(await joinInvite()).toBe(false);
     expect(addToast).toHaveBeenLastCalledWith("Andreas' Gig is private right now.", 'error');
     expect(useListenTogetherStore.getState().shared).toBeNull();
@@ -290,7 +290,7 @@ describe('gigs nearby (6e)', () => {
   });
 
   it("says when a gig isn't there any more", async () => {
-    mocked.joinNearbyGig.mockRejectedValue(new AuroraApiError('gone', 404, 'PLAYBACK_SESSION_NOT_FOUND'));
+    mocked.joinNearbyGig.mockRejectedValue(new NorsonaApiError('gone', 404, 'PLAYBACK_SESSION_NOT_FOUND'));
     mocked.listNearbyGigs.mockResolvedValue([]);
     await joinNearby(gig);
     expect(addToast).toHaveBeenLastCalledWith("Andreas' Gig isn't available any more.", 'error');

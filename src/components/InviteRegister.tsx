@@ -224,7 +224,7 @@ export const InviteRegister: React.FC = () => {
             </p>
           ) : (
             <p className="text-sm text-[var(--color-text-muted)] mt-1">
-              Choose a username to join Aurora.
+              Choose a username to join Norsona.
             </p>
           )}
         </div>

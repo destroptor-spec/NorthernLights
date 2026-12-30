@@ -3,25 +3,25 @@ title: "Get a label's popular songs"
 openapi: "GET /labels/{id}/popular"
 description: "A label's most listened songs in the library, from ListenBrainz."
 ---
-<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
 ListenBrainz listen counts for the recordings the label's files name (MusicBrainz recording ids, up to 3,000), when ListenBrainz is on the admin's Popular tracks list; one version of each song. Counts are kept 30 days and shared with artist pages, so the first request for a large label may take a few seconds. Last.fm has no label charts and is never asked. With nothing to show, `source` is `null` and `tracks` is empty: hide the section.
 
 <RequestExample>
 
 ```bash cURL
-curl "https://aurora.example.com/api/v1/labels/5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4/popular?limit=10" \
-  -H "Authorization: Bearer $AURORA_APP_KEY" \
-  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+curl "https://norsona.example.com/api/v1/labels/5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4/popular?limit=10" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID"
 ```
 
 ```javascript JavaScript
-// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+// NORSONA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
 const id = "5d2c8e71-0b4a-4f39-a6e2-91c7d3f0b8a4";
-const res = await fetch(`${AURORA_URL}/api/v1/labels/${encodeURIComponent(id)}/popular?${new URLSearchParams({"limit": "10"})}`, {
+const res = await fetch(`${NORSONA_URL}/api/v1/labels/${encodeURIComponent(id)}/popular?${new URLSearchParams({"limit": "10"})}`, {
   headers: {
     Authorization: `Bearer ${appKey}`,
-    "X-Aurora-Client-Id": clientId,
+    "X-Norsona-Client-Id": clientId,
   },
 });
 if (!res.ok) {

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { usePlayerStore } from '../store';
 import { Play, Pin, PinOff, Disc3, Wand2, Radio, Repeat, Rewind, Sunrise, Sun, Moon, Sunset, User2, ListMusic, Loader2 } from 'lucide-react';
 import type { TrackInfo } from '../utils/fileSystem';
-import { auroraApiRequest, type Track } from '../api/auroraApi';
+import { norsonaApiRequest, type Track } from '../api/norsonaApi';
 import { toPlayableTracks } from '../utils/playableTracks';
 import type { Playlist, LastOpenedAlbum } from '../store';
 import { useDominantColor } from '../hooks/useDominantColor';
@@ -1147,7 +1147,7 @@ export const Hub: React.FC = () => {
 
   const fetchSmartBundle = useCallback(async (options: { background?: boolean } = {}) => {
     try {
-      const data = await auroraApiRequest<any>('/hub/smart', getAuthHeader());
+      const data = await norsonaApiRequest<any>('/hub/smart', getAuthHeader());
       const nextBundle = toSmartBundle(data);
       saveHubSnapshot(userId, { smart: data });
       const nextSignature = getSmartBundleSignature(nextBundle);
@@ -1235,7 +1235,7 @@ export const Hub: React.FC = () => {
     let tracks: TrackInfo[] = library.filter((t: any) => (type === 'album' ? t.albumId : t.artistId) === id);
     if (tracks.length === 0) {
       try {
-        const entity = await auroraApiRequest<{ tracks: Track[] }>(
+        const entity = await norsonaApiRequest<{ tracks: Track[] }>(
           `/${type === 'album' ? 'albums' : 'artists'}/${encodeURIComponent(id)}`, getAuthHeader());
         tracks = toPlayableTracks(entity.tracks || []);
       } catch (e) {
@@ -1309,7 +1309,7 @@ export const Hub: React.FC = () => {
       playLabel: 'Play Radio',
       noun: 'radio',
       loadTracks: async () => {
-        const playlist = await auroraApiRequest<{ id: string }>('/hub/artist-radio', getAuthHeader(), {
+        const playlist = await norsonaApiRequest<{ id: string }>('/hub/artist-radio', getAuthHeader(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ artistId: candidate.artistId }),
@@ -1356,7 +1356,7 @@ export const Hub: React.FC = () => {
     if (radioLoadingId) return;
     setRadioLoadingId(candidate.artistId);
     try {
-      const playlist = await auroraApiRequest<{ id: string }>('/hub/artist-radio', getAuthHeader(), {
+      const playlist = await norsonaApiRequest<{ id: string }>('/hub/artist-radio', getAuthHeader(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ artistId: candidate.artistId }),
@@ -1377,7 +1377,7 @@ export const Hub: React.FC = () => {
   const fetchHubData = useCallback(async (options: { background?: boolean } = {}) => {
     try {
       const url = options.background ? '/hub?queueRefresh=false' : '/hub';
-      const data = await auroraApiRequest<any[]>(url, getAuthHeader());
+      const data = await norsonaApiRequest<any[]>(url, getAuthHeader());
       const mappedCollections = toCollections(data);
       saveHubSnapshot(userId, { collections: data || [] });
 
@@ -1452,7 +1452,7 @@ export const Hub: React.FC = () => {
     // The request waits for the LLM, which can take a minute or more.
     addToast('Regenerating hub playlists… this can take a minute.', 'info');
     try {
-      const data = await auroraApiRequest<{ skipped: boolean; reason: string | null; generated: number }>(
+      const data = await norsonaApiRequest<{ skipped: boolean; reason: string | null; generated: number }>(
         '/hub/regenerate', getAuthHeader(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: true }) });
       if (data.skipped) {
         throw new Error(data.reason || 'Playlist generation was skipped.');

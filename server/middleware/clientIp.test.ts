@@ -75,6 +75,7 @@ describe('getTrustedClientIp', () => {
       "import path from 'path';",
       "import dotenv from 'dotenv';",
       "import { APP_ROOT } from './config/appRoot';",
+      "import { applyFormerSettingNames } from './config/formerNames';",
       "import { applySecretFiles, SecretFileError } from './config/secretFiles';",
     ]);
     expect(loader).toMatch(/^dotenv\.config\(/m);

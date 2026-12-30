@@ -8,7 +8,7 @@ const DAY = 24 * 60 * 60 * 1000;
 let dir: string;
 const policy = (extra: Partial<LogPolicy> = {}): LogPolicy => ({ dir, maxFileBytes: 100, keepFiles: 3, retentionMs: 30 * DAY, ...extra });
 
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-logs-')); });
+beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-logs-')); });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 test('the policy reads .env, with 50 MB × 5 and 30 days by default', () => {
@@ -32,7 +32,7 @@ test('a log never writes outside the log folder', () => {
   expect(() => new RotatingLogFile('../escape.log', policy())).toThrow();
 });
 
-test('expiry removes Aurora\'s old logs and extra copies, and nothing else', () => {
+test('expiry removes Norsona\'s old logs and extra copies, and nothing else', () => {
   const touch = (name: string, ageDays: number) => {
     const file = path.join(dir, name);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -46,7 +46,7 @@ test('expiry removes Aurora\'s old logs and extra copies, and nothing else', () 
   touch('auth.log', 31);
   touch('hls-sessions/a--b--c.log', 31);
   touch('hls-sessions/d--e--f.log', 2);
-  touch('my-notes.log', 365);         // not Aurora's
+  touch('my-notes.log', 365);         // not Norsona's
   touch('production.log.bak', 365);   // not a rotated copy
   expect(pruneLogs(policy())).toBe(4);
   expect(fs.readdirSync(dir).sort()).toEqual(['hls-sessions', 'my-notes.log', 'production.log', 'production.log.bak']);

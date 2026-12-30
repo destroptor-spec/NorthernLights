@@ -72,7 +72,7 @@ export const LibraryFolderModal: React.FC<{
               spellCheck={false}
               className="dialog-field font-mono"
             />
-            <p id={pathHintId} className="text-xs text-[var(--color-text-muted)]">The folder's path as the Aurora server sees it. In a container, that's where the folder is mounted.</p>
+            <p id={pathHintId} className="text-xs text-[var(--color-text-muted)]">The folder's path as the Norsona server sees it. In a container, that's where the folder is mounted.</p>
           </div>
           <div className="flex gap-3">
             <button type="submit" disabled={!ready} className="btn btn-primary flex-1 disabled:opacity-50 disabled:cursor-not-allowed">

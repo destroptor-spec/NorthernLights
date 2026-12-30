@@ -1,6 +1,6 @@
 /**
  * Genre & style taxonomy: startup seeding, tag mapping (phase 1), fusion
- * (phase 2) and style centroids (phase 3) of docs/Aurora genre and style
+ * (phase 2) and style centroids (phase 3) of docs/Norsona genre and style
  * redesign.md. Runs in the background after the database connects; nothing
  * here blocks playback or scanning.
  */
@@ -83,7 +83,7 @@ export async function initializeGenreTaxonomy(): Promise<void> {
   })().finally(() => { running = null; });
   // Optional provider evidence: slow, resumable; does nothing without a provider.
   void running.then(() => startArtistTagBackfill()).catch(() => {});
-  // Release country and lyrics language of files scanned before Aurora kept them.
+  // Release country and lyrics language of files scanned before Norsona kept them.
   void running.then(() => startFileOriginBackfill(initDB)).catch(() => {});
   return running;
 }

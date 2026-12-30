@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Ban, Copy, KeyRound, Laptop, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { usePlayerStore } from '../../store/index';
 import { useToast } from '../../hooks/useToast';
-import { auroraApiRequest, type AuroraClient } from '../../api/auroraApi';
+import { norsonaApiRequest, type NorsonaClient } from '../../api/norsonaApi';
 import { ConfirmModal } from '../ConfirmModal';
 import { PromptModal } from '../PromptModal';
 
@@ -16,9 +16,9 @@ interface ApiKeyRecord {
     revokedAt: string | number | null;
 }
 
-type AccessKind = 'aurora' | 'subsonic';
+type AccessKind = 'norsona' | 'subsonic';
 
-const asAppKey = (client: AuroraClient): ApiKeyRecord => ({
+const asAppKey = (client: NorsonaClient): ApiKeyRecord => ({
     id: client.id,
     name: client.name,
     prefix: client.prefix,
@@ -33,8 +33,8 @@ export const ApiKeysTab: React.FC = () => {
     const openSubsonicEnabled = usePlayerStore(state => state.openSubsonicEnabled);
     const { addToast } = useToast();
 
-    const [accessKind, setAccessKind] = useState<AccessKind>('aurora');
-    const [auroraKeys, setAuroraKeys] = useState<ApiKeyRecord[]>([]);
+    const [accessKind, setAccessKind] = useState<AccessKind>('norsona');
+    const [norsonaKeys, setNorsonaKeys] = useState<ApiKeyRecord[]>([]);
     const [subsonicKeys, setSubsonicKeys] = useState<ApiKeyRecord[]>([]);
     const [isLoadingKeys, setIsLoadingKeys] = useState(true);
     const [isCreatingKey, setIsCreatingKey] = useState(false);
@@ -45,8 +45,8 @@ export const ApiKeysTab: React.FC = () => {
     const isMountedRef = useRef(true);
 
     const showToast = (msg: string, type: 'success' | 'error' | 'info') => addToast(msg, type);
-    const keys = accessKind === 'aurora' ? auroraKeys : subsonicKeys;
-    const isAccessEnabled = accessKind === 'aurora' || openSubsonicEnabled;
+    const keys = accessKind === 'norsona' ? norsonaKeys : subsonicKeys;
+    const isAccessEnabled = accessKind === 'norsona' || openSubsonicEnabled;
 
     useEffect(() => () => { isMountedRef.current = false; }, []);
 
@@ -54,13 +54,13 @@ export const ApiKeysTab: React.FC = () => {
         try {
             const authHeaders = getAuthHeader();
             const [apps, subsonicResponse] = await Promise.all([
-                auroraApiRequest<AuroraClient[]>('/app-keys', authHeaders),
+                norsonaApiRequest<NorsonaClient[]>('/app-keys', authHeaders),
                 fetch('/api/auth/subsonic-api-keys', { headers: authHeaders }),
             ]);
             const subsonicData = await subsonicResponse.json().catch(() => ({}));
             if (!subsonicResponse.ok) throw new Error(subsonicData.error || 'Failed to load OpenSubsonic keys');
             if (isMountedRef.current) {
-                setAuroraKeys(apps.map(asAppKey));
+                setNorsonaKeys(apps.map(asAppKey));
                 setSubsonicKeys(Array.isArray(subsonicData.keys) ? subsonicData.keys : []);
             }
         } catch (error) {
@@ -74,19 +74,19 @@ export const ApiKeysTab: React.FC = () => {
 
     const createKey = () => {
         if (!isAccessEnabled) return;
-        const isAurora = accessKind === 'aurora';
+        const isNorsona = accessKind === 'norsona';
         setPromptDialog({
-            title: isAurora ? 'Connect an Aurora App' : 'Create OpenSubsonic Key',
-            label: isAurora ? 'Name the desktop app or device.' : 'Name this Subsonic client key.',
-            placeholder: isAurora ? 'Aurora Desktop on Framework' : 'Symfonium on Pixel',
+            title: isNorsona ? 'Connect a Norsona App' : 'Create OpenSubsonic Key',
+            label: isNorsona ? 'Name the desktop app or device.' : 'Name this Subsonic client key.',
+            placeholder: isNorsona ? 'Norsona Desktop on Framework' : 'Symfonium on Pixel',
             confirmLabel: 'Create Key',
             onSubmit: async (name) => {
                 setPromptDialog(null);
                 setIsCreatingKey(true);
                 try {
                     let key: string;
-                    if (isAurora) {
-                        const created = await auroraApiRequest<{ key: string }>('/app-keys', getAuthHeader(), {
+                    if (isNorsona) {
+                        const created = await norsonaApiRequest<{ key: string }>('/app-keys', getAuthHeader(), {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ name, platform: 'desktop' }),
@@ -100,7 +100,7 @@ export const ApiKeysTab: React.FC = () => {
                         if (!response.ok || !created.key) throw new Error(created.error || 'Failed to create API key');
                         key = created.key;
                     }
-                    setRevealedKey({ label: isAurora ? 'Aurora app key — shown once' : 'OpenSubsonic key — shown once', value: key });
+                    setRevealedKey({ label: isNorsona ? 'Norsona app key — shown once' : 'OpenSubsonic key — shown once', value: key });
                     await fetchKeys();
                     showToast('API key created', 'success');
                 } catch (error) {
@@ -114,7 +114,7 @@ export const ApiKeysTab: React.FC = () => {
 
     const rotateKey = (key: ApiKeyRecord) => {
         if (!isAccessEnabled || key.revokedAt) return;
-        const isAurora = accessKind === 'aurora';
+        const isNorsona = accessKind === 'norsona';
         setConfirmDialog({
             title: 'Rotate API Key',
             message: `Rotate "${key.name}"? The current secret stops working immediately and the replacement is shown once.`,
@@ -124,8 +124,8 @@ export const ApiKeysTab: React.FC = () => {
                 setPendingKeyId(key.id);
                 try {
                     let rotated: { key: string };
-                    if (isAurora) {
-                        rotated = await auroraApiRequest<{ key: string }>(`/app-keys/${encodeURIComponent(key.id)}/rotate`, getAuthHeader(), { method: 'POST' });
+                    if (isNorsona) {
+                        rotated = await norsonaApiRequest<{ key: string }>(`/app-keys/${encodeURIComponent(key.id)}/rotate`, getAuthHeader(), { method: 'POST' });
                     } else {
                         const response = await fetch(`/api/auth/subsonic-api-keys/${encodeURIComponent(key.id)}/rotate`, { method: 'POST', headers: getAuthHeader() });
                         const payload = await response.json().catch(() => ({}));
@@ -146,7 +146,7 @@ export const ApiKeysTab: React.FC = () => {
 
     const removeKey = (key: ApiKeyRecord) => {
         const isRevoked = Boolean(key.revokedAt);
-        const isAurora = accessKind === 'aurora';
+        const isNorsona = accessKind === 'norsona';
         setConfirmDialog({
             title: isRevoked ? 'Delete API Key' : 'Revoke API Key',
             message: isRevoked ? `Delete the revoked record "${key.name}"?` : `Revoke "${key.name}"? That client will lose access immediately.`,
@@ -155,8 +155,8 @@ export const ApiKeysTab: React.FC = () => {
                 setConfirmDialog(null);
                 setPendingKeyId(key.id);
                 try {
-                    if (isAurora) {
-                        await auroraApiRequest(`/app-keys/${encodeURIComponent(key.id)}`, getAuthHeader(), { method: 'DELETE' });
+                    if (isNorsona) {
+                        await norsonaApiRequest(`/app-keys/${encodeURIComponent(key.id)}`, getAuthHeader(), { method: 'DELETE' });
                     } else {
                         const response = await fetch(`/api/auth/subsonic-api-keys/${encodeURIComponent(key.id)}`, { method: 'DELETE', headers: getAuthHeader() });
                         const payload = await response.json().catch(() => ({}));
@@ -191,8 +191,8 @@ export const ApiKeysTab: React.FC = () => {
             </header>
 
             <div className="account-api-key-tabs" role="tablist" aria-label="API type">
-                <button type="button" role="tab" aria-selected={accessKind === 'aurora'} className={`btn btn-tab ${accessKind === 'aurora' ? 'active' : ''}`} onClick={() => { setAccessKind('aurora'); setRevealedKey(null); }}>
-                    Aurora Apps
+                <button type="button" role="tab" aria-selected={accessKind === 'norsona'} className={`btn btn-tab ${accessKind === 'norsona' ? 'active' : ''}`} onClick={() => { setAccessKind('norsona'); setRevealedKey(null); }}>
+                    Norsona Apps
                 </button>
                 <button type="button" role="tab" aria-selected={accessKind === 'subsonic'} className={`btn btn-tab ${accessKind === 'subsonic' ? 'active' : ''}`} onClick={() => { setAccessKind('subsonic'); setRevealedKey(null); }}>
                     OpenSubsonic
@@ -201,10 +201,10 @@ export const ApiKeysTab: React.FC = () => {
 
             <section className="account-panel account-panel--subsonic">
                 <div className="account-panel__header">
-                    <div className="account-panel__title">{accessKind === 'aurora' ? <Laptop size={17} aria-hidden="true" /> : <KeyRound size={17} aria-hidden="true" />}<h4>{accessKind === 'aurora' ? 'Aurora Listener Apps' : 'OpenSubsonic Clients'}</h4></div>
-                    <p>{accessKind === 'aurora'
-                        ? 'Connect a dedicated Aurora desktop app with a manual key, or approve the short code it displays. Access is limited to listening, playlists, preferences, and playback sessions.'
-                        : openSubsonicEnabled ? 'Create one key per Subsonic client. Aurora app keys do not work at /rest.' : 'OpenSubsonic is disabled by an admin. Existing keys remain stored.'}</p>
+                    <div className="account-panel__title">{accessKind === 'norsona' ? <Laptop size={17} aria-hidden="true" /> : <KeyRound size={17} aria-hidden="true" />}<h4>{accessKind === 'norsona' ? 'Norsona Listener Apps' : 'OpenSubsonic Clients'}</h4></div>
+                    <p>{accessKind === 'norsona'
+                        ? 'Connect a dedicated Norsona desktop app with a manual key, or approve the short code it displays. Access is limited to listening, playlists, preferences, and playback sessions.'
+                        : openSubsonicEnabled ? 'Create one key per Subsonic client. Norsona app keys do not work at /rest.' : 'OpenSubsonic is disabled by an admin. Existing keys remain stored.'}</p>
                 </div>
 
                 {!isAccessEnabled && <div className="account-api-key-disabled" role="status"><Ban size={16} aria-hidden="true" /><span>OpenSubsonic requests are unavailable until an admin enables them.</span></div>}
@@ -213,7 +213,7 @@ export const ApiKeysTab: React.FC = () => {
 
                 <div className="account-provider-list">
                     {isLoadingKeys ? <div className="account-provider account-provider--empty"><div className="account-provider__copy"><h5>Loading keys</h5><p>Checking client access for this account.</p></div></div>
-                        : keys.length === 0 ? <div className="account-provider account-provider--empty"><div className="account-provider__copy"><h5>No connected clients</h5><p>{accessKind === 'aurora' ? 'Create a manual key, or approve a pairing code from the desktop app.' : 'Create a key and paste it into your Subsonic client.'}</p></div></div>
+                        : keys.length === 0 ? <div className="account-provider account-provider--empty"><div className="account-provider__copy"><h5>No connected clients</h5><p>{accessKind === 'norsona' ? 'Create a manual key, or approve a pairing code from the desktop app.' : 'Create a key and paste it into your Subsonic client.'}</p></div></div>
                         : keys.map(key => {
                             const isRevoked = Boolean(key.revokedAt);
                             const isPending = pendingKeyId === key.id;
@@ -221,7 +221,7 @@ export const ApiKeysTab: React.FC = () => {
                         })}
                 </div>
 
-                <button type="button" onClick={createKey} disabled={!isAccessEnabled || isCreatingKey} className="btn btn-primary btn-sm account-api-key-create disabled:opacity-50"><Plus size={15} aria-hidden="true" />{isCreatingKey ? 'Creating...' : accessKind === 'aurora' ? 'Create Manual Key' : 'Create API Key'}</button>
+                <button type="button" onClick={createKey} disabled={!isAccessEnabled || isCreatingKey} className="btn btn-primary btn-sm account-api-key-create disabled:opacity-50"><Plus size={15} aria-hidden="true" />{isCreatingKey ? 'Creating...' : accessKind === 'norsona' ? 'Create Manual Key' : 'Create API Key'}</button>
             </section>
 
             {confirmDialog && <ConfirmModal title={confirmDialog.title} message={confirmDialog.message} confirmLabel={confirmDialog.confirmLabel} onConfirm={confirmDialog.onConfirm} onCancel={() => setConfirmDialog(null)} />}

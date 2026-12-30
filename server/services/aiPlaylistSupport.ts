@@ -1,9 +1,9 @@
 /**
- * The support check for custom AI playlists (docs/Aurora genre and style
+ * The support check for custom AI playlists (docs/Norsona genre and style
  * redesign.md, AI playlists → Special lists → Custom requests): a request
  * that names a theme with hard filters ("Dansk rap fra 90'erne" → Hip Hop,
  * Denmark or Danish, 1990s), or one that names a style ("Jazz for a dinner
- * party"), is only made when the library has enough of it. Otherwise Aurora
+ * party"), is only made when the library has enough of it. Otherwise Norsona
  * says how much there is, instead of padding the list with something else.
  */
 

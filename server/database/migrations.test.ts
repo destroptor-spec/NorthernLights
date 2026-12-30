@@ -85,7 +85,7 @@ describe('migrateSchema', () => {
     expect(db.statements.slice(-2)).toEqual(['SELECT pg_advisory_unlock($1)', 'RESET statement_timeout']);
   });
 
-  it('refuses a database that needs a newer Aurora, changing nothing', async () => {
+  it('refuses a database that needs a newer Norsona, changing nothing', async () => {
     const db = fakeDb({ ledger: [{ id: 1, checksum: checksum(baseline.sql), min_app_schema: 0 }, { id: 2, checksum: 'x', min_app_schema: 0 }, { id: 3, checksum: 'y', min_app_schema: 3 }] });
     const err = await migrateSchema(db.client, [baseline, second], quiet).catch(e => e);
     expect(err).toBeInstanceOf(SchemaTooNewError);
@@ -109,12 +109,12 @@ describe('migrateSchema', () => {
     expect(db.rows.map(r => r.min_app_schema)).toEqual([0, 2, 2]);
   });
 
-  it('waits for another Aurora holding the lock, and says so', async () => {
+  it('waits for another Norsona holding the lock, and says so', async () => {
     const db = fakeDb({ lockFree: false });
     const lines: string[] = [];
     await migrateSchema(db.client, [baseline], { log: l => lines.push(l) });
     expect(db.statements).toContain('SELECT pg_advisory_lock($1)');
-    expect(lines[0]).toMatch(/Another Aurora is migrating this database/);
+    expect(lines[0]).toMatch(/Another Norsona is migrating this database/);
   });
 });
 

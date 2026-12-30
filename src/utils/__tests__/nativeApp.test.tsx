@@ -6,7 +6,7 @@ import { connectNativeApp, goBack } from '../nativeApp';
 import type { NativeCommand, NativeEvent } from '../nativeBridge';
 
 const mockRequest = jest.fn((..._args: unknown[]) => Promise.resolve({}));
-jest.mock('../../api/auroraApi', () => ({ ...jest.requireActual('../../api/auroraApi'), auroraApiRequest: (...args: unknown[]) => mockRequest(...args) }));
+jest.mock('../../api/norsonaApi', () => ({ ...jest.requireActual('../../api/norsonaApi'), norsonaApiRequest: (...args: unknown[]) => mockRequest(...args) }));
 
 const Layer = ({ open, close }: { open: boolean; close: () => void }) => { useCloseOnBack(open, close); return null; };
 

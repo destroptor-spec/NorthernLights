@@ -347,7 +347,7 @@ function nameMatch(column: string, operator: string, value: string, p: number): 
 }
 
 /**
- * Fields read from what Aurora worked out rather than one column: genres and
+ * Fields read from what Norsona worked out rather than one column: genres and
  * styles (the fused profiles, as Genre Browse and the pages show them), labels
  * (from the files: an album's tracks, an artist's own tracks and the labels
  * MusicBrainz or Wikidata relate it to) and collaborations. `undefined`: not

@@ -78,7 +78,7 @@ export function resolveSetupStatus(
     };
   }
 
-  // Existing Aurora installs predate the onboarding flags. Treat a missing
+  // Existing Norsona installs predate the onboarding flags. Treat a missing
   // completion flag as complete so upgrades never force established admins
   // back through first-run setup.
   const onboardingCompleted = storedCompleted !== false;
@@ -131,7 +131,7 @@ function consumeAuthAttempt(req: any, res: any, bucket: keyof typeof AUTH_LIMITS
 }
 
 function generateSubsonicApiKeySecret() {
-  const key = `aurora_sub_${crypto.randomBytes(32).toString('base64url')}`;
+  const key = `norsona_sub_${crypto.randomBytes(32).toString('base64url')}`;
   return {
     key,
     keyPrefix: key.slice(0, SUBSONIC_API_KEY_PREFIX_LENGTH),
@@ -239,8 +239,8 @@ router.post('/setup/complete', authPublicMutationRateLimit, async (req, res) => 
       const missing = typeof setupCode !== 'string' || !setupCode.trim();
       logAuthEvent({ event: 'setup', outcome: missing ? 'setup_code_missing' : 'setup_code_wrong', ip: getTrustedClientIp(req), username });
       return res.status(403).json(missing
-        ? { error: "Enter the setup code from Aurora's log.", code: 'SETUP_CODE_REQUIRED' }
-        : { error: "That setup code isn't right. Use the newest one in Aurora's log: it changes when Aurora restarts.", code: 'SETUP_CODE_WRONG' });
+        ? { error: "Enter the setup code from Norsona's log.", code: 'SETUP_CODE_REQUIRED' }
+        : { error: "That setup code isn't right. Use the newest one in Norsona's log: it changes when Norsona restarts.", code: 'SETUP_CODE_WRONG' });
     }
   }
   if (!username || !password || username.length < 3 || password.length < MIN_PASSWORD_LENGTH) {
@@ -305,7 +305,7 @@ router.post('/setup/finalize', requireAdmin, async (_req, res) => {
     });
 
     if (!hasValidDirectory) {
-      return res.status(400).json({ error: 'Add a valid music directory before launching Aurora.' });
+      return res.status(400).json({ error: 'Add a valid music directory before launching Norsona.' });
     }
 
     await Promise.all([

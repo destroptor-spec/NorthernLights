@@ -54,12 +54,12 @@ const previousEnv = { ...process.env };
 beforeAll(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-status-'));
   Object.assign(process.env, {
-    AURORA_DATA_DIR: path.join(tmp, 'data'),
-    AURORA_CACHE_DIR: path.join(tmp, 'cache'),
+    NORSONA_DATA_DIR: path.join(tmp, 'data'),
+    NORSONA_CACHE_DIR: path.join(tmp, 'cache'),
     DB_PASSWORD: 'db-secret-password',
     DB_HOST: 'db.internal.example',
     LLM_API_KEY: 'env-llm-secret',
-    AURORA_DB_RECOVERY_TOKEN: 'recovery-secret-token',
+    NORSONA_DB_RECOVERY_TOKEN: 'recovery-secret-token',
   });
   for (const dir of ['data/art-cache', 'cache']) fs.mkdirSync(path.join(tmp, dir), { recursive: true });
   const router = require('./status.routes').default;

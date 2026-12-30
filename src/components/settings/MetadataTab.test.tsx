@@ -138,7 +138,7 @@ test('a paused or finished MusicBrainz import says so in words', async () => {
   const { unmount } = render(<MetadataTab />);
   fireEvent.click(screen.getByRole('button', { name: 'MusicBrainz' }));
   const at = new Date(Number(status.resumesAt)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  await screen.findByText(new RegExp(`Paused: MusicBrainz asked Aurora to slow down\\. Carries on at ${at}\\.`));
+  await screen.findByText(new RegExp(`Paused: MusicBrainz asked Norsona to slow down\\. Carries on at ${at}\\.`));
   unmount();
 
   status = creditStatus({ state: 'idle', lookedUp: 30000, withCredits: 9100, remaining: 0 });

@@ -50,7 +50,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
   const facets = view === 'artists' ? ARTIST_FACETS : ALBUM_FACETS;
 
-  // Aurora's genres and styles for the Genre menu, read when it first opens.
+  // Norsona's genres and styles for the Genre menu, read when it first opens.
   const genreData = useGenreFacetData(view);
 
   const {

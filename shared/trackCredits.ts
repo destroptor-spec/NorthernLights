@@ -1,5 +1,5 @@
 // Order of credit roles wherever a track's credits are listed (the track
-// menu's credits panel, "Aurora rays from {title}"). Roles not listed follow
+// menu's credits panel, "Norsona rays from {title}"). Roles not listed follow
 // in the order they come.
 export const CREDIT_ROLE_ORDER = [
   // The billed artists of the track ("A feat. B"), from its artist tags.

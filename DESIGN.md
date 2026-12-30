@@ -2,7 +2,7 @@
 
 ## Overview
 
-Aurora is a product UI for listening to an owned music library. The physical scene is a listener moving between a desktop browser, a phone PWA, and a living-room TV in the evening. The interface should feel quiet, premium, and immediate, with album art and playback state doing most of the emotional work.
+Norsona is a product UI for listening to an owned music library. The physical scene is a listener moving between a desktop browser, a phone PWA, and a living-room TV in the evening. The interface should feel quiet, premium, and immediate, with album art and playback state doing most of the emotional work.
 
 The visual world is Northern Lights over glass: matte translucent surfaces, soft green and teal glow, dark space, frosted daylight, and precise controls. Use the existing implementation tokens in `src/index.css` as the source of truth.
 
@@ -62,7 +62,7 @@ Rules:
 
 ## Material And Surfaces
 
-Aurora glass is matte, not shiny. It should feel like frosted audio equipment, not floating plastic.
+Norsona glass is matte, not shiny. It should feel like frosted audio equipment, not floating plastic.
 
 Use glass only when it supports hierarchy:
 
@@ -139,7 +139,7 @@ Queue UI should feel like session control, not file management. Use clear curren
 
 ## Layout
 
-Aurora should not collapse into identical card grids. Use cards when the item benefits from cover art, click target, and quick action together. Use rows when scanning, ordering, or managing.
+Norsona should not collapse into identical card grids. Use cards when the item benefits from cover art, click target, and quick action together. Use rows when scanning, ordering, or managing.
 
 Patterns:
 
@@ -153,7 +153,7 @@ Spacing should follow the existing 8-point rhythm with purposeful variation. Avo
 
 ## Cast Receiver
 
-The custom receiver in `public/receiver.html` is Aurora dark, always.
+The custom receiver in `public/receiver.html` is Norsona dark, always.
 
 It should be minimal, TV-legible, and lightweight:
 

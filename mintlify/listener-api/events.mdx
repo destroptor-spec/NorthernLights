@@ -40,7 +40,7 @@ The query parameter accepts only an `sse` token or a receiver credential; a full
 `EventSource` cannot send headers, so a browser mints a short-lived `sse` token and passes it in the query with its client ID and name. Each message's `data` is the whole event, `{ id, type, occurredAt, data }`, and its SSE `event:` field is the type. Listen per type with `addEventListener`, because `onmessage` never fires.
 
 ```javascript events.js
-import { aurora, clientId, AURORA_URL } from "./aurora.js";
+import { norsona, clientId, NORSONA_URL } from "./norsona.js";
 
 const TYPES = [
   "library.revision", "playlist.changed", "annotation.changed", "playbackSync.changed",
@@ -51,15 +51,15 @@ const TYPES = [
 
 export function connectEvents(handlers) {
   let source;
-  let lastEventId = sessionStorage.getItem("aurora-last-event-id") ?? undefined;
+  let lastEventId = sessionStorage.getItem("norsona-last-event-id") ?? undefined;
   let renewTimer;
 
   async function open() {
-    const { data: sse } = await aurora("/auth/scoped-token", {
+    const { data: sse } = await norsona("/auth/scoped-token", {
       method: "POST",
       body: { scope: "sse", expiresIn: "1h" },
     });
-    const url = new URL("/api/v1/events", AURORA_URL);
+    const url = new URL("/api/v1/events", NORSONA_URL);
     url.searchParams.set("token", sse.token);
     url.searchParams.set("clientId", clientId);      // the same id you claim outputs with
     url.searchParams.set("clientName", "Chrome on Linux");
@@ -73,7 +73,7 @@ export function connectEvents(handlers) {
         // Progress events are never replayed: do not resume from one.
         if (type !== "playbackSession.progress") {
           lastEventId = event.id;
-          sessionStorage.setItem("aurora-last-event-id", lastEventId);
+          sessionStorage.setItem("norsona-last-event-id", lastEventId);
         }
         handlers[type]?.(event.data, event);
       });
@@ -103,7 +103,7 @@ connectEvents({
   "playbackSession.progress": ({ sessionId, report }) => showNowPlaying(sessionId, report),
   "resync.required": () => {
     // Events were missed: refetch sessions, playlists and anything you cache.
-    sessionStorage.removeItem("aurora-last-event-id");
+    sessionStorage.removeItem("norsona-last-event-id");
     refetchEverything();
   },
 });
@@ -117,11 +117,11 @@ Native clients send the app key in the header and resume with `Last-Event-ID`:
 
 ```bash
 curl -N \
-  -H "Authorization: Bearer $AURORA_APP_KEY" \
-  -H "X-Aurora-Client-Id: 3ad0dcad-b445-4b5a-a217-f9de3dd86ad5" \
-  -H "X-Aurora-Client-Name: Norsona Desktop on Linux" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: 3ad0dcad-b445-4b5a-a217-f9de3dd86ad5" \
+  -H "X-Norsona-Client-Name: Norsona Desktop on Linux" \
   -H "Last-Event-ID: 9b2e7c41-5f3a-4d8e-b6a0-1c4f7e2d9a58" \
-  "$AURORA_URL/api/v1/events"
+  "$NORSONA_URL/api/v1/events"
 ```
 
 ```text

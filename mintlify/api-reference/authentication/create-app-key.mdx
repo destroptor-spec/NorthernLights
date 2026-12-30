@@ -8,8 +8,8 @@ description: "Create an app key by hand in the browser, for a client that cannot
 <RequestExample>
 
 ```bash cURL
-curl -X POST "https://aurora.example.com/api/v1/app-keys" \
-  -H "Cookie: $AURORA_WEB_COOKIE" \
+curl -X POST "https://norsona.example.com/api/v1/app-keys" \
+  -H "Cookie: $NORSONA_WEB_COOKIE" \
   -H "Content-Type: application/json" \
   -d '{
   "name": "Living-room Pi",
@@ -19,7 +19,7 @@ curl -X POST "https://aurora.example.com/api/v1/app-keys" \
 
 ```javascript JavaScript
 // Runs in the Norsona web app, where the browser sends the session cookie.
-const res = await fetch(`${AURORA_URL}/api/v1/app-keys`, {
+const res = await fetch(`${NORSONA_URL}/api/v1/app-keys`, {
   method: "POST",
   credentials: "include", // the browser session cookie
   headers: {
@@ -44,7 +44,7 @@ const { data } = await res.json();
 ```json 201
 {
   "data": {
-    "key": "aurora_app_x7QmZ2pL9vK4tR8nB1cW6yF3hJ5sD0gA_eU7iO2kM4q",
+    "key": "norsona_app_x7QmZ2pL9vK4tR8nB1cW6yF3hJ5sD0gA_eU7iO2kM4q",
     "client": {
       "id": "71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368",
       "clientId": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74",
@@ -52,7 +52,7 @@ const { data } = await res.json();
       "kind": "desktop",
       "platform": "linux",
       "scope": "listener",
-      "prefix": "aurora_app_x7Qm",
+      "prefix": "norsona_app_x7Qm",
       "createdAt": "2026-11-02T09:12:44.000Z",
       "lastUsedAt": "2026-12-09T14:30:00.000Z",
       "revokedAt": null

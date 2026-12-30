@@ -13,7 +13,7 @@ keywords:
   - "mood"
 ---
 
-Norsona has its own 15 genres and 400 styles, assigned from each track's file tags, its sound and, when the server has them, artist tags. See [Aurora genre and style redesign](https://github.com/destroptor-spec/NorthernLights/blob/main/docs/Aurora%20genre%20and%20style%20redesign.md) for the taxonomy.
+Norsona has its own 15 genres and 400 styles, assigned from each track's file tags, its sound and, when the server has them, artist tags. See [Norsona genre and style redesign](https://github.com/destroptor-spec/norsona/blob/main/docs/Norsona%20genre%20and%20style%20redesign.md) for the taxonomy.
 
 A style name can exist under two genres ("Trip Hop" in Electronic and Hip Hop), so styles are addressed by numeric id. Every list is ranked: tracks by how strongly they belong, albums by how much of the album is in the genre or style, artists by the same with each of their albums counted once.
 
@@ -30,7 +30,7 @@ A style name can exist under two genres ("Trip Hop" in Electronic and Hip Hop), 
 | `GET` | `/api/v1/browse/search?q=` | Genres and styles by name, or by a genre tag that maps to them (`matchedAlias`: "Drum & Bass" finds Drum n Bass). Only those with tracks. |
 | `GET` | `/api/v1/browse/unsorted` | Genre tags on tracks without a genre, and how many tracks have no genre tag at all. |
 | `GET` | `/api/v1/albums/:id/styles` | The album's genres and styles from its tracks: those held by at least 20 % of its tracks, or among its 3 strongest. |
-| `GET` | `/api/v1/tracks/:id/rays` | `"Aurora rays from {title}"`. See [Track rays](#track-rays). |
+| `GET` | `/api/v1/tracks/:id/rays` | `"Norsona rays from {title}"`. See [Track rays](#track-rays). |
 | `GET` | `/api/v1/artists/:id/styles` | The same as for an album, with each album counted once, plus `listenerTags` (Last.fm and MusicBrainz, empty without provider data). |
 
 ## Filters
@@ -67,22 +67,22 @@ Credits carry a stored artist `imageUrl` when the library has one; Norsona makes
 Show the genres, open one, then play its Shuffle mix as a [playback session](/listener-api/playback-sessions). This uses the [request helper](/listener-api/authentication#a-request-helper).
 
 ```javascript
-import { aurora } from "./aurora.js";
+import { norsona } from "./norsona.js";
 
 // 1. The genre grid.
-const { data: genres } = await aurora("/browse/genres");
+const { data: genres } = await norsona("/browse/genres");
 
 // 2. One genre: its styles, decades, countries, moods, and the first albums and artists.
-const { data: electronic } = await aurora(`/browse/genres/${encodeURIComponent("Electronic")}`);
+const { data: electronic } = await norsona(`/browse/genres/${encodeURIComponent("Electronic")}`);
 
 // 3. Narrow it: ranked tracks for one style from the 1990s (one filter per call).
 const style = electronic.styles[0];
-const { data: tracks, page } = await aurora("/browse/tracks", { query: { style: style.id, limit: 50 } });
-const { data: nineties } = await aurora("/browse/tracks", { query: { genre: "Electronic", decade: 1990 } });
+const { data: tracks, page } = await norsona("/browse/tracks", { query: { style: style.id, limit: 50 } });
+const { data: nineties } = await norsona("/browse/tracks", { query: { genre: "Electronic", decade: 1990 } });
 
 // 4. Shuffle: the mix in play order, then play it everywhere the user is signed in.
-const { data: mix } = await aurora("/browse/mix", { query: { genre: "Electronic" } });
-const { data: session } = await aurora("/playback-sessions", {
+const { data: mix } = await norsona("/browse/mix", { query: { genre: "Electronic" } });
+const { data: session } = await norsona("/playback-sessions", {
   method: "POST",
   body: { name: "Electronic mix", trackIds: mix.map((t) => t.id), source: { kind: "genre", id: "Electronic" } },
 });

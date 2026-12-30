@@ -7,7 +7,7 @@ export type AiMessage =
   | { role: 'assistant'; content: string | null; toolCalls?: AiToolCall[] }
   | { role: 'tool'; toolCallId: string; content: string };
 
-/** A tool the AI may ask Aurora to run: JSON Schema parameters. */
+/** A tool the AI may ask Norsona to run: JSON Schema parameters. */
 export interface AiToolSpec {
   name: string;
   description: string;

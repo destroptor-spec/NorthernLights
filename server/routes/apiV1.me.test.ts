@@ -14,7 +14,7 @@ async function me(apiV1: Record<string, unknown>) {
 }
 
 it.each([
-  ['a web session', { authKind: 'jwt', clientId: 'web:1', clientName: 'Aurora Web' }],
+  ['a web session', { authKind: 'jwt', clientId: 'web:1', clientName: 'Norsona Web' }],
   ['an app key', { authKind: 'appKey', clientId: 'c-1', clientName: 'Desktop' }],
 ])('returns { user: { id, username, role }, client } for %s', async (_kind, client) => {
   const body = await me({ userId: '5f0c8a8e-8f3e-4a39-9a43-5d0c6b1f2a10', username: 'andreas', role: 'admin', ...client });

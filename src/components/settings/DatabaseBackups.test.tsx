@@ -8,7 +8,7 @@ const addToast = jest.fn();
 jest.mock('../../hooks/useToast', () => ({ useToast: () => ({ addToast }) }));
 
 const manifest = {
-  name: 'aurora-20261013T074103Z-2fb18b6.dump', label: null, createdAt: '2026-10-13T07:41:03.000Z',
+  name: 'norsona-20261013T074103Z-2fb18b6.dump', label: null, createdAt: '2026-10-13T07:41:03.000Z',
   app: { version: '1.0.0-rc.6', commit: '2fb18b6' }, schemaFingerprint: '3c33e2d965c176d4', rowCounts: { tracks: 28379 },
   dump: { bytes: 196380776 },
 };
@@ -99,13 +99,13 @@ describe('DatabaseBackups', () => {
     global.fetch = jest.fn(() => respond({ available: { ok: true, method: 'host' }, job: null, exports: [], keep: 10, schedule: failing })) as unknown as typeof fetch;
     render(<DatabaseBackups />);
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/^The automatic export failed \(.+\): pg_dump exited with code 1: disk full\. Aurora tries again within an hour\.$/);
+    expect(alert.textContent).toMatch(/^The automatic export failed \(.+\): pg_dump exited with code 1: disk full\. Norsona tries again within an hour\.$/);
   });
 
-  it('gives the container restore command when Aurora runs from the image', async () => {
+  it('gives the container restore command when Norsona runs from the image', async () => {
     global.fetch = jest.fn(() => respond({ available: { ok: true, method: 'host' }, job: null, exports: [manifest], keep: 10, container: true })) as unknown as typeof fetch;
     render(<DatabaseBackups />);
-    expect(await screen.findByText(`docker compose run --rm aurora node dist-server/scripts/db-import.js /data/backups/${manifest.name} --keep-secrets`)).toBeTruthy();
-    expect(screen.getByText(/docker compose stop aurora/)).toBeTruthy();
+    expect(await screen.findByText(`docker compose run --rm norsona node dist-server/scripts/db-import.js /data/backups/${manifest.name} --keep-secrets`)).toBeTruthy();
+    expect(screen.getByText(/docker compose stop norsona/)).toBeTruthy();
   });
 });

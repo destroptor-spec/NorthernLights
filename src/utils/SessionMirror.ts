@@ -1,5 +1,5 @@
 import type { PlaybackOutputCredential, PlaybackOutputReport, PlaybackSession, PlaybackSessionPatch } from '../../shared/api/v1';
-import { AuroraApiError } from '../api/auroraApi';
+import { NorsonaApiError } from '../api/norsonaApi';
 import * as sessionApi from '../api/playbackSessions';
 import { currentSessionFromError } from '../api/playbackSessions';
 import type { TrackInfo } from './fileSystem';
@@ -467,7 +467,7 @@ export class SessionMirror {
    * re-read the setting instead of retrying.
    */
   private syncDisabled(error: unknown): boolean {
-    if (!(error instanceof AuroraApiError) || error.code !== 'PLAYBACK_SYNC_DISABLED') return false;
+    if (!(error instanceof NorsonaApiError) || error.code !== 'PLAYBACK_SYNC_DISABLED') return false;
     this.log('playback sync is off for this account');
     this.options?.diagnostic?.('warn', 'sync-disabled-by-server');
     this.release();
@@ -529,9 +529,9 @@ export class SessionMirror {
         await this.report();
       } catch (error) {
         if (this.syncDisabled(error)) return;
-        if (error instanceof AuroraApiError && error.code === 'PLAYBACK_SESSION_NOT_FOUND') this.sessionId = null;
+        if (error instanceof NorsonaApiError && error.code === 'PLAYBACK_SESSION_NOT_FOUND') this.sessionId = null;
         this.log('claim failed', error);
-        this.options?.diagnostic?.('warn', 'sync-claim-failed', error instanceof AuroraApiError ? `code=${error.code}` : 'network');
+        this.options?.diagnostic?.('warn', 'sync-claim-failed', error instanceof NorsonaApiError ? `code=${error.code}` : 'network');
         this.retryClaimLater();
       }
     })().finally(() => { this.claiming = null; });
@@ -666,7 +666,7 @@ export class SessionMirror {
         } catch (error) {
           // A newer change won: send the same edit again at its revision.
           const newer = currentSessionFromError(error);
-          if (rebase < MAX_REBASES && newer && error instanceof AuroraApiError && error.code === 'REVISION_CONFLICT'
+          if (rebase < MAX_REBASES && newer && error instanceof NorsonaApiError && error.code === 'REVISION_CONFLICT'
             && this.grant?.credential.generation === generation) {
             this.options?.diagnostic?.('ok', 'sync-edit-rebased', `revision=${newer.revision}`);
             attempt = { expectedRevision: newer.revision, requestId: createUuid() };
@@ -699,7 +699,7 @@ export class SessionMirror {
   }
 
   private onPatchError(error: unknown, requestId: string, body: string) {
-    if (!(error instanceof AuroraApiError) || error.status >= 500) {
+    if (!(error instanceof NorsonaApiError) || error.status >= 500) {
       this.failedPatch = { requestId, body };
       this.scheduleFlush(RETRY_DELAY_MS);
       return;
@@ -763,13 +763,13 @@ export class SessionMirror {
       await this.api.reportPlaybackOutput(grant.credential, grant.sessionId, report);
     } catch (error) {
       if (this.grant !== grant) return;
-      if (error instanceof AuroraApiError && error.code === 'OUTPUT_GRANT_REPLACED') {
+      if (error instanceof NorsonaApiError && error.code === 'OUTPUT_GRANT_REPLACED') {
         this.onDisplaced(currentSessionFromError(error)?.output ?? null);
         return;
       }
       if (this.syncDisabled(error)) return;
       // An expired credential (a laptop that slept): renew it now.
-      if (error instanceof AuroraApiError && error.status === 401) void this.refresh();
+      if (error instanceof NorsonaApiError && error.status === 401) void this.refresh();
     }
     if (this.grant !== grant) return;
     const interval = report.state === 'stopped' ? null
@@ -805,7 +805,7 @@ export class SessionMirror {
       if (grant.kind === 'receiver') void this.handOver('refresh');
     } catch (error) {
       if (this.grant !== grant) return;
-      if (error instanceof AuroraApiError && error.code === 'OUTPUT_GRANT_REPLACED') {
+      if (error instanceof NorsonaApiError && error.code === 'OUTPUT_GRANT_REPLACED') {
         this.onDisplaced(currentSessionFromError(error)?.output ?? null);
         return;
       }

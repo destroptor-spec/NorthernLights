@@ -1,4 +1,4 @@
-import { auroraApiRequest, type Track } from '../api/auroraApi';
+import { norsonaApiRequest, type Track } from '../api/norsonaApi';
 import { toPlayableTracks } from './playableTracks';
 import type { TrackInfo } from './fileSystem';
 
@@ -19,6 +19,6 @@ export function compareAlbumOrder(a: AlbumOrderTrack, b: AlbumOrderTrack): numbe
 
 /** An album's tracks from API v1, playable and in album order. */
 export async function fetchAlbumTracks(albumId: string, authHeader: Record<string, string>): Promise<TrackInfo[]> {
-  const album = await auroraApiRequest<{ tracks: Track[] }>(`/albums/${encodeURIComponent(albumId)}`, authHeader);
+  const album = await norsonaApiRequest<{ tracks: Track[] }>(`/albums/${encodeURIComponent(albumId)}`, authHeader);
   return toPlayableTracks(album.tracks || []).sort(compareAlbumOrder);
 }

@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import readline from 'node:readline';
 
 const run = promisify(execFile);
-const PACKAGE = 'app.aurora.player';
+const PACKAGE = 'app.norsona';
 const quote = (value) => `'${String(value).replaceAll("'", `'\\''`)}'`;
 
 export async function connectDevice(serial) {
@@ -15,7 +15,7 @@ export async function connectDevice(serial) {
   const events = [];
   const listeners = new Set();
   await adb('logcat', '-c').catch(() => {});
-  const logcat = spawn('adb', ['-s', serial, 'logcat', '-v', 'raw', '-s', 'AuroraHarness:I', 'AndroidRuntime:E'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  const logcat = spawn('adb', ['-s', serial, 'logcat', '-v', 'raw', '-s', 'NorsonaHarness:I', 'AndroidRuntime:E'], { stdio: ['ignore', 'pipe', 'ignore'] });
   const crash = [];
   readline.createInterface({ input: logcat.stdout }).on('line', (line) => {
     if (!line.startsWith('{')) { if (!line.startsWith('-----')) crash.push(line); return; }

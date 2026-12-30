@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  *
- * AURORA_DB_MANAGED=external (PKG-04): Aurora only connects to the database.
+ * NORSONA_DB_MANAGED=external (PKG-04): Norsona only connects to the database.
  * No container CLI is looked for or run, the container routes refuse, the
  * recovery token isn't accepted, and dumps go over the network.
  */
@@ -9,39 +9,39 @@ import type { Request, Response } from 'express';
 import { databaseManagementFromEnv } from './database';
 
 describe('databaseManagementFromEnv', () => {
-  it('defaults to Aurora managing its container, as before', () => {
+  it('defaults to Norsona managing its container, as before', () => {
     expect(databaseManagementFromEnv({})).toEqual({ mode: 'container' });
-    expect(databaseManagementFromEnv({ AURORA_DB_MANAGED: ' Container ' })).toEqual({ mode: 'container' });
+    expect(databaseManagementFromEnv({ NORSONA_DB_MANAGED: ' Container ' })).toEqual({ mode: 'container' });
   });
 
   it('reads external', () => {
-    expect(databaseManagementFromEnv({ AURORA_DB_MANAGED: 'EXTERNAL' })).toEqual({ mode: 'external' });
+    expect(databaseManagementFromEnv({ NORSONA_DB_MANAGED: 'EXTERNAL' })).toEqual({ mode: 'external' });
   });
 
   it('treats a typo as external, with an error that stops the server', () => {
-    expect(databaseManagementFromEnv({ AURORA_DB_MANAGED: 'extrenal' })).toEqual({
+    expect(databaseManagementFromEnv({ NORSONA_DB_MANAGED: 'extrenal' })).toEqual({
       mode: 'external',
       error: expect.stringContaining('"extrenal"'),
     });
   });
 });
 
-/** Loads a module fresh with AURORA_DB_MANAGED=external and child_process/fs spies. */
+/** Loads a module fresh with NORSONA_DB_MANAGED=external and child_process/fs spies. */
 function loadExternal<T>(load: () => T) {
   const spawn = jest.fn();
   const execSync = jest.fn();
   const spawnSync = jest.fn(() => ({ status: 0, stdout: 'pg_dump (PostgreSQL) 16.4' }));
   let mod!: T;
-  const previous = process.env.AURORA_DB_MANAGED;
-  process.env.AURORA_DB_MANAGED = 'external';
+  const previous = process.env.NORSONA_DB_MANAGED;
+  process.env.NORSONA_DB_MANAGED = 'external';
   try {
     jest.isolateModules(() => {
       jest.doMock('child_process', () => ({ ...jest.requireActual('child_process'), spawn, execSync, spawnSync }));
       mod = load();
     });
   } finally {
-    if (previous === undefined) delete process.env.AURORA_DB_MANAGED;
-    else process.env.AURORA_DB_MANAGED = previous;
+    if (previous === undefined) delete process.env.NORSONA_DB_MANAGED;
+    else process.env.NORSONA_DB_MANAGED = previous;
   }
   return { mod, spawn, execSync, spawnSync };
 }
@@ -123,21 +123,21 @@ describe('external database: admin routes', () => {
   });
 
   it('does not accept the recovery token while the database is down', async () => {
-    const previous = process.env.AURORA_DB_RECOVERY_TOKEN;
-    process.env.AURORA_DB_RECOVERY_TOKEN = 'recovery-token-for-test';
+    const previous = process.env.NORSONA_DB_RECOVERY_TOKEN;
+    process.env.NORSONA_DB_RECOVERY_TOKEN = 'recovery-token-for-test';
     try {
       const { mod: router } = loadRouter();
       const handlers = handlersFor(router, 'get', '/db/status');
       const auth = handlers[handlers.length - 2];
       const res = response();
       const next = jest.fn();
-      await auth({ headers: {}, query: {}, get: (name: string) => (name === 'x-aurora-recovery-token' ? 'recovery-token-for-test' : undefined) } as unknown as Request, res as Response, next);
+      await auth({ headers: {}, query: {}, get: (name: string) => (name === 'x-norsona-recovery-token' ? 'recovery-token-for-test' : undefined) } as unknown as Request, res as Response, next);
       expect(next).not.toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(401);
-      expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining('managed outside Aurora') });
+      expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining('managed outside Norsona') });
     } finally {
-      if (previous === undefined) delete process.env.AURORA_DB_RECOVERY_TOKEN;
-      else process.env.AURORA_DB_RECOVERY_TOKEN = previous;
+      if (previous === undefined) delete process.env.NORSONA_DB_RECOVERY_TOKEN;
+      else process.env.NORSONA_DB_RECOVERY_TOKEN = previous;
     }
   });
 });

@@ -37,7 +37,7 @@ export const BrowseUnsorted: React.FC = () => {
       <header className="browse-hero">
         <h1 className="browse-hero__title">Unsorted</h1>
         <p className="browse-hero__lede">
-          Tracks Aurora hasn't placed in a genre yet. Their genre tags don't match a genre or style, and their sound
+          Tracks Norsona hasn't placed in a genre yet. Their genre tags don't match a genre or style, and their sound
           and artist tags weren't clear enough to decide.
           {isAdmin && ' Map a tag in Settings → Library Entities → Genres to sort its tracks.'}
         </p>

@@ -1,10 +1,10 @@
 /**
- * Which build of Aurora is running (PKG-08, /api/version).
+ * Which build of Norsona is running (PKG-08, /api/version).
  *
  *   version    package.json
- *   commit     AURORA_COMMIT, else build-info.json, else `git rev-parse` in a
+ *   commit     NORSONA_COMMIT, else build-info.json, else `git rev-parse` in a
  *              checkout, else null
- *   buildDate  AURORA_BUILD_DATE, else build-info.json, else null
+ *   buildDate  NORSONA_BUILD_DATE, else build-info.json, else null
  *
  * An image has no git, so the image build writes build-info.json
  * ({ "commit": "...", "buildDate": "..." }) next to package.json (M2-1).
@@ -66,8 +66,8 @@ export function readBuildInfo({
   const pkg = readJson(readFile, path.join(appRoot, 'package.json'));
   const built = readJson(readFile, path.join(appRoot, 'build-info.json'));
   const version = typeof pkg?.version === 'string' ? pkg.version : 'unknown';
-  const commit = commitFrom(env.AURORA_COMMIT) ?? commitFrom(built?.commit) ?? gitCommit(appRoot);
-  const buildDate = isoDate(env.AURORA_BUILD_DATE) ?? isoDate(built?.buildDate);
+  const commit = commitFrom(env.NORSONA_COMMIT) ?? commitFrom(built?.commit) ?? gitCommit(appRoot);
+  const buildDate = isoDate(env.NORSONA_BUILD_DATE) ?? isoDate(built?.buildDate);
   return { version, commit, buildDate };
 }
 

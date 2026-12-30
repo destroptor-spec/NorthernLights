@@ -34,7 +34,7 @@ describe('production PWA assets', () => {
   let directory: string;
   let app: express.Express;
   beforeAll(() => {
-    directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-pwa-static-'));
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-pwa-static-'));
     fs.mkdirSync(path.join(directory, 'assets'));
     for (const [name, content] of Object.entries({
       'index.html': '<html>APP SHELL</html>',

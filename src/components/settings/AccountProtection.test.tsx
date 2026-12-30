@@ -21,7 +21,7 @@ afterEach(() => { global.fetch = originalFetch; });
 
 describe('My Account', () => {
   it.each([
-    ['owner', /You own this Aurora server/],
+    ['owner', /You own this Norsona server/],
     ['last-admin', /You're the only admin/],
   ])('explains instead of offering Delete Account for the %s', async (protection, message) => {
     routes['/api/auth/account-protection'] = { protection };

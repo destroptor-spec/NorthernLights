@@ -1,8 +1,8 @@
 /** @jest-environment node */
 import { Pool } from 'pg';
 import { config } from 'dotenv';
-if (process.env.AURORA_DB_TESTS === '1') config({ quiet: true });
-const describeDb = process.env.AURORA_DB_TESTS === '1' ? describe : describe.skip;
+if (process.env.NORSONA_DB_TESTS === '1') config({ quiet: true });
+const describeDb = process.env.NORSONA_DB_TESTS === '1' ? describe : describe.skip;
 
 const mbGetRecording = jest.fn();
 const geniusResolveSongId = jest.fn();
@@ -13,7 +13,7 @@ jest.mock('../../services/metadata/providers/genius', () => ({
   geniusGetSong: (...a: unknown[]) => geniusGetSong(...a),
 }));
 
-const name = `aurora_credits_test_${process.pid}_${Date.now().toString(36)}`;
+const name = `norsona_credits_test_${process.pid}_${Date.now().toString(36)}`;
 let admin: Pool;
 let pool: Pool;
 let db: typeof import('../index');

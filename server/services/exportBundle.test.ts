@@ -8,7 +8,7 @@ import { spawnSync } from 'child_process';
 import { pipeline } from 'stream/promises';
 import { BundleError, bundleNameFor, openBundle, readSize, tarHeader, unpackBundle } from './exportBundle';
 
-const NAME = 'aurora-20261210T135618Z-abc1234.dump';
+const NAME = 'norsona-20261210T135618Z-abc1234.dump';
 const MANIFEST = NAME.replace('.dump', '.json');
 const made: string[] = [];
 const tmp = (prefix: string) => {
@@ -19,7 +19,7 @@ const tmp = (prefix: string) => {
 afterAll(() => { for (const dir of made) fs.rmSync(dir, { recursive: true, force: true }); });
 
 function writeExport(dump: Buffer = Buffer.from('PGDMP' + 'x'.repeat(1000))) {
-  const dir = tmp('aurora-bundle-src-');
+  const dir = tmp('norsona-bundle-src-');
   fs.writeFileSync(path.join(dir, NAME), dump);
   fs.writeFileSync(path.join(dir, MANIFEST), JSON.stringify({ name: NAME }));
   return dir;
@@ -27,12 +27,12 @@ function writeExport(dump: Buffer = Buffer.from('PGDMP' + 'x'.repeat(1000))) {
 
 async function download(dir: string) {
   const bundle = openBundle(NAME, dir);
-  const file = path.join(tmp('aurora-bundle-dl-'), bundle.name);
+  const file = path.join(tmp('norsona-bundle-dl-'), bundle.name);
   await pipeline(bundle.stream(), fs.createWriteStream(file));
   return { bundle, file };
 }
 
-/** A hand-made archive, for the ones Aurora never writes. */
+/** A hand-made archive, for the ones Norsona never writes. */
 function archive(entries: { name: string; data?: string; type?: string; size?: number }[], end = true) {
   const parts: Buffer[] = [];
   for (const entry of entries) {
@@ -48,12 +48,12 @@ function archive(entries: { name: string; data?: string; type?: string; size?: n
     parts.push(header, data, Buffer.alloc((512 - (data.length % 512)) % 512));
   }
   if (end) parts.push(Buffer.alloc(1024));
-  const file = path.join(tmp('aurora-bundle-bad-'), 'x.tar');
+  const file = path.join(tmp('norsona-bundle-bad-'), 'x.tar');
   fs.writeFileSync(file, Buffer.concat(parts));
   return file;
 }
 
-const refusal = (file: string) => unpackBundle(file, tmp('aurora-bundle-out-')).then(() => null, (e: Error) => e);
+const refusal = (file: string) => unpackBundle(file, tmp('norsona-bundle-out-')).then(() => null, (e: Error) => e);
 
 describe('export bundle', () => {
   it('downloads the manifest and the dump as one .tar that unpacks to the same bytes', async () => {
@@ -63,7 +63,7 @@ describe('export bundle', () => {
     expect(bundle.name).toBe(bundleNameFor(NAME));
     expect(bundle.name.endsWith('.tar')).toBe(true);
     expect(fs.statSync(file).size).toBe(bundle.bytes);
-    const out = tmp('aurora-bundle-out-');
+    const out = tmp('norsona-bundle-out-');
     const dumpPath = await unpackBundle(file, out);
     expect(dumpPath).toBe(path.join(out, NAME));
     expect(fs.readFileSync(dumpPath).equals(dump)).toBe(true);
@@ -96,9 +96,9 @@ describe('export bundle', () => {
     ['a third file', [{ name: MANIFEST, data: '{}' }, { name: NAME, data: 'PGDMP' }, { name: 'notes.txt', data: 'hi' }]],
     ['a path outside the folder', [{ name: MANIFEST, data: '{}' }, { name: `../${NAME}`, data: 'PGDMP' }]],
     ['a link', [{ name: MANIFEST, data: '{}' }, { name: NAME, type: '2' }]],
-    ['a folder', [{ name: 'aurora-20261210T135618Z-abc1234.dump/', type: '5' }]],
+    ['a folder', [{ name: 'norsona-20261210T135618Z-abc1234.dump/', type: '5' }]],
     ['no manifest', [{ name: NAME, data: 'PGDMP' }]],
-    ['the manifest of another export', [{ name: 'aurora-20261209T000000Z-abc1234.json', data: '{}' }, { name: NAME, data: 'PGDMP' }]],
+    ['the manifest of another export', [{ name: 'norsona-20261209T000000Z-abc1234.json', data: '{}' }, { name: NAME, data: 'PGDMP' }]],
     ['the dump twice', [{ name: MANIFEST, data: '{}' }, { name: NAME, data: 'A' }, { name: NAME, data: 'B' }]],
   ])('refuses an archive with %s', async (_what, entries) => {
     expect(await refusal(archive(entries))).toBeInstanceOf(BundleError);

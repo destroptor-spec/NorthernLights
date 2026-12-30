@@ -1,10 +1,10 @@
 /**
  * Which build ran before this one (M3-5, Settings → System → Service).
  *
- * At each start Aurora compares its build with the one recorded in the system
+ * At each start Norsona compares its build with the one recorded in the system
  * setting `serverVersion`; when they differ it records the new build and keeps
  * the old one as `previous`, so the Server card can say "Updated from 1.0.0
- * on 12 Dec". The container can't see the host's aurora-update.log, so this is
+ * on 12 Dec". The container can't see the host's norsona-update.log, so this is
  * how the app knows. A build is its version and commit: a checkout changes
  * commit without changing version.
  */

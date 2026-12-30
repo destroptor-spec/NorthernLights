@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { usePlayerStore } from '../store';
 import { MapPin, Calendar, ArrowRight, Headphones, AlertTriangle, Play } from 'lucide-react';
 import { HorizontalScrollRail } from './HorizontalScrollRail';
-import { auroraApiRequest, type Track } from '../api/auroraApi';
+import { norsonaApiRequest, type Track } from '../api/norsonaApi';
 import { toPlayableTracks } from '../utils/playableTracks';
 import { shuffled } from '../utils/shuffle';
 import { eventProximity } from '../utils/eventProximity';
@@ -79,7 +79,7 @@ export const WarmUpButton: React.FC<{ artistId: string; artistName: string }> = 
         if (loading) return;
         setLoading(true);
         try {
-            const data = await auroraApiRequest<{ tracks: Track[] }>(
+            const data = await norsonaApiRequest<{ tracks: Track[] }>(
                 `/artists/${encodeURIComponent(artistId)}`, usePlayerStore.getState().getAuthHeader(),
             );
             const all = toPlayableTracks(data?.tracks ?? []);

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { usePlayerStore } from '../store/index';
-import type { Track } from '../api/auroraApi';
+import type { Track } from '../api/norsonaApi';
 import { useLastSeenV1 } from './useLastSeen';
 import { toPlayableTracks } from '../utils/playableTracks';
 import type { TrackInfo } from '../utils/fileSystem';

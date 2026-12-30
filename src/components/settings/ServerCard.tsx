@@ -6,7 +6,7 @@ import { sourceCodeUrl } from '../../utils/sourceCode';
 /**
  * Settings → System → Service: what this server runs (M3-5). Read-only, from
  * GET /api/admin/server; nothing here reaches the host. Updates go through
- * aurora-update in the Compose bundle, so the card says when a newer release
+ * norsona-update in the Compose bundle, so the card says when a newer release
  * is published (the daily update check) and what to run.
  */
 export interface UpdateCheckData {
@@ -110,7 +110,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'nu
 
 /** The Updates row: what the last check found. */
 const UpdateLine: React.FC<{ update: UpdateCheckData; container: boolean }> = ({ update, container }) => {
-    if (!update.enabled) return <>{update.disabledByEnvironment ? 'Not checked: AURORA_UPDATE_CHECK is off' : 'Not checked'}</>;
+    if (!update.enabled) return <>{update.disabledByEnvironment ? 'Not checked: NORSONA_UPDATE_CHECK is off' : 'Not checked'}</>;
     if (update.available) {
         const { version, url, preview } = update.available;
         return (
@@ -120,7 +120,7 @@ const UpdateLine: React.FC<{ update: UpdateCheckData; container: boolean }> = ({
                 </a>
                 {container && (
                     <span className="mt-1 block text-[var(--color-text-secondary)]">
-                        Run <code className="font-mono">./aurora-update {version}</code> in the folder with <code className="font-mono">compose.yaml</code>.
+                        Run <code className="font-mono">./norsona-update {version}</code> in the folder with <code className="font-mono">compose.yaml</code>.
                     </span>
                 )}
             </>
@@ -218,8 +218,8 @@ export const ServerCard: React.FC = () => {
                                 <h5 id="update-check-label">Check for new releases</h5>
                                 <p id="update-check-description">
                                     {data.update.disabledByEnvironment
-                                        ? 'Turned off on the server with AURORA_UPDATE_CHECK.'
-                                        : 'Once a day, Aurora asks GitHub which releases are out. It sends nothing about this server.'}
+                                        ? 'Turned off on the server with NORSONA_UPDATE_CHECK.'
+                                        : 'Once a day, Norsona asks GitHub which releases are out. It sends nothing about this server.'}
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
@@ -245,12 +245,12 @@ export const ServerCard: React.FC = () => {
                     <p className="mt-4 text-xs leading-relaxed text-[var(--color-text-muted)]">
                         {data.container ? (
                             <>
-                                To update, run <code className="font-mono text-[var(--color-text-secondary)]">./aurora-update &lt;version&gt;</code> in
+                                To update, run <code className="font-mono text-[var(--color-text-secondary)]">./norsona-update &lt;version&gt;</code> in
                                 the folder with <code className="font-mono text-[var(--color-text-secondary)]">compose.yaml</code>. It backs up the
                                 database first and goes back to this version if the new one doesn't start (production guide, “Updates”).
                             </>
                         ) : (
-                            <>This server runs from a checkout, which is for development. Servers run the container image and update with aurora-update.</>
+                            <>This server runs from a checkout, which is for development. Servers run the container image and update with norsona-update.</>
                         )}
                     </p>
                 </>

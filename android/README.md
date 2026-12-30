@@ -1,18 +1,18 @@
-# Aurora for Android
+# Norsona for Android
 
-Aurora's own web screens, with a Kotlin player underneath: gates 1 and 2 of the [listener plan](../docs/universal-listener.md). A first version, not yet released or tried on a physical phone.
+Norsona's own web screens, with a Kotlin player underneath: gates 1 and 2 of the [listener plan](../docs/universal-listener.md). A first version, not yet released or tried on a physical phone.
 
 The screens come from the server the listener chooses, so a change to the web app is a change to this app. **The server must be at least the version that has `src/utils/nativeBridge.ts`.** An older one has no way to reach the Kotlin player.
 
 | File | What it does |
 | --- | --- |
-| `AuroraPlayer.kt` | The queue and the few things that can be done to it. Knows nothing about screens. |
+| `NorsonaPlayer.kt` | The queue and the few things that can be done to it. Knows nothing about screens. |
 | `PlaybackService.kt` | Keeps music playing with no screen open. Gives Android its notification and controls. |
-| `AuroraMedia.kt` | Finds each track's address when it is loaded, swaps expired tokens, decides what to retry. |
-| `AuroraAudio.kt`, `Pcm.kt` | Loudness and gapless trimming, exact to the sample. All sound goes to Android as 32-bit float, which holds 24 bits exactly. |
-| `BitrateRules.kt`, `AuroraTrackSelection.kt`, `NetworkState.kt` | How Auto chooses its bitrate, and when it takes the original file. |
-| `Credentials.kt`, `AuroraApi.kt` | Pairing, the encrypted app key and the few API calls the player needs. |
-| `MainActivity.kt`, `WebScreen.kt` | The one screen: Aurora's pages, Back, the screen's edges, a page that crashed. |
+| `NorsonaMedia.kt` | Finds each track's address when it is loaded, swaps expired tokens, decides what to retry. |
+| `NorsonaAudio.kt`, `Pcm.kt` | Loudness and gapless trimming, exact to the sample. All sound goes to Android as 32-bit float, which holds 24 bits exactly. |
+| `BitrateRules.kt`, `NorsonaTrackSelection.kt`, `NetworkState.kt` | How Auto chooses its bitrate, and when it takes the original file. |
+| `Credentials.kt`, `NorsonaApi.kt` | Pairing, the encrypted app key and the few API calls the player needs. |
+| `MainActivity.kt`, `WebScreen.kt` | The one screen: Norsona's pages, Back, the screen's edges, a page that crashed. |
 | `ServerScreen.kt` | Which server to open. |
 | `WebBridge.kt` | What the page and the player tell each other. The other end is `src/utils/nativeBridge.ts`. |
 | `QueueEdit.kt` | Changes the queue around the track that plays. |
@@ -34,7 +34,7 @@ Needs JDK 21 and the Android SDK (platform 37, build tools 36), with `JAVA_HOME`
 
 ## Test harness
 
-`harness/` installs the debug build, signs in to a throwaway Aurora server and plays generated music. It never uses the development database, your library or your login. Needs Podman, ffmpeg, adb and an emulator image (`avdmanager create avd -n aurora -k "system-images;android-36;google_apis;x86_64" -d pixel_7`).
+`harness/` installs the debug build, signs in to a throwaway Norsona server and plays generated music. It never uses the development database, your library or your login. Needs Podman, ffmpeg, adb and an emulator image (`avdmanager create avd -n norsona -k "system-images;android-36;google_apis;x86_64" -d pixel_7`).
 
 ```
 harness/emulators.sh                                              # two virtual phones, leave running

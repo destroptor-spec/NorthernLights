@@ -1,12 +1,12 @@
 /** @jest-environment node */
 import { Pool } from 'pg';
 import { config } from 'dotenv';
-if (process.env.AURORA_DB_TESTS === '1') config({ quiet: true });
-const describeDb = process.env.AURORA_DB_TESTS === '1' ? describe : describe.skip;
+if (process.env.NORSONA_DB_TESTS === '1') config({ quiet: true });
+const describeDb = process.env.NORSONA_DB_TESTS === '1' ? describe : describe.skip;
 // Provider clients are mocked: the backfill must never reach the real APIs in tests.
 jest.mock('../../services/metadata/providers/lastfm', () => ({ lastFmArtistTopTags: jest.fn() }));
 jest.mock('../../services/metadata/providers/musicbrainz', () => ({ mbGetArtist: jest.fn() }));
-const name = `aurora_taxonomy_test_${process.pid}_${Date.now().toString(36)}`;
+const name = `norsona_taxonomy_test_${process.pid}_${Date.now().toString(36)}`;
 let admin: Pool;
 let pool: Pool;
 let db: typeof import('../index');

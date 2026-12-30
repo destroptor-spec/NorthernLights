@@ -3,22 +3,22 @@ title: "List browse tracks"
 openapi: "GET /browse/tracks"
 description: "Tracks in a genre, a style or the unsorted pile, strongest match first."
 ---
-<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
 <RequestExample>
 
 ```bash cURL
-curl "https://aurora.example.com/api/v1/browse/tracks?genre=Electronic&decade=1990&limit=50" \
-  -H "Authorization: Bearer $AURORA_APP_KEY" \
-  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+curl "https://norsona.example.com/api/v1/browse/tracks?genre=Electronic&decade=1990&limit=50" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID"
 ```
 
 ```javascript JavaScript
-// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
-const res = await fetch(`${AURORA_URL}/api/v1/browse/tracks?${new URLSearchParams({"genre": "Electronic", "decade": "1990", "limit": "50"})}`, {
+// NORSONA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${NORSONA_URL}/api/v1/browse/tracks?${new URLSearchParams({"genre": "Electronic", "decade": "1990", "limit": "50"})}`, {
   headers: {
     Authorization: `Bearer ${appKey}`,
-    "X-Aurora-Client-Id": clientId,
+    "X-Norsona-Client-Id": clientId,
   },
 });
 if (!res.ok) {

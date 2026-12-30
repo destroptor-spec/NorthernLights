@@ -61,7 +61,7 @@ export const SharedPlaylistView: React.FC = () => {
       <div className="app-backdrop" aria-hidden="true" />
       <div className="relative z-10 max-w-2xl mx-auto px-5 py-10">
         <a href="/" className="inline-flex items-center gap-2 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors mb-8">
-          NorthernLights
+          Norsona
         </a>
 
         {state === 'loading' && (
@@ -80,7 +80,7 @@ export const SharedPlaylistView: React.FC = () => {
                 ? 'The link may have been disabled by its owner, or it’s incorrect.'
                 : 'Couldn’t load this playlist. Please try again later.'}
             </p>
-            <a href="/" className="btn btn-primary mt-2">Go to NorthernLights</a>
+            <a href="/" className="btn btn-primary mt-2">Go to Norsona</a>
           </div>
         )}
 
@@ -116,7 +116,7 @@ export const SharedPlaylistView: React.FC = () => {
             </ol>
 
             <div className="mt-8 text-center">
-              <a href="/" className="btn btn-primary">Open in NorthernLights to play</a>
+              <a href="/" className="btn btn-primary">Open in Norsona to play</a>
             </div>
           </>
         )}

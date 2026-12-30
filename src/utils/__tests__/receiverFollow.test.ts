@@ -111,7 +111,7 @@ function harness(options: {
     now: () => Date.now(),
     mediaToken: () => (options.mediaToken === undefined ? 'media-token' : options.mediaToken),
     setMediaToken,
-    origin: 'https://aurora.example',
+    origin: 'https://norsona.example',
     marker: (name: string, detail: string) => markers.push(`${name} ${detail}`),
     onStopped,
     ...(options.volume ? { volume: options.volume } : {}),
@@ -178,14 +178,14 @@ describe('following', () => {
     // No token in what the session broadcasts (6a-3): the receiver's request
     // handlers add it. Artwork keeps it until 6a-4.
     expect(inserted[0].media).toEqual(expect.objectContaining({
-      contentId: 'https://aurora.example/api/stream/track-3/playlist.m3u8?quality=256k&codec=aac',
+      contentId: 'https://norsona.example/api/stream/track-3/playlist.m3u8?quality=256k&codec=aac',
       contentType: 'application/vnd.apple.mpegurl',
       streamType: 'BUFFERED',
       hlsSegmentFormat: 'ts',
       customData: { queueEntryId: uuid(3), codec: 'aac', auroraFollow: true },
     }));
     expect(inserted[0].media.metadata).toMatchObject({ title: 'T3', songName: 'T3', artist: 'A3', albumName: 'Album' });
-    expect(inserted[0].media.metadata.images[0].url).toBe('https://aurora.example/api/v1/artwork/h3?token=media-token');
+    expect(inserted[0].media.metadata.images[0].url).toBe('https://norsona.example/api/v1/artwork/h3?token=media-token');
     expect(markers.join('\n')).toContain('receiver-window-reconciled reason=start removed=0 inserted=2 revision=10');
   });
 
@@ -626,6 +626,6 @@ describe('signed artwork links (docs/listen-together.md, 6a-4)', () => {
     h.follower.start(h.handover);
     await h.settle();
     const [inserted] = h.queue.insertItems.mock.calls[0] as any[];
-    expect(inserted[0].media.metadata.images[0].url).toBe('https://aurora.example/api/v1/artwork/h2?sig=abcdefghijklmnopqrstuv');
+    expect(inserted[0].media.metadata.images[0].url).toBe('https://norsona.example/api/v1/artwork/h2?sig=abcdefghijklmnopqrstuv');
   });
 });

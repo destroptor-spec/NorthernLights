@@ -3,16 +3,16 @@
  *
  * The stored waveforms against a real database: what still has to be made,
  * when one is out of date, and that they go with their track.
- * Gated on AURORA_DB_TESTS=1 like the other *.pg tests.
+ * Gated on NORSONA_DB_TESTS=1 like the other *.pg tests.
  */
 import { Pool } from 'pg';
 
-const describeDb = process.env.AURORA_DB_TESTS === '1' ? describe : describe.skip;
+const describeDb = process.env.NORSONA_DB_TESTS === '1' ? describe : describe.skip;
 const ADMIN = { user: process.env.DB_USER || 'musicuser', password: process.env.DB_PASSWORD || 'musicpass', host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 5432) };
 
 describeDb('stored waveforms', () => {
   jest.setTimeout(120_000);
-  const DB_NAME = `aurora_waveform_test_${process.pid}_${Date.now().toString(36)}`;
+  const DB_NAME = `norsona_waveform_test_${process.pid}_${Date.now().toString(36)}`;
   const waveform = { peaks: Buffer.from([0, 128, 255]), levels: Buffer.from([0, 60, 90]) };
   let admin: Pool;
   let pool: Pool;

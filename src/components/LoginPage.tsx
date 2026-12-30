@@ -109,7 +109,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   return (
     <div className="fixed inset-0 z-[100] bg-[var(--color-bg-primary)] flex items-center justify-center p-4 overflow-y-auto">
-      {/* Aurora atmosphere — matches app-backdrop */}
+      {/* Norsona atmosphere — matches app-backdrop */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="app-backdrop" />
         <div className="absolute inset-0">
@@ -140,7 +140,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </div>
           <h1 className="text-2xl font-extrabold tracking-normal text-[var(--color-text-primary)]"
               style={{ fontFamily: 'var(--font-display)' }}>
-            Aurora
+            Norsona
           </h1>
           <p className="text-sm text-[var(--color-text-muted)] mt-1">
             {step === 'username' ? 'Rediscover your music' : step === 'password' ? 'Welcome back' : 'Choose a new password'}

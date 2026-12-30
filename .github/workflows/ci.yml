@@ -57,7 +57,7 @@ jobs:
       - name: Tests (including the Postgres-backed suite)
         run: npx jest
         env:
-          AURORA_DB_TESTS: '1'
+          NORSONA_DB_TESTS: '1'
           DB_USER: musicuser
           DB_PASSWORD: musicpass
           DB_HOST: localhost

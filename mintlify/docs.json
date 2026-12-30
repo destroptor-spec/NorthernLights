@@ -13,7 +13,7 @@
     "links": [
       {
         "type": "github",
-        "href": "https://github.com/destroptor-spec/NorthernLights"
+        "href": "https://github.com/destroptor-spec/norsona"
       }
     ],
     "primary": {
@@ -24,7 +24,7 @@
   },
   "footer": {
     "socials": {
-      "github": "https://github.com/destroptor-spec/NorthernLights"
+      "github": "https://github.com/destroptor-spec/norsona"
     }
   },
   "contextual": {
@@ -41,7 +41,7 @@
     "display": "header"
   },
   "api": {
-    "openapi": "https://raw.githubusercontent.com/destroptor-spec/NorthernLights/main/docs/openapi/aurora-v1.json",
+    "openapi": "https://raw.githubusercontent.com/destroptor-spec/norsona/main/docs/openapi/norsona-v1.json",
     "playground": {
       "display": "simple"
     }

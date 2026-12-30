@@ -19,7 +19,7 @@ export function RaysLoading() {
           </div>
         </div>
         <div className="rays-hero__text">
-          {hero?.title ? <h1 className="rays-title"><span className="rays-title__lead">Aurora rays from </span>{hero.title}</h1> : <div aria-hidden="true" className="h-16 w-56 max-w-full rounded bg-[var(--color-surface-variant)]" />}
+          {hero?.title ? <h1 className="rays-title"><span className="rays-title__lead">Norsona rays from </span>{hero.title}</h1> : <div aria-hidden="true" className="h-16 w-56 max-w-full rounded bg-[var(--color-surface-variant)]" />}
           <p className="rays-hero__meta min-h-6">
             <span>{hero?.artist}</span>
             {hero?.album && <><span aria-hidden="true">·</span><span>{hero.album}</span></>}

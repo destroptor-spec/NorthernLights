@@ -484,7 +484,7 @@ class PlaybackManager {
             navigator.mediaSession.metadata = new MediaMetadata({
                 title: this.currentTitle || 'Unknown Title',
                 artist: this.currentArtist || 'Unknown Artist',
-                album: this.currentAlbum || 'Aurora',
+                album: this.currentAlbum || 'Norsona',
                 artwork,
             });
             this.updateMediaSessionPosition(true);

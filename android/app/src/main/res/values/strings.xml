@@ -1,11 +1,11 @@
 <resources>
-    <string name="app_name">Aurora</string>
+    <string name="app_name">Norsona</string>
     <string name="server_title">Where is your music?</string>
     <string name="server_hint">music.example.com</string>
-    <string name="server_label">Your Aurora server\'s address</string>
+    <string name="server_label">Your Norsona server\'s address</string>
     <string name="connect">Connect</string>
     <string name="try_again">Try again</string>
-    <string name="bad_address">Type the address you open Aurora with in a browser. It has to start with https.</string>
-    <string name="no_answer">No Aurora server answered at %1$s. Check the address, and that this phone is online.</string>
+    <string name="bad_address">Type the address you open Norsona with in a browser. It has to start with https.</string>
+    <string name="no_answer">No Norsona server answered at %1$s. Check the address, and that this phone is online.</string>
     <string name="old_webview">Update \"Android System WebView\" in Google Play, then try again.</string>
 </resources>

@@ -35,7 +35,7 @@ import { PlaybackSessionOwnerOnlyError } from '../services/playbackSession.servi
  * accepts, and how the service's refusals reach a client. The flows
  * themselves are tested against Postgres in sessionMembers.pg.test.ts.
  */
-const principal = { userId: 'user-1', username: 'andreas', role: 'user', authKind: 'jwt', clientId: 'laptop-5678', clientName: 'Aurora Web' };
+const principal = { userId: 'user-1', username: 'andreas', role: 'user', authKind: 'jwt', clientId: 'laptop-5678', clientName: 'Norsona Web' };
 const TOKEN = 'a'.repeat(64);
 
 async function call(method: 'get' | 'post' | 'patch' | 'delete', path: string, body: unknown, params: Record<string, string> = {}) {

@@ -8,7 +8,7 @@ description: "Start browser-assisted pairing: the app gets a short user code, op
 <RequestExample>
 
 ```bash cURL
-curl -X POST "https://aurora.example.com/api/v1/pairing/requests" \
+curl -X POST "https://norsona.example.com/api/v1/pairing/requests" \
   -H "Content-Type: application/json" \
   -d '{
   "clientName": "Norsona for Desktop",
@@ -18,8 +18,8 @@ curl -X POST "https://aurora.example.com/api/v1/pairing/requests" \
 ```
 
 ```javascript JavaScript
-// AURORA_URL: your server origin, for example "https://aurora.example.com".
-const res = await fetch(`${AURORA_URL}/api/v1/pairing/requests`, {
+// NORSONA_URL: your server origin, for example "https://norsona.example.com".
+const res = await fetch(`${NORSONA_URL}/api/v1/pairing/requests`, {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
@@ -49,7 +49,7 @@ const { data } = await res.json();
     "userCode": "WDJB-MJHT",
     "expiresAt": "2026-12-09T14:40:00.000Z",
     "intervalSeconds": 3,
-    "verificationUri": "https://aurora.example.com/pair?code=WDJB-MJHT"
+    "verificationUri": "https://norsona.example.com/pair?code=WDJB-MJHT"
   },
   "meta": {
     "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"

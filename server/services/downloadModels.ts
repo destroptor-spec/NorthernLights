@@ -6,7 +6,7 @@ import { createModelStore, loadManifest, type ModelFileStatus } from './modelSto
 
 export type { ModelFileStatus as ModelFile, ModelProgress } from './modelStore';
 
-// AURORA_MODELS_DIR, else <app>/server/models (config/paths.ts).
+// NORSONA_MODELS_DIR, else <app>/server/models (config/paths.ts).
 export const MODELS_DIR = paths.modelsDir;
 
 // Discogs-EffNet and the small classifiers on its embeddings, pinned by size

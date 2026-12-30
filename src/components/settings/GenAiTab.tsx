@@ -15,7 +15,7 @@ const SAVE_DELAY_MS = 800;
 
 const PRIVACY: Record<'local' | 'cloud' | 'either', string> = {
     local: 'Runs on your own hardware: prompts stay on your network.',
-    cloud: "Prompts, and what Aurora's lookups return, go to this provider's servers.",
+    cloud: "Prompts, and what Norsona's lookups return, go to this provider's servers.",
     either: 'Local or cloud, by the address: a cloud address sends prompts to that service.',
 };
 
@@ -230,7 +230,7 @@ export const GenAiTab: React.FC = () => {
 
     return (
         <div className="settings-section mb-8">
-            <SettingsPageHeader eyebrow="GenAI" title="AI Provider" description="Aurora asks the AI you choose here for Hub playlists, custom playlists and suggestions in Library entities. Only this provider is ever asked." />
+            <SettingsPageHeader eyebrow="GenAI" title="AI Provider" description="Norsona asks the AI you choose here for Hub playlists, custom playlists and suggestions in Library entities. Only this provider is ever asked." />
 
             <div className="mb-6">
                 <DependencyGroup title="Connection Status">
@@ -243,7 +243,7 @@ export const GenAiTab: React.FC = () => {
                         label="Tool calling"
                         status={llmToolSupport === 'supported' ? 'available' : llmToolSupport === 'unsupported' ? 'unavailable' : 'partial'}
                         message={llmToolSupport === 'supported'
-                            ? `${modelName || 'The model'} can look things up for Aurora`
+                            ? `${modelName || 'The model'} can look things up for Norsona`
                             : llmToolSupport === 'unsupported'
                                 ? `${modelName || 'This model'} doesn't call tools: AI features ask it without lookups${toolsReason ? `. ${toolsReason}` : ''}`
                                 : 'Test Connection to find out whether this model can call tools'}

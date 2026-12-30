@@ -205,7 +205,7 @@ UserAvatar { userId, initial, pictureUrl: string | null }
 - **Later:** Gravatar or uploaded pictures fill `pictureUrl`. A client that
   shows `pictureUrl` when present and falls back to the initial works before
   and after.
-- **Pictures go through the server:** the URL will point at Aurora (for
+- **Pictures go through the server:** the URL will point at Norsona (for
   example `/api/v1/users/:id/avatar`), never straight at Gravatar. Clients
   then don't leak who looks at whom to a third party, and the service worker
   doesn't need cross-origin images.

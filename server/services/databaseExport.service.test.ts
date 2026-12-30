@@ -14,7 +14,7 @@ import {
 
 jest.mock('./containerControl.service', () => ({ getContainerRuntime: () => null, getContainerStatus: jest.fn() }));
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-export-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-export-'));
 
 function fakeClient(counts: Record<string, number> = { tracks: 3, directories: 1 }) {
   const queries: string[] = [];
@@ -62,8 +62,8 @@ const fixedNow = () => new Date('2026-10-13T07:41:03.123Z');
 
 describe('export names and paths', () => {
   it('builds names from time, commit and a sanitised label', () => {
-    expect(exportNameFor(fixedNow(), '2fb18b6', sanitizeLabel('Pre Phase 1!'))).toBe('aurora-20261013T074103Z-2fb18b6-pre-phase-1.dump');
-    expect(exportNameFor(fixedNow(), 'not a commit', null)).toBe('aurora-20261013T074103Z-unknown.dump');
+    expect(exportNameFor(fixedNow(), '2fb18b6', sanitizeLabel('Pre Phase 1!'))).toBe('norsona-20261013T074103Z-2fb18b6-pre-phase-1.dump');
+    expect(exportNameFor(fixedNow(), 'not a commit', null)).toBe('norsona-20261013T074103Z-unknown.dump');
   });
 
   it('sanitises labels in linear time, whatever they contain', () => {
@@ -76,12 +76,12 @@ describe('export names and paths', () => {
 
   it('accepts only its own names and never resolves outside the export directory', () => {
     const dir = tmp();
-    expect(isExportName('aurora-20261013T074103Z-2fb18b6.dump')).toBe(true);
-    for (const bad of ['../etc/passwd', 'aurora-20261013T074103Z-2fb18b6.dump/..', 'x.dump', '/abs/aurora-20261013T074103Z-a.dump']) {
+    expect(isExportName('norsona-20261013T074103Z-2fb18b6.dump')).toBe(true);
+    for (const bad of ['../etc/passwd', 'norsona-20261013T074103Z-2fb18b6.dump/..', 'x.dump', '/abs/norsona-20261013T074103Z-a.dump']) {
       expect(isExportName(bad)).toBe(false);
       expect(() => resolveExportFile(bad, dir)).toThrow();
     }
-    expect(resolveExportFile('aurora-20261013T074103Z-2fb18b6.dump', dir)).toBe(path.join(dir, 'aurora-20261013T074103Z-2fb18b6.dump'));
+    expect(resolveExportFile('norsona-20261013T074103Z-2fb18b6.dump', dir)).toBe(path.join(dir, 'norsona-20261013T074103Z-2fb18b6.dump'));
   });
 });
 
@@ -182,7 +182,7 @@ describe('runExport', () => {
 describe('retention', () => {
   it('keeps the newest exports and removes dump and manifest together', () => {
     const dir = tmp();
-    const names = ['20261010T000000Z', '20261011T000000Z', '20261012T000000Z'].map(stamp => `aurora-${stamp}-abc1234.dump`);
+    const names = ['20261010T000000Z', '20261011T000000Z', '20261012T000000Z'].map(stamp => `norsona-${stamp}-abc1234.dump`);
     names.forEach((name, i) => {
       fs.writeFileSync(path.join(dir, name), 'x');
       const manifest = { name, createdAt: `2026-10-1${i}T00:00:00.000Z` } as ExportManifest;
@@ -225,7 +225,7 @@ describe('retention of scheduled exports', () => {
   it('keeps scheduled exports apart, so daily ones never push out the others', () => {
     const dir = tmp();
     const write = (stamp: string, label: string | null) => {
-      const name = `aurora-${stamp}-abc1234${label ? `-${label}` : ''}.dump`;
+      const name = `norsona-${stamp}-abc1234${label ? `-${label}` : ''}.dump`;
       fs.writeFileSync(path.join(dir, name), 'x');
       const iso = `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)}T00:00:00.000Z`;
       fs.writeFileSync(path.join(dir, name.replace('.dump', '.json')), JSON.stringify({ name, label, createdAt: iso }));
@@ -240,7 +240,7 @@ describe('retention of scheduled exports', () => {
 
 describe('download tickets', () => {
   it('are single-use and expire after a minute', () => {
-    const name = 'aurora-20261013T074103Z-2fb18b6.dump';
+    const name = 'norsona-20261013T074103Z-2fb18b6.dump';
     const ticket = issueDownloadTicket(name, 1_000);
     expect(redeemDownloadTicket(ticket, 2_000)).toBe(name);
     expect(redeemDownloadTicket(ticket, 2_000)).toBeNull();
@@ -257,9 +257,9 @@ describe('export job', () => {
     const first = startExportJob(() => new Promise(resolve => { finish = resolve; }));
     const second = startExportJob(() => Promise.reject(new Error('should not run')));
     expect(second).toBe(first);
-    finish({ name: 'aurora-20261013T074103Z-2fb18b6.dump' } as ExportManifest);
+    finish({ name: 'norsona-20261013T074103Z-2fb18b6.dump' } as ExportManifest);
     await new Promise(resolve => setImmediate(resolve));
-    expect(getExportJob()).toMatchObject({ state: 'done', name: 'aurora-20261013T074103Z-2fb18b6.dump' });
+    expect(getExportJob()).toMatchObject({ state: 'done', name: 'norsona-20261013T074103Z-2fb18b6.dump' });
   });
 });
 

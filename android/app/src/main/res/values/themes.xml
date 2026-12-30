@@ -1,5 +1,5 @@
 <resources>
-    <style name="Aurora" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Norsona" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorAccent">@color/primary</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

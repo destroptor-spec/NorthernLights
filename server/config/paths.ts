@@ -1,15 +1,15 @@
 /**
- * Every folder Aurora writes to, and the Python it runs, in one place (PATH-01,
+ * Every folder Norsona writes to, and the Python it runs, in one place (PATH-01,
  * docs/archive/server-platform-m0.md section 2). Each comes from the environment, with
  * defaults that equal where a checkout install has always kept them:
  *
- *   AURORA_DATA_DIR    parent for the three below when they aren't set (unset: the app folder)
+ *   NORSONA_DATA_DIR    parent for the three below when they aren't set (unset: the app folder)
  *   ART_CACHE_DIR      cover cache                     <data>/art-cache
  *   DB_EXPORT_DIR      database exports                <data>/backups
  *   LOG_DIR            log files                       <data>/logs
- *   AURORA_MODELS_DIR  analysis models                 <app>/server/models
- *   AURORA_CACHE_DIR   disposable work: live HLS       the system temp folder
- *   AURORA_PYTHON      the analysis interpreter        <app>/.venv/bin/python3, else python3
+ *   NORSONA_MODELS_DIR  analysis models                 <app>/server/models
+ *   NORSONA_CACHE_DIR   disposable work: live HLS       the system temp folder
+ *   NORSONA_PYTHON      the analysis interpreter        <app>/.venv/bin/python3, else python3
  *   DB_DATA_DIR        managed Postgres container data <app>/postgres-data
  *
  * Relative values resolve against the app folder, never the working directory.
@@ -21,9 +21,9 @@ import { APP_ROOT } from './appRoot';
 
 export { APP_ROOT };
 
-export interface AuroraPaths {
+export interface NorsonaPaths {
   appRoot: string;
-  /** AURORA_DATA_DIR, when set. */
+  /** NORSONA_DATA_DIR, when set. */
   dataDir: string | null;
   artCacheDir: string;
   backupsDir: string;
@@ -39,11 +39,11 @@ export interface AuroraPaths {
 export function pathsFromEnv(
   env: NodeJS.ProcessEnv = process.env,
   { appRoot = APP_ROOT, exists = fs.existsSync }: { appRoot?: string; exists?: (file: string) => boolean } = {},
-): AuroraPaths {
+): NorsonaPaths {
   const set = (value: string | undefined) => (value && value.trim() ? path.resolve(appRoot, value.trim()) : null);
-  const dataDir = set(env.AURORA_DATA_DIR);
+  const dataDir = set(env.NORSONA_DATA_DIR);
   const inData = (name: string) => path.join(dataDir ?? appRoot, name);
-  const cacheDir = set(env.AURORA_CACHE_DIR) ?? os.tmpdir();
+  const cacheDir = set(env.NORSONA_CACHE_DIR) ?? os.tmpdir();
   const venvPython = path.join(appRoot, '.venv', 'bin', 'python3');
   return {
     appRoot,
@@ -51,19 +51,19 @@ export function pathsFromEnv(
     artCacheDir: set(env.ART_CACHE_DIR) ?? inData('art-cache'),
     backupsDir: set(env.DB_EXPORT_DIR) ?? inData('backups'),
     logDir: set(env.LOG_DIR) ?? inData('logs'),
-    modelsDir: set(env.AURORA_MODELS_DIR) ?? path.join(appRoot, 'server', 'models'),
+    modelsDir: set(env.NORSONA_MODELS_DIR) ?? path.join(appRoot, 'server', 'models'),
     cacheDir,
     hlsDir: path.join(cacheDir, 'nl-hls-streams'),
     adaptiveHlsDir: path.join(cacheDir, 'nl-adaptive-hls-streams'),
     // A bare name ("python3") is looked up on PATH; anything with a slash is a file.
-    python: env.AURORA_PYTHON?.trim()
-      ? (env.AURORA_PYTHON.includes('/') ? path.resolve(appRoot, env.AURORA_PYTHON.trim()) : env.AURORA_PYTHON.trim())
+    python: env.NORSONA_PYTHON?.trim()
+      ? (env.NORSONA_PYTHON.includes('/') ? path.resolve(appRoot, env.NORSONA_PYTHON.trim()) : env.NORSONA_PYTHON.trim())
       : (exists(venvPython) ? venvPython : 'python3'),
     postgresDataDir: set(env.DB_DATA_DIR) ?? path.join(appRoot, 'postgres-data'),
   };
 }
 
-export const paths: AuroraPaths = pathsFromEnv();
+export const paths: NorsonaPaths = pathsFromEnv();
 
 export interface WritableDir {
   dir: string;
@@ -74,16 +74,16 @@ export interface WritableDir {
 }
 
 /** The folders checked at start. */
-export function writableDirs(p: AuroraPaths = paths): WritableDir[] {
+export function writableDirs(p: NorsonaPaths = paths): WritableDir[] {
   return [
     { dir: p.artCacheDir, setting: 'ART_CACHE_DIR', required: true },
-    { dir: p.cacheDir, setting: 'AURORA_CACHE_DIR', required: true },
+    { dir: p.cacheDir, setting: 'NORSONA_CACHE_DIR', required: true },
     // Temporary files (uploads, worker scratch). In the image TMPDIR is
     // /cache/tmp, since the root filesystem is read-only.
     { dir: os.tmpdir(), setting: 'TMPDIR', required: true },
     { dir: p.logDir, setting: 'LOG_DIR', required: false },
     { dir: p.backupsDir, setting: 'DB_EXPORT_DIR', required: false },
-    { dir: p.modelsDir, setting: 'AURORA_MODELS_DIR', required: false },
+    { dir: p.modelsDir, setting: 'NORSONA_MODELS_DIR', required: false },
   ];
 }
 
@@ -106,8 +106,8 @@ export function checkWritableDirs(dirs: WritableDir[] = writableDirs()): DirProb
 }
 
 /**
- * The start-up line for a folder Aurora can't write. Outside a container the
- * fix is a setting; in the image (AURORA_CONTAINER=1) the folders are volumes,
+ * The start-up line for a folder Norsona can't write. Outside a container the
+ * fix is a setting; in the image (NORSONA_CONTAINER=1) the folders are volumes,
  * so the fix is the volume: its owner (a rootless Podman install that changed
  * its user mapping) or a missing mount on the read-only root.
  */
@@ -117,10 +117,10 @@ export function describeDirProblem(
   uid: number | undefined = process.getuid?.(),
 ): string {
   const start = `[Config] Can't write to ${problem.dir} (${problem.error}).`;
-  if (env.AURORA_CONTAINER !== '1') return `${start} Set ${problem.setting} to a writable folder.`;
+  if (env.NORSONA_CONTAINER !== '1') return `${start} Set ${problem.setting} to a writable folder.`;
   if (problem.error === 'EROFS') return `${start} Mount a writable volume there; the image's own files are read-only.`;
   if (problem.error === 'EACCES' || problem.error === 'EPERM') {
-    return `${start} The volume belongs to another user than Aurora's (uid ${uid ?? 1000}). `
+    return `${start} The volume belongs to another user than Norsona's (uid ${uid ?? 1000}). `
       + 'With rootless Podman this follows a change of userns_mode: see "Rootless Podman" in docs/production_guide.md.';
   }
   return `${start} Check the volume mounted there.`;
@@ -129,7 +129,7 @@ export function describeDirProblem(
 /**
  * Removes folders under `base` not touched for `maxAgeMs`: HLS sessions left
  * by a server that didn't shut down cleanly. Recent ones are kept, so another
- * Aurora using the same temp folder keeps its live sessions.
+ * Norsona using the same temp folder keeps its live sessions.
  */
 export function removeStaleDirs(base: string, maxAgeMs: number, now = Date.now()): number {
   let removed = 0;

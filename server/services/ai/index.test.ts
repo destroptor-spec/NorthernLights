@@ -27,7 +27,7 @@ const save = (config = saved) => {
   settings.set('llmModelName', config.modelName);
 };
 const text = (content: string) => ({ choices: [{ finish_reason: 'stop', message: { content } }] });
-const toolCall = () => ({ choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [{ id: 'p', type: 'function', function: { name: 'aurora_ping', arguments: '{"word":"aurora"}' } }] } }] });
+const toolCall = () => ({ choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [{ id: 'p', type: 'function', function: { name: 'norsona_ping', arguments: '{"word":"norsona"}' } }] } }] });
 
 beforeEach(() => {
   settings.clear();
@@ -70,7 +70,7 @@ describe('the connection test', () => {
     create.mockResolvedValueOnce(text('OK')).mockResolvedValueOnce(toolCall());
     expect(await getToolSupport()).toBe('untested');
     await expect(testAiConnection(saved)).resolves.toEqual({ models: ['qwen'], generation: 'ok', tools: 'supported', toolsReason: null });
-    expect(create.mock.calls[1][0].tools[0].function.name).toBe('aurora_ping');
+    expect(create.mock.calls[1][0].tools[0].function.name).toBe('norsona_ping');
     expect(await getToolSupport()).toBe('supported');
     expect(JSON.stringify(settings.get('llmToolSupport'))).not.toContain(saved.apiKey);
 
@@ -144,10 +144,10 @@ describe("OpenAI's own entry", () => {
     list.mockResolvedValue({ data: [{ id: 'gpt-6.1-terra' }] });
     respond
       .mockResolvedValueOnce({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'OK' }] }] })
-      .mockResolvedValueOnce({ status: 'completed', output: [{ type: 'function_call', call_id: 'c1', name: 'aurora_ping', arguments: '{"word":"aurora"}' }] });
+      .mockResolvedValueOnce({ status: 'completed', output: [{ type: 'function_call', call_id: 'c1', name: 'norsona_ping', arguments: '{"word":"norsona"}' }] });
     expect(await getToolSupport()).toBe('untested');
     await expect(testAiConnection(official)).resolves.toMatchObject({ generation: 'ok', tools: 'supported', toolsReason: null });
-    expect(respond.mock.calls[1][0].tools[0]).toMatchObject({ type: 'function', name: 'aurora_ping' });
+    expect(respond.mock.calls[1][0].tools[0]).toMatchObject({ type: 'function', name: 'norsona_ping' });
     expect(await getToolSupport()).toBe('supported');
   });
 });

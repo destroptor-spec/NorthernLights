@@ -5,7 +5,7 @@ import { artistEntryFromLink, rememberSearch, type RecentSearchEntry } from '../
 import { coverUrlFor } from '../utils/coverUrl';
 import { usePlayerStore } from '../store';
 import { TrackInfo } from '../utils/fileSystem';
-import { AuroraApiError, auroraApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/auroraApi';
+import { NorsonaApiError, norsonaApiRequest, type AlbumSummary, type ArtistSummary, type Track } from '../api/norsonaApi';
 import { searchRecordingDetails } from '../utils/searchRecordingDetails';
 import { SEARCH_PAGE_SIZE, SEARCH_RESULT_TYPES } from '../../shared/librarySearch';
 import { toPlayableTracks } from '../utils/playableTracks';
@@ -368,10 +368,10 @@ export const SearchResultsPage: React.FC = () => {
         try {
             let data: RankedApiResponse;
             try {
-                data = await auroraApiRequest<RankedApiResponse>(`/search/ranked?${params.toString()}`, getAuthHeader(), { signal: controller.signal });
+                data = await norsonaApiRequest<RankedApiResponse>(`/search/ranked?${params.toString()}`, getAuthHeader(), { signal: controller.signal });
             } catch (requestError) {
                 if (controller.signal.aborted) throw requestError;
-                throw new Error(requestError instanceof AuroraApiError && requestError.status === 400
+                throw new Error(requestError instanceof NorsonaApiError && requestError.status === 400
                     ? 'This search link is no longer valid.'
                     : 'Search could not be loaded.');
             }

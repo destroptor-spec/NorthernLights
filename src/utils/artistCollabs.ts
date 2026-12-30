@@ -1,7 +1,7 @@
 // Collaborations on an artist page (server/database/artistCollabs.ts): a
 // collaboration's releases sit with each member's own releases, credited to
 // the collaboration ("Macklemore & Ryan Lewis").
-import { auroraApiRequest } from '../api/auroraApi';
+import { norsonaApiRequest } from '../api/norsonaApi';
 import type { ArtistCollaborationList } from '../../shared/api/v1';
 import { useEffect, useState } from 'react';
 import type { ArtistDetail } from '../../shared/api/v1';
@@ -50,7 +50,7 @@ let collabList: { at: number; index: Promise<CollabMemberIndex> } | null = null;
 
 function loadCollabIndex(auth: Record<string, string>): Promise<CollabMemberIndex> {
   if (collabList && Date.now() - collabList.at < COLLAB_LIST_FRESH_MS) return collabList.index;
-  const index = auroraApiRequest<ArtistCollaborationList>('/artists/collaborations', auth)
+  const index = norsonaApiRequest<ArtistCollaborationList>('/artists/collaborations', auth)
     .then(({ collaborations }) => {
       const byKey: CollabMemberIndex = new Map();
       for (const collab of collaborations) {

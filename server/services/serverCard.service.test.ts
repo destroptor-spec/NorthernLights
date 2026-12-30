@@ -1,7 +1,7 @@
 import { collectServerCard, type ServerCardDeps } from './serverCard.service';
 import type { VersionInfo } from './serverStatus.service';
 
-const version: VersionInfo = { name: 'Aurora', version: '1.0.1', commit: 'def5678', buildDate: null, apiVersion: '1.0' };
+const version: VersionInfo = { name: 'Norsona', version: '1.0.1', commit: 'def5678', buildDate: null, apiVersion: '1.0' };
 const schedule = { enabled: true, hour: 3, failing: false, lastError: null, lastFailureAt: null };
 
 function deps(overrides: Partial<ServerCardDeps> = {}): ServerCardDeps {

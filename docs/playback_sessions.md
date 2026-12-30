@@ -13,7 +13,7 @@ together) is built, 2026-10-27 to 10-30: [listen-together.md](listen-together.md
 (mid-song 310, closed), #39 (closed), #40 (launch `invalid_parameter`, closed 2026-11-19),
 [API.md § Durable playback sessions](API.md).
 
-Today every Aurora client owns its own queue, and the phone or desktop that
+Today every Norsona client owns its own queue, and the phone or desktop that
 started a Cast session also has to keep the Cast device supplied. This proposal
 makes the server's playback session the single source of truth for *what is
 queued and what is playing*. Every client and every Cast receiver becomes a
@@ -470,7 +470,7 @@ its credentials. Its token is therefore narrow, bound and finite:
   (`POST /playback-sessions/:id/output/renew`). Each renewal lasts at most 12 h,
   and never beyond a 24 h cap (`renewableUntil`) counted from when a controller
   last gave it a credential. So a stolen token still dies within 24 h. Any sender that connects to the session pushes
-  a fresh token over `urn:x-cast:aurora.status` (`aurora.auth.refresh`, acked),
+  a fresh token over `urn:x-cast:aurora.status` (`norsona.auth.refresh`, acked),
   so in normal use the token is refreshed every time the phone wakes up. A
   refresh re-mints for the **same, still-current grant** (same `oid` and `gen`).
   It cannot revive a grant that has been replaced; for that, the sender must
@@ -479,9 +479,9 @@ its credentials. Its token is therefore narrow, bound and finite:
 - **Expiry with no phone.** When the token expires and nobody has refreshed it,
   the receiver stops following the session. It plays out the items already in
   its CAF window; their media URLs carry their own tokens. Then it shows an idle
-  state: *Open Aurora to keep playing*. It does not stop mid-track, and it does
+  state: *Open Norsona to keep playing*. It does not stop mid-track, and it does
   not fall back to any other credential. The session on the server is
-  untouched, so opening Aurora resumes from it. With self-renewal, this happens
+  untouched, so opening Norsona resumes from it. With self-renewal, this happens
   when no device has woken for 24 h, or when the grant is replaced.
 - **Revocation.** Handing the output to another device, or deleting the
   session, replaces or deletes the grant. The old receiver's token still
@@ -630,7 +630,7 @@ Every phase ships on its own and leaves the app working.
 | **2. Mirror** (built 2026-10-14: #101, #104, #105, #107, #113) | The web client writes its queue through to the server session and subscribes to `/events`. The local queue is still authoritative. Payoff: "continue on this device". | No | Two devices show the same queue within seconds; no behaviour change when offline |
 | **3. Authoritative** (built 2026-10-17: #142 the playing track can't be removed, #143 the playing device takes in other devices' edits and rebases its own, #144 an idle device's edits reach whichever device plays. Prod checks passed 2026-10-17; the Oct 10 17:31 scenario has not been re-run as such) | Client edits go to the session (optimistic plus rebase); joining clients read before writing; auto-cast only without an active output. | No | Oct 10 17:31 scenario no longer reproducible; conflict test across two devices |
 | **4. Server Infinity** (built 2026-10-17: #140 for receiver outputs, #145 for every output. Verified on the NAD with Chrome closed, and in browser playback across a reload and a device switch) | Server keeps K upcoming entries and is the only component choosing Infinity tracks; clients stop calling `/recommendations/next`. **Cast senders keep forwarding** upcoming entries to receivers without the session-follow capability (see [Infinity](#infinity-owned-by-the-server)). | No | No duplicate appends across two devices; Infinity continues in browser playback across a reload or device switch; Cast behaviour unchanged |
-| **5. Receiver follows the session** (built 2026-10-16: #138, which merged PRs B–E and #137 as one stack, then #141. Verified on the NAD, a speaker group and the Beoplay A9, which followed the session for 2.5 h with the phone locked and no device running Aurora (2026-10-19), its plays scrobbled by the server (#158). Not yet confirmed: token expiry with no phone. See [cast-receiver-output.md](cast-receiver-output.md)) | #56 PRs D/E/F reframed: windowed load, session-bound receiver token, window reconciliation (insert, remove, reorder, current-entry deletion, refill, repeat-all wrap), receiver reports, playback confirmation from the receiver. Additive and capability-gated, so older receivers keep today's behaviour. Sender forwarding retires per session once the receiver advertises the capability and has reported. | **Yes** | Device matrix (NAD, Stue TV, Beoplay A9, a speaker group): playback, *including Infinity*, continues ≥ 1 hour with the phone asleep; a queue edit from a second device reaches the receiver; a takeover leaves the queue preserved; token expiry with no phone ends in the idle state, not mid-track |
+| **5. Receiver follows the session** (built 2026-10-16: #138, which merged PRs B–E and #137 as one stack, then #141. Verified on the NAD, a speaker group and the Beoplay A9, which followed the session for 2.5 h with the phone locked and no device running Norsona (2026-10-19), its plays scrobbled by the server (#158). Not yet confirmed: token expiry with no phone. See [cast-receiver-output.md](cast-receiver-output.md)) | #56 PRs D/E/F reframed: windowed load, session-bound receiver token, window reconciliation (insert, remove, reorder, current-entry deletion, refill, repeat-all wrap), receiver reports, playback confirmation from the receiver. Additive and capability-gated, so older receivers keep today's behaviour. Sender forwarding retires per session once the receiver advertises the capability and has reported. | **Yes** | Device matrix (NAD, Stue TV, Beoplay A9, a speaker group): playback, *including Infinity*, continues ≥ 1 hour with the phone asleep; a queue edit from a second device reaches the receiver; a takeover leaves the queue preserved; token expiry with no phone ends in the idle state, not mid-track |
 | **6. Listen together** ([listen-together.md](listen-together.md); built 2026-10-27 to 10-30) | Members, roles, invites, UI. | No (built on 5) | Two accounts edit one queue playing on the NAD |
 
 **Phase 4 depends on Phase 5 for Cast.** Server Infinity cannot keep a Cast
@@ -1015,7 +1015,7 @@ columns):
 **PR 2 (the playing side):**
 - Setting: `syncPlaybackAcrossDevices` in the player store, at first persisted
   per device (replaced by the server setting in PR 5).
-- `src/api/playbackSessions.ts`: the session calls. `AuroraApiError` now carries
+- `src/api/playbackSessions.ts`: the session calls. `NorsonaApiError` now carries
   the error `details`, so a conflict hands back `details.current`.
 - `src/utils/sessionQueueDiff.ts`: `planSessionPatch` turns "session queue A,
   device queue B" into anchored operations.

@@ -3,23 +3,23 @@ title: "Forget recent searches"
 openapi: "DELETE /me/recent-searches"
 description: "Forget one remembered result, or clear the whole list."
 ---
-<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Aurora-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
+<Info>Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
 <RequestExample>
 
 ```bash cURL
-curl -X DELETE "https://aurora.example.com/api/v1/me/recent-searches?type=album&id=9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44" \
-  -H "Authorization: Bearer $AURORA_APP_KEY" \
-  -H "X-Aurora-Client-Id: $AURORA_CLIENT_ID"
+curl -X DELETE "https://norsona.example.com/api/v1/me/recent-searches?type=album&id=9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID"
 ```
 
 ```javascript JavaScript
-// AURORA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
-const res = await fetch(`${AURORA_URL}/api/v1/me/recent-searches?${new URLSearchParams({"type": "album", "id": "9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44"})}`, {
+// NORSONA_URL: your server origin. appKey: from pairing. clientId: a UUID you generate once per install.
+const res = await fetch(`${NORSONA_URL}/api/v1/me/recent-searches?${new URLSearchParams({"type": "album", "id": "9b1e4d7c-2a35-4f60-8c19-5e0d3b7a2f44"})}`, {
   method: "DELETE",
   headers: {
     Authorization: `Bearer ${appKey}`,
-    "X-Aurora-Client-Id": clientId,
+    "X-Norsona-Client-Id": clientId,
   },
 });
 if (!res.ok) {

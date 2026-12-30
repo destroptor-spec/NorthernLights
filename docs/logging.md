@@ -1,8 +1,8 @@
 # Logging
 
-Aurora's server keeps printing to the console as before (`docker compose logs
-aurora` shows it), and also records it in its own rotating files under
-`LOG_DIR`: `/data/logs` in the image (the `aurora-data` volume), `logs/` in a
+Norsona's server keeps printing to the console as before (`docker compose logs
+norsona` shows it), and also records it in its own rotating files under
+`LOG_DIR`: `/data/logs` in the image (the `norsona-data` volume), `logs/` in a
 checkout. The code: `server/services/logger.ts` (levels and areas),
 `server/services/logFiles.ts` (files, rotation, expiry) and
 `server/logging.install.ts`, which `server/index.ts` imports right after
@@ -33,7 +33,7 @@ Settings → System → Logging contains administrator settings for the whole
 server (`ServerLoggingSettings.tsx`). Changes save immediately, apply to
 running jobs, and survive a restart. Environment variables supply defaults
 until an administrator saves an override (with the Compose bundle, `LOG_LEVEL`
-goes in `.env` and the others in `aurora.env`).
+goes in `.env` and the others in `norsona.env`).
 
 | Control | Scope |
 | --- | --- |
@@ -58,7 +58,7 @@ process failures remain recorded when verbosity is off.
 | `LOG_RETENTION_DAYS` | 30 | Files not written for this long are deleted |
 | `LOG_DIR` | `<data>/logs` | Where the files live |
 
-Expiry runs at start and hourly, and touches only Aurora's own files (the
+Expiry runs at start and hourly, and touches only Norsona's own files (the
 names above, their rotated copies and `hls-sessions/`); anything else kept in
 the folder stays. Per-track HLS session logs have their own bounds: each file
 rotates at 5 MiB with one `.1` backup, and while they are being written,
@@ -121,7 +121,7 @@ choice survives auto-advance through queue items containing older preferences.
 
 No deployment domain is embedded in this protocol. For receivers already running
 an older build, the sender discovers an advertised namespace ending in
-`.aurora.status`. Deploy sender and receiver together; older sender pages must be
+`.norsona.status`. Deploy sender and receiver together; older sender pages must be
 refreshed to use the new domain-neutral receiver channel.
 
 ## What this does not establish

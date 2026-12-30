@@ -54,14 +54,14 @@ Norsona runs as uid 1000 inside the container. Rootless Podman maps that to one 
 
 - The named volumes just work.
 - Music readable by others (folders `755`, files `644`, the usual) works as it is.
-- **Music only you can read** (for example mode `700` in your home folder) can't be read. Adding the folder says "Aurora's user (uid 1000) can't read this folder".
+- **Music only you can read** (for example mode `700` in your home folder) can't be read. Adding the folder says "Norsona's user (uid 1000) can't read this folder".
 
 For the last case, run Norsona as your own user. Create `compose.override.yaml` next to `compose.yaml`; both Compose tools read it on their own:
 
 ```yaml compose.override.yaml
 # Rootless Podman: run Norsona as your own user, so it reads what you can.
 services:
-  aurora:
+  norsona:
     userns_mode: "keep-id:uid=1000,gid=1000"
 
 # podman-compose: no pod, which refuses a userns_mode of its own.
@@ -70,19 +70,19 @@ x-podman:
 ```
 
 <Warning>
-  Decide **before the first start**. The volumes take the owner of whichever mapping created them. If you switch later, Norsona stops at start with "The volume belongs to another user than Aurora's".
+  Decide **before the first start**. The volumes take the owner of whichever mapping created them. If you switch later, Norsona stops at start with "The volume belongs to another user than Norsona's".
 </Warning>
 
 To switch an existing install, fix the owner with the stack down:
 
 ```bash
 # After adding the override: the volumes become yours
-for v in data cache models; do podman unshare chown -R 0:0 "$(podman volume inspect --format '{{.Mountpoint}}' aurora_aurora-$v)"; done
+for v in data cache models; do podman unshare chown -R 0:0 "$(podman volume inspect --format '{{.Mountpoint}}' norsona_norsona-$v)"; done
 ```
 
 ```bash
 # After removing it: the volumes go back to the container's uid 1000
-for v in data cache models; do podman unshare chown -R 1000:1000 "$(podman volume inspect --format '{{.Mountpoint}}' aurora_aurora-$v)"; done
+for v in data cache models; do podman unshare chown -R 1000:1000 "$(podman volume inspect --format '{{.Mountpoint}}' norsona_norsona-$v)"; done
 ```
 
 Never put `:U` on the music mount: Podman would hand your whole library to another owner.
@@ -95,7 +95,7 @@ On file systems that can't be relabelled (NFS, SMB), add this to `compose.overri
 
 ```yaml compose.override.yaml
 services:
-  aurora:
+  norsona:
     security_opt: ["label=disable"]
 ```
 

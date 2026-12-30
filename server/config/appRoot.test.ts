@@ -11,7 +11,7 @@ describe('findAppRoot', () => {
   });
 
   it('falls back to two folders up when no package.json is found', () => {
-    expect(findAppRoot('/opt/aurora/server/config', at([]))).toBe('/opt/aurora');
+    expect(findAppRoot('/opt/norsona/server/config', at([]))).toBe('/opt/norsona');
   });
 
   it('finds this checkout', () => {

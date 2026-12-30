@@ -20,7 +20,7 @@ function memoryStore(status: BackupStatus = {}, schedule = daily3) {
   return { store, saved };
 }
 
-const manifest = { name: 'aurora-20261211T020000Z-abc1234-scheduled.dump' } as ExportManifest;
+const manifest = { name: 'norsona-20261211T020000Z-abc1234-scheduled.dump' } as ExportManifest;
 
 describe('the schedule', () => {
   it('defaults to daily at 03:00 and refuses nonsense', () => {

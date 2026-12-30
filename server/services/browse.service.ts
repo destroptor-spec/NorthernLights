@@ -1,5 +1,5 @@
 /**
- * Browse: Genre → Style → music (phase 2 of docs/Aurora genre and style
+ * Browse: Genre → Style → music (phase 2 of docs/Norsona genre and style
  * redesign.md). Reads only the fused results (track_styles) and the album and
  * artist profiles built from them (album_styles, artist_styles); nothing here
  * loads the whole library.

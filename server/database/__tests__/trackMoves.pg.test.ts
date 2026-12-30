@@ -6,11 +6,11 @@
  * its new path updates that row; a new file at the old path gets a row of its
  * own. Against the real schema (the cascades are what lost the data).
  *
- * Gated on AURORA_DB_TESTS=1 like the other *.pg tests.
+ * Gated on NORSONA_DB_TESTS=1 like the other *.pg tests.
  */
 import { Pool } from 'pg';
 
-const ENABLED = process.env.AURORA_DB_TESTS === '1';
+const ENABLED = process.env.NORSONA_DB_TESTS === '1';
 const describeDb = ENABLED ? describe : describe.skip;
 const ADMIN = { user: process.env.DB_USER || 'musicuser', password: process.env.DB_PASSWORD || 'musicpass', host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 5432) };
 const suffix = `${process.pid}_${Date.now().toString(36)}`;
@@ -19,7 +19,7 @@ const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
 
 describeDb('moved and renamed files (#78)', () => {
   jest.setTimeout(120_000);
-  const DB_NAME = `aurora_moves_test_${suffix}`;
+  const DB_NAME = `norsona_moves_test_${suffix}`;
   let admin: Pool;
   let db: typeof import('../index');
   let pool: Pool;

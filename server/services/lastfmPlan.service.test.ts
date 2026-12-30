@@ -33,7 +33,7 @@ afterEach(() => jest.restoreAllMocks());
 
 /**
  * Since 1 December 2026 Last.fm only lets a key call its other methods when
- * the key's owner has Pro. Aurora finds out the plan itself and turns the
+ * the key's owner has Pro. Norsona finds out the plan itself and turns the
  * Pro features off on Free.
  */
 describe('the Last.fm plan', () => {

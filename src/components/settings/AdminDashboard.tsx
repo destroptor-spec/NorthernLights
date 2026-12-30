@@ -511,7 +511,7 @@ export const AdminDashboard: React.FC = () => {
             {resetTarget && (
                 <ConfirmModal
                     title={`Reset ${resetTarget.username}'s password?`}
-                    message={`Aurora makes a new password and shows it to you once. ${resetTarget.username} is signed out on every device and paired app, and chooses their own password at their next sign-in.`}
+                    message={`Norsona makes a new password and shows it to you once. ${resetTarget.username} is signed out on every device and paired app, and chooses their own password at their next sign-in.`}
                     confirmLabel="Reset password"
                     onConfirm={() => resetPassword(resetTarget)}
                     onCancel={() => setResetTarget(null)}

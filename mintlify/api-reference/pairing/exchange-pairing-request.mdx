@@ -8,7 +8,7 @@ description: "Poll a pairing request until the user approves it in the browser; 
 <RequestExample>
 
 ```bash cURL
-curl -X POST "https://aurora.example.com/api/v1/pairing/exchange" \
+curl -X POST "https://norsona.example.com/api/v1/pairing/exchange" \
   -H "Content-Type: application/json" \
   -d '{
   "requestId": "8e2b6f14-3c9a-4d70-b1e5-0f7a2c9d4e68",
@@ -18,8 +18,8 @@ curl -X POST "https://aurora.example.com/api/v1/pairing/exchange" \
 ```
 
 ```javascript JavaScript
-// AURORA_URL: your server origin, for example "https://aurora.example.com".
-const res = await fetch(`${AURORA_URL}/api/v1/pairing/exchange`, {
+// NORSONA_URL: your server origin, for example "https://norsona.example.com".
+const res = await fetch(`${NORSONA_URL}/api/v1/pairing/exchange`, {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
@@ -36,7 +36,7 @@ if (!res.ok) {
   throw new Error(error.code); // PAIRING_EXPIRED, PAIRING_CANCELLED, ...
 }
 const { data } = await res.json();
-await keychain.set("aurora-app-key", data.key); // shown only once
+await keychain.set("norsona-app-key", data.key); // shown only once
 ```
 
 </RequestExample>
@@ -47,7 +47,7 @@ await keychain.set("aurora-app-key", data.key); // shown only once
 {
   "data": {
     "status": "authorized",
-    "key": "aurora_app_x7QmZ2pL9vK4tR8nB1cW6yF3hJ5sD0gA_eU7iO2kM4q",
+    "key": "norsona_app_x7QmZ2pL9vK4tR8nB1cW6yF3hJ5sD0gA_eU7iO2kM4q",
     "client": {
       "id": "71c4e8a2-0b3d-4f96-8a15-d2e7c9b0f368",
       "clientId": "b5e0c7a3-2d84-4f19-a6c2-8e1d3f0b9a74",
@@ -55,7 +55,7 @@ await keychain.set("aurora-app-key", data.key); // shown only once
       "kind": "desktop",
       "platform": "linux",
       "scope": "listener",
-      "prefix": "aurora_app_x7Qm",
+      "prefix": "norsona_app_x7Qm",
       "createdAt": "2026-11-02T09:12:44.000Z",
       "lastUsedAt": "2026-12-09T14:30:00.000Z",
       "revokedAt": null

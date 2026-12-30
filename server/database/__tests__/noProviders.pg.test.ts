@@ -1,8 +1,8 @@
 /** @jest-environment node */
 import { Pool } from 'pg';
 import { config } from 'dotenv';
-if (process.env.AURORA_DB_TESTS === '1') config({ quiet: true });
-const describeDb = process.env.AURORA_DB_TESTS === '1' ? describe : describe.skip;
+if (process.env.NORSONA_DB_TESTS === '1') config({ quiet: true });
+const describeDb = process.env.NORSONA_DB_TESTS === '1' ? describe : describe.skip;
 // No metadata providers: every provider call would fail the test.
 jest.mock('../../services/metadata/providers/lastfm', () => ({
   lastFmArtistTopTags: jest.fn(() => { throw new Error('Last.fm must not be called'); }),
@@ -10,7 +10,7 @@ jest.mock('../../services/metadata/providers/lastfm', () => ({
 jest.mock('../../services/metadata/providers/musicbrainz', () => ({
   mbGetArtist: jest.fn(() => { throw new Error('MusicBrainz must not be called'); }),
 }));
-const name = `aurora_noproviders_test_${process.pid}_${Date.now().toString(36)}`;
+const name = `norsona_noproviders_test_${process.pid}_${Date.now().toString(36)}`;
 let admin: Pool;
 let pool: Pool;
 let db: typeof import('../index');
@@ -19,7 +19,7 @@ const pathOf = (n: string) => Buffer.from(`/music/${n}.flac`).toString('base64')
 const idOf = (n: string) => Buffer.from(pathOf(n)).toString('base64');
 
 /**
- * The genre and style engine, Browse, Aurora rays and the filters must work
+ * The genre and style engine, Browse, Norsona rays and the filters must work
  * from file tags and audio alone (docs/Aurora genre and style redesign.md:
  * Last.fm and MusicBrainz are optional). This library has neither: no artist
  * tags, no artist countries or areas, no MusicBrainz ids.
@@ -116,7 +116,7 @@ describeDb('genres, styles, places and filters without metadata providers', () =
     expect((await browse.listBrowseTrackIds(pool, { genre: 'Rock', country: 'DK' }, 0, 100)).ids).toHaveLength(30);
     expect(await browse.pickBrowseMix(pool, { genre: 'Rock', decade: 1990 })).not.toHaveLength(0);
 
-    // Aurora rays: credits, styles, sound and context, with no listener tags.
+    // Norsona rays: credits, styles, sound and context, with no listener tags.
     const { getTrackRays } = await import('../../services/trackRays.service');
     const rays = (await getTrackRays(pool, idOf('n-grunge-1')))!;
     expect(rays.styles.length).toBeGreaterThan(0);

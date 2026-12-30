@@ -12,7 +12,7 @@
   }
 }
 
-/* Aurora Player — Northern Lights Glassmorphism */
+/* Norsona Player — Northern Lights Glassmorphism */
 
 :root {
   /* LIGHT THEME: Frosted Glass / iOS Air */
@@ -84,7 +84,7 @@
   --gradient-cover-decade-genre:      linear-gradient(135deg, #2f343f, #4f463c);
   --gradient-cover-wrapped:           linear-gradient(135deg, #4c1d95, #9333ea, #f59e0b);
 
-  /* Aurora procedural covers (AuroraCover.tsx) — theme-stable like all cover art.
+  /* Norsona procedural covers (AuroraCover.tsx) — theme-stable like all cover art.
      Wrapped: sky (upper gradient) over field (wave-split lower gradient), seasonal.
      Discover: night base with translucent aurora-curtain tints. Soft, matte stops —
      chroma restrained toward the extremes so nothing reads neon. */
@@ -657,7 +657,7 @@ button :where(span),
   50% { opacity: 1; }
 }
 
-/* Aurora CTA background (Generate/Create/Setup buttons). Referenced across
+/* Norsona CTA background (Generate/Create/Setup buttons). Referenced across
    modals but was never defined — those buttons rendered with no background.
    Reuses the play-button gradient so all emerald actions share one signature. */
 .bg-aurora-gradient {
@@ -1365,7 +1365,7 @@ button :where(span),
 
 /* Full-bleed library detail artwork. The outer mask is deliberately applied
    to the complete layer, including its readability veil, so it dissolves into
-   the fixed Aurora backdrop instead of ending in a solid background-colored
+   the fixed Norsona backdrop instead of ending in a solid background-colored
    rectangle. */
 .faded-hero {
   position: absolute;
@@ -1997,7 +1997,7 @@ button :where(span),
   font-size: 0.75rem;
 }
 
-/* "Aurora rays from {title}": the album cover beside the heading, the
+/* "Norsona rays from {title}": the album cover beside the heading, the
    artist's banner faded behind (as on the artist page), portraits and covers
    wherever a person or album is named. */
 .rays-hero {
@@ -10314,7 +10314,7 @@ a.rays-chip:focus-visible {
   }
 }
 
-/* "Beta" next to a menu item's label (Aurora rays), like the np-badge pill but
+/* "Beta" next to a menu item's label (Norsona rays), like the np-badge pill but
    sized to sit on a line of menu text. */
 .menu-beta-tag {
   display: inline-flex;

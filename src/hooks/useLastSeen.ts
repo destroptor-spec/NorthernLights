@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { auroraApiRequest } from '../api/auroraApi';
+import { norsonaApiRequest } from '../api/norsonaApi';
 import { usePlayerStore } from '../store/index';
 import { askEarly, forgetSeen, peekSeen, readSeen, rememberSeen, takeEarly } from '../utils/lastSeen';
 
@@ -83,7 +83,7 @@ export function useLastSeenJson<T>(path: string | null): Seen<T> {
   });
 }
 
-const requestV1 = <T>(path: string) => auroraApiRequest<T>(path, usePlayerStore.getState().getAuthHeader());
+const requestV1 = <T>(path: string) => norsonaApiRequest<T>(path, usePlayerStore.getState().getAuthHeader());
 
 /** The same for an API v1 path (relative to /api/v1). */
 export function useLastSeenV1<T>(path: string | null): Seen<T> {

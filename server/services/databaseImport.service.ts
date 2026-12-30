@@ -13,7 +13,7 @@ import { BundleError, isBundlePath, unpackBundle } from './exportBundle';
 /**
  * Database import: restore an export into a NEW database, verify it against
  * its manifest, optionally give it a new identity, then switch only on
- * confirmation and keep the previous database. Run with Aurora stopped.
+ * confirmation and keep the previous database. Run with Norsona stopped.
  * See docs/database_export_import.md.
  */
 
@@ -91,7 +91,7 @@ export function readManifest(dumpPath: string): ExportManifest {
     throw new ImportRefusedError(`Its manifest is missing or unreadable: ${manifestPath}`);
   }
   if (manifest.formatVersion !== EXPORT_FORMAT_VERSION) {
-    throw new ImportRefusedError(`Unsupported export format ${manifest.formatVersion}; this Aurora reads format ${EXPORT_FORMAT_VERSION}.`);
+    throw new ImportRefusedError(`Unsupported export format ${manifest.formatVersion}; this Norsona reads format ${EXPORT_FORMAT_VERSION}.`);
   }
   if (manifest.name !== path.basename(dumpPath)) {
     throw new ImportRefusedError(`The manifest describes ${manifest.name}, not ${path.basename(dumpPath)}.`);
@@ -148,7 +148,7 @@ export async function rotateSecrets(client: QueryClient): Promise<string[]> {
 
 export interface ImportOptions {
   dumpPath: string;
-  /** The database Aurora uses; default DB_NAME. */
+  /** The database Norsona uses; default DB_NAME. */
   target?: string;
   /** Connected to the maintenance database ("postgres"): creates, renames and checks activity. */
   admin: QueryClient;
@@ -160,7 +160,7 @@ export interface ImportOptions {
   plan?: (database: string, dumpPath: string) => Promise<{ plan: RestorePlan } | { plan: null; reason: string }>;
   rootExists?: (dir: string) => boolean;
   now?: () => Date;
-  /** The newest schema migration this Aurora knows (database/schemaMigrations.ts). */
+  /** The newest schema migration this Norsona knows (database/schemaMigrations.ts). */
   knownSchema?: number;
 }
 
@@ -177,7 +177,7 @@ function unpackFolder(archive: string): string {
   try {
     return fs.mkdtempSync(path.join(path.dirname(archive), '.import-'));
   } catch {
-    return fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-import-'));
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-import-'));
   }
 }
 
@@ -213,18 +213,18 @@ async function importDump(options: ImportOptions): Promise<ImportResult> {
   if (actual.bytes !== manifest.dump.bytes || actual.sha256 !== manifest.dump.sha256) {
     throw new ImportRefusedError('The export file does not match its manifest (size or SHA-256); it is incomplete or altered.');
   }
-  log(`Export ${manifest.name}: ${manifest.rowCounts.tracks ?? 0} tracks, Aurora ${manifest.app.version} (${manifest.app.commit}), checksum OK`);
+  log(`Export ${manifest.name}: ${manifest.rowCounts.tracks ?? 0} tracks, Norsona ${manifest.app.version} (${manifest.app.commit}), checksum OK`);
 
-  // 1b. This Aurora can run the export's schema (database/migrations.ts).
+  // 1b. This Norsona can run the export's schema (database/migrations.ts).
   const known = options.knownSchema ?? KNOWN_SCHEMA_VERSION;
   if (manifest.schema && manifest.schema.floor > known) {
     throw new ImportRefusedError(
-      `The export's schema (migration ${manifest.schema.version}) needs an Aurora that knows migration ${manifest.schema.floor} or later; `
-      + `this one knows up to ${known}. Import it with Aurora ${manifest.app.version} or newer. Nothing has been changed.`,
+      `The export's schema (migration ${manifest.schema.version}) needs a Norsona that knows migration ${manifest.schema.floor} or later; `
+      + `this one knows up to ${known}. Import it with Norsona ${manifest.app.version} or newer. Nothing has been changed.`,
     );
   }
   if (manifest.schema && manifest.schema.version > known) {
-    log(`The export's schema (migration ${manifest.schema.version}) is newer than this Aurora's ${known}, and compatible with it.`);
+    log(`The export's schema (migration ${manifest.schema.version}) is newer than this Norsona's ${known}, and compatible with it.`);
   }
 
   // 2. The music is where the database says it is.
@@ -249,7 +249,7 @@ async function importDump(options: ImportOptions): Promise<ImportResult> {
     if (!rows.length) throw new ImportRefusedError('This Postgres has no pgvector extension; use the pgvector/pgvector image.');
   }
 
-  // 4. Nothing is using the target (Aurora stopped), so the switch can rename it.
+  // 4. Nothing is using the target (Norsona stopped), so the switch can rename it.
   const { rows: existing } = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [target]);
   const targetExists = existing.length > 0;
   const assertIdle = async () => {
@@ -258,7 +258,7 @@ async function importDump(options: ImportOptions): Promise<ImportResult> {
       'SELECT count(*) AS n FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()', [target],
     );
     if (Number(rows[0]?.n) > 0) {
-      throw new ImportRefusedError(`Something is connected to "${target}". Stop Aurora first (for example: pm2 stop aurora), then run the import again.`);
+      throw new ImportRefusedError(`Something is connected to "${target}". Stop Norsona first (for example: pm2 stop norsona), then run the import again.`);
     }
   };
   await assertIdle();

@@ -4,7 +4,7 @@ import path from 'path';
 import { checkWritableDirs, describeDirProblem, pathsFromEnv, removeStaleDirs } from './paths';
 import { applySecretFiles, SecretFileError } from './secretFiles';
 
-const APP = '/opt/aurora';
+const APP = '/opt/norsona';
 const noVenv = { appRoot: APP, exists: () => false };
 
 describe('pathsFromEnv', () => {
@@ -12,24 +12,24 @@ describe('pathsFromEnv', () => {
     const p = pathsFromEnv({}, noVenv);
     expect(p).toMatchObject({
       dataDir: null,
-      artCacheDir: '/opt/aurora/art-cache',
-      backupsDir: '/opt/aurora/backups',
-      logDir: '/opt/aurora/logs',
-      modelsDir: '/opt/aurora/server/models',
+      artCacheDir: '/opt/norsona/art-cache',
+      backupsDir: '/opt/norsona/backups',
+      logDir: '/opt/norsona/logs',
+      modelsDir: '/opt/norsona/server/models',
       cacheDir: os.tmpdir(),
       hlsDir: path.join(os.tmpdir(), 'nl-hls-streams'),
       adaptiveHlsDir: path.join(os.tmpdir(), 'nl-adaptive-hls-streams'),
       python: 'python3',
-      postgresDataDir: '/opt/aurora/postgres-data',
+      postgresDataDir: '/opt/norsona/postgres-data',
     });
   });
 
   it('uses the checkout venv when it exists', () => {
-    expect(pathsFromEnv({}, { appRoot: APP, exists: () => true }).python).toBe('/opt/aurora/.venv/bin/python3');
+    expect(pathsFromEnv({}, { appRoot: APP, exists: () => true }).python).toBe('/opt/norsona/.venv/bin/python3');
   });
 
-  it('puts art cache, backups and logs under AURORA_DATA_DIR', () => {
-    const p = pathsFromEnv({ AURORA_DATA_DIR: '/data', AURORA_CACHE_DIR: '/cache', AURORA_MODELS_DIR: '/models' }, noVenv);
+  it('puts art cache, backups and logs under NORSONA_DATA_DIR', () => {
+    const p = pathsFromEnv({ NORSONA_DATA_DIR: '/data', NORSONA_CACHE_DIR: '/cache', NORSONA_MODELS_DIR: '/models' }, noVenv);
     expect(p).toMatchObject({
       dataDir: '/data',
       artCacheDir: '/data/art-cache',
@@ -41,25 +41,25 @@ describe('pathsFromEnv', () => {
     });
   });
 
-  it('lets each folder setting win over AURORA_DATA_DIR', () => {
-    const p = pathsFromEnv({ AURORA_DATA_DIR: '/data', ART_CACHE_DIR: '/fast/art', DB_EXPORT_DIR: '/nas/backups', LOG_DIR: '/var/log/aurora' }, noVenv);
-    expect([p.artCacheDir, p.backupsDir, p.logDir]).toEqual(['/fast/art', '/nas/backups', '/var/log/aurora']);
+  it('lets each folder setting win over NORSONA_DATA_DIR', () => {
+    const p = pathsFromEnv({ NORSONA_DATA_DIR: '/data', ART_CACHE_DIR: '/fast/art', DB_EXPORT_DIR: '/nas/backups', LOG_DIR: '/var/log/norsona' }, noVenv);
+    expect([p.artCacheDir, p.backupsDir, p.logDir]).toEqual(['/fast/art', '/nas/backups', '/var/log/norsona']);
   });
 
   it('resolves relative values against the app folder, not the working directory', () => {
-    const p = pathsFromEnv({ ART_CACHE_DIR: './art-cache', DB_DATA_DIR: 'pg', AURORA_PYTHON: '.venv/bin/python3' }, noVenv);
-    expect([p.artCacheDir, p.postgresDataDir, p.python]).toEqual(['/opt/aurora/art-cache', '/opt/aurora/pg', '/opt/aurora/.venv/bin/python3']);
+    const p = pathsFromEnv({ ART_CACHE_DIR: './art-cache', DB_DATA_DIR: 'pg', NORSONA_PYTHON: '.venv/bin/python3' }, noVenv);
+    expect([p.artCacheDir, p.postgresDataDir, p.python]).toEqual(['/opt/norsona/art-cache', '/opt/norsona/pg', '/opt/norsona/.venv/bin/python3']);
   });
 
-  it('looks a bare AURORA_PYTHON up on PATH, and ignores blank values', () => {
-    expect(pathsFromEnv({ AURORA_PYTHON: 'python3.13' }, noVenv).python).toBe('python3.13');
-    expect(pathsFromEnv({ ART_CACHE_DIR: '  ' }, noVenv).artCacheDir).toBe('/opt/aurora/art-cache');
+  it('looks a bare NORSONA_PYTHON up on PATH, and ignores blank values', () => {
+    expect(pathsFromEnv({ NORSONA_PYTHON: 'python3.13' }, noVenv).python).toBe('python3.13');
+    expect(pathsFromEnv({ ART_CACHE_DIR: '  ' }, noVenv).artCacheDir).toBe('/opt/norsona/art-cache');
   });
 });
 
 describe('checkWritableDirs and removeStaleDirs', () => {
   let root: string;
-  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-paths-')); });
+  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'norsona-paths-')); });
   afterEach(() => { fs.chmodSync(root, 0o700); fs.rmSync(root, { recursive: true, force: true }); });
 
   it('creates missing folders and reports the ones it cannot write', () => {
@@ -67,12 +67,12 @@ describe('checkWritableDirs and removeStaleDirs', () => {
     fs.mkdirSync(locked, { mode: 0o500 });
     const problems = checkWritableDirs([
       { dir: path.join(root, 'new', 'art'), setting: 'ART_CACHE_DIR', required: true },
-      { dir: path.join(locked, 'models'), setting: 'AURORA_MODELS_DIR', required: false },
+      { dir: path.join(locked, 'models'), setting: 'NORSONA_MODELS_DIR', required: false },
     ]);
     expect(fs.existsSync(path.join(root, 'new', 'art'))).toBe(true);
     // Root ignores file modes; the check is only meaningful as a normal user.
     if (process.getuid?.() !== 0) {
-      expect(problems).toEqual([expect.objectContaining({ setting: 'AURORA_MODELS_DIR', required: false, error: 'EACCES' })]);
+      expect(problems).toEqual([expect.objectContaining({ setting: 'NORSONA_MODELS_DIR', required: false, error: 'EACCES' })]);
     }
     fs.chmodSync(locked, 0o700);
   });
@@ -100,9 +100,9 @@ describe('describeDirProblem', () => {
   });
 
   it('points at the volume in the image, not at a setting', () => {
-    const env = { AURORA_CONTAINER: '1' };
+    const env = { NORSONA_CONTAINER: '1' };
     const owner = describeDirProblem(problem, env, 1000);
-    expect(owner).toContain('The volume belongs to another user than Aurora\'s (uid 1000)');
+    expect(owner).toContain('The volume belongs to another user than Norsona\'s (uid 1000)');
     expect(owner).toContain('Rootless Podman');
     expect(owner).not.toContain('ART_CACHE_DIR');
     expect(describeDirProblem({ ...problem, error: 'EROFS' }, env, 1000)).toContain('Mount a writable volume there');

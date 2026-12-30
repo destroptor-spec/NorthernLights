@@ -27,7 +27,7 @@ import { useStreamFormat } from '../../hooks/useStreamFormat';
 import { RaysAurora } from './RaysAurora';
 import { RaysFingerprint } from './RaysFingerprint';
 import { RaysSoundMap } from './RaysSoundMap';
-import type { AuroraSound } from '../../utils/auroraSignature';
+import type { NorsonaSound } from '../../utils/auroraSignature';
 import { describeSource } from '../../utils/audioFormat';
 import { getLinkLabel } from '../../utils/linkLabels';
 import { creditRoleLabel } from '../../../shared/trackCredits';
@@ -424,7 +424,7 @@ const StyleScoreChart: React.FC<{
 };
 
 /**
- * "Aurora rays from {title}": everything Aurora knows about one track:
+ * "Norsona rays from {title}": everything Norsona knows about one track:
  * credits, its genres and styles and where each came from, how it sounds,
  * how it sits in its album and artist, and other albums with the recording.
  */
@@ -513,7 +513,7 @@ const TrackRaysContent = ({ trackId }: { trackId: string }) => {
   const glow = useMemo(() => mostVivid(coverColors), [coverColors]);
   // The aurora signature: the sound's ranks in the library drive it (a rank not yet known reads as the middle).
   const heroRef = useRef<HTMLElement>(null);
-  const auroraSound = useMemo<AuroraSound | null>(() => {
+  const norsonaSound = useMemo<NorsonaSound | null>(() => {
     if (!rays?.sound || !rays.fingerprint) return null;
     const r = rays.fingerprint.ranks;
     return {
@@ -534,11 +534,11 @@ const TrackRaysContent = ({ trackId }: { trackId: string }) => {
   if (!rays && !error) return <RaysLoading />;
   return (
     <div className="genre-detail page-container browse rays relative">
-      {!auroraSound && rays && (banner || cover) && <FadedHeroImage src={(banner || cover)!} variant={banner ? 'wide' : 'standard'} />}
+      {!norsonaSound && rays && (banner || cover) && <FadedHeroImage src={(banner || cover)!} variant={banner ? 'wide' : 'standard'} />}
       <div className="relative z-10">
       {/* The top of the page: the back button and the hero, the aurora signature behind both. */}
-      <div className={auroraSound ? 'rays-top rays-top--aurora' : 'rays-top'}>
-      {auroraSound && <RaysAurora sound={auroraSound} heroRef={heroRef} />}
+      <div className={norsonaSound ? 'rays-top rays-top--aurora' : 'rays-top'}>
+      {norsonaSound && <RaysAurora sound={norsonaSound} heroRef={heroRef} />}
       <BackButton onClick={() => navigate(-1)} />
       {rays && track && (
           <header className="rays-hero" ref={heroRef}>
@@ -552,7 +552,7 @@ const TrackRaysContent = ({ trackId }: { trackId: string }) => {
             </div>
             <div className="rays-hero__text">
               <h1 className="rays-title">
-                <span className="rays-title__lead">Aurora rays from </span>{track.title}
+                <span className="rays-title__lead">Norsona rays from </span>{track.title}
               </h1>
               <p className="rays-hero__meta">
                 {rays.artist ? (
@@ -654,7 +654,7 @@ const TrackRaysContent = ({ trackId }: { trackId: string }) => {
               {rays.sound && (
                 <div className="rays-card" role="group" aria-labelledby="rays-sound-title">
                   <h3 className="rays-card__title" id="rays-sound-title">Sound</h3>
-                  <p className="rays-card__lede">From Aurora's analysis of the audio file.</p>
+                  <p className="rays-card__lede">From Norsona's analysis of the audio file.</p>
                   <RiseOnView className="rays-sound">
                     <SoundMeter index={0} label="Energy" low="Calm" high="Energetic" value={rays.sound.energy} />
                     <SoundMeter index={1} label="Danceability" low="Still" high="Danceable" value={rays.sound.danceability} />
@@ -695,9 +695,9 @@ const TrackRaysContent = ({ trackId }: { trackId: string }) => {
                   {advanced && (
                     <div className="rays-styles__outcome" id="rays-styles-advanced">
                       <h4 className="rays-card__subtitle">Genres and styles</h4>
-                      <p className="rays-card__lede">What Aurora files this track under, and where each came from.</p>
+                      <p className="rays-card__lede">What Norsona files this track under, and where each came from.</p>
                       {rays.styles.length === 0
-                        ? <p className="browse-empty">Aurora hasn't placed this track in a genre yet{rays.tags.length ? ` (its tags: ${rays.tags.join(', ')})` : ''}.</p>
+                        ? <p className="browse-empty">Norsona hasn't placed this track in a genre yet{rays.tags.length ? ` (its tags: ${rays.tags.join(', ')})` : ''}.</p>
                         : (
                           <ul className="browse-index browse-index--single">
                             {rays.styles.map(row => {
@@ -755,7 +755,7 @@ const TrackRaysContent = ({ trackId }: { trackId: string }) => {
           {rays.soundsCloseTo && (rays.soundsCloseTo.styles.length > 0 || rays.soundsCloseTo.tracks.length > 0) && (
             <section className="browse-section" aria-label="Sounds close to">
               <h2 className="browse-section__title">Sounds close to</h2>
-              <p className="browse-section__lede">From Aurora's analysis of the audio: the styles and tracks in your library that sound most like this one.</p>
+              <p className="browse-section__lede">From Norsona's analysis of the audio: the styles and tracks in your library that sound most like this one.</p>
               {rays.soundsCloseTo.styles.length > 0 && (
                 <NearStyleCards
                   styles={rays.soundsCloseTo.styles}

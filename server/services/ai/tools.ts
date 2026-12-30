@@ -1,4 +1,4 @@
-// Tools the AI may ask Aurora to run (#324): the shape every tool has, the
+// Tools the AI may ask Norsona to run (#324): the shape every tool has, the
 // features that use them, and what a tool touches, shown to the admin.
 import type { AiToolSpec } from './types';
 

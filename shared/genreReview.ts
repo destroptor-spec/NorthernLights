@@ -1,7 +1,7 @@
 // The genre review queue in Settings → Library entities → Genres, shared by the
 // server (server/services/genreTaxonomy/review.ts) and the client. Each entry
 // is one question about an original genre tag (or two spellings of a genre)
-// that the mapping can't settle on its own: which of Aurora's genres and
+// that the mapping can't settle on its own: which of Norsona's genres and
 // styles it belongs to. Phase 1 of docs/Aurora genre and style redesign.md.
 
 export type GenreReviewKind =
