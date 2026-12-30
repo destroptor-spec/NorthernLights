@@ -32,6 +32,7 @@ import { backgroundPrefetchSkipReason } from './PreloadManager';
 import type { PlaybackLoadPath } from '../store';
 import { logPlaybackInfo } from './playbackDebug';
 import { audioOutputManager } from './AudioOutputManager';
+import { ENDING_FADE_SECONDS, musicEndsAt, START_TAKES_SECONDS, STREAM_LEAD_SECONDS } from './gaplessHandover';
 import { nativeBridge } from './nativeBridge';
 import { NativePlaybackManager } from './NativePlaybackManager';
 import type { TrackInfo } from './fileSystem';
@@ -94,6 +95,10 @@ class PlaybackManager {
     private nextAudio: HTMLAudioElement | null = null;
     private nextHls: Hls | null = null;
     private nextUrlKey: string | null = null;
+    /** Set while the next song's early start is planned (gaplessHandover.ts). */
+    private handoverTimer: ReturnType<typeof setTimeout> | null = null;
+    /** The next song's element, already sounding while the one before it ends. */
+    private handedOverTo: HTMLAudioElement | null = null;
     private transitionStartedAt: number | null = null;
     private localVolume = 1;
     private localMuted = false;
@@ -255,12 +260,64 @@ class PlaybackManager {
         if (wl) { void wl.release().catch(() => {}); }
     }
 
+    /** In the last second, sets the next song's start to the moment this one's music ends. */
+    private planHandover(): void {
+        if (this.handedOverTo) return;
+        this.clearHandoverTimer();
+        const next = this.nextAudio;
+        const { repeat, playlist, currentIndex } = usePlayerStore.getState();
+        if (!next || this.audio.paused || this.audio.playbackRate !== 1 || repeat === 'one' || currentIndex === null) return;
+        if (this.currentPlaylistUrl && !this.hls) return; // Safari plays streams itself, by its own clock
+        const end = musicEndsAt(this.audio.duration, playlist[currentIndex]?.duration, !!this.hls);
+        if (end === null) return;
+        const startIn = end - this.audio.currentTime - START_TAKES_SECONDS;
+        if (startIn > 1) return;
+        this.handoverTimer = setTimeout(() => {
+            this.handoverTimer = null;
+            if (next !== this.nextAudio || this.audio.paused || next.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return;
+            // `ended` follows within milliseconds and makes this the current song, as always.
+            this.handedOverTo = next;
+            this.fadeOutEnding();
+            next.play().catch(() => this.cancelHandover());
+        }, Math.max(0, startIn * 1000));
+    }
+
+    /** Browsers start a song a few ms early or late: when early, the two must not add up. */
+    private fadeOutEnding(): void {
+        const ctx = this.audioContext;
+        const gain = this.activeGainNode?.gain;
+        if (!ctx || !gain) return;
+        gain.cancelScheduledValues(ctx.currentTime);
+        gain.setValueAtTime(gain.value, ctx.currentTime);
+        gain.linearRampToValueAtTime(0, ctx.currentTime + ENDING_FADE_SECONDS);
+    }
+
+    private clearHandoverTimer(): void {
+        if (this.handoverTimer !== null) clearTimeout(this.handoverTimer);
+        this.handoverTimer = null;
+    }
+
+    /** The listener paused, moved or chose something else in the last moment: the next song waits again. */
+    private cancelHandover(): void {
+        this.clearHandoverTimer();
+        const early = this.handedOverTo;
+        if (!early) return;
+        this.handedOverTo = null;
+        // The song that was ending is the one heard again.
+        if (this.audioContext) this.activeGainNode?.gain.cancelScheduledValues(this.audioContext.currentTime);
+        this.applyLoudnessGainToActive();
+        if (early !== this.nextAudio) return;
+        early.pause();
+        early.currentTime = this.nextHls ? STREAM_LEAD_SECONDS : 0;
+    }
+
     private attachAudioEvents(audio: HTMLAudioElement): void {
         // Set up standard event listeners
         audio.addEventListener('timeupdate', () => {
             if (!castManager.isConnected() && audio === this.audio) {
                 this.onTimeUpdateCallback?.(audio.currentTime);
                 this.updateMediaSessionPosition();
+                this.planHandover();
             }
         });
 
@@ -631,6 +688,7 @@ class PlaybackManager {
         // sessions are unaffected — CastManager strips 'source' to 128k AAC.
         const useRawPassthrough = streamingQuality === 'source' && canBrowserPlayNative(format);
         const directUrl = useRawPassthrough ? rawUrl : (effectiveHlsUrl || rawUrl);
+        if (castManager.isConnected() || !this.isPreparedUrl(directUrl)) this.cancelHandover();
 
         this.currentUrl = useRawPassthrough ? rawUrl : (effectiveHlsUrl || rawUrl);
         this.currentTitle = title || 'Unknown Title';
@@ -850,6 +908,10 @@ class PlaybackManager {
                 });
                 nextHls.loadSource(effectiveHlsUrl);
                 nextHls.attachMedia(nextAudio);
+                // Past the empty frame, so the music is the first thing heard.
+                nextAudio.addEventListener('loadeddata', () => {
+                    if (nextAudio === this.nextAudio && nextAudio.currentTime === 0) nextAudio.currentTime = STREAM_LEAD_SECONDS;
+                }, { once: true });
             } else if (nextAudio.canPlayType('application/vnd.apple.mpegurl')) {
                 nextAudio.src = effectiveHlsUrl;
                 nextAudio.load();
@@ -1282,6 +1344,9 @@ class PlaybackManager {
         if (!this.nextAudio || !this.nextUrlKey) return;
 
         const oldAudio = this.audio;
+        this.clearHandoverTimer();
+        const alreadySounding = this.handedOverTo === this.nextAudio && !this.nextAudio.paused;
+        this.handedOverTo = null;
         oldAudio.pause();
         this.destroyHls();
         this.syncLocalAudioOutputState(this.nextAudio);
@@ -1336,6 +1401,16 @@ class PlaybackManager {
             prebufferPolicy: usePlayerStore.getState().prebufferPolicy,
             prebufferSkippedReason: null,
         });
+        if (alreadySounding) {
+            // Its own play and playing events came while the last song still counted.
+            this.transitionStartedAt = null;
+            this.recordTelemetry({ lastTransitionLatencyMs: 0, lastAudibleAt: Date.now() });
+            void this.acquireWakeLock();
+            this.onPlayStateChangeCallback?.('playing');
+            this.onBufferingChangeCallback?.(false);
+            this.updateMediaSessionPlaybackState('playing');
+            this.updateMediaSessionPosition(true);
+        }
         await this.safePlay();
     }
 
@@ -1381,6 +1456,7 @@ class PlaybackManager {
     }
 
     private destroyPreparedAudio(): void {
+        this.cancelHandover();
         if (this.nextHls) {
             this.nextHls.destroy();
             this.nextHls = null;
@@ -1445,6 +1521,7 @@ class PlaybackManager {
         if (castManager.isConnected()) {
             castManager.pause();
         } else {
+            this.cancelHandover();
             this.audio.pause();
         }
     }
@@ -1540,6 +1617,7 @@ class PlaybackManager {
         if (castManager.isConnected()) {
             castManager.seek(time);
         } else {
+            this.cancelHandover();
             if (isFinite(time) && time >= 0) {
                 this.audio.currentTime = time;
                 noteLocalPlaybackSeek(time);
