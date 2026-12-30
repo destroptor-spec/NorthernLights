@@ -1333,16 +1333,16 @@ Third-party service integrations.
 ### MusicBrainz (OAuth2 integration)
 
 ### [GET] `/api/providers/musicbrainz/authorize`
-Get OAuth2 authorization URL.
+Get OAuth2 authorization URL. Admin only. `?origin=` is where the app runs; the browser returns there only when it is one of `ALLOWED_ORIGINS`, else to the address the callback came in on.
 
 ### [GET] `/api/providers/musicbrainz/callback`
-OAuth2 callback redirect handler.
+OAuth2 callback redirect handler. Needs the one-time `state` from `authorize` (10 minutes); anything else changes nothing and returns `mb_error=state_mismatch`.
 
 ### [GET] `/api/providers/musicbrainz/status`
 Check connection status.
 
 ### [POST] `/api/providers/musicbrainz/disconnect`
-Disconnect integration.
+Disconnect integration. Admin only.
 
 ### [GET] `/api/providers/musicbrainz/test`
 Test connection.

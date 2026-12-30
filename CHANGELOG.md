@@ -13,6 +13,7 @@
 - **The waveform no longer downloads the song:** the player used to fetch and decode the whole original file for its waveform, on every play. The server now makes it once, and the player gets a few kilobytes, kept on the device. It shows sooner, works for WMA files too, and the next song's is ready when it starts. Bars keep their width when the window is resized: there are more or fewer of them.
 
 ### Fixes
+- **Connecting MusicBrainz and Last.fm is stricter:** any signed-in user could connect or disconnect the server's MusicBrainz account and choose the site it returned to, and a reply from MusicBrainz was accepted without checking that it had been asked for. Now only admins can, every reply must belong to a connection started on this server, and both services return only to the server's own addresses. Existing connections keep working.
 - **Infinity's songs come last:** with fewer than three songs left in the queue, Infinity's next pick was put right after the playing song, in the middle of the album. It now follows the rest of the queue.
 - **Infinity on a new server:** until the owner had saved Infinity's settings once, it never added a song.
 - **Albums in search show their covers:** album results in the search and on the results page showed "No art" unless a provider picture was stored for the album. They now show the cover from the album's own files, as album pages and cards do.
