@@ -44,7 +44,9 @@ export function startProxy({ port, target }) {
     }
   }
 
+  const { hostname, port: targetPort, host } = new URL(target);
   const server = http.createServer(async (request, response) => {
+    // Only what is asked for comes from the request, never where: this reaches the test server and nothing else.
     const url = new URL(request.url, target);
     const entry = {
       at: Date.now(), method: request.method, path: url.pathname, range: request.headers.range ?? null,
@@ -62,7 +64,7 @@ export function startProxy({ port, target }) {
       response.writeHead(entry.status).end();
       return;
     }
-    const upstream = http.request(url, { method: request.method, headers: { ...request.headers, host: url.host } }, async (answer) => {
+    const upstream = http.request({ hostname, port: targetPort, path: `${url.pathname}${url.search}`, method: request.method, headers: { ...request.headers, host } }, async (answer) => {
       entry.status = answer.statusCode;
       entry.firstByteMs = Date.now() - entry.at;
       response.writeHead(answer.statusCode, answer.headers);
@@ -81,7 +83,8 @@ export function startProxy({ port, target }) {
 
   return new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(port, '0.0.0.0', () => resolve({
+    // This machine only: the phone comes in over adb.
+    server.listen(port, '127.0.0.1', () => resolve({
       log,
       /** { kbps, delayMs, offline }: only what is given changes. */
       set(change) {
