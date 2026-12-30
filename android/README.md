@@ -10,7 +10,7 @@ The screens come from the server the listener chooses, so a change to the web ap
 | `PlaybackService.kt` | Keeps music playing with no screen open. Gives Android its notification and controls. |
 | `NorsonaMedia.kt` | Finds each track's address when it is loaded, swaps expired tokens, decides what to retry. |
 | `NorsonaAudio.kt`, `Pcm.kt` | Loudness and gapless trimming, exact to the sample. All sound goes to Android as 32-bit float, which holds 24 bits exactly. |
-| `BitrateRules.kt`, `NorsonaTrackSelection.kt`, `NetworkState.kt` | How Auto chooses its bitrate, and when it takes the original file. |
+| `BitrateRules.kt`, `NorsonaTrackSelection.kt`, `NetworkState.kt`, `EarlySpeed.kt` | How Auto chooses its bitrate, and when it takes the original file. |
 | `Credentials.kt`, `NorsonaApi.kt` | Pairing, the encrypted app key and the few API calls the player needs. |
 | `MainActivity.kt`, `WebScreen.kt` | The one screen: Norsona's pages, Back, the screen's edges, a page that crashed. |
 | `ServerScreen.kt` | Which server to open. |

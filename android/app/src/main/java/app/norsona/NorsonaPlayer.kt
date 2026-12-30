@@ -44,9 +44,17 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
     /** Tracks, covers: anything `norsona://`. */
     val dataSource = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory(), media)
 
+    private val early = EarlySpeed()
+    private var earlyOn: Int? = null
     private val meter = DefaultBandwidthMeter.Builder(context).setInitialBitrateSupplier { kind -> network.firstGuessBps(kind) }.build().apply {
-        addEventListener(main) { _, _, speedBps ->
-            network.remember(NetworkTypeObserver.getInstance(context).networkType, speedBps)
+        addEventListener(main) { loadMs, bytes, speedBps ->
+            val kind = NetworkTypeObserver.getInstance(context).networkType
+            if (kind != earlyOn) { earlyOn = kind; early.reset() } // the meter starts over then too
+            early.add(loadMs, bytes)
+            // Never the guess itself: kept and taken a little lower each time, it would shrink with every short visit.
+            if (early.meterKnows) network.remember(kind, speedBps)
+            // Known within a second of the first song. Next may be pressed right after.
+            nextMayBeOriginal()
         }
     }
 
@@ -130,8 +138,7 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
         override fun run() {
             if (exo.isPlaying) {
                 listener?.onChange()
-                // The speed may only be known now. From a stream to the original at most: the other way would flip back and forth.
-                exo.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET && !exo.getMediaItemAt(it).isOriginalByAuto }?.let(::chooseAgain)
+                nextMayBeOriginal() // the signal may be better now, or a slow original long enough ago
             }
             main.postDelayed(this, REPORT_MS)
         }
@@ -158,6 +165,7 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
             }
         })
         network.onChange = {
+            early.reset()
             if (network.metered && exo.currentMediaItem?.isOriginalByAuto == true) warmStream()
             chooseNeighbours.run()
         }
@@ -202,10 +210,12 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
     private var shortSince: Long? = null
     private var warmedTurn = -1
 
+    private val speedBps: Long get() = early.bps?.takeUnless { early.meterKnows } ?: meter.bitrateEstimate
+
     private fun itemFor(track: Track): MediaItem {
         val original = settings.quality == "auto" && settings.originalOnAuto && NorsonaMedia.canPlayFile(track) && BitrateRules.original(
             track.bitrateBps ?: if (track.lossless) UNKNOWN_LOSSLESS_BPS else UNKNOWN_LOSSY_BPS,
-            meter.bitrateEstimate, network.metered, network.weak, SystemClock.elapsedRealtime() - slowOriginalAt,
+            speedBps, network.metered, network.weak, SystemClock.elapsedRealtime() - slowOriginalAt,
         )
         return NorsonaMedia.item(track, settings.quality, original)
     }
@@ -216,6 +226,11 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
         val old = exo.getMediaItemAt(index)
         val new = itemFor(old.track ?: return)
         if (new.localConfiguration?.uri != old.localConfiguration?.uri) exo.replaceMediaItem(index, new)
+    }
+
+    /** From a stream to the original at most: the other way would flip back and forth. */
+    private fun nextMayBeOriginal() {
+        exo.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET && !exo.getMediaItemAt(it).isOriginalByAuto }?.let(::chooseAgain)
     }
 
     private val chooseNeighbours = Runnable {
