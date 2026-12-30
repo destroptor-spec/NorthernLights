@@ -14,6 +14,7 @@ jest.mock('./loggingConfig', () => ({
 }));
 
 import {
+  adaptiveSegmentSeconds,
   buildAdaptiveFfmpegArgs,
   buildAdaptiveLadder,
   buildAdaptiveMasterPlaylist,
@@ -131,6 +132,50 @@ describe('adaptive HLS packaging', () => {
   it('resamples once, before the split, when asked', () => {
     const ladder = buildAdaptiveLadder(2_450_000, 'flac', true);
     expect(buildAdaptiveFfmpegArgs('/music/track.flac', ladder, 'aac', 48000)).toContain(`[0:a:0]aresample=48000,asplit=${ladder.length}${ladder.map((_, i) => `[a${i}]`).join('')}`);
+  });
+
+  it('cuts pieces of about 3 seconds on whole AAC frames', () => {
+    for (const rate of [22050, 32000, 44100, 48000]) {
+      const seconds = adaptiveSegmentSeconds(rate);
+      const frames = (seconds * rate) / 1024;
+      expect(seconds).toBeGreaterThan(2.8);
+      expect(seconds).toBeLessThanOrEqual(3);
+      // Just before a whole frame: FFmpeg cuts at the first frame at or after the mark.
+      expect(Math.ceil(frames) - frames).toBeGreaterThan(0);
+      expect(Math.ceil(frames) - frames).toBeLessThan(0.01);
+    }
+    expect(adaptiveSegmentSeconds(null)).toBe(10);
+  });
+
+  it('is ready after one piece when the length is known, else after two', async () => {
+    const onePiece = (...input: Parameters<typeof successfulFfmpeg>) => {
+      const cwd = String(input[2].cwd);
+      const child = new FakeFfmpegProcess(); // keeps encoding: never exits by itself
+      for (const name of fs.readdirSync(cwd)) {
+        fs.writeFileSync(path.join(cwd, name, 'playlist.m3u8'), '#EXTM3U\n#EXTINF:2.995374,\nsegment000.ts\n');
+      }
+      return child as unknown as ReturnType<typeof spawn>;
+    };
+    spawnMock.mockImplementation(onePiece as unknown as typeof spawn);
+    const ladder = buildAdaptiveLadder(128_000, 'aac');
+    const known = await getOrCreateAdaptiveHlsSession('known', Buffer.from('/music/a.aac'), ladder, 'aac', 180);
+    expect(known.finished).toBe(false);
+    expect(known.renditions.every((rendition) => rendition.segmentCount === 1)).toBe(true);
+
+    let started = false;
+    const unknown = getOrCreateAdaptiveHlsSession('unknown', Buffer.from('/music/b.aac'), ladder).then(() => { started = true; }, () => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(started).toBe(false);
+    cleanupAllAdaptiveHlsSessions();
+    await unknown;
+  });
+
+  it('starts nothing for a session closed while its file is read', async () => {
+    const ladder = buildAdaptiveLadder(128_000, 'aac');
+    const pending = getOrCreateAdaptiveHlsSession('closed', Buffer.from('/music/c.aac'), ladder);
+    cleanupAllAdaptiveHlsSessions();
+    await expect(pending).rejects.toThrow('closed before it started');
+    expect(spawnMock).not.toHaveBeenCalled();
   });
 
   it('deduplicates sessions and resolves only exact rendition-owned segments', async () => {

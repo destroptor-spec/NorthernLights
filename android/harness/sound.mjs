@@ -6,7 +6,7 @@
 export function breaks(samples, { rate, channels, hz, tolerance }) {
   const k = 2 * Math.cos((2 * Math.PI * hz) / rate);
   const frames = Math.floor(samples.length / channels);
-  const at = (frame) => samples[frame * channels] / 32768;
+  const at = (frame) => samples[frame * channels];
   const found = [];
   let current = null;
   for (let n = 2; n < frames; n++) {
@@ -25,6 +25,6 @@ export function level(samples, { rate, channels }, fromSeconds, seconds) {
   const start = Math.floor(fromSeconds * rate) * channels;
   const end = Math.min(samples.length, start + Math.floor(seconds * rate) * channels);
   let sum = 0;
-  for (let i = start; i < end; i++) sum += (samples[i] / 32768) ** 2;
+  for (let i = start; i < end; i++) sum += samples[i] ** 2;
   return 10 * Math.log10(sum / Math.max(1, end - start));
 }

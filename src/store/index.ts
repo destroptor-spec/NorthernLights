@@ -638,6 +638,8 @@ export type QueueMutationOptions = {
   notify?: boolean;
   undo?: boolean;
   message?: string;
+  /** Infinity's picks: last in the queue, and not counted as queued by hand. */
+  atEnd?: boolean;
 };
 export type NextTrackOptions = {
   notifyUpNext?: boolean;
@@ -844,6 +846,8 @@ export interface PlayerState {
    */
   playWherePrompt: { outputName: string; silent?: boolean } | null;
   prebufferPolicy: PrebufferPolicy;
+  /** Android app: Auto may play the original file on good Wi-Fi that isn't metered. Per device. */
+  originalOnAuto: boolean;
 
   // Current User State
   currentUser: { id: string; username: string; role: string } | null;
@@ -1755,6 +1759,7 @@ export const usePlayerStore = create<PlayerState>()(
         openSettingsAt: (tab: string, section?: string) => set({ settingsTarget: { tab, ...(section ? { section } : {}) } }),
         clearSettingsTarget: () => set({ settingsTarget: null }),
         prebufferPolicy: 'conservative' as PrebufferPolicy,
+        originalOnAuto: true as boolean,
         currentUser: null as { id: string; username: string; role: string } | null,
 
         // Last.fm scrobble state
@@ -2219,20 +2224,21 @@ export const usePlayerStore = create<PlayerState>()(
               // from before it (or drop the load). After three tries, apply.
               if (saves !== settingsSaveCount && attempt < 2) continue;
               const loaded = {
-                discoveryLevel: data.discoveryLevel !== undefined ? data.discoveryLevel : 50,
-                genreStrictness: data.genreStrictness !== undefined ? data.genreStrictness : 50,
-                artistAmnesiaLimit: data.artistAmnesiaLimit !== undefined ? data.artistAmnesiaLimit : 50,
-                playedThresholdPercent: data.playedThresholdPercent !== undefined ? Number(data.playedThresholdPercent) : 50,
-                llmPlaylistDiversity: data.llmPlaylistDiversity !== undefined ? data.llmPlaylistDiversity : 50,
+                // `null` is a setting nobody has saved yet, as on a new server.
+                discoveryLevel: data.discoveryLevel ?? 50,
+                genreStrictness: data.genreStrictness ?? 50,
+                artistAmnesiaLimit: data.artistAmnesiaLimit ?? 50,
+                playedThresholdPercent: Number(data.playedThresholdPercent ?? 50),
+                llmPlaylistDiversity: data.llmPlaylistDiversity ?? 50,
                 llmVetoMode: data.llmVetoMode === 'adaptive' ? 'adaptive' : 'hard',
-                llmGenreCohesion: data.llmGenreCohesion !== undefined ? data.llmGenreCohesion : (data.genreBlendWeight !== undefined ? data.genreBlendWeight : 50),
-                llmDiscoveryBias: data.llmDiscoveryBias !== undefined ? data.llmDiscoveryBias : 45,
-                llmArtistSpread: data.llmArtistSpread !== undefined ? data.llmArtistSpread : 70,
-                llmRecoveryStrength: data.llmRecoveryStrength !== undefined ? data.llmRecoveryStrength : 50,
-                llmAdjacentReach: data.llmAdjacentReach !== undefined ? data.llmAdjacentReach : 50,
-                llmTracksPerPlaylist: data.llmTracksPerPlaylist !== undefined ? data.llmTracksPerPlaylist : 10,
+                llmGenreCohesion: data.llmGenreCohesion ?? data.genreBlendWeight ?? 50,
+                llmDiscoveryBias: data.llmDiscoveryBias ?? 45,
+                llmArtistSpread: data.llmArtistSpread ?? 70,
+                llmRecoveryStrength: data.llmRecoveryStrength ?? 50,
+                llmAdjacentReach: data.llmAdjacentReach ?? 50,
+                llmTracksPerPlaylist: data.llmTracksPerPlaylist ?? 10,
                 // 2, 3, 6 or 9 (shared/hubPlaylists.ts); a saved 5 becomes 6.
-                llmPlaylistCount: data.llmPlaylistCount !== undefined ? normalizeHubPlaylistCount(data.llmPlaylistCount) : 3,
+                llmPlaylistCount: normalizeHubPlaylistCount(data.llmPlaylistCount ?? 3),
                 audioAnalysisCpu: data.audioAnalysisCpu || 'Balanced',
                 scannerConcurrency: data.scannerConcurrency || 'SSD',
                 loudnessComputeMode: (data.loudnessComputeMode === 'lazy' || data.loudnessComputeMode === 'full') ? data.loudnessComputeMode : 'both',
@@ -2489,7 +2495,7 @@ export const usePlayerStore = create<PlayerState>()(
                 ...toLegacyTrack(recommended, token, streamingQuality),
                 isInfinity: true,
               };
-              get().addTrackToPlaylist(track);
+              get().addTrackToPlaylist(track, { atEnd: true });
               if (!isPrefetch) {
                 get().playAtIndex(latest.playlist.length); // Play the newly appended track
               }
@@ -3180,9 +3186,11 @@ export const usePlayerStore = create<PlayerState>()(
           const snapshot = options?.undo ? state.playlist.map((item) => ({ ...item })) : null;
           const snapshotIndex = state.currentIndex;
           // Behind the tracks queued by hand, before the rest of the album or playlist, in order.
-          const queueTracks = tracks.map((track) => ({ ...cloneTrackForQueue(track), queued: true, ...queuedByMe(state) }));
+          const queueTracks: TrackInfo[] = tracks.map((track) => options?.atEnd
+            ? cloneTrackForQueue(track)
+            : { ...cloneTrackForQueue(track), queued: true, ...queuedByMe(state) });
           let nextPlaylist: TrackInfo[];
-          if (state.shuffle) {
+          if (state.shuffle && !options?.atEnd) {
             // Shuffled: each at a random place among the mixed tracks.
             nextPlaylist = insertShuffled(state.playlist, state.currentIndex, queueTracks);
             if (castManager.isConnected()) {
@@ -3198,7 +3206,7 @@ export const usePlayerStore = create<PlayerState>()(
               })();
             }
           } else {
-            const insertAt = addToQueueIndex(state.playlist, state.currentIndex);
+            const insertAt = options?.atEnd ? state.playlist.length : addToQueueIndex(state.playlist, state.currentIndex);
             nextPlaylist = [...state.playlist];
             nextPlaylist.splice(insertAt, 0, ...queueTracks);
             if (castManager.isConnected()) {
@@ -3992,6 +4000,7 @@ export const usePlayerStore = create<PlayerState>()(
         // Survives a reload; the follower forgets it once that device stops.
         remoteControlOutputId: state.remoteControlOutputId,
         prebufferPolicy: state.prebufferPolicy,
+        originalOnAuto: state.originalOnAuto,
         // Persisted locally too (though server-synced) so normalization applies
         // instantly on reload, before loadSettings round-trips.
         loudnessNormEnabled: state.loudnessNormEnabled,

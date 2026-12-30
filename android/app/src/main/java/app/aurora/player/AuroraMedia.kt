@@ -14,7 +14,9 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import java.io.IOException
+import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
 import kotlin.math.min
 
 /**
@@ -27,7 +29,7 @@ import kotlin.math.min
  * valid one on each request instead, which keeps the short lifetime.
  */
 @OptIn(UnstableApi::class)
-class AuroraMedia(private val credentials: Credentials) : ResolvingDataSource.Resolver {
+class AuroraMedia(private val credentials: Credentials, private val network: NetworkState) : ResolvingDataSource.Resolver {
     private val opened = ConcurrentHashMap<String, Playable>()
     private var token: String? = null
     private var tokenGoodUntil = 0L
@@ -50,6 +52,8 @@ class AuroraMedia(private val credentials: Credentials) : ResolvingDataSource.Re
             return dataSpec.withUri(Uri.parse("${credentials.server}/api/v1/artwork/${uri.pathSegments.single()}"))
                 .withAdditionalHeaders(mapOf("Authorization" to "Bearer ${credentials.appKey}"))
         }
+        // Wi-Fi went away under an original that Auto chose. What is held plays on, and AuroraPlayer takes a stream before it runs out.
+        if (uri.getQueryParameter(BY_AUTO) != null && network.metered) throw IOException("An original file waits for Wi-Fi")
         val trackId = uri.pathSegments.single()
         val playable = try {
             api().playable(trackId, uri.getQueryParameter("quality") ?: "auto", direct = uri.host == DIRECT)
@@ -60,6 +64,13 @@ class AuroraMedia(private val credentials: Credentials) : ResolvingDataSource.Re
         opened[trackId] = playable
         keepToken(playable.token)
         return dataSpec.withUri(Uri.parse(playable.url))
+    }
+
+    /** Has the server begin this song's Auto stream, which it makes from the start, so it is there when the player changes over. */
+    fun warm(trackId: String) = thread(name = "warm") {
+        // Should this fail, the changeover only takes longer.
+        val asked = runCatching { URL(api().playable(trackId, "auto", direct = false).url).openStream().close() }
+        BuildHooks.log("warmed", "ok" to asked.isSuccess)
     }
 
     @Synchronized
@@ -91,12 +102,15 @@ class AuroraMedia(private val credentials: Credentials) : ResolvingDataSource.Re
         private const val HLS = "hls"
         private const val DIRECT = "direct"
         private const val ART = "art"
+        const val BY_AUTO = "auto"
         private const val TOKEN_USE_MS = 14 * 60_000L
 
-        fun item(track: Track, quality: String): MediaItem {
-            val direct = quality == "source" && canPlayFile(track)
+        /** @param originalByAuto the quality is Auto, and it takes the original file for this song */
+        fun item(track: Track, quality: String, originalByAuto: Boolean = false): MediaItem {
+            val direct = originalByAuto || quality == "source" && canPlayFile(track)
             val uri = Uri.Builder().scheme(SCHEME).authority(if (direct) DIRECT else HLS).appendPath(track.id)
             if (!direct) uri.appendQueryParameter("quality", quality)
+            if (originalByAuto) uri.appendQueryParameter(BY_AUTO, "1")
             return MediaItem.Builder()
                 .setMediaId(track.id)
                 .setTag(track)
@@ -118,6 +132,9 @@ class AuroraMedia(private val credentials: Credentials) : ResolvingDataSource.Re
         }
     }
 }
+
+/** Auto chose the original file for this song. */
+val MediaItem.isOriginalByAuto: Boolean get() = localConfiguration?.uri?.getQueryParameter(AuroraMedia.BY_AUTO) != null
 
 /** The queue entry this item was made from. */
 val MediaItem.track: Track? get() = localConfiguration?.tag as? Track

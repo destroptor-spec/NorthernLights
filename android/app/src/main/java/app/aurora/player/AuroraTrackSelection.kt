@@ -46,8 +46,8 @@ class AuroraTrackSelection(
         val now = SystemClock.elapsedRealtime()
         val current = queue.lastOrNull()?.let { rung(it) } ?: if (slowSpeed != null) selected else null
         if (now - steppedDownAt > BitrateRules.HOLD_AFTER_STEP_DOWN_MS) slowSpeed = null
-        val speed = minOf(meter.bitrateEstimate, slowSpeed ?: Long.MAX_VALUE)
-        val next = BitrateRules.choose(bitrates, speed, bufferedDurationUs / 1000, current, now - steppedDownAt, network.ceilingBps())
+        val speed = if (current == null && network.slowerThanMeasured) 0 else minOf(meter.bitrateEstimate, slowSpeed ?: Long.MAX_VALUE)
+        val next = BitrateRules.choose(bitrates, speed, bufferedDurationUs / 1000, current, now - steppedDownAt, network.ceilingBps(), network.weak)
         if (current != null && next < current) steppedDownAt = now
         if (next != selected) reason = C.SELECTION_REASON_ADAPTIVE
         selected = next
@@ -56,6 +56,8 @@ class AuroraTrackSelection(
     override fun shouldCancelChunkLoad(playbackPositionUs: Long, loadingChunk: Chunk, queue: List<MediaChunk>): Boolean {
         val rung = rung(loadingChunk)
         if (rung <= 0 || loadingChunk.endTimeUs == C.TIME_UNSET) return false
+        // After a jump into the middle of a segment, Media3 keeps its quality until the next one. Giving up would only load it again, for ever.
+        if (loadingChunk.startTimeUs < playbackPositionUs) return false
         val loaded = loadingChunk.bytesLoaded()
         val now = SystemClock.elapsedRealtime()
         // Start counting at the first data, so a slow server isn't taken for a slow network.
@@ -77,10 +79,10 @@ class AuroraTrackSelection(
     /**
      * A deep buffer filled before the speed was known would keep the whole song
      * at the first guess. Load it again in better quality, except what plays
-     * soon, and never where data costs money.
+     * soon, and never where data costs money or the signal is weak.
      */
     override fun evaluateQueueSize(playbackPositionUs: Long, queue: List<MediaChunk>): Int {
-        if (network.metered || queue.isEmpty()) return queue.size
+        if (network.metered || network.weak || queue.isEmpty()) return queue.size
         val sinceDown = SystemClock.elapsedRealtime() - steppedDownAt
         val best = BitrateRules.choose(bitrates, meter.bitrateEstimate, Long.MAX_VALUE, 0, sinceDown, network.ceilingBps())
         val replaceable = queue.indexOfFirst { rung(it) < best && it.startTimeUs - playbackPositionUs > KEEP_US }

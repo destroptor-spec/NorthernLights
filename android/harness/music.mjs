@@ -26,6 +26,8 @@ function files() {
   add('Formats', 3, 'Opus file', noise(40, 0.3, 48000), ['-c:a', 'libopus', '-b:a', '128k', '-ac', '2'], 'opus');
   add('Formats', 4, 'Apple Lossless file', noise(40), ['-c:a', 'alac', '-ac', '2'], 'm4a');
   add('Formats', 5, 'AIFF file', noise(40), ['-c:a', 'pcm_s16be', '-write_id3v2', '1', '-ac', '2'], 'aiff');
+  // A quarter of 16-bit's smallest step: rounded to 16 bits, nothing at all is left of it.
+  add('Depth', 1, 'Quieter than 16 bits', `aevalsrc='${2 ** -17}*sin(2*PI*441*t)|${2 ** -17}*sin(2*PI*441*t)':s=96000:d=12`, ['-c:a', 'flac', '-sample_fmt', 's32', '-bits_per_raw_sample', '24'], 'flac');
   add('Loudness', 1, 'Loud', noise(8, 0.9), ['-c:a', 'flac', '-ac', '2'], 'flac');
   add('Loudness', 2, 'Quiet', noise(8, 0.2), ['-c:a', 'flac', '-ac', '2'], 'flac');
   for (let i = 1; i <= 4; i++) add('Pictures', i, `Picture ${i}`, tone(40, i), ['-c:a', 'flac', '-ac', '2'], 'flac');

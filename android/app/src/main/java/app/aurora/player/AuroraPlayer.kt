@@ -3,6 +3,7 @@ package app.aurora.player
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -37,12 +38,11 @@ class AuroraPlayer(context: Context, private val credentials: Credentials) {
 
     var listener: Listener? = null
     private val main = Handler(Looper.getMainLooper())
-    private val media = AuroraMedia(credentials)
+    val network = NetworkState(context)
+    private val media = AuroraMedia(credentials, network)
 
     /** Tracks, covers: anything `aurora://`. */
     val dataSource = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory(), media)
-
-    val network = NetworkState(context)
 
     private val meter = DefaultBandwidthMeter.Builder(context).setInitialBitrateSupplier { kind -> network.firstGuessBps(kind) }.build().apply {
         addEventListener(main) { _, _, speedBps ->
@@ -72,6 +72,7 @@ class AuroraPlayer(context: Context, private val credentials: Credentials) {
             // Music is small: hold minutes, to ride through tunnels and lifts.
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(BUFFER_MS, BUFFER_MS, START_BUFFER_MS, RESUME_BUFFER_MS)
+                .setTargetBufferBytes(BUFFER_BYTES)
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .build(),
         )
@@ -94,7 +95,7 @@ class AuroraPlayer(context: Context, private val credentials: Credentials) {
                 "all" -> Player.REPEAT_MODE_ALL
                 else -> Player.REPEAT_MODE_OFF
             }
-            if (value.quality != old.quality) useQuality()
+            if (value.quality != old.quality || value.originalOnAuto != old.originalOnAuto) useQuality()
         }
 
     val queue: List<Track> get() = (0 until exo.mediaItemCount).mapNotNull { exo.getMediaItemAt(it).track }
@@ -127,7 +128,11 @@ class AuroraPlayer(context: Context, private val credentials: Credentials) {
 
     private val report = object : Runnable {
         override fun run() {
-            if (exo.isPlaying) listener?.onChange()
+            if (exo.isPlaying) {
+                listener?.onChange()
+                // The speed may only be known now. From a stream to the original at most: the other way would flip back and forth.
+                exo.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET && !exo.getMediaItemAt(it).isOriginalByAuto }?.let(::chooseAgain)
+            }
             main.postDelayed(this, REPORT_MS)
         }
     }
@@ -140,15 +145,22 @@ class AuroraPlayer(context: Context, private val credentials: Credentials) {
             }
 
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                if (swapping) return // the same song, from another address
                 turn++
+                main.post(chooseNeighbours)
                 skipped = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && !commanded && exo.currentMediaItemIndex > lastIndex
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
                 lastIndex = exo.currentMediaItemIndex
+                if (!watching) watch.run()
                 listener?.onChange()
             }
         })
+        network.onChange = {
+            if (network.metered && exo.currentMediaItem?.isOriginalByAuto == true) warmStream()
+            chooseNeighbours.run()
+        }
         main.postDelayed(report, REPORT_MS)
     }
 
@@ -157,8 +169,8 @@ class AuroraPlayer(context: Context, private val credentials: Credentials) {
         if (index !in order.indices) return
         reopenedAt = null
         commanded = true
-        if (edit(order)) exo.seekTo(index, positionMs)
-        else exo.setMediaItems(order.map { AuroraMedia.item(it, settings.quality) }, index, positionMs)
+        if (edit(order)) { chooseAgain(index); exo.seekTo(index, positionMs) }
+        else exo.setMediaItems(order.map(::itemFor), index, positionMs)
         exo.prepare()
         exo.play()
         commanded = false
@@ -168,7 +180,7 @@ class AuroraPlayer(context: Context, private val credentials: Credentials) {
     fun edit(order: List<Track>): Boolean {
         val edits = QueueEdit.between(queue.map { it.entryId }, order.map { it.entryId }, exo.currentMediaItemIndex) ?: return false
         for (edit in edits) {
-            exo.replaceMediaItems(edit.from, edit.to, order.subList(edit.newFrom, edit.newTo).map { AuroraMedia.item(it, settings.quality) })
+            exo.replaceMediaItems(edit.from, edit.to, order.subList(edit.newFrom, edit.newTo).map(::itemFor))
         }
         return true
     }
@@ -176,9 +188,81 @@ class AuroraPlayer(context: Context, private val credentials: Credentials) {
     /** From the next track on; the one that plays keeps its sound. */
     private fun useQuality() {
         val playing = exo.currentMediaItemIndex
-        val items = queue.map { AuroraMedia.item(it, settings.quality) }
+        val items = queue.map(::itemFor)
         if (playing + 1 < items.size) exo.replaceMediaItems(playing + 1, items.size, items.subList(playing + 1, items.size))
         if (playing in 1..items.size) exo.replaceMediaItems(0, playing, items.subList(0, playing))
+    }
+
+    // --- The original file on Auto: chosen per song, and left again when it can't keep up ---
+
+    private var slowOriginalAt = -BitrateRules.HOLD_AFTER_SLOW_ORIGINAL_MS
+    private var swapping = false
+    private var watching = false
+    private var lowSince: Long? = null
+    private var shortSince: Long? = null
+    private var warmedTurn = -1
+
+    private fun itemFor(track: Track): MediaItem {
+        val original = settings.quality == "auto" && settings.originalOnAuto && AuroraMedia.canPlayFile(track) && BitrateRules.original(
+            track.bitrateBps ?: if (track.lossless) UNKNOWN_LOSSLESS_BPS else UNKNOWN_LOSSY_BPS,
+            meter.bitrateEstimate, network.metered, network.weak, SystemClock.elapsedRealtime() - slowOriginalAt,
+        )
+        return AuroraMedia.item(track, settings.quality, original)
+    }
+
+    /** The queue was made on another network, perhaps hours ago. Judged again just before a song's turn. */
+    private fun chooseAgain(index: Int) {
+        if (index !in 0 until exo.mediaItemCount || index == exo.currentMediaItemIndex) return
+        val old = exo.getMediaItemAt(index)
+        val new = itemFor(old.track ?: return)
+        if (new.localConfiguration?.uri != old.localConfiguration?.uri) exo.replaceMediaItem(index, new)
+    }
+
+    private val chooseNeighbours = Runnable {
+        chooseAgain(exo.nextMediaItemIndex)
+        chooseAgain(exo.previousMediaItemIndex)
+    }
+
+    /** Looks once a second, and only while an original that Auto chose is playing. */
+    private val watch = object : Runnable {
+        override fun run() {
+            watching = exo.playWhenReady && exo.currentMediaItem?.isOriginalByAuto == true && phase != "ended"
+            if (!watching) { lowSince = null; shortSince = null; return }
+            leaveSlowOriginal()
+            main.postDelayed(this, WATCH_MS)
+        }
+    }
+
+    /** Once per song: the server makes a stream from the start, which takes seconds deep into a song. */
+    private fun warmStream() {
+        if (warmedTurn == turn) return
+        warmedTurn = turn
+        exo.currentMediaItem?.let { media.warm(it.mediaId) }
+    }
+
+    private fun leaveSlowOriginal() {
+        val now = SystemClock.elapsedRealtime()
+        val allHere = exo.duration != C.TIME_UNSET && exo.bufferedPosition >= exo.duration - 500
+        val held = exo.bufferedPosition - exo.currentPosition
+        if (allHere || held > SHORT_BUFFER_MS) shortSince = null
+        else if (now - (shortSince ?: now.also { shortSince = it }) >= SLOW_ORIGINAL_MS) warmStream()
+        if (allHere || held > LOW_BUFFER_MS) { lowSince = null; return }
+        val since = lowSince ?: now.also { lowSince = it }
+        if (!network.metered) {
+            if (now - since < SLOW_ORIGINAL_MS) return // it has only just begun, or jumped
+            slowOriginalAt = now
+            network.noteSlow()
+        }
+        lowSince = null
+        val track = current ?: return
+        val index = exo.currentMediaItemIndex
+        val position = exo.currentPosition
+        BuildHooks.log("left-original", "position" to position, "metered" to network.metered)
+        swapping = true
+        exo.replaceMediaItem(index, AuroraMedia.item(track, settings.quality))
+        exo.seekTo(index, position)
+        swapping = false
+        chooseNeighbours.run()
     }
 
     /** Tries again after an error that is now solved. */
@@ -224,7 +308,7 @@ class AuroraPlayer(context: Context, private val credentials: Credentials) {
     fun setQueue(tracks: List<Track>, startIndex: Int = 0, positionMs: Long = 0, quality: String = "auto") {
         settings = settings.copy(quality = quality)
         reopenedAt = null
-        exo.setMediaItems(tracks.map { AuroraMedia.item(it, quality) }, startIndex, positionMs)
+        exo.setMediaItems(tracks.map(::itemFor), startIndex, positionMs)
         exo.prepare()
     }
 
@@ -238,8 +322,8 @@ class AuroraPlayer(context: Context, private val credentials: Credentials) {
     fun next() = exo.seekToNextMediaItem()
     fun previous() = exo.seekToPreviousMediaItem()
     fun release() {
-        main.removeCallbacks(report)
-        sleepTick?.let(main::removeCallbacks)
+        network.close()
+        main.removeCallbacksAndMessages(null)
         exo.release()
     }
 
@@ -265,6 +349,15 @@ class AuroraPlayer(context: Context, private val credentials: Credentials) {
         const val SLEEP_CHECK_MS = 60_000L
         const val FADE_STEP_MS = 250L
         const val BUFFER_MS = 5 * 60_000
+        /** A whole CD-quality song, so leaving home doesn't interrupt it. */
+        const val BUFFER_BYTES = 32 * 1024 * 1024
+        const val WATCH_MS = 1_000L
+        const val LOW_BUFFER_MS = 5_000L
+        /** Good Wi-Fi holds more than this within a second or two. */
+        const val SHORT_BUFFER_MS = 20_000L
+        const val SLOW_ORIGINAL_MS = 2_500L
+        const val UNKNOWN_LOSSLESS_BPS = 5_000_000
+        const val UNKNOWN_LOSSY_BPS = 320_000
         const val START_BUFFER_MS = 500
         const val RESUME_BUFFER_MS = 2_000
     }

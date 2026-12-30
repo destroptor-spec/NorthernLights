@@ -20,7 +20,9 @@ export async function openPage(device) {
   let last = 0;
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
-    if (message.id) { waiting.get(message.id)?.(message); waiting.delete(message.id); }
+    const answer = waiting.get(message.id);
+    waiting.delete(message.id);
+    if (typeof answer === 'function') answer(message);
     if (message.method === 'Runtime.exceptionThrown') problems.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
   };
   const call = (method, params = {}) => new Promise((resolve, reject) => {

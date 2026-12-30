@@ -31,7 +31,7 @@ function checksFor(device, network) {
   /** Starts a queue and returns its place in the log. */
   async function play(tracks, extras = {}) {
     const mark = device.mark();
-    const list = tracks.map(({ id, title, artist, album: name, format, lossless }) => ({ entryId: id, id, title, artist, album: name, format, lossless }));
+    const list = tracks.map(({ id, title, artist, album: name, format, lossless, bitrate }) => ({ entryId: id, id, title, artist, album: name, format, lossless, bitrate }));
     await device.send('queue', { tracks: Buffer.from(JSON.stringify(list)).toString('base64'), quality: 'auto', ...extras });
     return mark;
   }
@@ -56,7 +56,7 @@ function checksFor(device, network) {
     await device.send('stop');
     await device.wait('recording', mark, (event) => event.event === 'recorded', 10);
     const format = device.since(mark, 'record').at(-1);
-    const samples = await device.sound();
+    const samples = await device.sound(format);
     fs.writeFileSync(path.join(STATE, `${name} ${quality}.pcm`), samples); // to look at after a failure
     const found = breaks(samples, { rate: format.rate, channels: format.channels, hz: CONTINUOUS.hz, tolerance })
       // The very start and end of the album are not track changes.
@@ -154,7 +154,7 @@ function checksFor(device, network) {
         await device.send('stop');
         await device.wait('recording', mark, (event) => event.event === 'recorded', 10);
         const format = device.since(mark, 'record').at(-1);
-        const samples = await device.sound();
+        const samples = await device.sound(format);
         results.push([level(samples, format, 2, 5), level(samples, format, 8.2, 2)]);
       }
       const [off, on] = results.map(([loud, quiet]) => loud - quiet);
@@ -162,6 +162,100 @@ function checksFor(device, network) {
       check(off > 10 && Math.abs(on) < 1, summary);
       return summary;
     },
+    async 'depth-24-bit'() {
+      const mark = await play(album('Depth'), { quality: 'source', record: true });
+      await device.wait('five seconds of music', mark, (event) => event.event === 'tick' && event.position > 5000, 20);
+      await device.send('stop');
+      await device.wait('recording', mark, (event) => event.event === 'recorded', 10);
+      noErrors(mark);
+      const format = device.since(mark, 'record').at(-1);
+      const heard = level(await device.sound(format), format, 1, 3);
+      const expected = 20 * Math.log10(2 ** -17 / Math.SQRT2);
+      const summary = `a tone below 16 bits came out at ${heard.toFixed(1)} dB, expected ${expected.toFixed(1)}, ${format.rate / 1000} kHz`;
+      check(Math.abs(heard - expected) < 0.5, summary);
+      return summary;
+    },
+    async 'auto-original'() {
+      await freshStart();
+      network.set({ kbps: 8000, delayMs: 5 });
+      const files = () => network.log.filter((entry) => entry.path.includes('/media/tracks/'));
+      const tracks = album('Noise');
+      let mark = await play(tracks, { original: true });
+      await device.wait('a measured speed', mark, (event) => event.event === 'bandwidth' && event.kbps > 3000, 20);
+      await sleep(6000); // it judges the next song again every five seconds
+      network.log.length = 0;
+      await device.send('next');
+      await device.wait('the next song', mark, (event) => event.event === 'track' && event.index === 1, 10);
+      await device.wait('music from the original file', mark, (event) => event.event === 'format' && event.mime === 'audio/flac', 10);
+      noErrors(mark);
+      network.set({ kbps: 4000, delayMs: 5 }); // so that the song isn't all here when Wi-Fi goes
+      await device.send('seek', { position: 100_000 });
+      await device.wait('20 s of music held', mark, (event) => event.event === 'tick' && event.position > 100_000 && event.buffered > 20_000, 40);
+      check(files().length > 0, 'no original file was loaded on Wi-Fi');
+      return await onMobile(async () => {
+        // Over adb a connection outlives the Wi-Fi it began on. On a real phone it breaks.
+        network.set({ offline: true });
+        await sleep(200);
+        network.set({ offline: false });
+        network.log.length = 0;
+        const left = await device.wait('a stream instead', mark, (event) => event.event === 'left-original', 60);
+        const change = device.events.indexOf(left);
+        await device.wait('music on mobile', change, (event) => event.event === 'tick' && event.playing && event.position > left.position + 2000, 20);
+        noErrors(mark);
+        check(device.since(mark, 'warmed').some((event) => event.ok && event.ms < left.ms - 5000), 'the stream was not asked for when Wi-Fi went');
+        check(files().length === 0, `loaded an original over mobile data: ${files()[0]?.path}`);
+        const [stopped, started] = [false, true].map((playing) => device.since(change, 'playing').find((event) => event.playing === playing));
+        const pause = stopped ? started.ms - stopped.ms : 0;
+        const summary = `original on Wi-Fi, ${((left.position - 100_000) / 1000).toFixed(0)} s more from what was held, then a stream after ${pause} ms`;
+        check(pause <= 1000, summary);
+        return summary;
+      });
+    },
+    async 'original-too-slow'() {
+      const mark = await play(album('Noise').slice(0, 2), { original: true, quality: 'auto' });
+      await audible(mark);
+      await device.wait('a measured speed', mark, (event) => event.event === 'bandwidth' && event.kbps > 5000, 20);
+      await sleep(6000);
+      network.set({ kbps: 4000, delayMs: 5 }); // so that the song isn't all here when it slows down
+      await device.send('next');
+      await device.wait('music from the original file', mark, (event) => event.event === 'format' && event.mime === 'audio/flac', 10);
+      await device.send('seek', { position: 150_000 });
+      await device.wait('25 s of music held', mark, (event) => event.event === 'tick' && event.position > 150_000 && event.buffered > 25_000, 30);
+      network.set({ kbps: 200, delayMs: 50 });
+      const left = await device.wait('a stream instead', mark, (event) => event.event === 'left-original', 60);
+      const change = device.events.indexOf(left);
+      await device.wait('music again', change, (event) => event.event === 'tick' && event.playing && event.position > left.position + 3000, 20);
+      noErrors(mark);
+      const [stopped, started] = [false, true].map((playing) => device.since(change, 'playing').find((event) => event.playing === playing));
+      const pause = stopped ? started.ms - stopped.ms : 0;
+      const summary = `Wi-Fi fell to 200 kbps: ${((left.position - 150_000) / 1000).toFixed(0)} s later a stream took over after ${pause} ms`;
+      check(pause <= 2000, summary);
+      return summary;
+    },
+    async 'auto-slow-seek'() {
+      network.set({ kbps: 1500, delayMs: 20 });
+      const mark = await play([album('Noise')[0]]);
+      await device.wait('a measured speed', mark, (event) => event.event === 'tick' && event.position > 4000, 20);
+      network.set({ kbps: 200, delayMs: 50 });
+      await device.send('seek', { position: 200_500 }); // the middle of a piece, and the speed is still thought to be high
+      const jumped = device.since(mark, 'command').at(-1);
+      const heard = await device.wait('music after the jump', mark, (event) => event.event === 'playing' && event.playing && event.position >= 200_000, 20);
+      await device.wait('music that goes on', mark, (event) => event.event === 'tick' && event.playing && event.position > 210_000, 25);
+      noErrors(mark);
+      return `jumped at 200 kbps: music after ${((heard.ms - jumped.ms) / 1000).toFixed(1)} s`;
+    },
+    'weak-signal': () => onMobile(async () => {
+      const mark = await play([album('Noise')[0]]);
+      await audible(mark);
+      try {
+        await device.adb('emu', 'gsm', 'signal-profile', '1');
+        await device.wait('the weak signal', mark, (event) => event.event === 'tick' && event.weak, 20);
+      } finally {
+        await device.adb('emu', 'gsm', 'signal-profile', '4');
+      }
+      await device.wait('the good signal', device.mark(), (event) => event.event === 'tick' && !event.weak, 20);
+      return 'the player noticed the signal fade and come back';
+    }),
     async 'auto-good-network'() {
       const mark = await play([album('Noise')[1]]);
       const top = await device.wait('the highest stream', mark, (event) => event.event === 'quality' && event.kbps === 320, 30);

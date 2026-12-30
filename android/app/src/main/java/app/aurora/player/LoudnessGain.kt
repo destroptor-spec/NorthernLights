@@ -8,6 +8,7 @@ import kotlin.math.pow
 /** The listener's choices in Settings → Playback, as the web screens send them. */
 data class PlayerSettings(
     val quality: String = "auto",
+    val originalOnAuto: Boolean = true,
     val repeat: String = "none",
     val adjustLoudness: Boolean = true,
     val byAlbum: Boolean = false,
@@ -27,6 +28,7 @@ data class PlayerSettings(
             val loudness = json.getJSONObject("loudness")
             return PlayerSettings(
                 quality = json.getString("quality"),
+                originalOnAuto = json.optBoolean("originalOnAuto", true),
                 repeat = json.getString("repeat"),
                 adjustLoudness = loudness.getBoolean("enabled"),
                 byAlbum = loudness.getString("mode") == "album",

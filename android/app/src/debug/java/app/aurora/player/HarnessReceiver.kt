@@ -18,7 +18,9 @@ class HarnessReceiver : BroadcastReceiver() {
             "pair" -> pair(context.applicationContext, intent.getStringExtra("server")!!)
             "queue" -> player!!.run {
                 val tracks = JSONArray(String(Base64.decode(intent.getStringExtra("tracks"), Base64.DEFAULT))).objects().map(Track::of)
-                settings = PlayerSettings(adjustLoudness = intent.getBooleanExtra("loudness", false))
+                settings = PlayerSettings(
+                    adjustLoudness = intent.getBooleanExtra("loudness", false), originalOnAuto = intent.getBooleanExtra("original", false),
+                )
                 exo.stop()
                 if (intent.getBooleanExtra("record", false)) BuildHooks.Recorder.start()
                 setQueue(tracks, intent.getIntExtra("index", 0), intent.getIntExtra("position", 0).toLong(), intent.getStringExtra("quality") ?: "auto")

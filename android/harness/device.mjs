@@ -58,10 +58,14 @@ export async function connectDevice(serial) {
       });
     },
 
-    async sound() {
+    /** The recorded samples, -1 to 1, whatever format Android was given. `encoding` is Android's: 2 is 16-bit, 4 is float. */
+    async sound({ encoding }) {
       const { stdout } = await run('adb', ['-s', serial, 'exec-out', 'cat', `/sdcard/Android/data/${PACKAGE}/files/sound.pcm`],
         { encoding: 'buffer', maxBuffer: 1 << 28, timeout: 60_000 });
-      return new Int16Array(stdout.buffer, stdout.byteOffset, stdout.length >> 1);
+      const bytes = new Uint8Array(stdout).buffer; // its own memory, so it starts at a whole sample
+      if (encoding === 4) return new Float32Array(bytes, 0, stdout.length >> 2);
+      if (encoding === 2) return Float32Array.from(new Int16Array(bytes, 0, stdout.length >> 1), (sample) => sample / 32768);
+      throw new Error(`the sound came out in format ${encoding}, which the harness can't read`);
     },
 
     close() { logcat.kill(); },
