@@ -116,6 +116,8 @@ React Native is no longer planned. It would also need its own screens. Its best-
 
 ## Order of work
 
+**Status, 29 December 2026.** A first version of the app exists in [`android/`](../android/README.md): the gate 1 player with Aurora's web screens on top, checked on an emulator only. Neither gate is passed: both need the physical phone, and the first play of a song on Auto is still slower than its target.
+
 1. **Gate 1.** The Kotlin player on a real phone.
 2. **Gate 2.** The web screens in the app, held to the feel targets.
 3. **Gate 3.** Queue and Infinity rules outside the browser store, and running while the phone is locked.

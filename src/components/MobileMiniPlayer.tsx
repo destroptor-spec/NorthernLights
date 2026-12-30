@@ -13,6 +13,7 @@ import { castManager } from '../utils/CastManager';
 import { prefetchPalette, NOW_PLAYING_PALETTE_QUALITY } from '../hooks/useDominantColor';
 import { IconNext, IconPause, IconPlay } from './icons/PlayerIcons';
 import { CoverImg } from './CoverImg';
+import { useCloseOnBack } from '../utils/backLayers';
 
 const MobileMiniPlayer = () => {
   const playlist = usePlayerStore((s) => s.playlist);
@@ -41,6 +42,8 @@ const MobileMiniPlayer = () => {
   // closes Now Playing, so the page it opens is seen, not hidden behind it.
   const { pathname } = useLocation();
   useEffect(() => setExpanded(false), [pathname]);
+
+  useCloseOnBack(expanded, () => setExpanded(false));
 
   useEffect(() => {
     if (expanded) {

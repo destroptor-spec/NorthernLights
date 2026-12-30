@@ -1,4 +1,4 @@
-import { isPhoneOrTablet } from '../deviceName';
+import { describeThisDevice, isPhoneOrTablet } from '../deviceName';
 
 const UA = {
   androidChrome: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
@@ -19,4 +19,10 @@ test('computers, where a page can choose an output', () => {
   expect(isPhoneOrTablet(UA.macSafari, 0)).toBe(false);
   expect(isPhoneOrTablet(UA.linuxChrome, 0)).toBe(false);
   expect(isPhoneOrTablet(UA.windowsFirefox, 0)).toBe(false);
+});
+
+test('Aurora’s Android app names the phone', () => {
+  const app = `${UA.androidChrome} AuroraAndroid/0.1.0 (Pixel 8 Pro)`;
+  Object.defineProperty(navigator, 'userAgent', { value: app, configurable: true });
+  expect(describeThisDevice()).toBe('Pixel 8 Pro');
 });

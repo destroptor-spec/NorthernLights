@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useCloseOnBack } from '../utils/backLayers';
 
 export function useIsMobile(breakpoint = 640) {
     const [isMobile, setIsMobile] = useState(() => window.innerWidth < breakpoint);
@@ -302,6 +303,7 @@ export const ContextMenuPortal: React.FC<{
         return () => clearTimeout(timer);
     }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- isMobile is read as it closes
 
+    useCloseOnBack(open, onClose);
     useEffect(() => {
         if (!open) return;
 
@@ -362,7 +364,7 @@ export const ContextMenuPortal: React.FC<{
                     <div ref={menuRef}>
                         {content}
                     </div>
-                    <div className="h-[env(safe-area-inset-bottom,0px)] bg-[var(--menu-bg)] border-x border-[var(--glass-border)]" />
+                    <div className="h-[var(--safe-area-bottom)] bg-[var(--menu-bg)] border-x border-[var(--glass-border)]" />
                 </div>
             </>,
             document.body

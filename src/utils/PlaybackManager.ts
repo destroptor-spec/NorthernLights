@@ -32,6 +32,8 @@ import { backgroundPrefetchSkipReason } from './PreloadManager';
 import type { PlaybackLoadPath } from '../store';
 import { logPlaybackInfo } from './playbackDebug';
 import { audioOutputManager } from './AudioOutputManager';
+import { nativeBridge } from './nativeBridge';
+import { NativePlaybackManager } from './NativePlaybackManager';
 import type { TrackInfo } from './fileSystem';
 import {
     isRecentContinuitySnapshot,
@@ -41,7 +43,39 @@ import {
 
 export type PlaybackState = 'playing' | 'paused' | 'stopped';
 
+export interface PlaybackCallbacks {
+    onTimeUpdate?: (time: number) => void;
+    onDuration?: (duration: number) => void;
+    onEnded?: () => void;
+    onPlayStateChange?: (state: PlaybackState) => void;
+    onVolumeChange?: (volume: number) => void;
+    onMuteChange?: (muted: boolean) => void;
+    /**
+     * The player moved to another track by itself. `restarted`: the same one
+     * over again (repeat one). `skipped`: Next in Android's notification.
+     */
+    onTrackChange?: (index: number, how?: { restarted: boolean; skipped: boolean }) => void;
+    onBufferingChange?: (isBuffering: boolean) => void;
+    onSleepTimerEnded?: () => void;
+}
+
+/** Where the track being played is in the queue, for a player that holds all of it. */
+export interface QueuePosition { playlist: TrackInfo[]; index: number }
+
+/**
+ * A player on this device: the browser's (PlaybackManager) or, in the Android
+ * app, Kotlin's (NativePlaybackManager). The store drives either the same way.
+ */
+export type LocalPlayer = Pick<PlaybackManager,
+    | 'setCallbacks' | 'playUrl' | 'prepareNextUrl' | 'clearPreparedAudio' | 'playFile'
+    | 'pause' | 'resume' | 'stop' | 'haltForSignOut' | 'seek' | 'setVolume' | 'setLoudnessGainDb'
+    | 'getCurrentTime' | 'ensureAudioContext' | 'syncMediaSessionFromTrack'
+    | 'persistContinuitySnapshot' | 'restoreFromContinuitySnapshot'
+    | 'managesQueue' | 'setSleepTimer'>;
+
 class PlaybackManager {
+    /** This player plays one track at a time: the store moves through the queue, sets the loudness and warms the next. */
+    readonly managesQueue: boolean = false;
     private static instance: PlaybackManager;
     private audio: HTMLAudioElement;
     private audioContext: AudioContext | null = null;
@@ -324,16 +358,7 @@ class PlaybackManager {
     }
 
     // --- Callbacks Setup ---
-    public setCallbacks(callbacks: {
-        onTimeUpdate?: (time: number) => void;
-        onDuration?: (duration: number) => void;
-        onEnded?: () => void;
-        onPlayStateChange?: (state: PlaybackState) => void;
-        onVolumeChange?: (volume: number) => void;
-        onMuteChange?: (muted: boolean) => void;
-        onTrackChange?: (index: number) => void;
-        onBufferingChange?: (isBuffering: boolean) => void;
-    }) {
+    public setCallbacks(callbacks: PlaybackCallbacks) {
         this.onTimeUpdateCallback = callbacks.onTimeUpdate;
         this.onDurationCallback = callbacks.onDuration;
         this.onEndedCallback = callbacks.onEnded;
@@ -583,7 +608,7 @@ class PlaybackManager {
 
     // --- Core Playback Controls ---
 
-    public async playUrl(hlsUrl: string, rawUrl: string, title?: string, artist?: string, artUrl?: string, album?: string, format?: string): Promise<void> {
+    public async playUrl(hlsUrl: string, rawUrl: string, title?: string, artist?: string, artUrl?: string, album?: string, format?: string, _queue?: QueuePosition): Promise<void> {
         const streamingQuality = usePlayerStore.getState().streamingQuality;
         const effectiveHlsUrl = applyStreamingQualityToHlsUrl(hlsUrl, streamingQuality);
         const adaptiveRequested = streamingQuality === 'auto' && !castManager.isConnected();
@@ -1537,6 +1562,9 @@ class PlaybackManager {
         }
     }
 
+    /** The browser's sleep timer runs in the store. */
+    public setSleepTimer(_endsAt: number | null, _fadeMs: number): void {}
+
     public getDuration(): number {
         // Since getDuration is often synchronous, we rely on the state maintained locally if needed,
         // but it's largely obsolete if Zustand stores it.
@@ -1671,4 +1699,7 @@ class PlaybackManager {
     }
 }
 
-export const playbackManager = PlaybackManager.getInstance();
+/** The browser's own player, for what only a page's <audio> has. Null in the Android app. */
+export const browserPlayer = nativeBridge ? null : PlaybackManager.getInstance();
+
+export const playbackManager: LocalPlayer = browserPlayer ?? new NativePlaybackManager(nativeBridge!);

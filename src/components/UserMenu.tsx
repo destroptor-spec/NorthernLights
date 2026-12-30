@@ -1,10 +1,11 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { usePlayerStore } from '../store/index';
-import { LogOut, ChevronDown, Settings, Download, Moon, X, ScanLine } from 'lucide-react';
+import { LogOut, ChevronDown, Settings, Download, Moon, X, ScanLine, Server } from 'lucide-react';
 import { ownAvatar, UserAvatar } from './UserAvatar';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useSleepTimerRemaining } from '../hooks/useSleepTimerRemaining';
 import { SleepTimerModal } from './SleepTimerModal';
+import { nativeBridge } from '../utils/nativeBridge';
 import {
   ContextMenuButton,
   ContextMenuDivider,
@@ -146,6 +147,15 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenSettings, variant = 'p
                   icon={<Moon size={15} />}
                   label="Sleep timer"
                   onClick={() => { setSleepModalOpen(true); close(); }}
+                />
+              )}
+
+              {/* The Android app is told which server is its own; a browser has an address bar. */}
+              {nativeBridge && (
+                <ContextMenuButton
+                  icon={<Server size={15} />}
+                  label="Change server"
+                  onClick={() => { nativeBridge?.send({ type: 'changeServer' }); close(); }}
                 />
               )}
 

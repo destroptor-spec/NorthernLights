@@ -24,6 +24,7 @@ import {
     useMeasuredMenuSize,
 } from '../ContextMenu';
 import { useRemoveFromQueueWithUndo } from '../QueueList';
+import { useCloseOnBack } from '../../utils/backLayers';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -327,6 +328,8 @@ export const TrackContextMenu: React.FC = () => {
         return () => { cancelled = true; };
     }, [nav.current, contextMenu, getAuthHeader]);
 
+    useCloseOnBack(!!contextMenu, () => { if (nav.current) nav.pop(); else closeContextMenu(); });
+
     // ── Escape: pop panel or close ────────────────────────────────────────────
     useEffect(() => {
         if (!contextMenu) return;
@@ -627,7 +630,7 @@ export const TrackContextMenu: React.FC = () => {
                     style={{ transform: isVisible ? 'translateY(0)' : 'translateY(100%)' }}
                 >
                     {inner}
-                    <div className="h-[env(safe-area-inset-bottom,0px)] bg-[var(--menu-bg)] border-x border-[var(--glass-border)]" />
+                    <div className="h-[var(--safe-area-bottom)] bg-[var(--menu-bg)] border-x border-[var(--glass-border)]" />
                 </div>
             </>,
             document.body

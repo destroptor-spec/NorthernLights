@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Loader2 } from 'lucide-react';
+import { useCloseOnBack } from '../utils/backLayers';
 
 /**
  * The one dropdown (Settings and anywhere a choice is made from a list): a
@@ -148,6 +149,7 @@ export function Dropdown<T extends string>({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
+  useCloseOnBack(open, () => setOpen(false));
   const selectedIndex = options.findIndex(option => option.value === value);
   const [active, setActive] = useState(selectedIndex);
   const typed = useRef({ text: '', at: 0 });
@@ -274,6 +276,7 @@ export function ComboboxInput({
   const inputRef = useRef<HTMLInputElement>(null);
   const popupRef = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
+  useCloseOnBack(open, () => setOpen(false));
   // Typing since the list opened narrows it; opening shows everything.
   const [filter, setFilter] = useState<string | null>(null);
   const [active, setActive] = useState(-1);

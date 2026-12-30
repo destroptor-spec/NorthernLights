@@ -18,6 +18,7 @@ import { labelPath } from '../api/labels';
 import { SEARCH_RESULT_TYPES } from '../../shared/librarySearch';
 import { buildArtistLinkMap, getTrackArtistDisplayNames, resolveArtistLink, resolveTrackArtistLink } from '../utils/artistLinks';
 import { CoverImg } from './CoverImg';
+import { useCloseOnBack } from '../utils/backLayers';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -492,6 +493,8 @@ export const GlobalSearch: React.FC<{ variant?: 'header' | 'tab' }> = ({ variant
             }
         };
     }, []);
+
+    useCloseOnBack(isExpanded, handleClose);
 
     // ── desktop: close on outside click / Escape ──────────────────────────────
     useEffect(() => {

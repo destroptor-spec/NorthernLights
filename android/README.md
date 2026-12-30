@@ -1,0 +1,52 @@
+# Aurora for Android
+
+Aurora's own web screens, with a Kotlin player underneath: gates 1 and 2 of the [listener plan](../docs/universal-listener.md). A first version, not yet released or tried on a physical phone.
+
+The screens come from the server the listener chooses, so a change to the web app is a change to this app. **The server must be at least the version that has `src/utils/nativeBridge.ts`.** An older one has no way to reach the Kotlin player.
+
+| File | What it does |
+| --- | --- |
+| `AuroraPlayer.kt` | The queue and the few things that can be done to it. Knows nothing about screens. |
+| `PlaybackService.kt` | Keeps music playing with no screen open. Gives Android its notification and controls. |
+| `AuroraMedia.kt` | Finds each track's address when it is loaded, swaps expired tokens, decides what to retry. |
+| `AuroraAudio.kt` | Loudness and gapless trimming, exact to the sample. |
+| `BitrateRules.kt`, `AuroraTrackSelection.kt`, `NetworkState.kt` | How Auto chooses its bitrate. |
+| `Credentials.kt`, `AuroraApi.kt` | Pairing, the encrypted app key and the few API calls the player needs. |
+| `MainActivity.kt`, `WebScreen.kt` | The one screen: Aurora's pages, Back, the screen's edges, a page that crashed. |
+| `ServerScreen.kt` | Which server to open. |
+| `WebBridge.kt` | What the page and the player tell each other. The other end is `src/utils/nativeBridge.ts`. |
+| `QueueEdit.kt` | Changes the queue around the track that plays. |
+| `OutputName.kt` | Where Android sends the sound, for the Connect card. |
+
+**The player owns the queue, the page shows it.** Music goes on when Android closes or reloads the page, and the page picks the queue up again. Commands carry a number (`seq`), so the page ignores news from before its last command.
+
+**One sign-in.** The listener signs in on the page. The player gets its own key: the app asks the server for a pairing code and the page approves it. Neither the key nor a token crosses the bridge.
+
+## Build
+
+Try it against a development server on a phone connected by USB: install the debug build, run `adb reverse tcp:3001 tcp:3001`, and connect to `http://127.0.0.1:3001`. Every other address must be https.
+
+Needs JDK 21 and the Android SDK (platform 37, build tools 36), with `JAVA_HOME` and `ANDROID_HOME` set.
+
+```
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+```
+
+## Test harness
+
+`harness/` installs the debug build, signs in to a throwaway Aurora server and plays generated music. It never uses the development database, your library or your login. Needs Podman, ffmpeg, adb and an emulator image (`avdmanager create avd -n aurora -k "system-images;android-36;google_apis;x86_64" -d pixel_7`).
+
+```
+harness/emulators.sh                                              # two virtual phones, leave running
+node harness/run.mjs --serial emulator-5554,emulator-5556         # every check, about 5 minutes
+node harness/run.mjs --only gapless-hls,outage                    # some of them
+node harness/server.mjs down                                      # stop the server (reset also deletes its data)
+```
+
+- **The network is a proxy** (`proxy.mjs`): speed, delay, outages and refused requests, the same on every device.
+- **The screens are touched like a finger would** (`screens.mjs`, `page.mjs`): taps go through Android, and the page is read over the WebView's developer tools. The web app must be built first (`npx vite build`).
+- **Sound is measured, not listened to.** The debug build records the exact samples it sends out. The test album is one unbroken tone cut into tracks, so a single missing sample shows.
+- **The debug build takes commands over adb only.** The release build has neither the commands nor the recording.
+- Details of the last run, with every event and request, are in `harness/.state/last-run.json`.
+
+A physical phone works too: pass its adb serial. It is still needed for Bluetooth, calls, real sleep, mobile signal, battery and how it feels.

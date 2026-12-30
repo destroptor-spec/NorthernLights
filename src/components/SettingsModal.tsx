@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { usePlayerStore } from '../store/index';
 import { settingsTabMatches } from './settings/settingsSearch';
 import { Globe, User, Palette, Folder, Play, Cpu, LogOut, Search, X, Users, Database, Brain, Ticket, GitMerge, KeyRound, Radio, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useCloseOnBack } from '../utils/backLayers';
 
 interface SettingsModalProps {
     onClose: () => void;
@@ -113,6 +114,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
         }
         setTimeout(() => onClose(), 280); 
     }, [isClosing, onClose, saveSettings]);
+
+    useCloseOnBack(true, () => {
+        if (isCompactLayout && sectionOpen) setSectionOpen(false);
+        else void handleClose();
+    });
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {

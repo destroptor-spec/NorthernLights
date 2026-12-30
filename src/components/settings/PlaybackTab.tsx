@@ -66,6 +66,7 @@ export const PlaybackTab: React.FC = () => {
     const loudnessMode = usePlayerStore(state => state.loudnessMode);
     const playbackTelemetry = usePlayerStore(state => state.playbackTelemetry);
     const castConnected = usePlayerStore(state => state.castConnected);
+    const nativeOutput = usePlayerStore(state => state.nativeOutput);
     const audioOutputSupported = usePlayerStore(state => state.audioOutputSupported);
     const audioOutputPickerSupported = usePlayerStore(state => state.audioOutputPickerSupported);
     const audioOutputDevices = usePlayerStore(state => state.audioOutputDevices);
@@ -107,12 +108,15 @@ export const PlaybackTab: React.FC = () => {
                 >
                     Streaming
                 </button>
-                <button
-                    onClick={() => setPlaybackTab('output')}
-                    className={`btn-tab ${playbackTab === 'output' ? 'active' : ''}`}
-                >
-                    Output
-                </button>
+                {/* In the Android app, Android's own list does this (Connect → Output). */}
+                {!nativeOutput && (
+                    <button
+                        onClick={() => setPlaybackTab('output')}
+                        className={`btn-tab ${playbackTab === 'output' ? 'active' : ''}`}
+                    >
+                        Output
+                    </button>
+                )}
                 <button
                     onClick={() => setPlaybackTab('infinity')}
                     className={`btn-tab ${playbackTab === 'infinity' ? 'active' : ''}`}

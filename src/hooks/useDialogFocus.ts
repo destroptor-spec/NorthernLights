@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { useCloseOnBack } from '../utils/backLayers';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -12,6 +13,7 @@ export function useDialogFocus(
   initialFocusRef: RefObject<HTMLElement | null>,
   onCancel: () => void,
 ): void {
+  useCloseOnBack(true, onCancel);
   useEffect(() => {
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     initialFocusRef.current?.focus();

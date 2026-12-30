@@ -7,7 +7,7 @@ import {
 } from './castQueueWindow';
 import { getAuroraStatusNamespace } from './castNamespace';
 import { CastDiagnosticsSync } from './castDiagnostics';
-import { playbackManager } from './PlaybackManager';
+import { browserPlayer, playbackManager } from './PlaybackManager';
 import { usePlayerStore } from '../store';
 import { getAuroraClientId, mintScopedToken, signArtworkLinks } from '../api/auroraApi';
 import { CastMediaToken, withCastToken } from './castMediaToken';
@@ -3613,7 +3613,7 @@ export class CastManager {
 
         // Stop any stale local playback before hydrating sender state from Cast.
         try {
-            playbackManager.getLocalAudioElement().pause();
+            browserPlayer?.getLocalAudioElement().pause();
         } catch { /* ignore */ }
 
         if (this.playbackConfirmation.unconfirmed && !this.mediaMatchesCurrentTrack(mediaSession.media)) return false;
@@ -4157,7 +4157,7 @@ export class CastManager {
             // castManager.isConnected() — which is now true — and routes to
             // castManager.pause(), which is a no-op since no media is loaded
             // on the Cast device yet. This would leave local audio playing.
-            playbackManager.getLocalAudioElement().pause();
+            browserPlayer?.getLocalAudioElement().pause();
 
             await this.castQueue(
                 playlist.map((item) => ({
