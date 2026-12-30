@@ -6,6 +6,7 @@ import { cleanCreditPart, splitArtistNames } from '../../shared/artistCredit';
  */
 export { normalizeArtistIdentityKey } from '../../shared/artistIdentity';
 import { normalizeArtistIdentityKey } from '../../shared/artistIdentity';
+import type { KnownArtistKeys } from './artistIndex';
 
 /**
  * Split an ID3/Vorbis artist string into individual artist names.
@@ -30,7 +31,7 @@ const COLLAB_SEPARATOR = /\s+[&+]\s+/;
  */
 export function parseArtistsForDisplay(
   artistStr: string | undefined,
-  knownArtistKeys: Set<string>
+  knownArtistKeys: KnownArtistKeys
 ): string[] {
   const parts = parseArtists(artistStr);
   if (knownArtistKeys.size === 0) return parts;

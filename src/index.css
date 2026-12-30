@@ -911,6 +911,26 @@ button :where(span),
   }
 }
 
+/* A pressed card gives way under the finger, at once: the page it opens may
+   need a moment. Set by utils/pressFeedback.ts, not `:active`, which a quick
+   tap never shows. Not when a button inside it is what is pressed.
+   `.card-press` is this alone, for cards with a hover of their own. */
+:is(.card-hover, .card-press).is-pressed {
+  transform: scale(0.97);
+  opacity: 0.8;
+  transition: transform 80ms ease-out, opacity 80ms ease-out;
+}
+@media (hover: none) {
+  .card-hover {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.card-hover, .card-press).is-pressed {
+    transform: none;
+  }
+}
+
 /* ⋯ in a card's top-right corner: like Play, only with hover (on touch a
    long press opens the menu). */
 .card-more {
@@ -1638,6 +1658,7 @@ button :where(span),
   color: rgb(255 255 255 / 0.96);
   text-decoration: none;
   box-shadow: var(--shadow-sm);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out;
 }
 
 .browse-card::after {
@@ -2280,7 +2301,7 @@ button :where(span),
 }
 /* One wrapping line of names, a middle dot between them. */
 /* A person or act as a card (library/PersonCard): the Rays credits rail and
-   a collaboration's members in About. Rises like .card-hover. */
+   a collaboration's members in About. As a link it is a .card-hover. */
 .person-card {
   position: relative;
   display: flex;
@@ -2288,11 +2309,6 @@ button :where(span),
   flex-direction: column;
   gap: 0.625rem;
   text-decoration: none;
-  transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-a.person-card:hover { transform: translateY(-2px); }
-@media (prefers-reduced-motion: reduce) {
-  a.person-card:hover { transform: none; }
 }
 .person-card__cover {
   background: var(--color-surface-variant);

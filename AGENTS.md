@@ -77,7 +77,7 @@ Example: `<button className="btn btn-primary btn-sm">Rescan</button>`
 | `.header-pill` | A pill on the header row (inactive tabs, Search at rest, the user menu, Settings): 38 px, the same fill, border and hover. Use it for anything new on that row |
 | `.track-list-heading` + `.track-row` | Every track list (album, playlist, Popular in your library): heading and row, with `.track-row-number`, `.track-row-cover` (44 px, 45 px on desktop), `.track-row-title`, `.track-row-artist`, `.track-row-album`, `.track-row-time`; `.is-current` for the playing track. A list sets only its columns (`grid-cols-*`) and which cells it shows |
 | `.dropdown-*` | `Dropdown` / `ComboboxInput` (`src/components/Dropdown.tsx`), the one dropdown: use it instead of `<select>` or `<datalist>`. Its list is portalled to `<body>` above dialogs |
-| `.card-hover` + `.card-play` | The one card hover (the Hub's "Uniquely yours" cards): card rises 2px, Play (`btn-fab card-play`) rises in at the cover's bottom-left; title gets `group-hover:text-[var(--color-primary)]`. No cover zoom or dark overlay. Play is hidden on touch |
+| `.card-hover` + `.card-play` | The one card hover (the Hub's "Uniquely yours" cards): card rises 2px, Play (`btn-fab card-play`) rises in at the cover's bottom-left; title gets `group-hover:text-[var(--color-primary)]`. No cover zoom or dark overlay. Play is hidden on touch, where a pressed card gives way under the finger (`.is-pressed`, set by `utils/pressFeedback.ts`; `.card-press` for a card with its own hover) |
 
 Mobile-specific rules (in `@media (max-width: 767px)` block):
 - Larger touch targets: `.player-control-btn` 48px, `.play-btn-main` 64px
@@ -129,6 +129,7 @@ The scanner indicator in `App.tsx` must use reactive Zustand subscriptions for `
 ## Shared Utilities (src/utils/)
 - `formatTime(seconds, fallback?)` — Formats seconds as `M:SS`. Returns fallback for invalid input (default `'0:00'`).
 - `parseArtists(raw)` — Splits an artist-credit string into individual names (`feat.`/`ft.`, comma-lists; preserves group names like "Nick & Jay"). Thin alias over the canonical splitter in `shared/artistCredit.ts`, shared verbatim with the server (`splitArtistNames`) so client and server can't drift. NB: the scan worker's `splitNames` is a deliberately more aggressive splitter and is intentionally not shared.
+- `artistIndex.ts` — `knownArtistKeys(artists)` / `artistLinks(artists)`: lookups in the whole artist list (tens of thousands of names), worked out once per list, at the first lookup. Never loop over the store's `artists` in a page or a row; `useKnownArtistKeys()` gives a component the first; `buildArtistLinkMap(tracks, artists)` adds the links an album's own tracks name.
 - `fetchGenreImage(genre)`, `fetchArtistData(artist)`, `fetchAlbumImage(album, artist)` — External image lookup from `externalImagery.ts`.
 - `streaming.ts` — Runtime HLS URL rewriting based on `streamingQuality`; used at actual playback/cast time so browser playback honors current settings instead of stale queued URLs. Cast uses a separate compatibility resolver that maps `auto`/`source` to a known-safe AAC bitrate.
 - `queue.ts` — Sender-side queue identity helpers. Generates stable `queueEntryId` values for the active play queue so local queue actions can be mirrored onto an active Cast session without full reloads.

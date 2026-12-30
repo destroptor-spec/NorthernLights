@@ -353,7 +353,7 @@ const HubCard: React.FC<HubCardProps> = ({ collection, onOpen, onPlay, onPinTogg
 
   return (
     <div
-      className={`relative overflow-hidden p-4 sm:p-5 cursor-pointer group rounded-[var(--radius)] bg-[var(--color-surface)] transition-ui duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${animate ? 'hub-card-animate' : ''}`}
+      className={`card-press relative overflow-hidden p-4 sm:p-5 cursor-pointer group rounded-[var(--radius)] bg-[var(--color-surface)] transition-ui duration-200 hover:-translate-y-0.5 hover:shadow-md ${animate ? 'hub-card-animate' : ''}`}
       onClick={onOpen}
       onPointerEnter={prefetchPlaylistDetail}
       {...menuProps}
@@ -436,7 +436,7 @@ const HubCard: React.FC<HubCardProps> = ({ collection, onOpen, onPlay, onPinTogg
           e.stopPropagation();
           onPlay();
         }}
-        className="btn-fab absolute bottom-4 right-4 w-11 h-11 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 z-20"
+        className="btn-fab hidden [@media(hover:hover)]:inline-flex absolute bottom-4 right-4 w-11 h-11 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 z-20"
         aria-label="play"
       >
         <Play className="w-5 h-5 ml-0.5" fill="currentColor" />
@@ -504,7 +504,7 @@ const JumpTileCard: React.FC<JumpTileCardProps> = ({
           onActivate(tile);
         }
       }}
-      className={`group relative flex h-[64px] cursor-pointer items-center gap-2 overflow-hidden rounded-[var(--radius)] bg-[var(--color-surface)] text-left transition-colors hover:bg-[var(--color-surface-hover)] sm:h-[80px] sm:gap-3 ${motionClassName}`}
+      className={`card-press group relative flex h-[64px] cursor-pointer items-center gap-2 overflow-hidden rounded-[var(--radius)] bg-[var(--color-surface)] text-left transition-colors hover:bg-[var(--color-surface-hover)] sm:h-[80px] sm:gap-3 ${motionClassName}`}
       aria-label={`open ${tile.title}`}
     >
       <div
@@ -681,7 +681,7 @@ const UniqueCard: React.FC<UniqueCardProps> = ({
         }
       }}
       aria-disabled={loading}
-      className={`group relative flex w-[min(52vw,200px)] shrink-0 snap-start flex-col gap-2.5 cursor-pointer transition-ui duration-200 hover:-translate-y-0.5 sm:w-[190px] sm:gap-3 ${loading ? 'opacity-60 pointer-events-none' : ''}`}
+      className={`card-hover group relative flex w-[min(52vw,200px)] shrink-0 snap-start flex-col gap-2.5 cursor-pointer sm:w-[190px] sm:gap-3 ${loading ? 'opacity-60 pointer-events-none' : ''}`}
       aria-label={`open ${title}`}
     >
       <div
@@ -703,7 +703,7 @@ const UniqueCard: React.FC<UniqueCardProps> = ({
               e.stopPropagation();
               onPlay();
             }}
-            className="btn-fab absolute bottom-3 left-3 w-10 h-10 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 z-20"
+            className="btn-fab card-play"
             aria-label="play"
           >
             <Play className="w-4 h-4 ml-0.5" fill="currentColor" />
@@ -869,7 +869,7 @@ const HubSlideRow: React.FC<{ slide: HubSlide; onOpen: () => void; onMenu: OpenM
       }}
       aria-label={slide.kind === 'album' ? `open ${slide.title}${slide.artist ? ` by ${slide.artist}` : ''}` : `open ${slide.title}`}
       {...menuProps}
-      className="hub-resume-row hub-slide group"
+      className="card-press hub-resume-row hub-slide group"
     >
       <div className={`hub-resume-art ${slide.kind === 'artist' ? 'hub-resume-art--round' : ''}`}>
         {slide.art && !artFailed ? (
@@ -918,7 +918,7 @@ const HubLastAlbumRow: React.FC<HubLastAlbumRowProps> = ({ album, onOpen, onMenu
       onClick={onOpen}
       onKeyDown={handleRowKey}
       {...menuProps}
-      className="hub-resume-row group"
+      className="card-press hub-resume-row group"
     >
       <div className="hub-resume-art">
         {album.artUrl ? (
@@ -987,7 +987,7 @@ const HubResumeRow: React.FC<HubResumeRowProps> = ({
       tabIndex={0}
       onClick={onNavigate}
       onKeyDown={handleRowKey}
-      className="hub-resume-row group"
+      className="card-press hub-resume-row group"
     >
       <div className="hub-resume-art">
         {track.artUrl ? (

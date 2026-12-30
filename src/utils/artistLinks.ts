@@ -1,4 +1,5 @@
 import type { TrackInfo } from './fileSystem';
+import { artistLinks, setArtistLink, type ArtistLinks, type KnownArtistKeys } from './artistIndex';
 import { normalizeArtistIdentityKey, parseArtists, parseArtistsForDisplay } from './artistUtils';
 
 interface ArtistLinkEntity {
@@ -6,23 +7,9 @@ interface ArtistLinkEntity {
   name?: string;
 }
 
-function setArtistLink(links: Map<string, string>, name: string | undefined, path: string): void {
-  const cleanName = name?.trim();
-  if (!cleanName) return;
-  links.set(cleanName.toLowerCase(), path);
-  const identityKey = normalizeArtistIdentityKey(cleanName);
-  if (identityKey) links.set(identityKey, path);
-}
-
-export function buildArtistLinkMap(artists: ArtistLinkEntity[]): Map<string, string>;
-export function buildArtistLinkMap(tracks: TrackInfo[], artists: ArtistLinkEntity[]): Map<string, string>;
-export function buildArtistLinkMap(
-  tracksOrArtists: TrackInfo[] | ArtistLinkEntity[],
-  canonicalArtists?: ArtistLinkEntity[],
-): Map<string, string> {
+/** The artist list's links, with those the tracks themselves name behind them. */
+export function buildArtistLinkMap(tracks: TrackInfo[], artists: ArtistLinkEntity[]): ArtistLinks {
   const links = new Map<string, string>();
-  const tracks = canonicalArtists ? tracksOrArtists as TrackInfo[] : [];
-  const artists = canonicalArtists || tracksOrArtists as ArtistLinkEntity[];
 
   for (const track of tracks) {
     if (!track.artistId) continue;
@@ -39,20 +26,22 @@ export function buildArtistLinkMap(
 
   // Canonical entities win over track-derived fallbacks when stale track IDs
   // disagree with the current merged artist identity.
-  for (const artist of artists) {
-    if (!artist.id) continue;
-    setArtistLink(links, artist.name, `/library/artist/${encodeURIComponent(artist.id)}`);
-  }
-  return links;
+  const canonical = artistLinks(artists);
+  return {
+    get: (name) => canonical.get(name) ?? links.get(name),
+    has: (name) => canonical.has(name) || links.has(name),
+  };
 }
 
-export function getTrackArtistDisplayNames(track: TrackInfo, knownArtistKeys: Set<string>): string[] {
+export function getTrackArtistDisplayNames(track: TrackInfo, knownArtistKeys: KnownArtistKeys): string[] {
   const raw = Array.isArray(track.artists) && track.artists.length > 0
     ? track.artists
     : parseArtistsForDisplay(
         (typeof track.artists === 'string' ? track.artists : '') || track.artist || track.albumArtist || '',
         knownArtistKeys,
       );
+  // Each entry again, so ["Tony Bennett & Lady Gaga"] becomes two names when
+  // both are known artists.
   return raw.flatMap(name => parseArtistsForDisplay(name, knownArtistKeys));
 }
 
@@ -60,7 +49,7 @@ export function resolveTrackArtistLink(
   artistName: string,
   artistIndex: number,
   track: TrackInfo,
-  artistLinkMap: ReadonlyMap<string, string>,
+  artistLinkMap: ArtistLinks,
 ): string | null {
   const entityLink = resolveArtistLink(artistName, artistLinkMap);
   if (entityLink) return entityLink;
@@ -72,7 +61,7 @@ export function resolveTrackArtistLink(
 
 export function resolveArtistLink(
   artistName: string,
-  artistLinkMap: ReadonlyMap<string, string>,
+  artistLinkMap: ArtistLinks,
 ): string | null {
   return artistLinkMap.get(normalizeArtistIdentityKey(artistName))
     || artistLinkMap.get(artistName.toLowerCase())

@@ -42,7 +42,8 @@ import { BackButton } from './BackButton';
 import { useToast } from '../../hooks/useToast';
 import { usePlayerStore } from '../../store';
 import { formatDuration, formatTime } from '../../utils/formatTime';
-import { parseArtistsForDisplay } from '../../utils/artistUtils';
+import { getTrackArtistDisplayNames } from '../../utils/artistLinks';
+import { artistLinks } from '../../utils/artistIndex';
 import { useKnownArtistKeys } from '../../hooks/useKnownArtistKeys';
 import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
 import type { TrackInfo } from '../../utils/fileSystem';
@@ -357,12 +358,7 @@ const PlaylistTrackRow = memo(({
     else onContextMenu(track, x, y, playlistId, index);
   };
   const menuTrigger = useContextMenuTrigger(openMenu);
-  const artistNames = useMemo(() => {
-    const raw = Array.isArray(track.artists) && track.artists.length > 0
-      ? track.artists
-      : parseArtistsForDisplay(track.artist || track.albumArtist || '', knownArtistKeys);
-    return raw.flatMap(n => parseArtistsForDisplay(n, knownArtistKeys));
-  }, [track.artists, track.artist, track.albumArtist, knownArtistKeys]);
+  const artistNames = useMemo(() => getTrackArtistDisplayNames(track, knownArtistKeys), [track, knownArtistKeys]);
 
   return (
     <div
@@ -657,10 +653,7 @@ export const PlaylistDetail: React.FC = () => {
   const artistCount = useMemo(() => {
     const seen = new Set<string>();
     for (const track of playlistTracks) {
-      const raw = Array.isArray(track.artists) && track.artists.length > 0
-        ? track.artists
-        : parseArtistsForDisplay(track.artist || track.albumArtist || '', knownArtistKeys);
-      const names = raw.flatMap(n => parseArtistsForDisplay(n, knownArtistKeys));
+      const names = getTrackArtistDisplayNames(track, knownArtistKeys);
       for (const name of names) {
         if (name) seen.add(name.toLowerCase());
       }
@@ -681,15 +674,7 @@ export const PlaylistDetail: React.FC = () => {
     setIsSaving(saving);
   }, []);
 
-  const artistLinkByName = useMemo(() => {
-    const links = new Map<string, string>();
-    for (const entity of artists) {
-      if (entity.name && entity.id) {
-        links.set(entity.name.toLowerCase(), `/library/artist/${entity.id}`);
-      }
-    }
-    return links;
-  }, [artists]);
+  const artistLinkByName = useMemo(() => artistLinks(artists), [artists]);
 
   const getArtistLink = useCallback((artistName: string, track: TrackInfo): string | null => {
     const entityLink = artistLinkByName.get(artistName.toLowerCase());

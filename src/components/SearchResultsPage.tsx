@@ -15,7 +15,8 @@ import { ArtistInitial } from './library/ArtistInitial';
 import { useKnownArtistKeys } from '../hooks/useKnownArtistKeys';
 import { labelPath } from '../api/labels';
 import { useContextMenuTrigger } from '../hooks/useContextMenuTrigger';
-import { buildArtistLinkMap, getTrackArtistDisplayNames, resolveArtistLink, resolveTrackArtistLink } from '../utils/artistLinks';
+import { getTrackArtistDisplayNames, resolveArtistLink, resolveTrackArtistLink } from '../utils/artistLinks';
+import { artistLinks, type ArtistLinks, type KnownArtistKeys } from '../utils/artistIndex';
 
 type RankedResultType = 'artist' | 'album' | 'track' | 'label';
 
@@ -119,8 +120,8 @@ const SearchResultRow = memo(({
     recordingDetail?: string;
     onPlay: (track: TrackInfo) => void;
     onContextMenu: (track: TrackInfo, x: number, y: number) => void;
-    artistLinkMap: ReadonlyMap<string, string>;
-    knownArtistKeys: Set<string>;
+    artistLinkMap: ArtistLinks;
+    knownArtistKeys: KnownArtistKeys;
     /** A result was chosen: it joins "Your last searches". */
     onPicked: (entry: RecentSearchEntry | null) => void;
 }) => {
@@ -346,7 +347,7 @@ export const SearchResultsPage: React.FC = () => {
     const requestRef = useRef<AbortController | null>(null);
     const loadingRef = useRef(false);
     const sentinelRef = useRef<HTMLDivElement>(null);
-    const artistLinkMap = React.useMemo(() => buildArtistLinkMap(artists), [artists]);
+    const artistLinkMap = React.useMemo(() => artistLinks(artists), [artists]);
 
     const loadPage = useCallback(async (cursor: string | null, replace: boolean) => {
         if (!query || loadingRef.current) return;

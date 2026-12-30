@@ -37,7 +37,7 @@ export const AuroraCard: React.FC<{
   onPlay?: () => void; busy?: boolean;
 }> = ({ name, meta, to, backLabel, onPlay, busy = false }) => (
   <div className="browse-card-wrap" data-busy={busy ? 'true' : undefined}>
-    <Link to={to} state={{ backLabel }} className="browse-card" style={{ background: coverGradientFor(name) }}>
+    <Link to={to} state={{ backLabel }} className="card-press browse-card" style={{ background: coverGradientFor(name) }}>
       <span className="browse-card__title">{name}</span>
       <span className="browse-card__meta">{meta}</span>
     </Link>

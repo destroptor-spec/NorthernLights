@@ -14,7 +14,7 @@ import { useKnownArtistKeys } from '../../hooks/useKnownArtistKeys';
 import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
 import { formatDuration, formatTime } from '../../utils/formatTime';
 import { scrollToAlbumTrackTarget } from '../../utils/albumTrackFocus';
-import { buildArtistLinkMap } from '../../utils/artistLinks';
+import { buildArtistLinkMap, getTrackArtistDisplayNames } from '../../utils/artistLinks';
 import { StyleProfileSection } from '../browse/StyleProfileSection';
 import { AlbumAboutSection } from './AlbumAboutSection';
 import { ExplicitBadge } from '../ExplicitBadge';
@@ -214,15 +214,7 @@ const AlbumTrackRow = memo(({
     const knownArtistKeys = useKnownArtistKeys();
     const isCurrent = useIsCurrentTrack(track.id);
     const menuTrigger = useContextMenuTrigger((x, y) => onContextMenu(track, x, y));
-    const artistNames = useMemo(() => {
-        const raw = Array.isArray(track.artists) && track.artists.length > 0
-            ? track.artists
-            : parseArtistsForDisplay(track.artist || '', knownArtistKeys);
-        // Re-explode each entry so a single-element array like
-        // ["Tony Bennett & Lady Gaga"] becomes ["Tony Bennett", "Lady Gaga"]
-        // when both halves resolve to known artists.
-        return raw.flatMap(n => parseArtistsForDisplay(n, knownArtistKeys));
-    }, [track.artists, track.artist, knownArtistKeys]);
+    const artistNames = useMemo(() => getTrackArtistDisplayNames(track, knownArtistKeys), [track, knownArtistKeys]);
 
     return (
         <div
