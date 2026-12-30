@@ -15,9 +15,13 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioOutput
+import androidx.media3.exoplayer.audio.AudioOutputProvider
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.audio.DefaultAudioSink
-import androidx.media3.exoplayer.audio.TeeAudioProcessor
+import androidx.media3.exoplayer.audio.ForwardingAudioOutput
+import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
 import androidx.media3.exoplayer.source.MediaLoadData
 import org.json.JSONObject
 import java.io.BufferedOutputStream
@@ -38,7 +42,25 @@ object BuildHooks {
     }
 
     fun audioSink(context: Context): AudioSink =
-        DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(TeeAudioProcessor(Recorder))).build()
+        DefaultAudioSink.Builder(context).setEnableFloatOutput(true)
+            .setAudioOutputProvider(object : ForwardingAudioOutputProvider(AudioTrackAudioOutputProvider.Builder(context).build()) {
+                override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput {
+                    Recorder.opened(config.sampleRate, Integer.bitCount(config.channelMask), config.encoding)
+                    return Recorded(super.getAudioOutput(config))
+                }
+            })
+            .build()
+
+    /** Android's own output, with a copy of what it accepts. */
+    private class Recorded(output: AudioOutput) : ForwardingAudioOutput(output) {
+        override fun write(buffer: ByteBuffer, encodedAccessUnitCount: Int, presentationTimeUs: Long): Boolean {
+            val given = buffer.duplicate()
+            val done = super.write(buffer, encodedAccessUnitCount, presentationTimeUs)
+            given.limit(buffer.position())
+            Recorder.wrote(given)
+            return done
+        }
+    }
 
     /** The harness reads and taps the web screens over adb, as Chrome's own developer tools do. */
     fun attach(web: WebView) = WebView.setWebContentsDebuggingEnabled(true)
@@ -74,7 +96,7 @@ object BuildHooks {
                 if (exo.playbackState != Player.STATE_IDLE) {
                     log(
                         "tick", "position" to exo.currentPosition, "buffered" to exo.totalBufferedDuration, "index" to exo.currentMediaItemIndex,
-                        "playing" to exo.isPlaying, "duration" to exo.duration.takeIf { it != C.TIME_UNSET },
+                        "playing" to exo.isPlaying, "weak" to player.network.weak, "duration" to exo.duration.takeIf { it != C.TIME_UNSET },
                     )
                 }
                 main.postDelayed(this, 1_000)
@@ -84,7 +106,7 @@ object BuildHooks {
     }
 
     /** Writes the samples after decoding, trimming and loudness: what the listener hears. */
-    object Recorder : TeeAudioProcessor.AudioBufferSink {
+    object Recorder {
         lateinit var file: File
         private var out: OutputStream? = null
         private var bytes = 0L
@@ -103,16 +125,16 @@ object BuildHooks {
             out = null
         }
 
-        @Synchronized override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
+        @Synchronized fun opened(sampleRateHz: Int, channelCount: Int, encoding: Int) {
             format = Triple(sampleRateHz, channelCount, encoding)
             if (out != null) log("record", "at" to bytes, "rate" to sampleRateHz, "channels" to channelCount, "encoding" to encoding)
         }
 
-        @Synchronized override fun handleBuffer(buffer: ByteBuffer) {
+        @Synchronized fun wrote(buffer: ByteBuffer) {
             val target = out ?: return
             if (bytes > 200_000_000) return // a forgotten recording must not fill the phone
             val copy = ByteArray(buffer.remaining())
-            buffer.duplicate().get(copy)
+            buffer.get(copy)
             target.write(copy)
             bytes += copy.size
         }

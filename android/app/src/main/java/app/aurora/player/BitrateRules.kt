@@ -9,6 +9,12 @@ object BitrateRules {
     private const val USABLE = 0.7
     /** Music held before a better stream is tried. */
     private const val SAFE_TO_STEP_UP_MS = 10_000L
+    /** The same with a weak signal, which can fall away at any moment. */
+    private const val SAFE_WITH_WEAK_SIGNAL_MS = 60_000L
+    /** The original file can't get smaller on the way, so it needs twice its size in speed. */
+    private const val ORIGINAL_HEADROOM = 2
+    /** After an original arrived too slowly, use streams this long. */
+    const val HOLD_AFTER_SLOW_ORIGINAL_MS = 5 * 60_000L
     /** With this much music held, a slower network is no reason to change yet. */
     private const val DEEP_RESERVE_MS = 60_000L
     /** After stepping down, stay there this long. */
@@ -19,17 +25,25 @@ object BitrateRules {
      *
      * @param bitrates bits per second, lowest first
      * @param current the stream loaded last, or null at the start of a song
+     * @param weak the phone reports a weak signal: a reason to wait, never to step down
      */
-    fun choose(bitrates: List<Int>, speedBps: Long, heldMs: Long, current: Int?, sinceStepDownMs: Long, ceilingBps: Int): Int {
+    fun choose(bitrates: List<Int>, speedBps: Long, heldMs: Long, current: Int?, sinceStepDownMs: Long, ceilingBps: Int, weak: Boolean = false): Int {
         val allowed = bitrates.indexOfLast { it <= ceilingBps }.coerceAtLeast(0)
         val fits = bitrates.indexOfLast { it <= speedBps * USABLE }.coerceIn(0, allowed)
         if (current == null || current > allowed) return fits
         return when {
-            fits > current && (heldMs < SAFE_TO_STEP_UP_MS || sinceStepDownMs < HOLD_AFTER_STEP_DOWN_MS) -> current
+            fits > current && (heldMs < (if (weak) SAFE_WITH_WEAK_SIGNAL_MS else SAFE_TO_STEP_UP_MS) || sinceStepDownMs < HOLD_AFTER_STEP_DOWN_MS) -> current
             fits < current && heldMs > DEEP_RESERVE_MS -> current
             else -> fits
         }
     }
+
+    /**
+     * Whether Auto takes the original file instead of a stream. Decided per
+     * song, only where data is free, the signal is good and there is speed to spare.
+     */
+    fun original(fileBps: Int, speedBps: Long, metered: Boolean, weak: Boolean, sinceSlowOriginalMs: Long): Boolean =
+        !metered && !weak && sinceSlowOriginalMs >= HOLD_AFTER_SLOW_ORIGINAL_MS && speedBps >= fileBps.toLong() * ORIGINAL_HEADROOM
 
     /**
      * Whether to give up on a segment that is still loading. Part of a segment

@@ -112,12 +112,13 @@ export async function up({ fresh = false } = {}) {
     ? (await request('POST', '/api/setup/complete', { username: secret.username, password: secret.password })).token
     : (await request('POST', '/api/auth/login', { username: secret.username, password: secret.password })).token;
 
-  const expected = fs.readdirSync(music, { recursive: true }).filter((name) => /\.(flac|mp3|m4a|opus|aiff)$/.test(name)).length;
-  const count = async () => (await listTracks(token)).length;
-  if (await count() !== expected) {
+  // By title, so a renamed file counts too. Each file is named after its number and title.
+  const expected = fs.readdirSync(music, { recursive: true }).flatMap((name) => /\d\d (.+)\.(flac|mp3|m4a|opus|aiff)$/.exec(name)?.[1] ?? []).sort().join();
+  const found = async () => (await listTracks(token)).map((track) => track.title).sort().join();
+  if (await found() !== expected) {
     await request('POST', '/api/library/add', { path: music }, token);
     await request('POST', '/api/library/scan', { path: music }, token);
-    await until('library scan', 60, async () => (await count()) === expected);
+    await until('library scan', 60, async () => (await found()) === expected);
   }
   if (!(await request('GET', '/api/setup/status')).onboardingCompleted) await request('POST', '/api/setup/finalize', {}, token);
   return { url: URL_, token, login: { username: secret.username, password: secret.password }, request: (method, route, body) => request(method, route, body, token), tracks: await listTracks(token) };

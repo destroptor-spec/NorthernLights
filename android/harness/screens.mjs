@@ -1,6 +1,8 @@
 // The app as a listener uses it: Aurora's own screens, touched on the phone,
 // with the Kotlin player underneath.
+import path from 'node:path';
 import { openPage } from './page.mjs';
+import { STATE } from './server.mjs';
 
 const PACKAGE = 'app.aurora.player';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -209,6 +211,39 @@ export function screenChecks(device, network, server) {
       await button(page, 'Play', 10);
       page.close();
       return 'faded out and paused with the screen off';
+    },
+    async 'app-original-switch'() {
+      const originals = () => network.log.filter((entry) => entry.path.includes('/media/tracks/')).length;
+      const next = async () => {
+        await sleep(6000); // the speed is known, and the next song judged by it
+        network.log.length = 0;
+        const mark = device.mark();
+        await device.send('next');
+        await audible(mark);
+        return originals();
+      };
+      const { page } = await playAlbum('Noise');
+      check(await next() > 0, 'no original file with the switch on');
+      await page.tap('.mobile-tab', 'Profile');
+      await page.tap('button, a', 'Settings');
+      await page.tap('button, a', 'Playback');
+      const toggle = '[aria-labelledby="setting-original-on-auto"]';
+      await page.until('the switch', 15, (selector) => { const found = document.querySelector(selector); found?.scrollIntoView({ block: 'center' }); return !!found; }, toggle);
+      const on = () => page.run((selector) => document.querySelector(selector).getAttribute('aria-checked'), toggle);
+      check(await on() === 'true', 'the switch is not on by itself');
+      await sleep(1000);
+      await device.adb('shell', 'screencap -p /sdcard/switch.png');
+      await device.adb('pull', '/sdcard/switch.png', path.join(STATE, 'switch.png'));
+      await page.tap(toggle);
+      await page.until('the switch to be off', 5, (selector) => document.querySelector(selector).getAttribute('aria-checked') === 'false', toggle);
+      check(await next() === 0, 'an original file was loaded just after switching off');
+      page.close(); // the page's storage has been written by now: it takes a few seconds
+      const { page: again } = await playAlbum('Noise');
+      check(await next() === 0, 'an original file was loaded after opening the app again');
+      await again.run((key) => { const kept = JSON.parse(localStorage.getItem(key)); kept.state.originalOnAuto = true; localStorage.setItem(key, JSON.stringify(kept)); }, 'player-store');
+      again.close();
+      await sleep(6000);
+      return 'on by itself and playing originals; switched off, Auto kept to streams, also after the app was closed';
     },
     async 'app-mobile-data'() {
       await device.shell('svc wifi disable');

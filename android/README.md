@@ -9,8 +9,8 @@ The screens come from the server the listener chooses, so a change to the web ap
 | `AuroraPlayer.kt` | The queue and the few things that can be done to it. Knows nothing about screens. |
 | `PlaybackService.kt` | Keeps music playing with no screen open. Gives Android its notification and controls. |
 | `AuroraMedia.kt` | Finds each track's address when it is loaded, swaps expired tokens, decides what to retry. |
-| `AuroraAudio.kt` | Loudness and gapless trimming, exact to the sample. |
-| `BitrateRules.kt`, `AuroraTrackSelection.kt`, `NetworkState.kt` | How Auto chooses its bitrate. |
+| `AuroraAudio.kt`, `Pcm.kt` | Loudness and gapless trimming, exact to the sample. All sound goes to Android as 32-bit float, which holds 24 bits exactly. |
+| `BitrateRules.kt`, `AuroraTrackSelection.kt`, `NetworkState.kt` | How Auto chooses its bitrate, and when it takes the original file. |
 | `Credentials.kt`, `AuroraApi.kt` | Pairing, the encrypted app key and the few API calls the player needs. |
 | `MainActivity.kt`, `WebScreen.kt` | The one screen: Aurora's pages, Back, the screen's edges, a page that crashed. |
 | `ServerScreen.kt` | Which server to open. |
@@ -38,14 +38,14 @@ Needs JDK 21 and the Android SDK (platform 37, build tools 36), with `JAVA_HOME`
 
 ```
 harness/emulators.sh                                              # two virtual phones, leave running
-node harness/run.mjs --serial emulator-5554,emulator-5556         # every check, about 5 minutes
+node harness/run.mjs --serial emulator-5554,emulator-5556         # every check, about 6 minutes
 node harness/run.mjs --only gapless-hls,outage                    # some of them
 node harness/server.mjs down                                      # stop the server (reset also deletes its data)
 ```
 
 - **The network is a proxy** (`proxy.mjs`): speed, delay, outages and refused requests, the same on every device.
 - **The screens are touched like a finger would** (`screens.mjs`, `page.mjs`): taps go through Android, and the page is read over the WebView's developer tools. The web app must be built first (`npx vite build`).
-- **Sound is measured, not listened to.** The debug build records the exact samples it sends out. The test album is one unbroken tone cut into tracks, so a single missing sample shows.
+- **Sound is measured, not listened to.** The debug build records the exact samples Android accepts. One tone is too quiet for 16 bits to hold, so losing depth shows. The test album is one unbroken tone cut into tracks, so a single missing sample shows.
 - **The debug build takes commands over adb only.** The release build has neither the commands nor the recording.
 - Details of the last run, with every event and request, are in `harness/.state/last-run.json`.
 

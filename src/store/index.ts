@@ -846,6 +846,8 @@ export interface PlayerState {
    */
   playWherePrompt: { outputName: string; silent?: boolean } | null;
   prebufferPolicy: PrebufferPolicy;
+  /** Android app: Auto may play the original file on good Wi-Fi that isn't metered. Per device. */
+  originalOnAuto: boolean;
 
   // Current User State
   currentUser: { id: string; username: string; role: string } | null;
@@ -1757,6 +1759,7 @@ export const usePlayerStore = create<PlayerState>()(
         openSettingsAt: (tab: string, section?: string) => set({ settingsTarget: { tab, ...(section ? { section } : {}) } }),
         clearSettingsTarget: () => set({ settingsTarget: null }),
         prebufferPolicy: 'conservative' as PrebufferPolicy,
+        originalOnAuto: true as boolean,
         currentUser: null as { id: string; username: string; role: string } | null,
 
         // Last.fm scrobble state
@@ -3997,6 +4000,7 @@ export const usePlayerStore = create<PlayerState>()(
         // Survives a reload; the follower forgets it once that device stops.
         remoteControlOutputId: state.remoteControlOutputId,
         prebufferPolicy: state.prebufferPolicy,
+        originalOnAuto: state.originalOnAuto,
         // Persisted locally too (though server-synced) so normalization applies
         // instantly on reload, before loadSettings round-trips.
         loudnessNormEnabled: state.loudnessNormEnabled,

@@ -25,12 +25,14 @@ export function toNativeEntry(track: TrackInfo): NativeQueueEntry {
     artHash: artHashOf(track),
     format: track.format,
     lossless: track.lossless,
+    bitrate: track.bitrate,
     track: rest,
   };
 }
 
 const settingsOf = (state: PlayerState): NativePlayerSettings => ({
   quality: state.streamingQuality,
+  originalOnAuto: state.originalOnAuto,
   repeat: state.repeat,
   loudness: {
     enabled: state.loudnessNormEnabled,

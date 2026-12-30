@@ -20,11 +20,15 @@ export interface NativeQueueEntry {
   artHash?: string;
   format?: string;
   lossless?: boolean;
+  /** bits/s, so Auto can tell whether the original file fits the connection. */
+  bitrate?: number;
   track: Record<string, unknown>;
 }
 
 export interface NativePlayerSettings {
   quality: string;
+  /** Auto may take the original file on good Wi-Fi that isn't metered. */
+  originalOnAuto: boolean;
   repeat: 'none' | 'one' | 'all';
   loudness: { enabled: boolean; mode: string; targetLufs: number; preampDb: number };
 }

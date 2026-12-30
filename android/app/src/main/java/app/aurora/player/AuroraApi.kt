@@ -21,11 +21,12 @@ data class Track(
     val artHash: String? = null,
     val format: String? = null,
     val lossless: Boolean = false,
+    val bitrateBps: Int? = null,
     val page: JSONObject? = null,
 ) {
     fun toPage(): JSONObject = JSONObject()
         .put("entryId", entryId).put("id", id).put("title", title).put("artist", artist).put("album", album)
-        .put("artHash", artHash).put("format", format).put("lossless", lossless).put("track", page ?: JSONObject())
+        .put("artHash", artHash).put("format", format).put("lossless", lossless).put("bitrate", bitrateBps).put("track", page ?: JSONObject())
 
     companion object {
         fun of(json: JSONObject) = Track(
@@ -34,6 +35,7 @@ data class Track(
             artHash = json.optString("artHash").ifEmpty { null },
             format = json.optString("format").ifEmpty { null },
             lossless = json.optBoolean("lossless"),
+            bitrateBps = json.optInt("bitrate").takeIf { it > 0 },
             page = json.optJSONObject("track"),
         )
     }

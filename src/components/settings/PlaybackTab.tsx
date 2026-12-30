@@ -55,6 +55,7 @@ export const PlaybackTab: React.FC = () => {
     const setSettings = usePlayerStore(state => state.setSettings);
     const streamingQuality = usePlayerStore(state => state.streamingQuality);
     const prebufferPolicy = usePlayerStore(state => state.prebufferPolicy);
+    const originalOnAuto = usePlayerStore(state => state.originalOnAuto);
     const resumeStalenessDays = usePlayerStore(state => state.resumeStalenessDays);
     const playbackDebugLogging = usePlayerStore(state => state.playbackDebugLogging);
     const playbackSyncMode = usePlayerStore(state => state.playbackSyncMode);
@@ -160,6 +161,26 @@ export const PlaybackTab: React.FC = () => {
                                 : `Audio will be transcoded to AAC at ${streamingQuality}bps. Both browser playback and Chromecast now honor this bitrate when a track starts. Higher bitrates sound better but use more bandwidth and storage.`
                             }
                         </p>
+                        {/* Only the Android app can tell whether a connection is metered. */}
+                        {nativeOutput && streamingQuality === 'auto' && (
+                            <div className="mt-4 flex items-center justify-between gap-4">
+                                <div>
+                                    <span id="setting-original-on-auto" className="block text-sm font-medium text-[var(--color-text-primary)]">Original files on Wi-Fi</span>
+                                    <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                                        On good Wi-Fi without a data limit, Auto plays the original file. Everywhere else it streams at up to 320 kbps.
+                                    </p>
+                                </div>
+                                <button
+                                    onClick={() => setSettings({ originalOnAuto: !originalOnAuto })}
+                                    className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors ${originalOnAuto ? 'bg-[var(--color-primary)]' : 'bg-[var(--glass-border)]'}`}
+                                    role="switch"
+                                    aria-checked={originalOnAuto}
+                                    aria-labelledby="setting-original-on-auto"
+                                >
+                                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${originalOnAuto ? 'translate-x-6' : 'translate-x-1'}`} />
+                                </button>
+                            </div>
+                        )}
                     </div>
 
                     <div className="mb-6">

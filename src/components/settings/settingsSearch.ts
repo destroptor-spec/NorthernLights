@@ -29,7 +29,7 @@ export const SETTINGS_SEARCH_TERMS: Record<string, string> = {
     units overview last.fm lastfm genius musicbrainz theaudiodb audiodb fanart.tv fanart jambase youtube music videos
     popular tracks listenbrainz wikipedia wikidata pro plan`,
   Playback: `playback discovery streaming quality bitrate kbps auto adaptive low normal high very source original
-    lossless prebuffer policy preload preparation conservative aggressive resume left off place always staleness days
+    lossless wi-fi wifi unmetered prebuffer policy preload preparation conservative aggressive resume left off place always staleness days
     loudness normalization normalize volume replaygain track album output speaker device audio infinity mode repeat
     protection artist amnesia strict standard llm ai playlists number tracks per playlist banned genre handling veto
     hard adaptive penalty style match receiver probe browser diagnostics cast chromecast logging debug sync`,

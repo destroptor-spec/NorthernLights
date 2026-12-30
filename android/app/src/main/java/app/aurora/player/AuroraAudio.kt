@@ -58,7 +58,6 @@ object Gapless {
 class AuroraAudioSink(sink: AudioSink, private val factsOf: (mediaId: String) -> Playable?) : ForwardingAudioSink(sink) {
     /** Asked for every buffer, so a changed loudness setting is heard at once. */
     var gainNow: () -> Float = { 1f }
-    private var gain = 1f
     var decoder: String? = null
     var sourceMime: String? = null
     var fromStart = true
@@ -66,7 +65,7 @@ class AuroraAudioSink(sink: AudioSink, private val factsOf: (mediaId: String) ->
     private var configuredFor: MediaPeriodId? = null
     private var configured: Format? = null
     private var source: ByteBuffer? = null
-    private var scaled: ByteBuffer = ByteBuffer.allocateDirect(0)
+    private var samples: ByteBuffer = ByteBuffer.allocateDirect(0)
 
     override fun configure(config: AudioSink.AudioSinkConfig) {
         val format = config.format
@@ -78,7 +77,11 @@ class AuroraAudioSink(sink: AudioSink, private val factsOf: (mediaId: String) ->
         ) return
         val trim = trimFor(config)
         super.configure(
-            AudioSink.AudioSinkConfig.Builder(format.buildUpon().setEncoderDelay(trim.start).setEncoderPadding(trim.end).build())
+            AudioSink.AudioSinkConfig.Builder(
+                format.buildUpon().setEncoderDelay(trim.start).setEncoderPadding(trim.end)
+                    .setPcmEncoding(if (Pcm.bytesPerSample(format.pcmEncoding) != null) C.ENCODING_PCM_FLOAT else format.pcmEncoding)
+                    .build(),
+            )
                 .setPreferredBufferSizeOverride(config.preferredBufferSizeOverride)
                 .setOutputChannelMapping(config.outputChannelMapping)
                 .setTimeline(config.timeline)
@@ -104,12 +107,16 @@ class AuroraAudioSink(sink: AudioSink, private val factsOf: (mediaId: String) ->
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         // A buffer the sink hasn't finished comes back unchanged and must be handed over as the same object.
         if (source !== buffer) {
-            gain = gainNow()
-            if (gain == 1f || configured?.pcmEncoding != C.ENCODING_PCM_16BIT) return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
-            scale(buffer)
+            val encoding = configured?.pcmEncoding ?: C.ENCODING_INVALID
+            val width = Pcm.bytesPerSample(encoding) ?: return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+            val needed = buffer.remaining() / width * 4
+            if (samples.capacity() < needed) samples = ByteBuffer.allocateDirect(needed).order(ByteOrder.nativeOrder())
+            samples.clear()
+            Pcm.toFloat(buffer.duplicate().order(ByteOrder.nativeOrder()), encoding, gainNow(), samples)
+            samples.flip()
             source = buffer
         }
-        if (!super.handleBuffer(scaled, presentationTimeUs, encodedAccessUnitCount)) return false
+        if (!super.handleBuffer(samples, presentationTimeUs, encodedAccessUnitCount)) return false
         buffer.position(buffer.limit())
         source = null
         return true
@@ -125,16 +132,6 @@ class AuroraAudioSink(sink: AudioSink, private val factsOf: (mediaId: String) ->
         configured = null
         configuredFor = null
         super.reset()
-    }
-
-    private fun scale(input: ByteBuffer) {
-        if (scaled.capacity() < input.remaining()) scaled = ByteBuffer.allocateDirect(input.remaining()).order(ByteOrder.nativeOrder())
-        scaled.clear()
-        val samples = input.duplicate().order(ByteOrder.nativeOrder())
-        while (samples.remaining() >= 2) {
-            scaled.putShort((samples.short * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
-        }
-        scaled.flip()
     }
 }
 
