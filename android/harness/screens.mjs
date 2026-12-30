@@ -213,17 +213,18 @@ export function screenChecks(device, network, server) {
       return 'faded out and paused with the screen off';
     },
     async 'app-original-switch'() {
-      const originals = () => network.log.filter((entry) => entry.path.includes('/media/tracks/')).length;
-      const next = async () => {
-        await sleep(6000); // the speed is known, and the next song judged by it
-        network.log.length = 0;
+      /** Whether the next song plays from its original file. What is heard counts: the file may have been loaded well before Next. */
+      const nextIsOriginal = async () => {
+        await sleep(2500); // the speed is known, and the next song judged by it: sooner than the player's report every 5 s
         const mark = device.mark();
         await device.send('next');
         await audible(mark);
-        return originals();
+        const { mime } = device.since(mark, 'format').at(-1);
+        check(/flac|mp4a/.test(mime), `unexpected sound: ${mime}`);
+        return mime.includes('flac');
       };
       const { page } = await playAlbum('Noise');
-      check(await next() > 0, 'no original file with the switch on');
+      check(await nextIsOriginal(), 'no original file with the switch on');
       await page.tap('.mobile-tab', 'Profile');
       await page.tap('button, a', 'Settings');
       await page.tap('button, a', 'Playback');
@@ -236,10 +237,10 @@ export function screenChecks(device, network, server) {
       await device.adb('pull', '/sdcard/switch.png', path.join(STATE, 'switch.png'));
       await page.tap(toggle);
       await page.until('the switch to be off', 5, (selector) => document.querySelector(selector).getAttribute('aria-checked') === 'false', toggle);
-      check(await next() === 0, 'an original file was loaded just after switching off');
+      check(!await nextIsOriginal(), 'an original file played just after switching off');
       page.close(); // the page's storage has been written by now: it takes a few seconds
       const { page: again } = await playAlbum('Noise');
-      check(await next() === 0, 'an original file was loaded after opening the app again');
+      check(!await nextIsOriginal(), 'an original file played after opening the app again');
       await again.run((key) => { const kept = JSON.parse(localStorage.getItem(key)); kept.state.originalOnAuto = true; localStorage.setItem(key, JSON.stringify(kept)); }, 'player-store');
       again.close();
       await sleep(6000);
