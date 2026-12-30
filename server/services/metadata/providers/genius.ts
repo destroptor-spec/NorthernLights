@@ -43,7 +43,7 @@ export async function geniusSearch(
     return res.json();
   }).catch((err: any) => {
     if (err instanceof RateLimitError || err instanceof ProviderError) throw err;
-    console.error(`[Genius] search error for "${query}":`, err.message);
+    console.error('[Genius] search error for "%s":', query, err.message);
     throw new ProviderError('genius', messageWithCause(err));
   });
 }
