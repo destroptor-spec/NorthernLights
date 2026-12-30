@@ -10,6 +10,10 @@ on:
   push:
     branches: [main]
 
+# The checks only read the code.
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest

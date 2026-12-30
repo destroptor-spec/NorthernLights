@@ -1,4 +1,4 @@
-import { lastFmBioDescribesLabel, pickReleaseLabel, pickSearchHit, suggestedReleaseLabel } from './labelEnrichment.service';
+import { lastFmBioDescribesLabel, pickReleaseLabel, plainText, pickSearchHit, suggestedReleaseLabel } from './labelEnrichment.service';
 
 const A = '4fcdf709-d710-4524-ae76-0d1c19c77d42';
 const B = 'c595c289-47ce-4fba-b999-b87503e8cb71';
@@ -34,6 +34,13 @@ describe('suggestedReleaseLabel', () => {
     expect(suggestedReleaseLabel([label('atlantic')], [{ mbid: A, name: 'Atlantic Records' }])).toBeNull();
     expect(suggestedReleaseLabel([label('atlantic uk', B)], [{ mbid: A, name: 'Atlantic' }])).toBeNull();
     expect(suggestedReleaseLabel([label('atlantic uk')], [])).toBeNull();
+  });
+});
+
+describe('plainText', () => {
+  it('drops tags and decodes each entity once', () => {
+    expect(plainText('<b>Above &amp; Beyond</b>&nbsp;&quot;live&quot; ')).toBe('Above & Beyond "live"');
+    expect(plainText('written &amp;lt;b&amp;gt; and &amp;quot;')).toBe('written &lt;b&gt; and &quot;');
   });
 });
 
