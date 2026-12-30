@@ -43,6 +43,20 @@ The exact version tag (`1.2.3`) can be pulled from step 1, so the maintainer's s
    ```
    Then check the release page and `docker buildx imagetools inspect ghcr.io/destroptor-spec/norsona:rc`.
 
+## The Android app
+
+The app is signed on the maintainer's own computer, with a key that never goes to GitHub (`android/README.md`, "The signed app"). It shows the server's own web screens, so most releases need no new app; make one when `android/` changed.
+
+After step 4 above, from the tagged commit:
+
+```bash
+cd android && ./gradlew :app:assembleRelease
+cp app/build/outputs/apk/release/app-release.apk norsona-1.1.0-rc.1.apk
+gh release upload v1.1.0-rc.1 norsona-1.1.0-rc.1.apk        # onto the draft release; it is published with it
+```
+
+Install it on your own phone and try it together with the server, before promoting.
+
 ## When a release is bad
 
 Don't promote it. Fix the problem on `main` and release the next version (`rc.9` after a bad `rc.8`, `1.2.4` after a bad `1.2.3`). Delete the draft release (`gh release delete v1.0.0-rc.8 --yes`) so it doesn't linger. The version number is spent: leave its git tag and its image, so a version never names two different images.

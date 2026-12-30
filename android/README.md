@@ -32,6 +32,18 @@ Needs JDK 21 and the Android SDK (platform 37, build tools 36), with `JAVA_HOME`
 ./gradlew :app:assembleDebug :app:testDebugUnitTest
 ```
 
+### The signed app
+
+```
+android/make-key.sh                                   # once: makes the signing key in ~/.config/norsona
+cd android && ./gradlew :app:assembleRelease          # app/build/outputs/apk/release/app-release.apk
+```
+
+- **Back the key up.** Android takes an update only from the same key, and a lost one can't be made again. The two files stay out of the repository and off GitHub. `NORSONA_ANDROID_KEYS` names another folder.
+- **The version is the server's**, from `package.json`; its number goes up with every release, previews included, since Android never installs a lower one.
+- Without the key the build is `app-release-unsigned.apk`, which no phone installs.
+- The debug build is signed with another key: uninstall it before installing the signed one, and the other way round.
+
 ## Test harness
 
 `harness/` installs the debug build, signs in to a throwaway Norsona server and plays generated music. It never uses the development database, your library or your login. Needs Podman, ffmpeg, adb and an emulator image (`avdmanager create avd -n norsona -k "system-images;android-36;google_apis;x86_64" -d pixel_7`).
