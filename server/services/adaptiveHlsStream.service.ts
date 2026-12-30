@@ -5,7 +5,7 @@ import path from 'path';
 import { writeHlsServerLog, writeHlsSessionLog, type HlsLogDetail } from './debugLogger.service';
 import { logFfmpeg, logHls } from './loggingConfig';
 import { paths } from '../config/paths';
-import { hlsOutputSampleRate, probeSourceAudioSync } from './sourceAudio.service';
+import { hlsOutputSampleRate, readSampleRate } from './sourceAudio.service';
 
 export const ADAPTIVE_RENDITION_KBPS = [64, 128, 160, 320] as const;
 export type AdaptiveRenditionKbps = typeof ADAPTIVE_RENDITION_KBPS[number];
@@ -32,6 +32,8 @@ interface AdaptiveHlsSession {
   lastAccessedAt: number;
   ready: boolean;
   readyPromise: Promise<void>;
+  /** Pieces every rendition needs before playback may start. */
+  piecesToStart: number;
   finished: boolean;
   failure: string | null;
   renditions: Map<AdaptiveRenditionName, AdaptiveRenditionInfo>;
@@ -50,8 +52,11 @@ export interface AdaptiveHlsSessionInfo {
 export const HLS_BASE_DIR = paths.adaptiveHlsDir;
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
-const HLS_SEGMENT_DURATION = 10;
+const SEGMENT_SECONDS = 3;
+const SEGMENT_SECONDS_UNKNOWN_RATE = 10;
+const AAC_FRAME_SAMPLES = 1024;
 const READY_TIMEOUT_MS = 30_000;
+const READY_POLL_MS = 15;
 const SEGMENT_NAME = /^segment\d+\.ts$/;
 const SEGMENT_LINE = /^(segment\d+\.ts)$/gm;
 
@@ -174,11 +179,28 @@ export function rewriteAdaptiveMediaPlaylistSegments(
   return playlist.replace(SEGMENT_LINE, `$1?${params.toString()}`);
 }
 
+/**
+ * How long each piece is: about 3 seconds, in whole AAC frames.
+ *
+ * Playback waits for the first piece, so short ones start sooner. FFmpeg cuts
+ * at the first frame at or after each mark, while the early playlist
+ * (`completeVodPlaylist`) takes every piece to be as long as the first. On
+ * marks between frames the two drift apart: 0.9 s over 20 minutes with 10 s
+ * pieces, several seconds with short ones. On whole frames they agree. The mark sits a hair
+ * before the frame, so rounding never pushes the cut to the next one.
+ */
+export function adaptiveSegmentSeconds(outputSampleRate: number | null): number {
+  if (!outputSampleRate) return SEGMENT_SECONDS_UNKNOWN_RATE;
+  const frames = Math.floor((SEGMENT_SECONDS * outputSampleRate) / AAC_FRAME_SAMPLES);
+  return Number(((frames * AAC_FRAME_SAMPLES) / outputSampleRate - 0.0001).toFixed(6));
+}
+
 export function buildAdaptiveFfmpegArgs(
   inputPath: string,
   ladder: AdaptiveRendition[],
   codec: string = 'aac',
   resampleTo: number | null = null,
+  segmentSeconds: number = SEGMENT_SECONDS_UNKNOWN_RATE,
 ): string[] {
   if (codec !== 'aac') {
     throw new Error(`Adaptive HLS only supports AAC, received ${codec}`);
@@ -205,7 +227,7 @@ export function buildAdaptiveFfmpegArgs(
   });
 
   args.push(
-    '-hls_time', String(HLS_SEGMENT_DURATION),
+    '-hls_time', String(segmentSeconds),
     '-hls_list_size', '0',
     '-hls_playlist_type', 'event',
     '-hls_segment_type', 'mpegts',
@@ -244,7 +266,7 @@ function readRenditionState(session: AdaptiveHlsSession): { ready: boolean; tota
     const content = fs.readFileSync(rendition.playlistPath, 'utf8');
     rendition.segmentCount = countPlaylistSegments(content);
     totalSegments += rendition.segmentCount;
-    if (rendition.segmentCount < 2 && !(rendition.segmentCount >= 1 && content.includes('#EXT-X-ENDLIST'))) {
+    if (rendition.segmentCount < session.piecesToStart && !(rendition.segmentCount >= 1 && content.includes('#EXT-X-ENDLIST'))) {
       ready = false;
     }
   }
@@ -268,6 +290,8 @@ export async function getOrCreateAdaptiveHlsSession(
   trackPath: Buffer,
   ladder: AdaptiveRendition[],
   codec: string = 'aac',
+  /** With a known length the playlist is complete from the start, so one piece is enough to play. */
+  durationSec: number | null = null,
 ): Promise<AdaptiveHlsSessionInfo> {
   const key = sessionKey(trackId, ladder, codec);
   const existing = activeSessions.get(key);
@@ -312,6 +336,7 @@ export async function getOrCreateAdaptiveHlsSession(
     lastAccessedAt: Date.now(),
     ready: false,
     readyPromise,
+    piecesToStart: durationSec && durationSec > 0 ? 1 : 2,
     finished: false,
     failure: null,
     renditions,
@@ -319,13 +344,21 @@ export async function getOrCreateAdaptiveHlsSession(
   activeSessions.set(key, session);
 
   const inputPath = trackPath.toString('utf8');
-  const sourceSampleRate = probeSourceAudioSync(inputPath)?.sampleRate ?? null;
+  const sourceSampleRate = await readSampleRate(inputPath);
+  // Cleaned up while the file was being read: its folder is gone.
+  if (activeSessions.get(key) !== session) {
+    session.failure = 'Adaptive HLS session was closed before it started';
+    session.ready = true;
+    resolveReady();
+    throw new Error(session.failure);
+  }
   const outputSampleRate = hlsOutputSampleRate(sourceSampleRate);
   const ffmpegArgs = buildAdaptiveFfmpegArgs(
     inputPath,
     ladder,
     codec,
     outputSampleRate !== null && outputSampleRate !== sourceSampleRate ? outputSampleRate : null,
+    adaptiveSegmentSeconds(outputSampleRate),
   );
   logAdaptiveSession(session, `Creating one-process adaptive package in ${outputDir}`);
   logAdaptiveSession(session, `FFmpeg args: ${ffmpegArgs.join(' ')}`, 'detailed');
@@ -391,7 +424,7 @@ export async function getOrCreateAdaptiveHlsSession(
       session.finished = true;
       settle('Timed out waiting for all adaptive HLS renditions');
     }
-  }, 50);
+  }, READY_POLL_MS);
 
   startCleanupTimer();
   await readyPromise;

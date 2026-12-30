@@ -100,6 +100,23 @@ export function probeSourceAudioSync(filePath: string): SourceAudio | null {
   }
 }
 
+/**
+ * The rate a file decodes to, read here from its header: ffprobe says the same
+ * but takes about 65 ms just to start, which a first play waits for. ffprobe is
+ * still asked about a file this can't read.
+ */
+export async function readSampleRate(filePath: string): Promise<number | null> {
+  try {
+    const { parseAudioFile } = await import('../utils/parseAudioFile');
+    const { format } = await parseAudioFile(filePath, { skipCovers: true, duration: false });
+    // Opus always decodes at 48 kHz; its header names the rate before encoding.
+    if (/opus/i.test(format.codec ?? '')) return 48000;
+    const rate = positiveInt(format.sampleRate);
+    if (rate) return rate;
+  } catch { /* ask ffprobe */ }
+  return (await probeSourceAudio(filePath))?.sampleRate ?? null;
+}
+
 const probeCache = new Map<string, SourceAudio | null>();
 const PROBE_CACHE_LIMIT = 1000;
 

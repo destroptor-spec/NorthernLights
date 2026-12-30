@@ -1,7 +1,8 @@
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
+import { gzipSync } from 'zlib';
 import { trackChild } from '../shutdown';
 import { parseAudioFile } from '../utils/parseAudioFile';
 import { isPathAllowed, pathToBuffer } from '../state';
@@ -325,7 +326,7 @@ async function ensureAdaptiveHlsSessionForRequest(
     error.status = 400;
     throw error;
   }
-  const sessionInfo = await getOrCreateAdaptiveHlsSession(trackId, track.fileBuf, ladder, 'aac');
+  const sessionInfo = await getOrCreateAdaptiveHlsSession(trackId, track.fileBuf, ladder, 'aac', track.duration);
   return { ladder, sessionInfo, durationSec: track.duration };
 }
 
@@ -406,6 +407,19 @@ router.get('/loudness', async (req, res) => {
   }
 });
 
+/**
+ * Sends one of Auto's playlists, compressed. They repeat one long address for
+ * every few seconds of music: 30 KB becomes less than 1. With its length, not
+ * in chunks as the compression middleware would send it: Android's HTTP client
+ * lost 45 ms per playlist on those. Cast devices never play Auto.
+ */
+function sendAutoPlaylist(req: Request, res: Response, playlist: string) {
+  res.vary('Accept-Encoding');
+  if (!req.acceptsEncodings('gzip')) return res.send(playlist);
+  res.setHeader('Content-Encoding', 'gzip');
+  return res.send(gzipSync(playlist));
+}
+
 // Serve HLS playlist for a track
 router.all('/stream/:trackId/playlist.m3u8', async (req, res) => {
   setCorsHeaders(req, res);
@@ -417,13 +431,16 @@ router.all('/stream/:trackId/playlist.m3u8', async (req, res) => {
 
   try {
     const token = req.query.token as string | undefined;
-    const { bitrate, sourceFormat, sourceLossless } = await resolveTrackForHls(trackId, (req as any).user?.userId);
+    const { fileBuf, bitrate, sourceFormat, sourceLossless, duration } = await resolveTrackForHls(trackId, (req as any).user?.userId);
     let output: string;
     if (quality === 'auto') {
       targetCodec = 'aac';
       const maxBitrateKbps = parseAdaptiveMaxBitrate(req.query.maxBitrate);
       const ladder = buildAdaptiveLadder(bitrate, sourceFormat, sourceLossless, maxBitrateKbps);
       output = buildAdaptiveMasterPlaylist(ladder, targetCodec, token);
+      // The player asks for a stream next: start making it now. A failure is
+      // reported by that request, which tries again.
+      if (req.method === 'GET') void getOrCreateAdaptiveHlsSession(trackId, fileBuf, ladder, targetCodec, duration).catch(() => undefined);
       writeHlsServerLog(`[playlist ${trackId} auto ${targetCodec}] Served adaptive master ladder=${serializeAdaptiveLadder(ladder)}`, 'detailed');
       writeHlsSessionLog(trackId, `auto-${serializeAdaptiveLadder(ladder)}`, targetCodec, `Served adaptive master playlist: ${output.split(/\r?\n/).join('\\n')}`, 'detailed');
     } else {
@@ -433,7 +450,8 @@ router.all('/stream/:trackId/playlist.m3u8', async (req, res) => {
     }
     res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache');
-    res.send(output);
+    if (quality === 'auto') sendAutoPlaylist(req, res, output);
+    else res.send(output);
   } catch (err: any) {
     console.error('[HLS] Playlist error:', err?.message || err);
     writeHlsServerLog(`[playlist ${trackId} ${quality} ${targetCodec}] Error: ${err?.message || String(err)}`);
@@ -493,7 +511,7 @@ router.all('/stream/:trackId/media.m3u8', async (req, res) => {
       res.setHeader('Cache-Control', ensured.sessionInfo.finished ? 'public, max-age=30' : 'no-cache');
       touchAdaptiveHlsSession(trackId, ensured.ladder, targetCodec);
       writeHlsServerLog(`[adaptive-media ${trackId} ${ensured.sessionInfo.ladderKey} ${rendition}] Served ${renditionInfo.segmentCount} segments`, 'detailed');
-      return res.send(output);
+      return sendAutoPlaylist(req, res, output);
     }
 
     if (quality === 'auto') {
