@@ -132,7 +132,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </div>
       </div>
 
-      <div className="auth-card-enter relative z-10 w-full max-w-sm bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-2xl rounded-3xl p-8 backdrop-blur-3xl my-auto">
+      <div className="auth-card-enter relative z-10 w-full max-w-sm bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-2xl rounded-3xl p-8 glass-backdrop my-auto">
         {/* Header */}
         <div className="flex flex-col items-center mb-8">
           <div className="w-14 h-14 bg-primary/20 text-[var(--color-primary)] rounded-full flex items-center justify-center mb-4">

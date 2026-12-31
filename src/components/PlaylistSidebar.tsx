@@ -64,7 +64,7 @@ const PlaylistSidebarInner: React.FC = () => {
 
   return (
     <>
-      <div className="queue-sidebar w-full border-r border-black/5 dark:border-white/5 flex flex-col h-full relative bg-white/40 dark:bg-black/20 backdrop-blur-3xl">
+      <div className="queue-sidebar w-full border-r border-black/5 dark:border-white/5 flex flex-col h-full relative bg-white/40 dark:bg-black/20 glass-backdrop">
         {isSidebarCollapsed ? (
           <div className="flex items-center justify-center px-2 py-3 mt-4">
             <button

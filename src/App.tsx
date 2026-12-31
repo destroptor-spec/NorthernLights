@@ -699,7 +699,7 @@ const App: React.FC = () => {
 
         {/* PWA Update Available Banner */}
         {pendingUpdate && (
-          <div className="fixed bottom-6 left-6 z-[10001] flex items-center gap-3 px-5 py-3.5 rounded-2xl border shadow-2xl backdrop-blur-xl bg-[var(--glass-bg)] border-primary/30 max-w-[360px]">
+          <div className="fixed bottom-6 left-6 z-[10001] flex items-center gap-3 px-5 py-3.5 rounded-2xl border shadow-2xl glass-backdrop bg-[var(--glass-bg)] border-primary/30 max-w-[360px]">
             <div className="flex-1">
               <p className="text-sm font-medium text-[var(--color-text-primary)]">{isApplyingUpdate ? 'Updating…' : 'Update Available'}</p>
               <p role="status" className="text-xs text-[var(--color-text-secondary)] mt-0.5">

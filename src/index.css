@@ -134,6 +134,11 @@
   --glass-border: rgba(0, 0, 0, 0.1);
   --glass-border-hover: rgba(0, 0, 0, 0.18);
   --glass-blur: 24px;
+  /* What glass does to the page behind it. The blur alone isn't enough: Chrome
+     without a graphics chip, on a scaled screen, leaves the blurred picture
+     half see-through towards an edge, and the page shows through it sharp. The
+     two shadows, with no offset or blur, fill it in with the page's colour. */
+  --glass-backdrop: blur(var(--glass-blur)) drop-shadow(0 0 0 var(--color-bg-primary)) drop-shadow(0 0 0 var(--color-bg-primary));
   --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
 
   /* Spacing */
@@ -1020,8 +1025,8 @@ button :where(span),
 .playback-controls-footer {
   padding: var(--spacing-lg) var(--spacing-xl) var(--spacing-xl);
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: var(--glass-backdrop);
+  -webkit-backdrop-filter: var(--glass-backdrop);
   border-top: 1px solid var(--glass-border);
 }
 
@@ -1030,8 +1035,8 @@ button :where(span),
   width: 100%;
   height: 100%;
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: var(--glass-backdrop);
+  -webkit-backdrop-filter: var(--glass-backdrop);
   border-right: 1px solid var(--glass-border);
   display: flex;
   flex-direction: column;
@@ -4531,8 +4536,8 @@ a.rays-chip:focus-visible {
   left: 50%;
   transform: translateX(-50%);
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: var(--glass-backdrop);
+  -webkit-backdrop-filter: var(--glass-backdrop);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   padding: 12px var(--spacing-lg);
@@ -7817,7 +7822,7 @@ a.rays-chip:focus-visible {
   align-items: center;
   justify-content: center;
   animation: fade-in 200ms var(--ease-out);
-  backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: var(--glass-backdrop);
   padding: 20px;
 }
 
@@ -10018,8 +10023,8 @@ a.rays-chip:focus-visible {
   top: var(--spacing-xl);
   right: var(--spacing-xl);
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: var(--glass-backdrop);
+  -webkit-backdrop-filter: var(--glass-backdrop);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-sm);
   display: flex;
@@ -10497,6 +10502,11 @@ a.rays-chip:focus-visible {
   padding-top: var(--safe-area-top);
 }
 
+.glass-backdrop {
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+}
+
 /* The phone's bottom bar and the mini-player above it stand on one sheet of
    frosted glass, the bar's: two sheets left a slit between them where the page
    showed through sharp. Only the colours behind it come through, never text. */
@@ -10508,8 +10518,8 @@ a.rays-chip:focus-visible {
   pointer-events: none;
   border-top: 1px solid var(--glass-border);
   background: color-mix(in srgb, var(--color-bg-primary) 80%, transparent);
-  -webkit-backdrop-filter: blur(40px) saturate(1.4);
-  backdrop-filter: blur(40px) saturate(1.4);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
 }
 
 .mobile-mini-player ~ .mobile-bar::before {
@@ -10543,7 +10553,7 @@ a.rays-chip:focus-visible {
   block-size: 2.5rem;
   flex: 0 0 2.5rem;
   overflow: hidden;
-  border-radius: 0.75rem;
+  border-radius: 4px;
   border: 1px solid var(--glass-border);
   background: var(--color-surface);
   box-shadow: 0 0.75rem 1.75rem color-mix(in srgb, var(--color-text-primary) 10%, transparent);
@@ -11166,8 +11176,8 @@ a.rays-chip:focus-visible {
   inline-size: min(88vw, 24rem);
   block-size: min(52dvh, 24rem);
   padding: 1.25rem;
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: var(--glass-backdrop);
+  -webkit-backdrop-filter: var(--glass-backdrop);
 }
 
 .mobile-now-art > div svg {
@@ -12101,8 +12111,8 @@ a.rays-chip:focus-visible {
   position: absolute;
   z-index: 40;
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: var(--glass-backdrop);
+  -webkit-backdrop-filter: var(--glass-backdrop);
   /* No hairline: the glass and the shadow set the bar apart. */
   /* Float <-> dock switches its layout in one step (animating width, left and
      padding re-laid out the player, and re-read the waveform, every frame);
@@ -13751,8 +13761,8 @@ button.connect-line:disabled {
   margin-bottom: 12px;
   width: 320px;
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: var(--glass-backdrop);
+  -webkit-backdrop-filter: var(--glass-backdrop);
   border: 1px solid var(--glass-border);
   border-radius: 18px;
   padding: 16px;
@@ -13793,8 +13803,8 @@ button.connect-line:disabled {
   white-space: nowrap;
   overflow: hidden;
   z-index: 2;
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: var(--glass-backdrop);
+  -webkit-backdrop-filter: var(--glass-backdrop);
   transition:
     color 150ms var(--ease-out),
     background 160ms var(--ease-out),
