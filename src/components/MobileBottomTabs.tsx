@@ -41,7 +41,7 @@ const MobileBottomTabs: React.FC<MobileBottomTabsProps> = ({ onOpenSettings, isS
   }, [activeTab, pendingTab]);
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--glass-bg)] backdrop-blur-2xl border-t border-[var(--glass-border)] safe-area-bottom">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 mobile-bar safe-area-bottom">
       <div className="flex items-stretch px-1 pt-1.5 pb-1">
         {TAB_CONFIG.map(tab => {
           const isActive = displayTab === tab.path;

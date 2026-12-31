@@ -56,7 +56,7 @@ export const Toast: React.FC<ToastProps> = ({
 
   return (
     <div
-      className={`flex items-center gap-3 px-5 py-3.5 rounded-2xl border shadow-2xl backdrop-blur-xl bg-[var(--glass-bg)] min-w-[280px] max-w-[420px] ${
+      className={`flex items-center gap-3 px-5 py-3.5 rounded-2xl border shadow-2xl glass-backdrop bg-[var(--glass-bg)] min-w-[280px] max-w-[420px] ${
         exiting ? 'animate-toast-exit' : 'animate-toast-enter'
       }`}
       role="status"

@@ -144,7 +144,7 @@ export const InviteRegister: React.FC = () => {
     return (
       <div className="fixed inset-0 z-[100] bg-[var(--color-bg-primary)] flex items-center justify-center p-4">
         <AuthBackdrop />
-        <div className="auth-card-enter relative z-10 w-full max-w-sm bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-2xl rounded-3xl p-8 backdrop-blur-3xl flex flex-col items-center gap-4">
+        <div className="auth-card-enter relative z-10 w-full max-w-sm bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-2xl rounded-3xl p-8 glass-backdrop flex flex-col items-center gap-4">
           <div className="w-14 h-14 bg-primary/20 text-[var(--color-primary)] rounded-full flex items-center justify-center">
             <Loader2 className="w-7 h-7 animate-spin" />
           </div>
@@ -167,7 +167,7 @@ export const InviteRegister: React.FC = () => {
     return (
       <div className="fixed inset-0 z-[100] bg-[var(--color-bg-primary)] flex items-center justify-center p-4">
         <AuthBackdrop />
-        <div className="auth-card-enter relative z-10 w-full max-w-sm bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-2xl rounded-3xl p-8 backdrop-blur-3xl flex flex-col items-center gap-4 text-center">
+        <div className="auth-card-enter relative z-10 w-full max-w-sm bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-2xl rounded-3xl p-8 glass-backdrop flex flex-col items-center gap-4 text-center">
           <XCircle className="w-12 h-12 text-[var(--color-error)]" />
           <h1 className="text-xl font-bold text-[var(--color-text-primary)]"
               style={{ fontFamily: 'var(--font-display)' }}>
@@ -190,7 +190,7 @@ export const InviteRegister: React.FC = () => {
     return (
       <div className="fixed inset-0 z-[100] bg-[var(--color-bg-primary)] flex items-center justify-center p-4">
         <AuthBackdrop />
-        <div className="auth-card-enter relative z-10 w-full max-w-sm bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-2xl rounded-3xl p-8 backdrop-blur-3xl flex flex-col items-center gap-4 text-center">
+        <div className="auth-card-enter relative z-10 w-full max-w-sm bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-2xl rounded-3xl p-8 glass-backdrop flex flex-col items-center gap-4 text-center">
           <CheckCircle2 className="w-12 h-12 text-[var(--color-primary)]" />
           <p className="text-lg font-semibold text-[var(--color-text-primary)]"
              style={{ fontFamily: 'var(--font-display)' }}>
@@ -208,7 +208,7 @@ export const InviteRegister: React.FC = () => {
     <div className="fixed inset-0 z-[100] bg-[var(--color-bg-primary)] flex items-center justify-center p-4 overflow-y-auto">
       <AuthBackdrop />
 
-      <div className="auth-card-enter relative z-10 w-full max-w-sm bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-2xl rounded-3xl p-8 backdrop-blur-3xl my-auto">
+      <div className="auth-card-enter relative z-10 w-full max-w-sm bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-2xl rounded-3xl p-8 glass-backdrop my-auto">
         {/* Header */}
         <div className="flex flex-col items-center mb-8">
           <div className="w-14 h-14 bg-primary/20 text-[var(--color-primary)] rounded-full flex items-center justify-center mb-4">
