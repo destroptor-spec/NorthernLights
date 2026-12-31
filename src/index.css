@@ -137,7 +137,8 @@
   /* What glass does to the page behind it. The blur alone isn't enough: Chrome
      without a graphics chip, on a scaled screen, leaves the blurred picture
      half see-through towards an edge, and the page shows through it sharp. The
-     two shadows, with no offset or blur, fill it in with the page's colour. */
+     two shadows, with no offset or blur, fill it in with the page's colour.
+     They can't replace a missing page background: see .app-main. */
   --glass-backdrop: blur(var(--glass-blur)) drop-shadow(0 0 0 var(--color-bg-primary)) drop-shadow(0 0 0 var(--color-bg-primary));
   --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
 
@@ -387,6 +388,19 @@ h4 {
 
 .dark .app-backdrop {
   background-color: #050510;
+}
+
+/* The page's colour once more, on the element that holds the page. Chrome can
+   leave the plain layers behind it (.app-backdrop, body) out of what a
+   backdrop-filter blurs. Text then lies on nothing, its blur is see-through,
+   and the sharp text shows through the glass. A gradient, not one plain colour
+   (the last step can't be seen): this is the form seen to work where it failed. */
+.app-main {
+  background: linear-gradient(#F2F5F8, #F2F5F9);
+}
+
+.dark .app-main {
+  background: linear-gradient(#050510, #050511);
 }
 
 #root {
