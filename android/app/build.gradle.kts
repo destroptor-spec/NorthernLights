@@ -4,14 +4,13 @@ plugins {
     id("com.android.application")
 }
 
-// The app carries the server's version, from the one place it is written.
-val release: String = providers.fileContents(rootProject.layout.projectDirectory.file("../package.json")).asText.get()
-    .let { Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(it)!!.groupValues[1] }
+// The app's own version (gradle.properties), not the server's: it changes when the app does.
+val release: String = providers.gradleProperty("norsona.version").get()
 
 /** Android only updates to a higher number: 1.1.0-rc.2 is 1010042, 1.1.0 is 1010099. Alpha, beta and rc follow each other. */
 fun codeOf(version: String): Int {
     val parts = Regex("(\\d+)\\.(\\d+)\\.(\\d+)(?:-(alpha|beta|rc)\\.(\\d+))?").matchEntire(version)?.groupValues
-        ?: error("package.json's version $version is not one this app can carry")
+        ?: error("norsona.version $version is not one this app can carry")
     val (major, minor, patch) = parts.slice(1..3).map(String::toInt)
     val number = parts[5].toIntOrNull() ?: 0
     val (from, last) = when (parts[4]) { "alpha" -> 0 to 19; "beta" -> 20 to 19; "rc" -> 40 to 58; else -> 99 to 0 }
