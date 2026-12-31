@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [v1.1.0-rc.3] - 2026-12-31
+
+Casting from the Android app, to try on real speakers.
+
+### Updating
+- **No database changes:** this preview adds no schema migrations. Update with `./norsona-update 1.1.0-rc.3`.
+- **A new Android app, 1.2.0-rc.1:** casting needs both this server version and the new app, attached to this release. It installs over the one from rc.1, which works with this server as before, without casting. From now on the app has its own version number.
+
+### Changes
+- **Cast from the Android app:** Connect → Cast to a device lists the speakers and TVs on your network and moves the music there, from where it was. The notification, the lock screen and the volume keys control the speaker, and Stop casting brings the music back to the phone. Tested on virtual phones only so far, not yet with a real speaker. The server must be reached over https.
+
 ## [v1.1.0-rc.2] - 2026-12-31
 
 Fixes from trying rc.1 on a phone.

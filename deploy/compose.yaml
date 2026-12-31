@@ -16,7 +16,7 @@ name: norsona
 
 services:
   norsona:
-    image: ${NORSONA_IMAGE:-ghcr.io/destroptor-spec/norsona:1.1.0-rc.2}
+    image: ${NORSONA_IMAGE:-ghcr.io/destroptor-spec/norsona:1.1.0-rc.3}
     # always, not unless-stopped: older Podman (Debian 13 has 5.4) starts only `always`
     # containers at boot (podman-restart.service). Docker treats both alike
     # at boot, except that `always` also brings back a stack stopped by hand.

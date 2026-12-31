@@ -124,7 +124,7 @@ If the first download fails (no internet, the model host down), browsing and pla
 
 ```bash
 mkdir models && cd models
-docker run --rm --entrypoint cat ghcr.io/destroptor-spec/norsona:1.1.0-rc.2 \
+docker run --rm --entrypoint cat ghcr.io/destroptor-spec/norsona:1.1.0-rc.3 \
   /app/server/data/models.manifest.json > ../models.manifest.json   # the manifest of the release you run
 jq -r '.files[].url' ../models.manifest.json | xargs -n1 curl -fsSLO
 jq -r '.files[] | "\(.sha256)  \(.filename)"' ../models.manifest.json | sha256sum -c
