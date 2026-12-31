@@ -310,27 +310,15 @@ const App: React.FC = () => {
     { onMessage: onSSEMessage, throttleMs: 100 }
   );
 
-  // Offline detection
+  // Offline detection. The notice under the top bar says it; no toasts.
   const isOnline = useOnlineStatus();
   // A server that stopped answering is treated like being offline: whatever
   // already plays keeps going, and the cached app stays usable.
   const canReachServer = isOnline && serverReachable;
   const { addToast } = useToast();
-  const prevOnlineRef = React.useRef(isOnline);
   const pendingUpdate = usePlayerStore(state => state.pendingUpdate);
   const setPendingUpdate = usePlayerStore(state => state.setPendingUpdate);
   const playbackState = usePlayerStore(state => state.playbackState);
-
-  React.useEffect(() => {
-    if (prevOnlineRef.current !== isOnline) {
-      if (!isOnline) {
-        addToast('You are offline. Some features may be unavailable.', 'info');
-      } else {
-        addToast('Back online.', 'success');
-      }
-      prevOnlineRef.current = isOnline;
-    }
-  }, [isOnline, addToast]);
 
   // Surface MusicBrainz OAuth callback status from the redirect back to the app.
   // Lives at App level (not MetadataTab) so the outcome is visible regardless
