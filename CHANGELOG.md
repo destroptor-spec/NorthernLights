@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [v1.1.0-rc.2] - 2026-12-31
+
+Fixes from trying rc.1 on a phone.
+
+### Updating
+- **No database changes:** this preview adds no schema migrations. Update with `./norsona-update 1.1.0-rc.2`. The Android app from rc.1 works with it: the app shows the server's own screens, so these fixes reach it with the server.
+
+### Changes
+- **Playlists open at once:** the page used to wait on the full artist list before it showed anything. Cards also give way under the finger, so a tap is felt before the page opens.
+- **One look for cards:** the Hub's hover and Play button are now shared by genre and artist cards too.
+- **The phone's bottom bar and mini-player are one sheet of frosted glass**, with no slit between them. The mini-player's cover has smaller corners.
+
+### Fixes
+- **Text no longer shows through the glass in Chrome:** titles could be read through the players and the bottom bar. Chrome can leave the page's background out of what it blurs; the page now brings its own.
+- **Leaving Wi-Fi is quiet:** the short gap before mobile data takes over gave an offline message and then a back-online one. Being offline now shows only after five seconds, in the strip under the top bar.
+
 ## [v1.1.0-rc.1] - 2026-12-30
 
 ### Updating
