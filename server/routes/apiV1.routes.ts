@@ -1,5 +1,6 @@
 import { getWaveformPeaks, WaveformUnavailableError } from '../services/waveform.service';
 import { trackStream } from '../shutdown';
+import { checkAndroidApp, getAndroidAppState } from '../services/updateCheck.service';
 import { SEARCH_MAX_LIMIT, SEARCH_PAGE_SIZE, parseSearchTypes, type SearchResultType } from '../../shared/librarySearch';
 import { Router, type Request, type Response } from 'express';
 import { playlistPermissions, type PlaylistPermissions } from '../../shared/playlistPermissions';
@@ -408,6 +409,13 @@ router.get('/meta', publicLimiter, async (req, res) => {
   });
 });
 
+// The Android app to install or update to (services/updateCheck.service.ts).
+// Public, as the page that offers it is opened on a phone before signing in;
+// all of it is on GitHub.
+router.get('/android-app', publicLimiter, async (req, res) => {
+  dataResponse(req, res, await getAndroidAppState());
+});
+
 router.post('/pairing/requests', pairingRequestLimiter, async (req, res) => {
   const input = parseBody(pairingRequestSchema, req, res);
   if (!input) return;
@@ -505,6 +513,10 @@ router.use(signInFailureLimiter, requireApiV1Auth, listenerLimiter);
 // off for the account (the admin's choice, or the user's where delegated),
 // every client gets the same answer: the web app, the PWA and other API v1
 // clients alike.
+router.post('/android-app/check', async (req, res) => {
+  dataResponse(req, res, await checkAndroidApp());
+});
+
 router.use('/playback-sessions', async (req, res, next) => {
   try {
     if (await isPlaybackSyncEnabledFor(req.apiV1!.userId)) return next();

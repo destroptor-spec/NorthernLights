@@ -1,0 +1,13 @@
+# Norsona for Android
+
+What changed in the app itself, by its own version (`norsona.version` in `gradle.properties`). The lines under a version are shown to listeners when it is offered to them, so write them for people.
+
+## 1.2.0-rc.1
+
+- Cast to speakers and TVs from the Connect menu, with the phone locked too.
+- The notification, the lock screen and the volume keys control what you cast.
+- The app has a version of its own from now on.
+
+## 1.1.0-rc.1
+
+- The first version: Norsona's screens with a player made for the phone, playing on with the screen off.

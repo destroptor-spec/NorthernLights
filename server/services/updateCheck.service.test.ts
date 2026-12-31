@@ -13,7 +13,7 @@ let running = '1.0.0';
 jest.mock('./buildInfo', () => ({ buildInfo: () => ({ version: running, commit: null, buildDate: null }) }));
 jest.mock('../shutdown', () => ({ onShutdown: jest.fn() }));
 
-import { getUpdateCheckState, pickUpdate, runUpdateCheck, setUpdateCheckEnabled, type GithubRelease } from './updateCheck.service';
+import { checkAndroidApp, getAndroidAppState, getUpdateCheckState, pickUpdate, runUpdateCheck, setUpdateCheckEnabled, type GithubRelease } from './updateCheck.service';
 
 const release = (tag: string, extra: Partial<GithubRelease> = {}): GithubRelease => ({
   tag_name: tag, draft: false, prerelease: tag.includes('-'), html_url: `https://github.com/destroptor-spec/norsona/releases/tag/${tag}`, published_at: '2026-12-21T10:00:00Z', ...extra,
@@ -84,5 +84,36 @@ describe('the check', () => {
     expect(settings.get('updateCheckEnabled')).toBe(false);
     global.fetch = answer([]) as unknown as typeof fetch;
     await expect(setUpdateCheckEnabled(true)).resolves.toMatchObject({ enabled: true, available: null, failed: false });
+  });
+});
+
+describe('the Android app for listeners', () => {
+  const withApp = [release('v1.0.0', { assets: [{ name: 'norsona-android-1.2.0.apk', state: 'uploaded', size: 9 }] })];
+  beforeEach(() => { running = '1.1.0'; });
+
+  it('comes from the same check, without the admin part', async () => {
+    await runUpdateCheck({ fetch: answer(withApp), env: {} });
+    const state = await getAndroidAppState({});
+    expect(state).toMatchObject({ enabled: true, failed: false, app: { version: '1.2.0' } });
+    expect(state).not.toHaveProperty('available');
+    await expect(getAndroidAppState({ NORSONA_UPDATE_CHECK: 'off' })).resolves.toEqual({ enabled: false, checkedAt: null, failed: false, app: null });
+  });
+
+  it('keeps the app through a failed check', async () => {
+    await runUpdateCheck({ fetch: answer(withApp), env: {} });
+    await runUpdateCheck({ fetch: answer({}, 500), env: {} });
+    await expect(getAndroidAppState({})).resolves.toMatchObject({ failed: true, app: { version: '1.2.0' } });
+  });
+
+  it('a listener asks GitHub at most every 15 minutes, and never when it is off', async () => {
+    const fetch = answer(withApp);
+    const at = (minute: number) => ({ fetch, env: {}, now: () => new Date(Date.UTC(2027, 0, 1, 12, minute)) });
+    await Promise.all([checkAndroidApp(at(0)), checkAndroidApp(at(0))]);
+    await checkAndroidApp(at(14));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await checkAndroidApp(at(15));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await checkAndroidApp({ ...at(59), env: { NORSONA_UPDATE_CHECK: 'off' } });
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });

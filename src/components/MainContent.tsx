@@ -18,6 +18,9 @@ const LabelDetail = React.lazy(() => import('./library/LabelDetail').then(module
 // Exported so App's logged-out invite gate and the routes below share one chunk.
 export const InviteRegister = React.lazy(() => import('./InviteRegister').then(module => ({ default: module.InviteRegister })));
 
+// Exported for the same reason: the page a QR code opens on a phone, before signing in.
+export const GetAppPage = React.lazy(() => import('./GetAppPage').then(module => ({ default: module.GetAppPage })));
+
 // Shown only while a page's code is on its way, which is nearly never
 // (utils/routePrefetch.ts). Empty on purpose: a stand-in shaped like one page
 // is wrong on every other, and each page draws its own.
@@ -96,6 +99,7 @@ export const MainContent: React.FC = () => {
                 <Route path="/" element={<Navigate to="/library" replace />} />
                 <Route path="/invite/:token" element={<InviteRegister />} />
                 <Route path="/listen/:token" element={<ListenLink />} />
+                <Route path="/get-app" element={<GetAppPage />} />
                 <Route path="/library" element={<Hub />} />
                 <Route path="/library/artists" element={<LibraryHome section="artists" />} />
                 <Route path="/library/artist/:artistId" element={<ArtistDetail />} />

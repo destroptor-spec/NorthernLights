@@ -10259,6 +10259,8 @@ a.rays-chip:focus-visible {
   background: var(--color-primary);
   animation: pulse-dot 1.5s infinite ease-in-out;
 }
+/* Something to look at when it suits you (an app update), not something going on. */
+.scan-indicator-dot.is-still { animation: none; }
 
 @keyframes spin {
   to {

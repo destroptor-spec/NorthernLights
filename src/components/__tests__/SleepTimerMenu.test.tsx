@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { usePlayerStore } from '../../store';
+import { MemoryRouter } from 'react-router-dom';
 import { UserMenu } from '../UserMenu';
 import { formatSleepRemaining } from '../../hooks/useSleepTimerRemaining';
 
@@ -21,7 +22,7 @@ beforeEach(() => {
 const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /listener/ }));
 
 it('sets the sleep timer on a slider from 10 to 90 minutes, in a modal from the user menu', () => {
-  render(<UserMenu />);
+  render(<MemoryRouter><UserMenu /></MemoryRouter>);
   openMenu();
   fireEvent.click(screen.getByRole('button', { name: 'Sleep timer' }));
   expect(screen.getByRole('dialog', { name: 'Sleep timer' })).toBeTruthy();
@@ -36,7 +37,7 @@ it('sets the sleep timer on a slider from 10 to 90 minutes, in a modal from the 
 
 it('while a timer runs: its countdown and a cancel, and no way to start a second one', () => {
   act(() => { usePlayerStore.setState({ sleepTimerEndsAt: Date.now() + 12 * 60000 + 5000 }); });
-  render(<UserMenu />);
+  render(<MemoryRouter><UserMenu /></MemoryRouter>);
   openMenu();
   expect(screen.getByRole('timer').textContent).toMatch(/^12:0[45]$/);
   expect(screen.queryByRole('button', { name: 'Sleep timer' })).toBeNull();

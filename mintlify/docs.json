@@ -129,6 +129,8 @@
             "group": "Server",
             "pages": [
               "api-reference/server/get-meta",
+              "api-reference/server/get-android-app",
+              "api-reference/server/check-android-app",
               "api-reference/server/get-openapi"
             ]
           },

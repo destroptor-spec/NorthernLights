@@ -5,7 +5,7 @@ import MobileMiniPlayer from './components/MobileMiniPlayer';
 import { DeviceStrip } from './components/DeviceStrip';
 import MobileBottomTabs from './components/MobileBottomTabs';
 import DesktopTabBar from './components/DesktopTabBar';
-import MainContent, { InviteRegister } from './components/MainContent';
+import MainContent, { GetAppPage, InviteRegister } from './components/MainContent';
 import CastHealthToasts from './components/cast/CastHealthToasts';
 import { PlayWherePrompt } from './components/PlayWherePrompt';
 import { InvitePrompt } from './components/InvitePrompt';
@@ -14,6 +14,7 @@ import KeyboardHint from './components/KeyboardHint';
 import { usePlayerStore } from './store/index';
 import { castManager } from './utils/CastManager';
 import { sessionFollower } from './utils/SessionFollower';
+import { GET_APP_PATH } from './utils/getApp';
 import { shouldResumeOnStart } from './utils/resumeOnStart';
 import { RefreshCw, WifiOff } from 'lucide-react';
 import { ToastContainer } from './components/ToastContainer';
@@ -595,6 +596,14 @@ const App: React.FC = () => {
           return (
             <React.Suspense fallback={<FullPageFallback label="Loading invite..." />}>
               <InviteRegister />
+            </React.Suspense>
+          );
+      }
+      if (window.location.pathname === GET_APP_PATH) {
+          return (
+            <React.Suspense fallback={<FullPageFallback label="Loading..." />}>
+              <div className="fixed inset-0 overflow-y-auto safe-area-top safe-area-bottom bg-[var(--color-bg-primary)]"><GetAppPage /></div>
+              <ToastContainer />
             </React.Suspense>
           );
       }
