@@ -1,6 +1,79 @@
 ---
-title: "Discover server and API capabilities"
+title: "Get server capabilities"
 openapi: "GET /meta"
+description: "Call this first, with no credential, to confirm a host runs Norsona, read the API version and see which features the server offers before you show them."
 ---
 
-Test page.
+<Info>
+  No credential needed.
+</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://norsona.example.com/api/v1/meta"
+```
+
+```javascript JavaScript
+// NORSONA_URL: your server origin, for example "https://norsona.example.com".
+const res = await fetch(`${NORSONA_URL}/api/v1/meta`);
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "name": "Norsona",
+    "serverVersion": "1.1.0",
+    "apiVersion": "1.0",
+    "openApiUrl": "/api/v1/openapi.json",
+    "startedAt": "2026-12-09T08:00:12.000Z",
+    "libraryRevision": "Hq2v8XcL0pT4nR7wB1kZ5mYs",
+    "authentication": [
+      "norsonaAppKey",
+      "norsonaWebSession"
+    ],
+    "capabilities": {
+      "library": true,
+      "search": true,
+      "hub": true,
+      "playlists": true,
+      "playbackSessions": true,
+      "eventStream": true,
+      "offlineDownloads": false,
+      "desktopCast": false
+    }
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Check `apiVersion` starts with `1.` before you go on. Hide features whose `capabilities` flag is `false`. `libraryRevision` changes whenever the library changes; compare it with the one you cached to decide whether to reload library lists.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Pair the app with the server](/api-reference/pairing/create-pairing-request)
+- [Check who is signed in](/api-reference/authentication/get-me)
+- [Download the OpenAPI document](/api-reference/server/get-openapi)
