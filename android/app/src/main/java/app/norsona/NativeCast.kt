@@ -6,6 +6,8 @@ import android.os.Handler
 import android.os.Looper
 import android.view.ContextThemeWrapper
 import androidx.mediarouter.app.MediaRouteChooserDialog
+import androidx.mediarouter.media.MediaRouteSelector
+import androidx.mediarouter.media.MediaRouter
 import com.google.android.gms.cast.CastMediaControlIntent
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastOptions
@@ -55,6 +57,20 @@ class NativeCast(
     private var restoring = false
     private var restoreEntry = ""
     private val discovery = CastStateListener { publish() }
+    private val router by lazy { MediaRouter.getInstance(app) }
+    private var lookingFor: MediaRouteSelector? = null
+    private val routes = object : MediaRouter.Callback() {
+        override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) = publish()
+        override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = publish()
+        override fun onRouteRemoved(router: MediaRouter, route: MediaRouter.RouteInfo) = publish()
+    }
+
+    /** The app is on screen: speakers and TVs are looked for, and the Connect menu offers what is there. */
+    var visible = false
+        set(value) {
+            field = value
+            look()
+        }
     var send: ((JSONObject) -> Unit)? = null
     var playback: CastPlayback? = null
         private set
@@ -99,26 +115,49 @@ class NativeCast(
                     }, retryIn)
                     return@post
                 }
-                val receiver = configured.ifEmpty { CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID }
-                custom = receiver != CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID
-                CastConfiguration.receiverId = receiver
-                runCatching {
-                    CastContext.getSharedInstance(app, io).addOnSuccessListener { context ->
-                        if (version != configVersion) return@addOnSuccessListener
-                        runCatching {
-                            context.setReceiverApplicationId(receiver)
-                            context.sessionManager.addSessionManagerListener(this, CastSession::class.java)
-                            context.addCastStateListener(discovery)
-                            sdk = context
-                            context.sessionManager.currentCastSession?.takeIf { it.isConnected }?.let {
-                                if (session !== it) onSessionResumed(it, false)
-                            }
-                            publish()
-                        }.onFailure { reset() }
-                    }
-                }
+                start(configured.ifEmpty { CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID }, version)
             }
         }
+    }
+
+    private fun start(receiver: String, version: Int) {
+        custom = receiver != CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID
+        CastConfiguration.receiverId = receiver
+        runCatching {
+            CastContext.getSharedInstance(app, io).addOnSuccessListener { context ->
+                if (version != configVersion) return@addOnSuccessListener
+                runCatching {
+                    context.setReceiverApplicationId(receiver)
+                    context.sessionManager.addSessionManagerListener(this, CastSession::class.java)
+                    context.addCastStateListener(discovery)
+                    sdk = context
+                    look()
+                    context.sessionManager.currentCastSession?.takeIf { it.isConnected }?.let {
+                        if (session !== it) onSessionResumed(it, false)
+                    }
+                    publish()
+                }.onFailure { reset() }
+            }
+        }
+    }
+
+    /**
+     * Asks Android for Cast devices while the app is on screen. The SDK does so
+     * itself only when the app next comes to the front after the SDK started,
+     * and here it starts with the app already open.
+     */
+    private fun look() {
+        val wanted = sdk?.takeIf { visible }?.mergedSelector
+        if (wanted == lookingFor) return
+        if (lookingFor != null) router.removeCallback(routes)
+        lookingFor = wanted
+        if (wanted != null) router.addCallback(wanted, routes, MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY)
+    }
+
+    private fun deviceKnown(): Boolean {
+        val context = sdk ?: return false
+        if (context.castState != CastState.NO_DEVICES_AVAILABLE) return true
+        return lookingFor?.let { router.isRouteAvailable(it, MediaRouter.AVAILABILITY_FLAG_IGNORE_DEFAULT_ROUTE) } == true
     }
 
     fun choose(activity: Activity, dark: Boolean) {
@@ -138,7 +177,7 @@ class NativeCast(
         val state = when {
             playback != null -> "CONNECTED"
             connecting || joining -> "CONNECTING"
-            sdk == null || sdk?.castState == CastState.NO_DEVICES_AVAILABLE -> "NO_DEVICES_AVAILABLE"
+            !deviceKnown() -> "NO_DEVICES_AVAILABLE"
             else -> "NOT_CONNECTED"
         }
         send?.invoke(JSONObject().put("type", "castState").put("state", state)
@@ -303,6 +342,7 @@ class NativeCast(
         sdk?.sessionManager?.removeSessionManagerListener(this, CastSession::class.java)
         if (stop && session != null) sdk?.sessionManager?.endCurrentSession(playback != null && !suspended)
         sdk = null
+        look()
         finish(discard = true)
     }
 

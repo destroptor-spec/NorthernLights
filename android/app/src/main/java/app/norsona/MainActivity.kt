@@ -37,6 +37,7 @@ class MainActivity : Activity(), WebBridge.Screen {
     private lateinit var server: ServerScreen
     private var web: WebScreen? = null
     private var dark = false
+    private var onScreen = false
     private var controller: ListenableFuture<MediaController>? = null
     private val showAnyway = Runnable { onFirstScreen() }
     private val leaveAnyway = Runnable { moveTaskToBack(true) }
@@ -62,7 +63,7 @@ class MainActivity : Activity(), WebBridge.Screen {
 
         // Connecting starts the player's service, and staying connected keeps the queue while the app is open.
         controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync().apply {
-            addListener({ PlaybackService.current?.let(bridge::attach) }, mainExecutorCompat())
+            addListener({ PlaybackService.current?.let { bridge.attach(it); it.cast.visible = onScreen } }, mainExecutorCompat())
         }
 
         if (credentials.server == null) server.show(null, null) else openWeb(savedInstanceState?.getString(PAGE))
@@ -70,11 +71,15 @@ class MainActivity : Activity(), WebBridge.Screen {
 
     override fun onStart() {
         super.onStart()
+        onScreen = true
+        PlaybackService.current?.cast?.visible = true
         outputs.start()
         if (web?.crashed == true) openWeb(web?.lastPage)
     }
 
     override fun onStop() {
+        onScreen = false
+        PlaybackService.current?.cast?.visible = false
         outputs.stop()
         super.onStop()
     }
