@@ -1,0 +1,46 @@
+---
+title: "Check for a newer Android app"
+openapi: "POST /android-app/check"
+description: "Ask the server to look for a newer Norsona for Android now, instead of waiting for its daily check."
+---
+<Info>Needs a signed-in listener or an app key.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST -H "Authorization: Bearer $NORSONA_APP_KEY" "https://norsona.example.com/api/v1/android-app/check"
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "enabled": true,
+    "checkedAt": "2027-01-04T09:12:40.000Z",
+    "failed": false,
+    "app": {
+      "version": "1.2.0",
+      "preview": false,
+      "size": 7600000,
+      "sha256": "5147b36e9cbb80eeee6831afd6cc553cad58a577f1c83a36f72e7812a7b2d0c9",
+      "minAndroid": "8.0",
+      "changes": ["Cast to speakers and TVs from the Connect menu."],
+      "publishedAt": "2027-01-03T18:00:00Z",
+      "downloadUrl": "https://github.com/destroptor-spec/norsona/releases/download/v1.1.0/norsona-android-1.2.0.apk",
+      "releaseUrl": "https://github.com/destroptor-spec/norsona/releases/tag/v1.1.0"
+    }
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+The answer is the same as [Get the Android app](/api-reference/server/get-android-app). The server asks GitHub at most every 15 minutes for everyone together; in between it answers what it already knows.

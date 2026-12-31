@@ -46,6 +46,7 @@ cd android && ./gradlew :app:assembleRelease          # app/build/outputs/apk/re
 
 - **Back the key up.** Android takes an update only from the same key, and a lost one can't be made again. The two files stay out of the repository and off GitHub. `NORSONA_ANDROID_KEYS` names another folder.
 - **The app has its own version** (semver), `norsona.version` in `gradle.properties`. It isn't the server's: raise it when the app changes, for every build someone installs, previews included, and leave it alone when only the server changes. Android never installs a lower one.
+- **Say what changed** in `CHANGELOG.md`, under the version: listeners read it when the app is offered to them. `scripts/release/android-app.cjs` puts it in the release's `norsona-android.json` (docs/releasing.md, "The Android app").
 - Without the key the build is `app-release-unsigned.apk`, which no phone installs.
 - The debug build is signed with another key: uninstall it before installing the signed one, and the other way round.
 

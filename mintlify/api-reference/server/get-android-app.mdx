@@ -1,0 +1,46 @@
+---
+title: "Get the Android app"
+openapi: "GET /android-app"
+description: "Read which Norsona for Android this server offers: the newest signed app it works with, from the project's published releases."
+---
+<Info>No credential needed.</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://norsona.example.com/api/v1/android-app"
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "enabled": true,
+    "checkedAt": "2027-01-04T09:12:40.000Z",
+    "failed": false,
+    "app": {
+      "version": "1.2.0",
+      "preview": false,
+      "size": 7600000,
+      "sha256": "5147b36e9cbb80eeee6831afd6cc553cad58a577f1c83a36f72e7812a7b2d0c9",
+      "minAndroid": "8.0",
+      "changes": ["Cast to speakers and TVs from the Connect menu."],
+      "publishedAt": "2027-01-03T18:00:00Z",
+      "downloadUrl": "https://github.com/destroptor-spec/norsona/releases/download/v1.1.0/norsona-android-1.2.0.apk",
+      "releaseUrl": "https://github.com/destroptor-spec/norsona/releases/tag/v1.1.0"
+    }
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+`version` is the app's own version, not the server's. `app` is `null` when no published release carries an app this server works with, and when the server's update check is off (`enabled` is `false`). `failed` means the last check got no answer from GitHub; `app` is then what the check before it found.

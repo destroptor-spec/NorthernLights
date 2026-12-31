@@ -1,8 +1,10 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayerStore } from '../store/index';
-import { LogOut, ChevronDown, Settings, Download, Moon, X, ScanLine, Server } from 'lucide-react';
+import { LogOut, ChevronDown, Settings, Download, Moon, X, ScanLine, Server, Smartphone } from 'lucide-react';
 import { ownAvatar, UserAvatar } from './UserAvatar';
+import { useNavigate } from 'react-router-dom';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { firstTimeTold, GET_APP_PATH, installMenuLabel, installSurface, useAndroidApp } from '../utils/getApp';
 import { useSleepTimerRemaining } from '../hooks/useSleepTimerRemaining';
 import { SleepTimerModal } from './SleepTimerModal';
 import { nativeBridge } from '../utils/nativeBridge';
@@ -27,13 +29,17 @@ interface UserMenuProps {
  * The user's menu: the desktop header's pill (.header-pill) or the phone's
  * Profile tab, and a menu in the context menus' design (frame, header, rows;
  * a sheet on phones). Settings (phones), scan progress (phones, admins while
- * scanning), Install, the sleep timer and Sign out.
+ * scanning), Install or the app's updates (/get-app), the sleep timer and Sign out.
  */
 export const UserMenu: React.FC<UserMenuProps> = ({ onOpenSettings, variant = 'pill', scanner }) => {
   const currentUser = usePlayerStore(state => state.currentUser);
   const showScan = usePlayerStore(state => state.currentUser?.role === 'admin' && state.isScanning) && !!scanner;
   const clearAuthToken = usePlayerStore(state => state.clearAuthToken);
-  const { canInstall, isInstalled, platform, install } = usePWAInstall();
+  const { canInstall, isInstalled, platform } = usePWAInstall();
+  const surface = installSurface({ native: !!nativeBridge, standalone: isInstalled, ios: platform === 'ios-manual', userAgent: navigator.userAgent });
+  const { state: androidApp, hidden: getAppHidden, updateToShow } = useAndroidApp(surface === 'android-app' || surface === 'android-pwa');
+  const installLabel = installMenuLabel(surface, { hasAndroidApp: !!androidApp?.app, hidden: getAppHidden, canInstallWeb: canInstall, update: !!updateToShow });
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   // The sleep timer lives here: set in a modal, its countdown in the menu.
@@ -42,22 +48,15 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenSettings, variant = 'p
   const cancelSleepTimer = usePlayerStore(state => state.cancelSleepTimer);
   const close = useCallback(() => setIsOpen(false), []);
 
-  if (!currentUser) return null;
+  // A newer Android app is told once; after that the dot on Profile and its row say so.
+  const addToast = usePlayerStore(state => state.addToast);
+  const newVersion = updateToShow?.version;
+  useEffect(() => {
+    if (!newVersion || !firstTimeTold(newVersion)) return;
+    addToast(`Version ${newVersion} of the app is available.`, 'info', { actionLabel: 'View', onAction: () => navigate(GET_APP_PATH), duration: 10_000 });
+  }, [newVersion, addToast, navigate]);
 
-  const installApp = () => {
-    if (platform === 'native-prompt') {
-      install();
-    } else {
-      // iOS — show instructions in a simple alert
-      alert(
-        'To install Norsona:\n\n' +
-        '1. Tap the Share button (square with arrow)\n' +
-        '2. Scroll down and tap "Add to Home Screen"\n' +
-        '3. Tap "Add"'
-      );
-    }
-    close();
-  };
+  if (!currentUser) return null;
 
   return (
     <div className={variant === 'tab' ? 'mobile-tab-slot' : 'relative'}>
@@ -69,12 +68,12 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenSettings, variant = 'p
           className="mobile-tab"
           aria-haspopup="menu"
           aria-expanded={isOpen}
-          aria-label="Profile"
+          aria-label={updateToShow ? 'Profile, app update available' : 'Profile'}
         >
           <span className="mobile-tab__pill">
             <span className="mobile-tab__avatar">
               <UserAvatar avatar={ownAvatar(currentUser)} size="xs" />
-              {showScan && <span className="scan-indicator-dot mobile-tab__badge" aria-hidden="true" />}
+              {(showScan || updateToShow) && <span className={`scan-indicator-dot mobile-tab__badge ${showScan ? '' : 'is-still'}`} aria-hidden="true" />}
             </span>
           </span>
         </button>
@@ -122,8 +121,13 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenSettings, variant = 'p
                 />
               )}
 
-              {canInstall && !isInstalled && (
-                <ContextMenuButton icon={<Download size={15} />} label="Install App" onClick={installApp} />
+              {installLabel && (
+                <ContextMenuButton
+                  icon={surface === 'desktop' && !canInstall ? <Smartphone size={15} /> : <Download size={15} />}
+                  label={installLabel}
+                  onClick={() => { navigate(GET_APP_PATH); close(); }}
+                  trailingIcon={updateToShow ? <span className="scan-indicator-dot is-still block" aria-hidden="true" /> : undefined}
+                />
               )}
 
               {/* Sleep timer: one at a time. While it runs, its countdown and a cancel. */}

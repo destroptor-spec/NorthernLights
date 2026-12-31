@@ -271,6 +271,25 @@ export const waveformSchema = z.object({
     .describe('The highest sample (0–255) in each of 1,200 equal parts of the track; draw the highest of those a bar covers. Null when the file has no readable sound.'),
 }).meta({ id: 'Waveform' });
 
+export const androidAppReleaseSchema = z.object({
+  version: z.string().describe("The app's own version, not the server's."),
+  preview: z.boolean(),
+  size: z.number().int().nullable().describe('Bytes.'),
+  sha256: z.string().nullable(),
+  minAndroid: z.string().describe('The oldest Android it runs on, such as "8.0".'),
+  changes: z.array(z.string()).describe('What changed in the app, one line each.'),
+  publishedAt: z.string().nullable(),
+  downloadUrl: z.string().describe('The signed APK on GitHub.'),
+  releaseUrl: z.string().describe('The release it is part of, on GitHub.'),
+});
+
+export const androidAppSchema = z.object({
+  enabled: z.boolean().describe("False when the server's update check is off: nothing is known, and nothing is asked."),
+  checkedAt: z.string().nullable(),
+  failed: z.boolean().describe("The last check couldn't reach GitHub or read its answer."),
+  app: androidAppReleaseSchema.nullable(),
+}).meta({ id: 'AndroidApp' });
+
 export const QUEUE_ENTRY_ADDED_BY = ['user', 'infinity'] as const;
 const queueEntryAddedBySchema = z.enum(QUEUE_ENTRY_ADDED_BY)
   .describe('infinity: an Infinity pick (by the server, or a client that chose it itself). user: anything else. Clients show Infinity picks apart until they play.');
@@ -1105,6 +1124,8 @@ export const trackRaysSchema = z.object({
 
 export type TrackRays = z.infer<typeof trackRaysSchema>;
 export type Waveform = z.infer<typeof waveformSchema>;
+export type AndroidAppRelease = z.infer<typeof androidAppReleaseSchema>;
+export type AndroidAppState = z.infer<typeof androidAppSchema>;
 export type StreamFormat = z.infer<typeof streamFormatSchema>;
 export type BrowseStyleRef = z.infer<typeof browseStyleRefSchema>;
 export type BrowseGenre = z.infer<typeof browseGenreSchema>;

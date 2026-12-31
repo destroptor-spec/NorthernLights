@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changes
+- **Get the Android app from Profile:** on an Android phone it offers the signed app with the steps to install it, and on a computer a QR code to open the same page on your phone. The page needs no sign-in. The app appears once a release that carries it is published.
+- **The Android app says when there is a newer version:** once as a message, then with a dot on Profile. App updates shows what is new and downloads it in the phone's browser. The server's daily update check finds it, so it follows the same switch.
+
 ## [v1.1.0-rc.3] - 2026-12-31
 
 Casting from the Android app, to try on real speakers.

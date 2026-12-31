@@ -79,6 +79,7 @@ import {
   userSchema,
   streamFormatSchema,
   waveformSchema,
+  androidAppSchema,
 } from '../../../shared/api/v1';
 
 const registry = new OpenAPIRegistry();
@@ -117,6 +118,7 @@ const schemas = {
   RecentSearches: registry.register('RecentSearches', recentSearchesSchema),
   Lyrics: registry.register('TrackLyrics', lyricsSchema),
   Waveform: registry.register('Waveform', waveformSchema),
+  AndroidApp: registry.register('AndroidApp', androidAppSchema),
   StreamFormat: registry.register('StreamFormat', streamFormatSchema),
   BrowseGenres: registry.register('BrowseGenres', browseGenresSchema),
   BrowseGenreDetail: registry.register('BrowseGenreDetail', browseGenreDetailSchema),
@@ -183,6 +185,8 @@ function path(config: Parameters<typeof registry.registerPath>[0]) {
 }
 
 path({ method: 'get', path: '/meta', summary: 'Discover server and API capabilities', tags: ['Discovery'], responses: ok(unknownObject) });
+path({ method: 'get', path: '/android-app', summary: 'Get the Android app to install or update to', description: "The newest signed app this server can work with, from the project's published releases. `app` is null when there is none, or when the server's update check is off (`enabled`).", tags: ['Discovery'], responses: ok(schemas.AndroidApp) });
+path({ method: 'post', path: '/android-app/check', summary: 'Check for a newer Android app', description: 'Asks GitHub, at most every 15 minutes for the whole server; in between it answers what it knows.', tags: ['Discovery'], security: authed, responses: ok(schemas.AndroidApp) });
 path({ method: 'get', path: '/openapi.json', summary: 'Download this OpenAPI document', tags: ['Discovery'], responses: { 200: { description: 'OpenAPI 3.1 document', content: json(unknownObject) } } });
 path({
   method: 'post', path: '/pairing/requests', summary: 'Begin browser-assisted app pairing', tags: ['Authentication'],

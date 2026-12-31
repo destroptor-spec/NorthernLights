@@ -10,6 +10,9 @@
  * too. Nothing is installed: the card shows the version and the norsona-update
  * command to run.
  *
+ * The same answer says which Android app listeners are offered
+ * (androidAppRelease.ts), kept apart from the admin's part.
+ *
  * Off with the admin's switch on the card, or with NORSONA_UPDATE_CHECK=off
  * (for a server that must not reach the internet).
  */
@@ -18,6 +21,8 @@ import { compareReleaseVersions, formatReleaseVersion, isPreview, parseReleaseVe
 import { SOURCE_REPOSITORY } from '../../shared/sourceRepository';
 import { buildInfo } from './buildInfo';
 import { onShutdown } from '../shutdown';
+import { pickAndroidApp } from './androidAppRelease';
+import type { AndroidAppRelease, AndroidAppState } from '../../shared/api/v1';
 
 export const UPDATE_CHECK_SETTING = 'updateCheck';
 export const UPDATE_CHECK_ENABLED_SETTING = 'updateCheckEnabled';
@@ -26,6 +31,8 @@ const RELEASES_URL = `https://api.github.com/repos/${SOURCE_REPOSITORY}/releases
 const HOUR_MS = 60 * 60 * 1000;
 /** Once a day; a restart within that time doesn't ask again. */
 const RECHECK_AFTER_MS = 23 * HOUR_MS;
+/** A listener's "Check again" asks GitHub at most this often. */
+const LISTENER_RECHECK_MS = 15 * 60 * 1000;
 const FIRST_CHECK_DELAY_MS = 2 * 60 * 1000;
 
 export interface AvailableUpdate {
@@ -52,6 +59,8 @@ interface StoredCheck {
   checkedAt: string;
   available: AvailableUpdate | null;
   failed: boolean;
+  android?: AndroidAppRelease | null;
+  androidFailed?: boolean;
 }
 
 export interface GithubRelease {
@@ -60,6 +69,7 @@ export interface GithubRelease {
   prerelease?: unknown;
   html_url?: unknown;
   published_at?: unknown;
+  assets?: unknown;
 }
 
 /** The newest published release this server should be offered, or null when it runs the newest. */
@@ -122,8 +132,36 @@ export interface UpdateCheckDeps {
   env?: NodeJS.ProcessEnv;
 }
 
-/** Asks GitHub now (when the check is on) and keeps the answer. */
-export async function runUpdateCheck({ fetch: fetchImpl = fetch, now = () => new Date(), env = process.env }: UpdateCheckDeps = {}): Promise<UpdateCheckState> {
+/** The Android app for listeners: no admin detail in it. */
+export async function getAndroidAppState(env: NodeJS.ProcessEnv = process.env): Promise<AndroidAppState> {
+  const enabled = !disabledByEnvironment(env) && await switchedOn();
+  const stored = enabled ? readStored(await getSystemSetting(UPDATE_CHECK_SETTING), buildInfo().version) : null;
+  return {
+    enabled,
+    checkedAt: stored?.checkedAt ?? null,
+    failed: stored ? stored.failed || stored.androidFailed === true : false,
+    app: stored?.android ?? null,
+  };
+}
+
+/** A listener asks for a check: a recent answer is given again. */
+export async function checkAndroidApp(deps: UpdateCheckDeps = {}): Promise<AndroidAppState> {
+  const state = await getAndroidAppState(deps.env);
+  const now = (deps.now?.() ?? new Date()).getTime();
+  if (!state.enabled || (state.checkedAt && now - Date.parse(state.checkedAt) < LISTENER_RECHECK_MS)) return state;
+  await runUpdateCheck(deps);
+  return getAndroidAppState(deps.env);
+}
+
+let checking: Promise<UpdateCheckState> | null = null;
+
+/** Asks GitHub now (when the check is on) and keeps the answer. One at a time: who asks meanwhile gets the same answer. */
+export function runUpdateCheck(deps: UpdateCheckDeps = {}): Promise<UpdateCheckState> {
+  checking ??= askGithub(deps).finally(() => { checking = null; });
+  return checking;
+}
+
+async function askGithub({ fetch: fetchImpl = fetch, now = () => new Date(), env = process.env }: UpdateCheckDeps): Promise<UpdateCheckState> {
   if (disabledByEnvironment(env) || !(await switchedOn())) return getUpdateCheckState(env);
   const current = buildInfo().version;
   const previous = readStored(await getSystemSetting(UPDATE_CHECK_SETTING), current);
@@ -136,11 +174,19 @@ export async function runUpdateCheck({ fetch: fetchImpl = fetch, now = () => new
     if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
     const releases = await res.json();
     if (!Array.isArray(releases)) throw new Error("GitHub's answer isn't a list of releases");
-    result = { forVersion: current, checkedAt: now().toISOString(), available: pickUpdate(current, releases), failed: false };
+    let android = previous?.android ?? null;
+    let androidFailed = false;
+    try {
+      android = await pickAndroidApp(current, releases, fetchImpl);
+    } catch (error) {
+      androidFailed = true;
+      console.warn('[Update check] Could not read the Android app\'s details:', (error as Error)?.message || error);
+    }
+    result = { forVersion: current, checkedAt: now().toISOString(), available: pickUpdate(current, releases), failed: false, android, androidFailed };
   } catch (error) {
     console.warn('[Update check] Could not read the releases:', (error as Error)?.message || error);
     // Keep what the last good check found.
-    result = { forVersion: current, checkedAt: now().toISOString(), available: previous?.available ?? null, failed: true };
+    result = { forVersion: current, checkedAt: now().toISOString(), available: previous?.available ?? null, failed: true, android: previous?.android ?? null };
   }
   await setSystemSetting(UPDATE_CHECK_SETTING, result);
   return getUpdateCheckState(env);

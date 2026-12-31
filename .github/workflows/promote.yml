@@ -98,6 +98,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: The Android app
+        run: |
+          gh release view "v$VERSION" --json assets > assets.json
+          if jq -e '.assets[] | select(.name == "norsona-android.json")' assets.json >/dev/null; then
+            gh release download "v$VERSION" --pattern norsona-android.json --dir .
+          fi
+          node scripts/release/android-app.cjs --check assets.json norsona-android.json
+
       - name: Channel plan
         id: plan
         run: |

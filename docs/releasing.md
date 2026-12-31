@@ -47,17 +47,38 @@ The exact version tag (`1.2.3`) can be pulled from step 1, so the maintainer's s
 
 The app is signed on the maintainer's own computer, with a key that never goes to GitHub (`android/README.md`, "The signed app"). It shows the server's own web screens, so most releases need no new app; make one when `android/` changed.
 
-The app has its own version, `norsona.version` in `android/gradle.properties`, and it doesn't follow the server's. Raise it on a branch together with the change to the app, and name the app's version in the changelog entry. A server release that comes with an unchanged app carries the same file, under the same name, as the release before it.
+The app has its own version, `norsona.version` in `android/gradle.properties`, and it doesn't follow the server's. Raise it on a branch together with the change to the app, add what changed to `android/CHANGELOG.md` (listeners read those lines), and name the app's version in the changelog entry. If the app needs newer web screens, raise `norsona.minServer` too. A server release that comes with an unchanged app carries the same two files as the release before it.
 
 For a changed app, after step 4 above, from the tagged commit:
 
 ```bash
 cd android && ./gradlew :app:assembleRelease
-cp app/build/outputs/apk/release/app-release.apk norsona-android-1.1.0.apk         # the app's version
-gh release upload v1.2.0 norsona-android-1.1.0.apk            # onto the server's draft release; it is published with it
+cd .. && node scripts/release/android-app.cjs android/app/build/outputs/apk/release/app-release.apk android/build/release
+gh release upload v1.2.0 android/build/release/norsona-android*            # both files, onto the server's draft release
 ```
 
 Install it on your own phone and try it together with the server, before promoting.
+
+### What servers read: `norsona-android.json`
+
+The script names the APK `norsona-android-<app version>.apk` and writes `norsona-android.json` beside it, from `android/gradle.properties`, `android/app/build.gradle.kts` and `android/CHANGELOG.md`:
+
+| Field | What it is |
+| --- | --- |
+| `package` | `app.norsona` |
+| `version`, `versionCode` | The app's own version, and the number Android compares |
+| `minServer` | The oldest server it works with (`norsona.minServer`) |
+| `minAndroid` | The oldest Android it runs on (`8.0`) |
+| `file`, `size`, `sha256` | The APK beside it |
+| `changes` | The lines under the version in `android/CHANGELOG.md` |
+
+The Promote release workflow stops when an APK has no such file, or when the two don't match.
+
+### Who is offered the app
+
+The daily update check (below) also picks the app that listeners are offered (`server/services/androidAppRelease.ts`): the highest app version on the published releases that works with the server. Servers on a stable release are offered stable apps only. Drafts are never offered, so the app shows up when its release is promoted. The app's version decides, so a newer server release with the same app is no update.
+
+Profile leads to `/get-app`: the download on Android, the home screen steps on iPhone, a QR code on a computer, and updates inside the app itself. It shows nothing from GitHub when the update check is off. The first preview's `norsona-<version>.apk`, without `norsona-android.json`, still counts.
 
 ## When a release is bad
 
@@ -82,9 +103,10 @@ On a `v*` tag it:
 Started by hand with a version, and optionally **Dry run**, which checks everything and changes nothing:
 
 1. Reads the digest from the release's "Server image" section and checks that the exact version tag still points at it, and that GitHub attested its build (`gh attestation verify`). Only the image that was tried gets promoted.
-2. Works out the channel tags from the published releases (`scripts/release/channels.cjs`) and prints the plan.
-3. Copies the image's manifest, byte for byte, under each channel tag through the registry's API, and checks each tag comes out with the same digest. Nothing is rebuilt or re-pushed.
-4. Fills in the release's channel line and publishes it: Latest when it is the newest stable release, a pre-release otherwise.
+2. Checks that the release's Android app matches its `norsona-android.json` (`scripts/release/android-app.cjs --check`).
+3. Works out the channel tags from the published releases (`scripts/release/channels.cjs`) and prints the plan.
+4. Copies the image's manifest, byte for byte, under each channel tag through the registry's API, and checks each tag comes out with the same digest. Nothing is rebuilt or re-pushed.
+5. Fills in the release's channel line and publishes it: Latest when it is the newest stable release, a pre-release otherwise.
 
 It needs nothing but GitHub's own checkout, `curl` and `gh`. Running it again for a published release does no harm: the tags already point at it.
 
@@ -94,6 +116,7 @@ Each server asks GitHub once a day for the repository's published releases (`ser
 
 - A server on a stable release is offered newer stable releases only. A server on a preview (`-rc`, `-beta`) is offered newer previews and stable releases.
 - The Server card (**Settings → System → Service**) shows "1.2.3 is available" with a link to the release notes and the `./norsona-update 1.2.3` command, and says nothing more when the server is up to date. Admins can check now or turn the check off there.
+- Listeners are offered the Android app from the same answer (above). Their "Check again" asks GitHub at most every 15 minutes for the whole server.
 - `NORSONA_UPDATE_CHECK=off` (in `norsona.env`) turns it off for a server that must not reach the internet; the switch then can't turn it back on.
 - Nothing is installed from the app: the app never reaches the host. `deploy/norsona-update` stays the one update path.
 
