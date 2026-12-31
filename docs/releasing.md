@@ -47,12 +47,14 @@ The exact version tag (`1.2.3`) can be pulled from step 1, so the maintainer's s
 
 The app is signed on the maintainer's own computer, with a key that never goes to GitHub (`android/README.md`, "The signed app"). It shows the server's own web screens, so most releases need no new app; make one when `android/` changed.
 
-After step 4 above, from the tagged commit:
+The app has its own version, `norsona.version` in `android/gradle.properties`, and it doesn't follow the server's. Raise it on a branch together with the change to the app, and name the app's version in the changelog entry. A server release that comes with an unchanged app carries the same file, under the same name, as the release before it.
+
+For a changed app, after step 4 above, from the tagged commit:
 
 ```bash
 cd android && ./gradlew :app:assembleRelease
-cp app/build/outputs/apk/release/app-release.apk norsona-1.1.0-rc.1.apk
-gh release upload v1.1.0-rc.1 norsona-1.1.0-rc.1.apk        # onto the draft release; it is published with it
+cp app/build/outputs/apk/release/app-release.apk norsona-android-1.1.0.apk         # the app's version
+gh release upload v1.2.0 norsona-android-1.1.0.apk            # onto the server's draft release; it is published with it
 ```
 
 Install it on your own phone and try it together with the server, before promoting.
