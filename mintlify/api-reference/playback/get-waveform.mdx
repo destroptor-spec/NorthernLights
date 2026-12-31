@@ -1,0 +1,105 @@
+---
+title: "Get waveform"
+openapi: "GET /tracks/{id}/waveform"
+description: "A track's waveform as 1,200 peak heights from 0 to 255, made once by the server, for drawing a player's progress bar."
+---
+
+<Info>
+  Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).
+</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://norsona.example.com/api/v1/tracks/L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj/waveform" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// norsona(): the request helper from /listener-api/authentication#a-request-helper
+import { norsona } from "./norsona.js";
+
+const id = "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj";
+const { data } = await norsona(`/tracks/${encodeURIComponent(id)}/waveform`);
+const peaks = data.peaks; // 1,200 numbers from 0 to 255, or null
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": {
+    "trackId": "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj",
+    "peaks": [3, 11, 24, 38, 52, 67, 81, 96, 112, 108, 125, 141, 156, 149, 172, 188, 203, 197, 214, 226, 219, 231, 208, 184]
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 200 (no readable sound)
+{
+  "data": {
+    "trackId": "L211c2ljL0F1cm9yYS9Cb3JlYWxpcy8wMS1GaXJzdCBMaWdodC5mbGFj",
+    "peaks": null
+  },
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+```json 404
+{
+  "error": {
+    "code": "TRACK_NOT_FOUND",
+    "message": "Track not found.",
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+`peaks` holds 1,200 whole numbers; the example response is shortened to 24. Each is the highest sample in one of 1,200 equal parts of the track, from 0 (silence) to 255 (full scale). To draw fewer bars, give each bar the highest peak of the part it covers:
+
+```javascript
+function barsFor(peaks, count) {
+  return Array.from({ length: count }, (_, bar) => {
+    const from = Math.floor((bar * peaks.length) / count);
+    const to = Math.max(from + 1, Math.ceil(((bar + 1) * peaks.length) / count));
+    return Math.max(...peaks.slice(from, to)) / 255; // 0 to 1
+  });
+}
+```
+
+`peaks` is `null` when the server cannot read any sound from the file. Show a plain progress bar then, and also while you wait for the answer.
+
+The server makes each waveform once and stores it, and makes it again when the file changes. If it is not stored yet, the server makes it during your request, so the first request for a track can take a moment. Ask for the next track's waveform while the current one plays, so it is ready when that track starts.
+
+An answer with peaks carries `Cache-Control: private, max-age=604800`, so an HTTP cache can keep it for seven days. An answer with `null` does not.
+
+## Errors
+
+Every error except the listener-limit `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `404` | `TRACK_NOT_FOUND` | No track with this id. |
+| `404` | `MEDIA_NOT_FOUND` | The waveform is not stored and the file is unavailable on the server, for example because a disk is not mounted. Show a plain bar and try again later. |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `403` | `SCOPED_TOKEN_NOT_ALLOWED` | You sent a scoped token. Use the app key. |
+| `429` | `TOO_MANY_FAILED_SIGN_INS` | Too many requests with an invalid or expired credential from this address (120 a minute). Fix the credential, then wait the `Retry-After` header's seconds. |
+| `429` | — | Over the listener limit of 1,200 requests a minute. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Resolve playback](/api-reference/playback/resolve-playback)
+- [Check what the stream carries](/api-reference/playback/get-stream-format)
+- [Get a track](/api-reference/library/get-track)

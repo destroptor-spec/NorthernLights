@@ -19,9 +19,9 @@ Paths on this page are relative to `/api/v1`.
 | Group | Endpoints |
 | --- | --- |
 | Identity | `GET /me` |
-| Library | `GET /catalog/revision`, `/artists`, `/artists/collaborations`, `/artists/:id`, `/albums`, `/albums/:id`, `/genres`, `/genres/:id`, `/tracks/:id`, `/tracks/:id/lyrics`, `/artwork/:hash` |
+| Library | `GET /catalog/revision`, `/artists`, `/artists/collaborations`, `/artists/:id`, `/albums`, `/albums/:id`, `/genres`, `/genres/:id`, `/tracks/:id`, `/tracks/:id/lyrics`, `/tracks/:id/waveform`, `/artwork/:hash` |
 | Search | `GET /search?q=…&limit=…` (optional `artistLimit`/`albumLimit`/`trackLimit` override `limit` per type); `GET /search/ranked?q=…&limit=…&cursor=…` |
-| Playlists | `GET /playlists`, `/playlists/discover`, `/playlists/:id`, `/playlists/:id/suggestions`; create/update/state/share/delete and full track replacement |
+| Playlists | `GET /playlists`, `/playlists/discover`, `/playlists/summaries`, `/playlists/discover/summaries`, `/playlists/:id`, `/playlists/:id/suggestions`; create/update/state/share/delete and full track replacement |
 | Discovery | `GET /hub`, `/hub/smart`, `/hub/artist-radio/eligibility`; `POST /hub/regenerate`, `/hub/artist-radio`, `/hub/custom`, `/recommendations/next` |
 | Listening state | `PUT /tracks/:id/loved`, `/tracks/:id/rating`; `POST /playback/reports`; `GET /me/recently-played?limit=…&cursor=…`; `GET/PATCH /preferences` |
 

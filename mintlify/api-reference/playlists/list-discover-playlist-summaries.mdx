@@ -1,0 +1,84 @@
+---
+title: "List public playlist summaries"
+openapi: "GET /playlists/discover/summaries"
+description: "Public playlists from other users on this server, with a track count and up to four covers each, without the tracks."
+---
+
+<Info>
+  Send your app key as `Authorization: Bearer <key>` and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).
+</Info>
+
+<RequestExample>
+
+```bash cURL
+curl "https://norsona.example.com/api/v1/playlists/discover/summaries" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// norsona(): the request helper from /listener-api/authentication#a-request-helper
+import { norsona } from "./norsona.js";
+
+const { data: playlists } = await norsona("/playlists/discover/summaries");
+for (const p of playlists) console.log(`${p.title} by ${p.ownerUsername}: ${p.trackCount} tracks`);
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "data": [
+    {
+      "id": "user_1764932100000_e5f6a7b8",
+      "title": "Sunday kitchen",
+      "description": "Slow soul and jazz for cooking",
+      "ownerUsername": "jonas",
+      "isOwner": false,
+      "isSystem": false,
+      "isGenerated": false,
+      "generationSource": "manual",
+      "pinned": false,
+      "private": false,
+      "readOnly": true,
+      "createdAt": "2026-10-18T16:40:09.000Z",
+      "trackCount": 28,
+      "coverUrls": [
+        "/api/v1/artwork/9c3e7a51d8f04b26a1e5c70d2b9f6e34?sig=Kd7m4Xp2",
+        "/api/v1/artwork/4f9a1c0e7b2d58e36a0c9f1b7e4d2a85?sig=Sx8k2Lq0"
+      ]
+    }
+  ],
+  "meta": {
+    "requestId": "c1f4a7d2-8e3b-4096-b5a1-6d2e9f0c3b87"
+  }
+}
+```
+
+</ResponseExample>
+
+## How to use it
+
+Use this to show what others on the server share, then read the tracks of the one the user opens with [Get a playlist](/api-reference/playlists/get-playlist). Each entry has the fields of a playlist, with `trackCount` and `coverUrls` in place of `tracks`.
+
+The list leaves out the user's own playlists, private ones, and system and generated ones. It is newest first and comes in one answer, without paging.
+
+`coverUrls` holds up to four different covers, in playlist order, and is empty when no track has artwork. Each is a signed path that needs no credential: put your server's origin in front of it.
+
+## Errors
+
+Every error except the listener-limit `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `403` | `SCOPED_TOKEN_NOT_ALLOWED` | You sent a scoped token. Use the app key. |
+| `429` | `TOO_MANY_FAILED_SIGN_INS` | Too many requests with an invalid or expired credential from this address (120 a minute). Fix the credential, then wait the `Retry-After` header's seconds. |
+| `429` | — | Over the listener limit of 1,200 requests a minute. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Open one](/api-reference/playlists/get-playlist)
+- [Summaries of the user's own playlists](/api-reference/playlists/list-playlist-summaries)

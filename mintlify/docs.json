@@ -220,8 +220,10 @@
             "group": "Playlists",
             "pages": [
               "api-reference/playlists/list-playlists",
+              "api-reference/playlists/list-playlist-summaries",
               "api-reference/playlists/create-playlist",
               "api-reference/playlists/list-discover-playlists",
+              "api-reference/playlists/list-discover-playlist-summaries",
               "api-reference/playlists/get-playlist",
               "api-reference/playlists/update-playlist",
               "api-reference/playlists/delete-playlist",
@@ -261,6 +263,7 @@
             "pages": [
               "api-reference/playback/resolve-playback",
               "api-reference/playback/get-stream-format",
+              "api-reference/playback/get-waveform",
               "api-reference/playback/stream-track"
             ]
           },
