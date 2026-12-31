@@ -26,6 +26,7 @@ export interface NativeQueueEntry {
 }
 
 export interface NativePlayerSettings {
+  castDebugLogging: boolean;
   quality: string;
   /** Auto may take the original file on good Wi-Fi that isn't metered. */
   originalOnAuto: boolean;
@@ -34,7 +35,12 @@ export interface NativePlayerSettings {
 }
 
 export type NativeCommand =
-  | { type: 'hello' }
+  | { type: 'hello'; clientId: string }
+  | { type: 'chooseCast' }
+  | { type: 'castStart'; sessionId: string; entries: NativeQueueEntry[]; index: number; positionMs: number; playing: boolean }
+  | { type: 'castEnd'; sessionId: string; resume: boolean; stopReceiver: boolean }
+  | { type: 'castFollow'; requestId: number; sessionId: string; outputId: string; generation: number }
+  | { type: 'castStatus'; sessionId: string; status: NativeCastStatus }
   /** The first screen is drawn: the app takes its start picture away. */
   | { type: 'ready' }
   | { type: 'account'; userId: string }
@@ -71,7 +77,25 @@ export interface NativePlayerState {
   buffering: boolean;
 }
 
+// A relayed status can contain a signed content URL. Whitelist only playback fields.
+export interface NativeCastStatus {
+  type: 'aurora.status';
+  ts: number;
+  castingClientId?: string | null;
+  queueEntryId?: string | null;
+  playerState?: string | null;
+  currentTime?: number;
+  duration?: number;
+  caps?: string[];
+  following?: boolean;
+}
+
 export type NativeEvent =
+  | { type: 'castState'; state: 'NO_DEVICES_AVAILABLE' | 'NOT_CONNECTED' | 'CONNECTING' | 'CONNECTED'; sessionId: string; name: string; canFollow: boolean; following: boolean; mediaEnded?: boolean }
+  | { type: 'castJoin'; sessionId: string; name: string; owner: string; restoreEntry?: string }
+  | { type: 'castFollowAck'; requestId: number; ok: boolean }
+  | { type: 'castVolume'; level: number }
+  | { type: 'castError' }
   | { type: 'welcome'; appKeyId: string | null; order: string[]; entries: NativeQueueEntry[]; state: NativePlayerState; sleepEndsAt: number | null }
   | { type: 'state'; state: NativePlayerState }
   | { type: 'error'; title: string }

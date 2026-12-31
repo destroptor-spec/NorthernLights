@@ -59,6 +59,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.mediarouter:mediarouter:1.9.1")
+    implementation("com.google.android.gms:play-services-cast-framework:23.0.0")
     implementation("androidx.webkit:webkit:1.18.0")
     testImplementation("junit:junit:4.13.2")
 }

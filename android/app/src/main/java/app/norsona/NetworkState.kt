@@ -79,6 +79,7 @@ class NetworkState(context: Context) {
      * a little careful, else a modest number. Kept by kind only, never by
      * network name or place.
      */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun firstGuessBps(kind: Int): Long {
         val remembered = prefs.getLong(kind.toString(), 0)
         if (remembered > 0) return remembered * 7 / 10

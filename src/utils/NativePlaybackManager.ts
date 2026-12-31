@@ -1,3 +1,4 @@
+import { getNorsonaClientId } from '../api/norsonaApi';
 import type { PlayerState } from '../store';
 import { usePlayerStore } from '../store';
 import { getPlaybackTimeSnapshot, noteLocalPlaybackSeek, setPlaybackCurrentTime, setPlaybackTimeState } from '../store/playbackTime';
@@ -31,6 +32,7 @@ export function toNativeEntry(track: TrackInfo): NativeQueueEntry {
 }
 
 const settingsOf = (state: PlayerState): NativePlayerSettings => ({
+  castDebugLogging: state.castDebugLogging,
   quality: state.streamingQuality,
   originalOnAuto: state.originalOnAuto,
   repeat: state.repeat,
@@ -59,6 +61,8 @@ export class NativePlaybackManager implements LocalPlayer {
   /** Null right after a play command: the next state tells it. */
   private turn: number | null = null;
   private ended = false;
+  private casting = false;
+  private following = false;
   private anchor = { positionMs: 0, at: 0, running: false };
   private durationMs = 0;
   private ticker: ReturnType<typeof setInterval> | null = null;
@@ -79,7 +83,7 @@ export class NativePlaybackManager implements LocalPlayer {
       };
       sync(usePlayerStore.getState());
       usePlayerStore.subscribe(sync);
-      bridge.send({ type: 'hello' });
+      bridge.send({ type: 'hello', clientId: getNorsonaClientId() });
     }, 0);
   }
 
@@ -108,7 +112,7 @@ export class NativePlaybackManager implements LocalPlayer {
   /** The queue changed around the track that plays. */
   private sendQueue({ playlist }: PlayerState): void {
     // Without the current track in it, a play or stop command is on its way.
-    if (!this.entryId || !playlist.some((track) => track.queueEntryId === this.entryId)) return;
+    if (!this.following && (!this.entryId || !playlist.some((track) => track.queueEntryId === this.entryId))) return;
     // An entry without an ID is about to get one (ensureQueueEntryIds).
     if (playlist.some((track) => !track.queueEntryId)) return;
     const entries = this.unsent(playlist);
@@ -199,6 +203,23 @@ export class NativePlaybackManager implements LocalPlayer {
   private onEvent(event: NativeEvent): void {
     switch (event.type) {
       case 'welcome': this.onWelcome(event); break;
+      case 'castState': {
+        const connected = event.state === 'CONNECTED';
+        if (connected !== this.casting) this.turn = null;
+        if (connected && !this.casting) {
+          // A restored or followed queue can be on screen before Kotlin has played anything.
+          const { playlist, currentIndex } = usePlayerStore.getState();
+          if (currentIndex !== null && playlist[currentIndex]) {
+            this.sentIds = new Set(playlist.map((track) => track.queueEntryId!));
+            this.sentPlaylist = playlist;
+            this.entryId = playlist[currentIndex].queueEntryId!;
+          }
+        }
+        this.casting = connected;
+        this.following = event.following;
+        break;
+      }
+      case 'castVolume': this.callbacks.onVolumeChange?.(event.level); break;
       case 'state': this.onState(event.state); break;
       case 'error': this.onError(event.title); break;
       case 'sleepTimerEnded': this.callbacks.onSleepTimerEnded?.(); break;
@@ -249,7 +270,7 @@ export class NativePlaybackManager implements LocalPlayer {
       }
       return;
     }
-    if (!this.entryId) return;
+    if (!this.entryId && (!this.casting || !this.sentIds.has(state.entryId))) return;
 
     const moved = state.entryId !== this.entryId;
     const restarted = !moved && this.turn !== null && state.turn !== this.turn;

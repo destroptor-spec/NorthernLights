@@ -1,3 +1,6 @@
+import { nativeBridge, type NativeEvent } from './nativeBridge';
+import { toNativeEntry } from './NativePlaybackManager';
+import { isFollowedOutputPlaying } from './sessionFollow';
 import { CastPlaybackConfirmation } from './castPlaybackConfirmation';
 import { VolumeGate } from './volumeGate';
 import {
@@ -442,7 +445,14 @@ export class CastManager {
     public onTrackChange?: (index: number) => void;
     private readonly queueItemIdByEntryId = new Map<string, number>();
 
+    private nativeSessionId = '';
+    private nativeDeviceName = '';
+
     private constructor() {
+        if (nativeBridge) {
+            nativeBridge.listen(event => this.onNativeEvent(event));
+            return;
+        }
         // The Cast API is loaded asynchronously via the script tag in index.html
         // It dispatches 'castApiAvailable' when ready.
         window.addEventListener('castApiAvailable', this.initializeCastApi.bind(this));
@@ -453,6 +463,55 @@ export class CastManager {
         }
 
         this.attachLifecycleReconcileHandlers();
+    }
+
+    private onNativeEvent(event: NativeEvent) {
+        if (!nativeBridge) return;
+        if (event.type === 'castError') {
+            this.setHealthStatus('error', 'Couldn’t cast to this device. Check that it can reach your server.');
+        } else if (event.type === 'castFollowAck') {
+            this.receiverFollowAcks.acknowledge(event);
+        } else if (event.type === 'castState') {
+            if (event.sessionId !== this.nativeSessionId) {
+                this.receiverFollowAcks.acknowledgeWaiting(false);
+                this.receiverFollowingSid = this.sessionFollowCapSid = '';
+            }
+            this.nativeSessionId = event.sessionId;
+            this.nativeDeviceName = event.name;
+            this.mediaEndedSid = event.mediaEnded ? event.sessionId : '';
+            this.state = event.state;
+            this.notifyStateChange();
+            if (event.canFollow && !this.receiverCanFollowSession() && this.isConnected()) {
+                this.sessionFollowCapSid = event.sessionId;
+                this.receiverFollowListeners.forEach(listener => listener());
+            }
+            if (this.receiverFollowsSession()) this.receiverFollowStateListeners.forEach(listener => listener(event.following));
+        } else if (event.type === 'castJoin' && event.sessionId === this.nativeSessionId) {
+            const state = usePlayerStore.getState();
+            const elsewhere = this.castingElsewhereCheck?.(event.name)
+                || (event.owner && this.castingElsewhereCheck?.(event.name, { castingClientId: event.owner }));
+            const restored = event.restoreEntry ? state.playlist.findIndex(track => track.queueEntryId === event.restoreEntry) : -1;
+            const unsafeRestore = event.restoreEntry && (event.owner !== getNorsonaClientId() || restored < 0 || state.playbackState === 'playing');
+            if (elsewhere || !state.authToken || unsafeRestore) {
+                nativeBridge.send({ type: 'castEnd', sessionId: this.nativeSessionId, resume: false, stopReceiver: false });
+                return;
+            }
+            const playlist = this.ensureStoreQueueEntryIds();
+            const { currentIndex, sessionFollow } = state;
+            const track = currentIndex === null ? undefined : playlist[currentIndex];
+            const localPlaying = state.playbackState === 'playing';
+            const start = castStartPosition({
+                localSeconds: playbackManager.getCurrentTime(), localPlaying,
+                entryId: track?.queueEntryId, durationSeconds: track?.duration,
+                follow: sessionFollow, atLaunch: this.followAtLaunch, now: Date.now(),
+            });
+            const playing = localPlaying || (start.source === 'followed' && isFollowedOutputPlaying(this.followAtLaunch?.follow ?? sessionFollow));
+            this.followAtLaunch = null;
+            nativeBridge.send({
+                type: 'castStart', sessionId: event.sessionId, entries: playlist.map(toNativeEntry),
+                index: event.restoreEntry ? restored : currentIndex ?? -1, positionMs: Math.round(start.seconds * 1000), playing,
+            });
+        }
     }
 
     public static getInstance(): CastManager {
@@ -503,7 +562,7 @@ export class CastManager {
             this.playbackConfirmation.cancel();
             this.playbackRetry = null;
         }
-        if (this.state === 'CONNECTED') {
+        if (this.state === 'CONNECTED' && !nativeBridge) {
             this.castRefreshNeeded = false;
             this.castConnectedOnPage = true;
             this.startStatusWatchdog();
@@ -785,6 +844,7 @@ export class CastManager {
     }
 
     private getCurrentSessionId(): string {
+        if (nativeBridge) return this.nativeSessionId;
         try {
             return this.castContext?.getCurrentSession?.()?.getSessionId?.() || '';
         } catch {
@@ -1214,6 +1274,15 @@ export class CastManager {
      * The token is never logged.
      */
     public async handOverSessionToReceiver(handover: ReceiverHandover, reason: string): Promise<boolean> {
+        if (nativeBridge) {
+            const { sessionId, outputId, generation } = handover;
+            if (!this.receiverCanFollowSession() || outputId !== RECEIVER_OUTPUT_PREFIX + this.nativeSessionId) return false;
+            const requestId = ++this.auroraControlRequestId;
+            const ack = this.receiverFollowAcks.wait(requestId, 15_000);
+            // Kotlin refreshes this grant with its own app key. Never send the credential over the bridge.
+            nativeBridge.send({ type: 'castFollow', sessionId, outputId, generation, requestId });
+            return (await ack) === true;
+        }
         const session = this.castContext?.getCurrentSession?.() || null;
         const sid = this.getCurrentSessionId();
         const detail = `sid=${sid || 'none'} reason=${reason} generation=${handover.generation}`;
@@ -1511,6 +1580,13 @@ export class CastManager {
      * CAST_PICKER_PENDING_MAX_MS.
      */
     public openCastPicker(reason: string): 'opened' | 'pending' | 'unavailable' {
+        if (nativeBridge) {
+            if (this.state !== 'NOT_CONNECTED') return 'unavailable';
+            this.setHealthStatus('idle', '');
+            this.noteFollowAtLaunch();
+            nativeBridge.send({ type: 'chooseCast' });
+            return 'opened';
+        }
         const context = this.castContext;
         if (!context || typeof context.requestSession !== 'function' || this.isConnected()) {
             this.logCast('warn', 'cast-picker', `reason=${reason} result=unavailable state=${this.state}`);
@@ -1851,6 +1927,7 @@ export class CastManager {
     }
 
     public hasStoredSession(): boolean {
+        if (nativeBridge) return !!this.nativeSessionId;
         try {
             return !!window.localStorage.getItem(SESSION_STORAGE_KEY);
         } catch {
@@ -1967,6 +2044,14 @@ export class CastManager {
      * heard both ways (same `ts`) counts once.
      */
     public receiveRelayedStatus(castSessionId: unknown, status: unknown) {
+        if (nativeBridge) {
+            if (!this.isConnected() || castSessionId !== this.nativeSessionId || !status || typeof status !== 'object') return;
+            const { type, ts, castingClientId, queueEntryId, playerState, currentTime, duration, caps, following } = status as AuroraReceiverStatus;
+            if (type !== 'aurora.status' || typeof ts !== 'number') return;
+            nativeBridge.send({ type: 'castStatus', sessionId: this.nativeSessionId,
+                status: { type, ts, castingClientId, queueEntryId, playerState, currentTime, duration, caps, following } });
+            return;
+        }
         const session = this.castContext?.getCurrentSession?.() || null;
         const sessionId = this.getCurrentSessionId();
         if (!session || !sessionId || castSessionId !== sessionId) return;
@@ -4221,6 +4306,7 @@ export class CastManager {
      * Returns the friendly name of the connected Cast device (e.g. "Living Room TV").
      */
     public getCastDeviceName(): string {
+        if (nativeBridge) return this.nativeDeviceName;
         try {
             const session = this.castContext?.getCurrentSession();
             if (session) {
@@ -5434,6 +5520,7 @@ export class CastManager {
     }
 
     public async retryConnectionFromUi(): Promise<boolean> {
+        if (nativeBridge) return this.openCastPicker('native-retry') === 'opened';
         const playbackRetry = this.playbackRetry;
         if (playbackRetry && playbackRetry.session === this.castContext?.getCurrentSession?.() && playbackRetry.entryId === this.currentEntryId()) {
             const state = usePlayerStore.getState();
@@ -5545,6 +5632,10 @@ export class CastManager {
      * disconnect(), nothing is handed back to this device.
      */
     public stopCastingBecauseReplaced(by: string): boolean {
+        if (nativeBridge && this.isConnected()) {
+            nativeBridge.send({ type: 'castEnd', sessionId: this.nativeSessionId, resume: false, stopReceiver: true });
+            return true;
+        }
         if (!this.castContext || !this.isConnected()) return false;
         this.stoppedBecauseReplaced = true;
         this.logCast('ok', 'cast-stopped-replaced', `by=${by}`);
@@ -5568,6 +5659,10 @@ export class CastManager {
      * joined is left at once (leaveIfCastingElsewhere).
      */
     public stopCastingForSignOut(): boolean {
+        if (nativeBridge && this.isConnected()) {
+            nativeBridge.send({ type: 'castEnd', sessionId: this.nativeSessionId, resume: false, stopReceiver: true });
+            return true;
+        }
         if (!this.castContext || !this.isConnected()) return false;
         this.stoppedForSignOut = true;
         this.logCast('ok', 'cast-stopped-signed-out');
@@ -5654,6 +5749,10 @@ export class CastManager {
     }
 
     public async disconnect() {
+        if (nativeBridge) {
+            nativeBridge.send({ type: 'castEnd', sessionId: this.nativeSessionId, resume: true, stopReceiver: true });
+            return;
+        }
         if (!this.castContext) return;
 
         // Where the Cast device is now, before stopping it resets that. The

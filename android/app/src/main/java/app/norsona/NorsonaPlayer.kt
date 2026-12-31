@@ -92,6 +92,17 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .build()
 
+    val cast = NativeCast(context, credentials, this)
+    val positionMs: Long get() = cast.playback?.position ?: exo.currentPosition
+
+    /** The player that Android's notification and lock screen follow: this phone's, or the Cast device's. */
+    var onControls: ((Player) -> Unit)? = null
+
+    fun noteCastTransition(bySkip: Boolean) {
+        turn++
+        skipped = bySkip
+    }
+
     private var reopenedAt: Pair<String?, Long>? = null
 
     @Volatile var settings = PlayerSettings()
@@ -103,11 +114,12 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
                 "all" -> Player.REPEAT_MODE_ALL
                 else -> Player.REPEAT_MODE_OFF
             }
+            cast.playback?.repeatMode(value.repeat)
             if (value.quality != old.quality || value.originalOnAuto != old.originalOnAuto) useQuality()
         }
 
-    val queue: List<Track> get() = (0 until exo.mediaItemCount).mapNotNull { exo.getMediaItemAt(it).track }
-    val current: Track? get() = exo.currentMediaItem?.track
+    val queue: List<Track> get() = cast.playback?.order ?: (0 until exo.mediaItemCount).mapNotNull { exo.getMediaItemAt(it).track }
+    val current: Track? get() = cast.playback?.let { remote -> remote.order.find { it.entryId == remote.entryId } } ?: exo.currentMediaItem?.track
 
     /** Counts up each time a track starts, so one starting over shows too. */
     var turn = 0
@@ -119,11 +131,11 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
     private var commanded = false
     private var lastIndex = 0
 
-    val buffering: Boolean get() = exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING
-    val durationMs: Long get() = exo.duration.takeIf { it != C.TIME_UNSET } ?: 0
+    val buffering: Boolean get() = cast.playback?.buffering ?: (exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING)
+    val durationMs: Long get() = cast.playback?.duration ?: exo.duration.takeIf { it != C.TIME_UNSET } ?: 0
 
     /** In the web screens' words. A call or another app's sound pauses, also when Android ends that pause itself. */
-    val phase: String get() = when {
+    val phase: String get() = cast.playback?.phase ?: when {
         exo.mediaItemCount == 0 -> "idle"
         exo.playbackState == Player.STATE_ENDED -> "ended"
         exo.playWhenReady && exo.playbackState != Player.STATE_IDLE && exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE -> "playing"
@@ -152,13 +164,14 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
             }
 
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
-                if (swapping) return // the same song, from another address
+                if (cast.playback != null || swapping) return // the same song, from another address
                 turn++
                 main.post(chooseNeighbours)
                 skipped = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && !commanded && exo.currentMediaItemIndex > lastIndex
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
+                if (cast.playback != null) return
                 lastIndex = exo.currentMediaItemIndex
                 if (!watching) watch.run()
                 listener?.onChange()
@@ -175,6 +188,7 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
     /** Plays `order[index]`. What is already loaded is used, so the next track starts at once. */
     fun play(order: List<Track>, index: Int, positionMs: Long) {
         if (index !in order.indices) return
+        cast.playback?.let { it.load(order, index, positionMs, true); return }
         reopenedAt = null
         commanded = true
         if (edit(order)) { chooseAgain(index); exo.seekTo(index, positionMs) }
@@ -186,6 +200,7 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
 
     /** The queue changed around the track that plays, which plays on. False when that track isn't in it. */
     fun edit(order: List<Track>): Boolean {
+        cast.playback?.let { it.edit(order); return true }
         val edits = QueueEdit.between(queue.map { it.entryId }, order.map { it.entryId }, exo.currentMediaItemIndex) ?: return false
         for (edit in edits) {
             exo.replaceMediaItems(edit.from, edit.to, order.subList(edit.newFrom, edit.newTo).map(::itemFor))
@@ -287,6 +302,7 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
 
     fun stop() {
         setSleepTimer(null, 0)
+        cast.playback?.stop()
         exo.stop()
         exo.clearMediaItems()
     }
@@ -307,7 +323,7 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
             override fun run() {
                 val left = endsAt - System.currentTimeMillis()
                 if (left <= 0) {
-                    exo.pause()
+                    pause()
                     setSleepTimer(null, 0)
                     listener?.onSleepTimerEnded()
                     return
@@ -328,15 +344,17 @@ class NorsonaPlayer(context: Context, private val credentials: Credentials) {
     }
 
     fun play() {
+        cast.playback?.let { it.play(true); return }
         if (exo.playbackState == Player.STATE_IDLE) exo.prepare()
         exo.play()
     }
 
-    fun pause() = exo.pause()
-    fun seekTo(positionMs: Long) = exo.seekTo(positionMs)
+    fun pause() = cast.playback?.play(false) ?: exo.pause()
+    fun seekTo(positionMs: Long) = cast.playback?.seek(positionMs) ?: exo.seekTo(positionMs)
     fun next() = exo.seekToNextMediaItem()
     fun previous() = exo.seekToPreviousMediaItem()
     fun release() {
+        cast.release()
         network.close()
         main.removeCallbacksAndMessages(null)
         exo.release()

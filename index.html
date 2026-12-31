@@ -48,16 +48,15 @@
   </style>
     <!-- Google Cast SDK -->
     <script type="text/javascript">
-      window['__onGCastApiAvailable'] = function(isAvailable) {
-        if (isAvailable) {
-          window.dispatchEvent(new Event('castApiAvailable'));
-        }
-      };
-    </script>
-    <script 
-      type="text/javascript" 
-      async
-      src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1">
+      if (!window.NorsonaAndroid) {
+        window['__onGCastApiAvailable'] = function(isAvailable) {
+          if (isAvailable) window.dispatchEvent(new Event('castApiAvailable'));
+        };
+        const sender = document.createElement('script');
+        sender.async = true;
+        sender.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+        document.head.appendChild(sender);
+      }
     </script>
   </head>
   

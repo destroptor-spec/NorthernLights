@@ -36,6 +36,7 @@ class MainActivity : Activity(), WebBridge.Screen {
     private lateinit var cover: View
     private lateinit var server: ServerScreen
     private var web: WebScreen? = null
+    private var dark = false
     private var controller: ListenableFuture<MediaController>? = null
     private val showAnyway = Runnable { onFirstScreen() }
     private val leaveAnyway = Runnable { moveTaskToBack(true) }
@@ -91,6 +92,8 @@ class MainActivity : Activity(), WebBridge.Screen {
         super.onDestroy()
     }
 
+    // API 33+ uses the OnBackInvokedDispatcher registered in onCreate.
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Deprecated("Android 12 and older")
     override fun onBackPressed() = back()
 
@@ -122,6 +125,7 @@ class MainActivity : Activity(), WebBridge.Screen {
     private fun useServer(address: String) {
         server.hide()
         if (address != credentials.server) {
+            PlaybackService.current?.cast?.reset()
             PlaybackService.current?.stop()
             credentials.useServer(address)
         }
@@ -135,6 +139,7 @@ class MainActivity : Activity(), WebBridge.Screen {
     }
 
     override fun onTheme(dark: Boolean) {
+        this.dark = dark
         WindowCompat.getInsetsController(window, root)?.run {
             isAppearanceLightStatusBars = !dark
             isAppearanceLightNavigationBars = !dark
@@ -172,6 +177,8 @@ class MainActivity : Activity(), WebBridge.Screen {
         server.view.setPadding(bars.left, bars.top, bars.right, if (keyboard > 0) 0 else bars.bottom)
         bridge.setInsets(bars.top / density, bars.right / density, if (keyboard > 0) 0f else bars.bottom / density, bars.left / density)
     }
+
+    override fun chooseCast() { PlaybackService.current?.cast?.choose(this, dark) }
 
     override fun chooseOutput() {
         // Android 10 and older, and a few phones, have no such list.
