@@ -27,6 +27,7 @@ class WebBridge(private val credentials: Credentials, private val screen: Screen
         fun onTheme(dark: Boolean)
         fun onBackResult(handled: Boolean)
         fun chooseOutput()
+        fun chooseCast()
         fun changeServer()
     }
 
@@ -34,6 +35,7 @@ class WebBridge(private val credentials: Credentials, private val screen: Screen
     private var page: JavaScriptReplyProxy? = null
     private var player: NorsonaPlayer? = null
     private val early = ArrayDeque<JSONObject>() // said before the player was there
+    private var castClientId = ""
     private var seq = 0
     private var entries: Map<String, Track> = emptyMap()
     private var approved: Semaphore? = null
@@ -43,11 +45,13 @@ class WebBridge(private val credentials: Credentials, private val screen: Screen
     fun attach(player: NorsonaPlayer) {
         this.player = player
         player.listener = this
+        player.cast.send = ::send
         entries = player.queue.associateBy { it.entryId }
         while (early.isNotEmpty()) handle(early.removeFirst())
     }
 
     fun detach() {
+        player?.cast?.send = null
         player?.listener = null
         player = null
         page = null
@@ -70,19 +74,44 @@ class WebBridge(private val credentials: Credentials, private val screen: Screen
         val player = player ?: return
         seq = command.optInt("seq", seq)
         when (command.getString("type")) {
-            "hello" -> welcome(player)
+            "hello" -> {
+                castClientId = command.optString("clientId")
+                welcome(player)
+                if (credentials.appKeyId != null) player.cast.configure(castClientId)
+            }
+            "chooseCast" -> screen.chooseCast()
+            "castStart" -> {
+                val tracks = command.getJSONArray("entries").objects().map(Track::of)
+                player.cast.accept(command.getString("sessionId"), tracks, command.getInt("index"),
+                    command.getLong("positionMs"), command.getBoolean("playing"))
+                entries = player.queue.associateBy { it.entryId }
+            }
+            "castEnd" -> player.cast.leave(command.getString("sessionId"), command.getBoolean("resume"), command.getBoolean("stopReceiver"))
+            "castFollow" -> player.cast.playback?.follow(command.getInt("requestId"), command.getString("sessionId"),
+                command.getString("outputId"), command.getInt("generation"))
+            "castStatus" -> if (command.optString("sessionId") == player.cast.playback?.sessionId) {
+                player.cast.playback?.message(command.getJSONObject("status"))
+            }
             "ready" -> screen.onFirstScreen()
             "account" -> useAccount(command.getString("userId"))
             "pairingApproved" -> approved?.release()
-            "signOut" -> { player.stop(); credentials.clearKey() }
+            "signOut" -> { player.cast.reset(); player.stop(); credentials.clearKey() }
             "play" -> player.play(order(command), command.getInt("index"), command.getLong("positionMs"))
             "queue" -> player.edit(order(command))
             "resume" -> player.play()
             "pause" -> player.pause()
             "stop" -> player.stop()
             "seek" -> player.seekTo(command.getLong("positionMs"))
-            "volume" -> player.volume = command.getDouble("level").toFloat()
-            "settings" -> player.settings = PlayerSettings.of(command.getJSONObject("settings"))
+            "volume" -> {
+                val level = command.getDouble("level")
+                val remote = player.cast.playback
+                if (remote != null) remote.volume(level) else player.volume = level.toFloat()
+            }
+            "settings" -> {
+                val settings = command.getJSONObject("settings")
+                player.settings = PlayerSettings.of(settings)
+                player.cast.verbose = settings.optBoolean("castDebugLogging")
+            }
             "sleepTimer" -> player.setSleepTimer(if (command.isNull("endsAt")) null else command.getLong("endsAt"), command.getLong("fadeMs"))
             "theme" -> screen.onTheme(command.getBoolean("dark"))
             "chooseOutput" -> screen.chooseOutput()
@@ -139,10 +168,10 @@ class WebBridge(private val credentials: Credentials, private val screen: Screen
 
     private fun state(player: NorsonaPlayer) = JSONObject()
         .put("seq", seq)
-        .put("entryId", player.current?.entryId ?: JSONObject.NULL)
+        .put("entryId", player.cast.playback?.entryId ?: player.current?.entryId ?: JSONObject.NULL)
         .put("turn", player.turn)
         .put("skipped", player.skipped)
-        .put("positionMs", player.exo.currentPosition)
+        .put("positionMs", player.positionMs)
         .put("at", System.currentTimeMillis())
         .put("durationMs", player.durationMs)
         .put("phase", player.phase)
@@ -179,7 +208,7 @@ class WebBridge(private val credentials: Credentials, private val screen: Screen
     private fun useAccount(userId: String) {
         if (credentials.appKey != null && credentials.account == userId) return
         if (approved != null) return // already asking
-        if (credentials.account != userId) player?.stop() // someone else's music
+        if (credentials.account != userId) { player?.cast?.reset(); player?.stop() } // someone else's music
         credentials.clearKey()
         val server = credentials.server ?: return
         val approval = Semaphore(0).also { approved = it }
@@ -198,6 +227,7 @@ class WebBridge(private val credentials: Credentials, private val screen: Screen
                     credentials.saveKey(it.key, it.id, userId)
                     BuildHooks.log("paired")
                     send(JSONObject().put("type", "paired").put("appKeyId", it.id))
+                    player?.cast?.configure(castClientId)
                     player?.retry()
                 }.onFailure { main.postDelayed({ if (page != null) useAccount(userId) }, PAIR_AGAIN_MS) }
             }

@@ -30,7 +30,7 @@ export function ensureQueueEntryIds(tracks: TrackInfo[]): { tracks: TrackInfo[];
       queueEntryId: createQueueEntryId(),
     };
   });
-  return { tracks: normalized, changed };
+  return { tracks: changed ? normalized : tracks, changed };
 }
 
 /**

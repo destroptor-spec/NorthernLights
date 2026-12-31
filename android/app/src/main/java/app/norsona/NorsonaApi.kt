@@ -2,6 +2,7 @@ package app.norsona
 
 import android.util.Base64
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -73,6 +74,23 @@ class NorsonaApi(private val server: String, private val appKey: () -> String?) 
             ),
         )
     }
+
+    fun receiverAppId(): String = callRaw("GET", "/api/client-config").getString("castReceiverAppId").trim()
+
+    fun castMediaToken(): String =
+        call("POST", "/api/v1/auth/scoped-token", JSONObject().put("scope", "media").put("expiresIn", "12h")).getString("token")
+
+    fun artworkLinks(tracks: List<Track>): Map<String, String> {
+        val ids = tracks.mapNotNull { it.artHash }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val links = call("POST", "/api/v1/artwork/links", JSONObject().put("ids", JSONArray(ids))).getJSONObject("links")
+        return ids.associateWith { links.getString(it) }
+    }
+
+    /** Refresh the existing grant only. Another controller may already have replaced it. */
+    fun receiverGrant(sessionId: String, outputId: String, generation: Int): JSONObject =
+        call("POST", "/api/v1/playback-sessions/${encode(sessionId)}/output/refresh",
+            JSONObject().put("outputId", outputId).put("generation", generation))
 
     fun mediaToken(): String =
         call("POST", "/api/v1/auth/scoped-token", JSONObject().put("scope", "media").put("expiresIn", "15m")).getString("token")

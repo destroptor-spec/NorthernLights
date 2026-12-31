@@ -1,7 +1,8 @@
+import { nativeBridge } from '../utils/nativeBridge';
 import { useEffect, useState } from 'react';
 import { castManager, type CastHealthStatus } from '../utils/CastManager';
 
-const castApiLoaded = () => Boolean((window as unknown as { cast?: { framework?: unknown } }).cast?.framework);
+const castApiLoaded = () => !!nativeBridge || Boolean((window as unknown as { cast?: { framework?: unknown } }).cast?.framework);
 
 export interface CastStatus {
   /** The Cast SDK loaded and knows of at least one device: casting can start. */

@@ -24,11 +24,13 @@ class PlaybackService : MediaSessionService() {
                 PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
             )
             .build()
+        player.onControls = { session.player = it }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
     override fun onDestroy() {
+        current?.onControls = null
         session.release()
         current?.release()
         current = null

@@ -1,6 +1,8 @@
 # Norsona for Android
 
-Norsona's own web screens, with a Kotlin player underneath: gates 1 and 2 of the [listener plan](../docs/universal-listener.md). A first version, not yet released or tried on a physical phone.
+Norsona uses the server's web screens and a Kotlin player, described in the [listener plan](../docs/universal-listener.md).
+
+**Google Cast** uses the Android SDK through Connect. Use an APK and server web build with the Cast bridge together. The receiver needs a reachable HTTPS server even during development. See the [Cast walkthrough and device checks](../docs/android-cast.md).
 
 The screens come from the server the listener chooses, so a change to the web app is a change to this app. **The server must be at least the version that has `src/utils/nativeBridge.ts`.** An older one has no way to reach the Kotlin player.
 
@@ -8,6 +10,9 @@ The screens come from the server the listener chooses, so a change to the web ap
 | --- | --- |
 | `NorsonaPlayer.kt` | The queue and the few things that can be done to it. Knows nothing about screens. |
 | `PlaybackService.kt` | Keeps music playing with no screen open. Gives Android its notification and controls. |
+| `NativeCast.kt`, `CastPlayback.kt` | Discover receivers, manage the Cast session and route controls to the receiver. |
+| `CastControls.kt` | Android's notification, lock screen and volume keys while casting. |
+| `CastMedia.kt`, `CastQueue.kt` | Build media requests, match queue entries and update the receiver's queue. |
 | `NorsonaMedia.kt` | Finds each track's address when it is loaded, swaps expired tokens, decides what to retry. |
 | `NorsonaAudio.kt`, `Pcm.kt` | Loudness and gapless trimming, exact to the sample. All sound goes to Android as 32-bit float, which holds 24 bits exactly. |
 | `BitrateRules.kt`, `NorsonaTrackSelection.kt`, `NetworkState.kt`, `EarlySpeed.kt` | How Auto chooses its bitrate, and when it takes the original file. |

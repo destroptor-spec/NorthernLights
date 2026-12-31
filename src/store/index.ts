@@ -110,6 +110,9 @@ function serverKeepsInfinity(state: { syncPlaybackAcrossDevices: boolean }): boo
  */
 const serverCountsListens = serverKeepsInfinity;
 
+// Android receives queue changes and playback intents through NativePlaybackManager exactly once.
+const webSenderConnected = () => !playbackManager.managesQueue && castManager.isConnected();
+
 /** This idle device shows another device's playback (SessionFollower). */
 function isFollowingAnotherDevice(state: { sessionFollow: FollowedOutput | null; playbackState: string }): boolean {
   return !!state.sessionFollow && state.playbackState !== 'playing' && !castManager.isConnected();
@@ -1273,7 +1276,7 @@ export const usePlayerStore = create<PlayerState>()(
         castManager.addStateChangeListener((castState) => {
           set({ castConnected: castState === 'CONNECTED' });
           const state = get();
-          if (state.prebufferPolicy !== 'off') {
+          if (!playbackManager.managesQueue && state.prebufferPolicy !== 'off') {
             preloadManager.prewarmNext(state.playlist, state.currentIndex, state.streamingQuality, {
               castConnected: castState === 'CONNECTED',
               aheadCount: getPrewarmAheadCount(state.prebufferPolicy),
@@ -3193,7 +3196,7 @@ export const usePlayerStore = create<PlayerState>()(
           if (state.shuffle && !options?.atEnd) {
             // Shuffled: each at a random place among the mixed tracks.
             nextPlaylist = insertShuffled(state.playlist, state.currentIndex, queueTracks);
-            if (castManager.isConnected()) {
+            if (webSenderConnected()) {
               const mixed = nextPlaylist;
               // From the last one up, so the entry each goes before is already there.
               const placed = queueTracks.map((track) => mixed.indexOf(track)).sort((a, b) => b - a);
@@ -3209,7 +3212,7 @@ export const usePlayerStore = create<PlayerState>()(
             const insertAt = options?.atEnd ? state.playlist.length : addToQueueIndex(state.playlist, state.currentIndex);
             nextPlaylist = [...state.playlist];
             nextPlaylist.splice(insertAt, 0, ...queueTracks);
-            if (castManager.isConnected()) {
+            if (webSenderConnected()) {
               const before = insertAt >= state.playlist.length ? undefined : state.playlist[insertAt]?.queueEntryId;
               // One at a time, so the Cast queue keeps their order.
               void (async () => {
@@ -3247,7 +3250,7 @@ export const usePlayerStore = create<PlayerState>()(
           // Play next is never mixed by shuffle.
           const queueTrack = { ...cloneTrackForQueue(track), queued: true, playNext: true, ...queuedByMe(state) };
           newPlaylist.splice(insertAt, 0, queueTrack);
-          if (castManager.isConnected()) {
+          if (webSenderConnected()) {
             void castManager.insertNextInQueue(queueTrack);
           }
           prewarmNextFromState({ ...state, playlist: newPlaylist });
@@ -3287,7 +3290,7 @@ export const usePlayerStore = create<PlayerState>()(
           } else if (state.currentIndex !== null && index < state.currentIndex) {
             newIndex = state.currentIndex - 1;
           }
-          if (castManager.isConnected() && removed?.queueEntryId) {
+          if (webSenderConnected() && removed?.queueEntryId) {
             void castManager.removeFromQueue(removed.queueEntryId);
           }
           prewarmNextFromState({ ...state, playlist: newPlaylist, currentIndex: newIndex }, newIndex);
@@ -3319,7 +3322,7 @@ export const usePlayerStore = create<PlayerState>()(
               ? { ...rest, queued: true, ...(moved.queuedBy ? { queuedBy: moved.queuedBy } : queuedByMe(state)) }
               : rest;
           }
-          if (castManager.isConnected() && moved?.queueEntryId) {
+          if (webSenderConnected() && moved?.queueEntryId) {
             void castManager.moveQueueItem(moved.queueEntryId, toIndex);
           }
 
@@ -3330,7 +3333,7 @@ export const usePlayerStore = create<PlayerState>()(
 
         clearPlaylist: () => {
           playbackManager.stop();
-          if (castManager.isConnected()) {
+          if (webSenderConnected()) {
             castManager.stop();
           }
           setPlaybackTimeState({ currentTime: 0, duration: 0 });
@@ -3354,7 +3357,7 @@ export const usePlayerStore = create<PlayerState>()(
           prewarmNextFromState({ ...get(), playlist: restored, currentIndex: boundedIndex }, boundedIndex);
           persistContinuitySnapshot(true);
 
-          if (castManager.isConnected() && boundedIndex !== null) {
+          if (webSenderConnected() && boundedIndex !== null) {
             const { repeat } = get();
             void castManager.ensureQueuePlayback(
               restored.map((item) => ({
@@ -3418,10 +3421,10 @@ export const usePlayerStore = create<PlayerState>()(
           set({ isBuffering: true, ...(castManager.isConnected() ? { currentIndex: index } : {}) });
 
           try {
-            // Set volume before playing
-            playbackManager.setVolume(volume);
+            // The Cast device owns its volume. A track change must never raise it to the phone's level.
+            if (!playbackManager.managesQueue || !castManager.isConnected()) playbackManager.setVolume(volume);
 
-            if (castManager.isConnected()) {
+            if (webSenderConnected()) {
               await castManager.ensureQueuePlayback(
                 playlist.map((item) => {
                   // Rebuild stream/art URLs from the CURRENT token, exactly like
@@ -3545,7 +3548,7 @@ export const usePlayerStore = create<PlayerState>()(
           set({ repeat: settings.repeat, shuffle: settings.shuffle, isInfinityMode: settings.infinity });
           // Shuffle switched on another device: the device that plays mixes its queue.
           if (options?.reorder && state.shuffle !== settings.shuffle) reorderForShuffle(settings.shuffle);
-          if (state.repeat !== settings.repeat && castManager.isConnected()) void castManager.setRepeatMode(settings.repeat);
+          if (state.repeat !== settings.repeat && webSenderConnected()) void castManager.setRepeatMode(settings.repeat);
           if (settings.infinity && !state.isInfinityMode && !isFollowingAnotherDevice(get())) void get().ensureInfinityQueue();
         },
 
@@ -3582,7 +3585,7 @@ export const usePlayerStore = create<PlayerState>()(
           const currentIndex = index >= 0 ? index : (tracks.length ? 0 : null);
           set({ playlist: tracks, currentIndex, queueSource: null });
           // A Cast receiver that does not follow the session gets the edit from here.
-          if (castManager.isConnected() && !follows) castManager.reconcileQueueEdits();
+          if (webSenderConnected() && !follows) castManager.reconcileQueueEdits();
           prewarmNextFromState({ ...get(), playlist: tracks, currentIndex }, currentIndex);
           persistContinuitySnapshot(true);
         },
@@ -3664,7 +3667,7 @@ export const usePlayerStore = create<PlayerState>()(
           const moved = bringUpNext(playlist, currentIndex, index);
           const entryId = playlist[index].queueEntryId;
           set({ playlist: moved.playlist });
-          if (castManager.isConnected() && entryId) void castManager.moveQueueItem(entryId, moved.index);
+          if (webSenderConnected() && entryId) void castManager.moveQueueItem(entryId, moved.index);
           await get().playAtIndex(moved.index);
         },
 
@@ -3868,7 +3871,7 @@ export const usePlayerStore = create<PlayerState>()(
 
         cycleRepeat: () => set((state: PlayerState) => {
           const nextMode = state.repeat === 'none' ? 'all' : state.repeat === 'all' ? 'one' : 'none';
-          if (castManager.isConnected()) {
+          if (webSenderConnected()) {
             void castManager.setRepeatMode(nextMode);
           }
           return { repeat: nextMode };
