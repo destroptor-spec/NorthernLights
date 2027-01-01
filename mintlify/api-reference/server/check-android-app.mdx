@@ -3,12 +3,21 @@ title: "Check for a newer Android app"
 openapi: "POST /android-app/check"
 description: "Ask the server to look for a newer Norsona for Android now, instead of waiting for its daily check."
 ---
-<Info>Needs a signed-in listener or an app key.</Info>
+<Info>Needs a signed-in listener or an app key: send `Authorization: Bearer <key>`, and your device id as `X-Norsona-Client-Id`. See [Authentication](/listener-api/authentication).</Info>
 
 <RequestExample>
 
 ```bash cURL
-curl -X POST -H "Authorization: Bearer $NORSONA_APP_KEY" "https://norsona.example.com/api/v1/android-app/check"
+curl -X POST "https://norsona.example.com/api/v1/android-app/check" \
+  -H "Authorization: Bearer $NORSONA_APP_KEY" \
+  -H "X-Norsona-Client-Id: $NORSONA_CLIENT_ID"
+```
+
+```javascript JavaScript
+// norsona(): the request helper from /listener-api/authentication#a-request-helper
+import { norsona } from "./norsona.js";
+
+const { data } = await norsona("/android-app/check", { method: "POST" });
 ```
 
 </RequestExample>
@@ -44,3 +53,21 @@ curl -X POST -H "Authorization: Bearer $NORSONA_APP_KEY" "https://norsona.exampl
 ## How to use it
 
 The answer is the same as [Get the Android app](/api-reference/server/get-android-app). The server asks GitHub at most every 15 minutes for everyone together; in between it answers what it already knows.
+
+When the server's update check is off, nothing is asked: the answer is `200` with `enabled: false` and `app: null`. A check that fails is also a `200`, with `failed: true`.
+
+## Errors
+
+Every error except the listener-limit `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `401` | `AUTHENTICATION_REQUIRED` | No credential, or `INVALID_APP_KEY` / `INVALID_SESSION` for a bad one. |
+| `403` | `SCOPED_TOKEN_NOT_ALLOWED` | You sent a scoped token. Use the app key. |
+| `429` | `TOO_MANY_FAILED_SIGN_INS` | Too many requests with an invalid or expired credential from this address (120 a minute). Fix the credential, then wait the `Retry-After` header's seconds. |
+| `429` | — | Over the listener limit of 1,200 requests a minute. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Get the Android app](/api-reference/server/get-android-app)
+- [Turn the server's update check on or off](/server/updates#knowing-when-to-update)

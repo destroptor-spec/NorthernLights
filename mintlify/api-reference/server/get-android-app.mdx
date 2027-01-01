@@ -11,6 +11,16 @@ description: "Read which Norsona for Android this server offers: the newest sign
 curl "https://norsona.example.com/api/v1/android-app"
 ```
 
+```javascript JavaScript
+// NORSONA_URL: your server origin, for example "https://norsona.example.com".
+const res = await fetch(`${NORSONA_URL}/api/v1/android-app`);
+if (!res.ok) {
+  const { error } = await res.json();
+  throw new Error(`${error.code}: ${error.message}`);
+}
+const { data } = await res.json();
+```
+
 </RequestExample>
 
 <ResponseExample>
@@ -43,4 +53,21 @@ curl "https://norsona.example.com/api/v1/android-app"
 
 ## How to use it
 
-`version` is the app's own version, not the server's. `app` is `null` when no published release carries an app this server works with, and when the server's update check is off (`enabled` is `false`). `failed` means the last check got no answer from GitHub; `app` is then what the check before it found.
+`version` is the app's own version, not the server's. `app` is `null` when no published release carries an app this server works with, and when the server's update check is off (`enabled` is `false`). `failed` means the last check couldn't reach GitHub or read its answer; `app` is then what the check before it found.
+
+`checkedAt` and `app` are both `null` until this server version has made its first check, a couple of minutes after it starts.
+
+`size` is in bytes. `size`, `sha256` and `publishedAt` can be `null`, and `changes` can be empty.
+
+## Errors
+
+Every error except `429` uses the envelope `{"error": {"code", "message", "details", "requestId"}}`. Branch on `code`, never on `message`.
+
+| Status | Code | When, and what to do |
+| --- | --- | --- |
+| `429` | — | Rate limited. The body is `{"error": "Too many requests. Try again later."}`; wait the `Retry-After` header's seconds. |
+
+## Next steps
+
+- [Check for a newer Android app](/api-reference/server/check-android-app)
+- [Turn the server's update check on or off](/server/updates#knowing-when-to-update)
