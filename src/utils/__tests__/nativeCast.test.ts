@@ -55,6 +55,16 @@ test('Connect delegates selection, transfers the paused occurrence, and only exp
   expect(sent.at(-1)).toEqual({ type: 'castEnd', sessionId: 'sid', resume: true, stopReceiver: true });
 });
 
+test('the app lists its devices, by name, and a choice names one of them', () => {
+  expect(castManager.getCastDevices()).toBeNull();
+  emit({ type: 'castDevices', devices: [{ id: 'b', name: 'Stue', kind: 'tv' }, { id: 'a', name: 'Bad', kind: 'speaker' }] });
+  expect(castManager.getCastDevices()!.map(device => device.name)).toEqual(['Bad', 'Stue']);
+  expect(castManager.castTo('b')).toBe(true);
+  expect(sent).toEqual([{ type: 'castTo', id: 'b' }]);
+  route('CONNECTING');
+  expect(castManager.castTo('a')).toBe(false);
+});
+
 test('joining another of my outputs leaves the receiver and its queue alone', () => {
   castManager.setCastingElsewhereCheck(() => true);
   route('CONNECTING');

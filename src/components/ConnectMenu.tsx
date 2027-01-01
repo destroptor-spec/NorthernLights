@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ConnectedDevice } from '../../shared/api/v1';
-import { Cast, Check, ChevronRight, Loader2, LogOut, MonitorSmartphone, MonitorSpeaker, RotateCw, Speaker, Users } from 'lucide-react';
+import { Cast, Check, ChevronRight, Loader2, LogOut, MonitorSmartphone, MonitorSpeaker, RotateCw, Speaker, Tv, Users } from 'lucide-react';
 import { usePlayerStore } from '../store/index';
 import { castManager } from '../utils/CastManager';
 import { sessionMirror } from '../utils/SessionMirror';
 import { useCastStatus } from '../hooks/useCastStatus';
+import { usePresenceList } from '../hooks/usePresenceList';
 import { isFollowedOutputPlaying } from '../utils/sessionFollow';
 import { getNorsonaClientId } from '../api/norsonaApi';
 import { isPhoneOrTablet } from '../utils/deviceName';
@@ -22,6 +23,8 @@ const MENU_WIDTH = 304;
 export const DEVICE_LEAVE_MS = 220;
 /** How long the card shows a choice before it closes. */
 export const CHOICE_CONFIRM_MS = 1000;
+
+const CAST_KIND = { speaker: 'Speaker', tv: 'TV', group: 'Speaker group' } as const;
 
 type ListedDevice = { device: ConnectedDevice; entering: boolean; leaving: boolean };
 
@@ -60,7 +63,8 @@ export function useListedDevices(devices: ConnectedDevice[]): ListedDevice[] {
  * card (docs/playback_sessions.md, Phase 6 prep; Andreas, 2026-10-20). Each
  * choice is a full-width button, in a fixed order (Andreas, 2026-10-26):
  * Cast first ("Cast to a device" opens Chrome's device picker; no
- * <google-cast-launcher>, the card unmounts, #40), then this device, then the
+ * <google-cast-launcher>, the card unmounts, #40; the Android app lists the
+ * speakers and TVs themselves, and a tap casts), then this device, then the
  * user's other devices. The device that plays is always the one marked;
  * there is no "Playing on" line. This device's output is named and opens
  * Settings → Playback → Output. Last, Listen together (Phase 6): gigs nearby
@@ -193,6 +197,11 @@ export const ConnectMenuContent: React.FC<{ onDone: () => void }> = ({ onDone })
   }, [connectedDevices, follow, followedCast, myId, syncOn]);
   const listedDevices = useListedDevices(otherDevices);
   const cast = useCastStatus('connect');
+  // The Android app's own list, without the one that already plays this music (it has its own row).
+  const castRows = usePresenceList(
+    !cast.available || cast.needsRefresh || castConnected ? [] : (cast.devices ?? []).filter((device) => !(followedCast && device.name === follow?.name)),
+    (device) => device.id,
+  );
   const shared = useListenTogetherStore((s) => s.shared);
   const showingShared = useListenTogetherStore((s) => !!s.openedSessionId);
   const available = useListenTogetherStore((s) => s.available);
@@ -210,7 +219,7 @@ export const ConnectMenuContent: React.FC<{ onDone: () => void }> = ({ onDone })
   // A choice is acted on at once, but the card stays about a second, frozen
   // as it was, with the choice lit, before it closes (Andreas, 2026-10-24:
   // closing at once left him tapping again to make sure it took).
-  const live = { follow, followedCast, controlsFollowed, castDevice, listedDevices };
+  const live = { follow, followedCast, controlsFollowed, castDevice, listedDevices, castRows };
   // The device that casts: the one the followed Cast output comes from, or
   // this one. Moving the music to (or from) it ends that cast.
   const castingClientId = follow?.castingClientId ?? null;
@@ -242,6 +251,9 @@ export const ConnectMenuContent: React.FC<{ onDone: () => void }> = ({ onDone })
     sessionMirror.notePlayIntent();
     onDone();
   };
+  const castTo = (id: string) => pick(`cast:${id}`, () => {
+    if (castManager.castTo(id)) sessionMirror.notePlayIntent();
+  });
   const refreshToCast = () => castManager.reloadToCastAgain('connect-menu');
   // Hands the music back here (cast-ended-handoff), like the Cast dialog's Stop.
   const stopCasting = () => pick('stop-casting', () => { void castManager.disconnect(); });
@@ -311,7 +323,28 @@ export const ConnectMenuContent: React.FC<{ onDone: () => void }> = ({ onDone })
             onClick={chosen ? undefined : refreshToCast}
           />
         )}
-        {cast.available && !cast.needsRefresh && !view.castDevice && (
+        {view.castRows.length > 0 && (
+          <div className="connect-casts">
+            {view.castRows.map(({ item, key, entering, leaving }) => (
+              <div
+                key={key}
+                className={`connect-device${entering ? ' is-entering' : ''}${leaving ? ' is-leaving' : ''}`}
+                aria-hidden={leaving || undefined}
+              >
+                <div className="connect-device-inner">
+                  <ConnectOption
+                    icon={item.kind === 'tv' ? <Tv size={18} /> : <Speaker size={18} />}
+                    title={item.name}
+                    detail={CAST_KIND[item.kind]}
+                    chosen={isChosen(`cast:${key}`)}
+                    onClick={leaving || chosen || cast.busy ? undefined : () => castTo(key)}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {cast.available && !cast.devices && !cast.needsRefresh && !view.castDevice && (
           <ConnectOption
             icon={cast.busy ? <Loader2 size={18} className="connect-spinner" /> : <Cast size={18} />}
             title="Cast to a device"

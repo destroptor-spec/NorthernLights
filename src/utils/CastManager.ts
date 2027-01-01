@@ -1,4 +1,4 @@
-import { nativeBridge, type NativeEvent } from './nativeBridge';
+import { nativeBridge, type NativeCastDevice, type NativeEvent } from './nativeBridge';
 import { toNativeEntry } from './NativePlaybackManager';
 import { isFollowedOutputPlaying } from './sessionFollow';
 import { CastPlaybackConfirmation } from './castPlaybackConfirmation';
@@ -447,6 +447,7 @@ export class CastManager {
 
     private nativeSessionId = '';
     private nativeDeviceName = '';
+    private nativeDevices: NativeCastDevice[] | null = null;
 
     private constructor() {
         if (nativeBridge) {
@@ -469,6 +470,9 @@ export class CastManager {
         if (!nativeBridge) return;
         if (event.type === 'castError') {
             this.setHealthStatus('error', 'Couldn’t cast to this device. Check that it can reach your server.');
+        } else if (event.type === 'castDevices') {
+            this.nativeDevices = [...event.devices].sort((a, b) => a.name.localeCompare(b.name));
+            this.notifyStateChange();
         } else if (event.type === 'castFollowAck') {
             this.receiverFollowAcks.acknowledge(event);
         } else if (event.type === 'castState') {
@@ -1565,6 +1569,24 @@ export class CastManager {
         this.followAtLaunch = sessionFollow ? { follow: { ...sessionFollow }, at: Date.now() } : null;
     }
 
+    /** The Cast devices the Android app lists; null where only a picker knows them (browsers, older apps). */
+    public getCastDevices(): NativeCastDevice[] | null {
+        return this.nativeDevices;
+    }
+
+    /** In the Android app: casts to one of `getCastDevices()`, with no picker. */
+    public castTo(deviceId: string): boolean {
+        if (!nativeBridge || this.state !== 'NOT_CONNECTED') return false;
+        this.noteNativeLaunch();
+        nativeBridge.send({ type: 'castTo', id: deviceId });
+        return true;
+    }
+
+    private noteNativeLaunch() {
+        this.setHealthStatus('idle', '');
+        this.noteFollowAtLaunch();
+    }
+
     /**
      * Opens Chrome's Cast device picker from the Connect menu, in place of a
      * tap on <google-cast-launcher>, and must run inside the tap's handler
@@ -1582,8 +1604,7 @@ export class CastManager {
     public openCastPicker(reason: string): 'opened' | 'pending' | 'unavailable' {
         if (nativeBridge) {
             if (this.state !== 'NOT_CONNECTED') return 'unavailable';
-            this.setHealthStatus('idle', '');
-            this.noteFollowAtLaunch();
+            this.noteNativeLaunch();
             nativeBridge.send({ type: 'chooseCast' });
             return 'opened';
         }

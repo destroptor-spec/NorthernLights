@@ -17,6 +17,7 @@ import com.google.android.gms.cast.framework.CastStateListener
 import com.google.android.gms.cast.framework.OptionsProvider
 import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.cast.framework.SessionProvider
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -60,10 +61,11 @@ class NativeCast(
     private val router by lazy { MediaRouter.getInstance(app) }
     private var lookingFor: MediaRouteSelector? = null
     private val routes = object : MediaRouter.Callback() {
-        override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) = publish()
-        override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = publish()
-        override fun onRouteRemoved(router: MediaRouter, route: MediaRouter.RouteInfo) = publish()
+        override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) = sendDevices()
+        override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = sendDevices()
+        override fun onRouteRemoved(router: MediaRouter, route: MediaRouter.RouteInfo) = sendDevices()
     }
+    private var sentDevices = ""
 
     /** The app is on screen: speakers and TVs are looked for, and the Connect menu offers what is there. */
     var visible = false
@@ -93,6 +95,8 @@ class NativeCast(
         val server = credentials.server ?: return
         if (credentials.appKeyId == null || id.isBlank() || !CastQueue.reachableOrigin(server)) return
         if (sdk != null && id == clientId) {
+            sentDevices = "" // a page that was reloaded knows nothing
+            sendDevices()
             publish()
             playback?.reportVolume()
             return
@@ -151,7 +155,35 @@ class NativeCast(
         if (wanted == lookingFor) return
         if (lookingFor != null) router.removeCallback(routes)
         lookingFor = wanted
-        if (wanted != null) router.addCallback(wanted, routes, MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY)
+        if (wanted == null) return
+        router.addCallback(wanted, routes, MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY)
+        sendDevices()
+    }
+
+    private fun devices() = lookingFor?.let { wanted ->
+        router.routes.filter { !it.isDefault && !it.isBluetooth && it.isEnabled && it.matchesSelector(wanted) }
+    }.orEmpty()
+
+    /** The speakers and TVs the Connect menu lists, told only when they change: Android also reports every volume step. */
+    private fun sendDevices() {
+        val list = JSONArray(devices().map {
+            JSONObject().put("id", it.id).put("name", it.name).put("kind", when (it.deviceType) {
+                MediaRouter.RouteInfo.DEVICE_TYPE_TV -> "tv"
+                MediaRouter.RouteInfo.DEVICE_TYPE_GROUP -> "group"
+                else -> "speaker"
+            })
+        })
+        if (list.toString() == sentDevices) return
+        sentDevices = list.toString()
+        send?.invoke(JSONObject().put("type", "castDevices").put("devices", list))
+        publish()
+    }
+
+    /** Casts to a device the page listed. The SDK starts the session when its route is chosen, as Android's own list does it. */
+    fun castTo(id: String) {
+        if (sdk == null || session != null || connecting) return
+        val route = devices().find { it.id == id }
+        if (route == null) error() else runCatching { route.select() }.onFailure { error() }
     }
 
     private fun deviceKnown(): Boolean {
