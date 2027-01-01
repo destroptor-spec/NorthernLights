@@ -2,13 +2,21 @@
 
 ## [Unreleased]
 
+## [v1.1.0-rc.4] - 2027-01-01
+
+Speakers and TVs right in the Android app's Connect menu.
+
+### Updating
+- **No database changes:** this preview adds no schema migrations. Update with `./norsona-update 1.1.0-rc.4`.
+- **A new Android app, 1.2.0-rc.2**, attached to this release. It installs over the one you have. Casting needs server 1.1.0-rc.3 or newer, and the list of devices in Connect needs this one.
+
 ### Changes
+- **Connect lists your speakers and TVs in the Android app:** tap one to cast, instead of going through Google's own window. In a browser nothing changes: there only Chrome may show the list.
 - **Get the Android app from Profile:** on an Android phone it offers the signed app with the steps to install it, and on a computer a QR code to open the same page on your phone. The page needs no sign-in. The app appears once a release that carries it is published.
 - **The Android app says when there is a newer version:** once as a message, then with a dot on Profile. App updates shows what is new and downloads it in the phone's browser. The server's daily update check finds it, so it follows the same switch.
 
 ### Fixes
-- **Cast devices show up in the Android app** (app 1.2.0-rc.2): the app never started looking for speakers and TVs until you left it and came back, so Connect had no Cast to a device.
-- **Connect lists your speakers and TVs in the Android app** (app 1.2.0-rc.2): tap one to cast, instead of going through Google's own window. In a browser nothing changes: there only Chrome may show the list.
+- **Cast devices show up as soon as the Android app is open:** it used to look for speakers and TVs only after you had left it and come back.
 
 ## [v1.1.0-rc.3] - 2026-12-31
 
