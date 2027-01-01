@@ -211,7 +211,23 @@ describe('following another device', () => {
       sessionId: 'session-1', revision: 12, outputId: 'phone', generation: 4,
       report: { state: 'playing', queueEntryId: uuid(2), positionMs: 32_000 },
     });
+    await jest.advanceTimersByTimeAsync(100);
     expect(store.getState().sessionFollow).toMatchObject({ volume: 0.35, positionMs: 32_000 });
+  });
+
+  it('goes straight to the newest of the reports a sleeping page missed', async () => {
+    const { store, source, connect } = setup();
+    await connect();
+    const shown = jest.spyOn(store.getState(), 'setSessionFollow');
+    for (let i = 1; i <= 400; i++) {
+      source().emit('playbackSession.progress', {
+        sessionId: 'session-1', revision: 12, outputId: 'phone', generation: 4,
+        report: { state: 'playing', queueEntryId: uuid(2), positionMs: i * 100, ...(i === 200 ? { volume: 0.6 } : {}) },
+      });
+    }
+    await jest.advanceTimersByTimeAsync(100);
+    expect(shown.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(store.getState().sessionFollow).toMatchObject({ positionMs: 40_000, volume: 0.6 });
   });
 
   it('only moves the current track when the queue is the same', async () => {

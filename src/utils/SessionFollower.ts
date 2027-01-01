@@ -116,6 +116,8 @@ const RECONNECT_DELAY_MS = 15_000;
 /** Edits made in quick succession (a drag) go as one patch. */
 const QUEUE_EDIT_DELAY_MS = 250;
 const TICK_MS = 1_000;
+/** Progress reports closer together than this show only the newest. */
+const PROGRESS_GAP_MS = 100;
 const EVENT_SOURCE_CLOSED = 2;
 const SESSION_EVENTS = [
   'playbackSession.created',
@@ -184,6 +186,8 @@ export class SessionFollower {
   private fetching = false;
   private refetch: string | null = null;
   private rendering = false;
+  private progressTimer: ReturnType<typeof setTimeout> | null = null;
+  private waitingProgress: { data: ProgressData; at: number } | null = null;
   private editTimer: ReturnType<typeof setTimeout> | null = null;
   private editing = false;
   private editAgain = false;
@@ -437,6 +441,9 @@ export class SessionFollower {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.stopTicker();
+    if (this.progressTimer) clearTimeout(this.progressTimer);
+    this.progressTimer = null;
+    this.waitingProgress = null;
     this.session = null;
     this.follow = null;
     this.generations.clear();
@@ -494,6 +501,8 @@ export class SessionFollower {
   private async onEvent(type: typeof SESSION_EVENTS[number], data: Record<string, unknown>) {
     const sessionId = typeof data.sessionId === 'string' ? data.sessionId : null;
     const myId = this.options!.clientId();
+    // What was reported before this event is taken in before it.
+    if (type !== 'playbackSession.progress') this.takeWaitingProgress();
     if (TOGETHER_EVENTS.has(type)) {
       this.options!.onTogetherEvent?.(type, data);
       return;
@@ -556,7 +565,7 @@ export class SessionFollower {
         return;
       }
       case 'playbackSession.progress':
-        this.onProgress(data as unknown as ProgressData, myId);
+        this.hearProgress(data as unknown as ProgressData);
         return;
       default: {
         // created / updated: read the session when it is news.
@@ -584,9 +593,39 @@ export class SessionFollower {
     await this.options!.mirror.noteReplaced(sessionId, generation, replacement);
   }
 
-  private onProgress(data: ProgressData, myId: string) {
-    if (!data?.sessionId || data.outputId === myId || !data.report) return;
-    this.heardAt.set(data.outputId, Date.now());
+  /**
+   * A report shows at once, and the newest of those right behind it a moment
+   * later. A page that slept hears every report it missed on waking: it goes
+   * to where the music is now instead of drawing each step there.
+   */
+  private hearProgress(data: ProgressData) {
+    const waiting = this.waitingProgress?.data;
+    if (waiting && (waiting.sessionId !== data.sessionId || waiting.outputId !== data.outputId)) this.takeWaitingProgress();
+    if (this.progressTimer) {
+      // The volume only comes along when it is known: keep the last one said.
+      const volume = data.report?.volume ?? waiting?.report?.volume;
+      this.waitingProgress = {
+        data: volume === undefined || !data.report ? data : { ...data, report: { ...data.report, volume } },
+        at: Date.now(),
+      };
+      return;
+    }
+    this.progressTimer = setTimeout(() => {
+      this.progressTimer = null;
+      this.takeWaitingProgress();
+    }, PROGRESS_GAP_MS);
+    this.onProgress(data, Date.now());
+  }
+
+  private takeWaitingProgress() {
+    const waiting = this.waitingProgress;
+    this.waitingProgress = null;
+    if (waiting) this.onProgress(waiting.data, waiting.at);
+  }
+
+  private onProgress(data: ProgressData, at: number) {
+    if (!data?.sessionId || data.outputId === this.options!.clientId() || !data.report) return;
+    this.heardAt.set(data.outputId, at);
     const follow = this.follow;
     if (!follow || this.session?.id !== data.sessionId || follow.generation !== data.generation
       || data.revision > (this.session?.revision ?? 0)) {
@@ -600,7 +639,7 @@ export class SessionFollower {
       state: data.report.state,
       entryId: data.report.queueEntryId,
       positionMs: data.report.positionMs,
-      anchorMs: Date.now(),
+      anchorMs: at,
       ...(data.report.volume !== undefined ? { volume: data.report.volume } : {}),
     };
     this.render();
