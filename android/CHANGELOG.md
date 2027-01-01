@@ -2,6 +2,10 @@
 
 What changed in the app itself, by its own version (`norsona.version` in `gradle.properties`). The lines under a version are shown to listeners when it is offered to them, so write them for people.
 
+## 1.2.0-rc.3
+
+- No more black screen when you come back: Norsona's picture with a spinner shows until the page is ready, and a page Android had closed opens again.
+
 ## 1.2.0-rc.2
 
 - Cast devices show up in the Connect menu as soon as the app is open. Before, it could take leaving the app and coming back.

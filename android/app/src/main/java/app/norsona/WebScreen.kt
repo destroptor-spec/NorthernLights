@@ -58,6 +58,18 @@ class WebScreen(
 
     fun open(page: String?) = view.loadUrl(page?.takeIf { isOurs(Uri.parse(it)) } ?: "$server/")
 
+    /** Calls [then] once the page answers and what it shows now is on the screen. */
+    fun whenDrawn(then: () -> Unit) {
+        view.evaluateJavascript("0") {
+            var called = false
+            val once = { if (!called) { called = true; then() } }
+            view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) = once()
+            })
+            view.postDelayed(once, DRAWN_AT_LATEST_MS) // it answers, so never keep it covered
+        }
+    }
+
     fun close() {
         files?.onReceiveValue(null)
         (view.parent as? ViewGroup)?.removeView(view)
@@ -134,5 +146,9 @@ class WebScreen(
     fun onFilesChosen(resultCode: Int, data: Intent?) {
         files?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
         files = null
+    }
+
+    private companion object {
+        const val DRAWN_AT_LATEST_MS = 1_000L
     }
 }

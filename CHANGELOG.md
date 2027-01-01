@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixes
+- **Coming back to Norsona while casting no longer freezes it:** the web app ignored taps, and the Android app could stay black, for longer the more songs were in the queue and the longer the phone had been away. Every status from the speaker saved the whole queue again, and they all ran at once on waking. Now only real changes are saved, and a device that follows another goes straight to where the music is instead of through every update it missed.
+- **No black screen in the Android app (1.2.0-rc.3):** when the page isn't ready as you come back, Norsona's picture with a spinner shows until it is, and a page Android had closed in the meantime opens again.
+
 ## [v1.1.0-rc.4] - 2027-01-01
 
 Speakers and TVs right in the Android app's Connect menu.

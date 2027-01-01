@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Continues Android's own start picture until the first web screen is drawn. -->
+<!-- Continues Android's own start picture until the first web screen is drawn, and stands in for a page too busy to draw. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/background">
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/background" android:clickable="true">
     <ImageView android:layout_width="160dp" android:layout_height="160dp" android:layout_gravity="center"
         android:importantForAccessibility="no" android:src="@mipmap/ic_launcher" />
+    <ProgressBar android:id="@+id/spinner" android:layout_width="32dp" android:layout_height="32dp" android:layout_gravity="center"
+        android:layout_marginTop="120dp" android:alpha="0" android:indeterminateTint="@color/primary" />
 </FrameLayout>

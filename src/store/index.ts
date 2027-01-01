@@ -8,6 +8,7 @@ import { normalizeHubPlaylistCount } from '../../shared/hubPlaylists';
 import { DEFAULT_LOG_LEVEL, isLogLevel, type LogLevel, type ServerLoggingSetting } from '../../shared/logging';
 import { create, StateCreator } from 'zustand';
 import { persist, PersistOptions } from 'zustand/middleware';
+import { changedStorage, forSameList } from '../utils/changedStorage';
 import { buildTrackUrls } from '../utils/trackUrls';
 import type { TrackInfo } from '../utils/fileSystem';
 import { ARTIST_DEFAULT_FILTER_STATE, ALBUM_DEFAULT_FILTER_STATE } from '../utils/filterState';
@@ -167,6 +168,9 @@ async function postSettings(authHeaders: Record<string, string>, settings: Recor
     throw new Error(data.error || 'Could not save the setting.');
   }
 }
+
+// The queue as it is saved, without the browser's file handles.
+const keptQueue = forSameList((queue: TrackInfo[]) => queue.map(({ fileHandle: _fileHandle, ...track }) => track));
 
 let pendingLocalStart: { index: number; positionSeconds: number } | null = null;
 // The listener chose "on this device" in "Play where?": the next routed
@@ -1192,13 +1196,17 @@ export const usePlayerStore = create<PlayerState>()(
           // durationchange fires with the real total and we accept it.
           if (isFinite(duration) && duration > 0) {
             const current = getPlaybackTimeSnapshot().duration;
-            if (duration >= current || current === 0) {
+            if (duration > current) {
               setPlaybackDuration(duration);
               persistContinuitySnapshot(true);
             }
           }
         },
+        // A Cast device and the Android player repeat what they play every few
+        // seconds. Only news is taken on: a phone that slept gets an hour of
+        // repeats at once.
         onPlayStateChange: (state) => {
+          if (get().playbackState === state) return;
           set({ playbackState: state });
           persistContinuitySnapshot(true);
         },
@@ -1229,7 +1237,7 @@ export const usePlayerStore = create<PlayerState>()(
         },
         onVolumeChange: (volume) => {
           // Sync volume from cast device → store (e.g., changed via Google Home)
-          set({ volume });
+          if (get().volume !== volume) set({ volume });
         },
         onMuteChange: (_muted) => {
           // When muted, show volume as 0; volume will restore via VOLUME_LEVEL_CHANGED
@@ -1262,7 +1270,7 @@ export const usePlayerStore = create<PlayerState>()(
           }
         },
         onBufferingChange: (isBuffering) => {
-          set({ isBuffering });
+          if (get().isBuffering !== isBuffering) set({ isBuffering });
         },
         onSleepTimerEnded: () => {
           clearSleepTimers();
@@ -1274,7 +1282,7 @@ export const usePlayerStore = create<PlayerState>()(
       // Wire up CastManager state changes to the store
       setTimeout(() => {
         castManager.addStateChangeListener((castState) => {
-          set({ castConnected: castState === 'CONNECTED' });
+          if (get().castConnected !== (castState === 'CONNECTED')) set({ castConnected: castState === 'CONNECTED' });
           const state = get();
           if (!playbackManager.managesQueue && state.prebufferPolicy !== 'off') {
             preloadManager.prewarmNext(state.playlist, state.currentIndex, state.streamingQuality, {
@@ -3959,6 +3967,7 @@ export const usePlayerStore = create<PlayerState>()(
     },
     {
       name: "player-store",
+      storage: changedStorage<Partial<PlayerState>>(),
       // Only persist lightweight user settings, NOT the library.
       // The library is always fetched fresh from the server on boot.
       merge: (persisted, current) => restorePersistedPlayerState(persisted, current),
@@ -4013,10 +4022,7 @@ export const usePlayerStore = create<PlayerState>()(
         audioOutputDeviceId: state.audioOutputDeviceId,
         audioOutputDeviceLabel: state.audioOutputDeviceLabel,
         // Persist playlist and stable playback state; resume position is handled by the throttled continuity snapshot.
-        playlist: state.playlist ? state.playlist.map((t: TrackInfo) => {
-          const { fileHandle, ...rest } = t;
-          return rest;
-        }) : [],
+        playlist: state.playlist ? keptQueue(state.playlist) : [],
         currentIndex: state.currentIndex,
         queueSource: state.queueSource,
         resumeStalenessDays: state.resumeStalenessDays,

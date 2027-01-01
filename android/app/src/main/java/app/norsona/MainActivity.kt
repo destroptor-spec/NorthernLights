@@ -34,12 +34,15 @@ class MainActivity : Activity(), WebBridge.Screen {
     private lateinit var outputs: OutputName
     private lateinit var root: FrameLayout
     private lateinit var cover: View
+    private lateinit var spinner: View
     private lateinit var server: ServerScreen
     private var web: WebScreen? = null
     private var dark = false
     private var onScreen = false
     private var controller: ListenableFuture<MediaController>? = null
-    private val showAnyway = Runnable { onFirstScreen() }
+    private val showAnyway = Runnable { showPage() }
+    private val showCover = Runnable { cover() }
+    private val showSpinner = Runnable { spinner.animate().alpha(1f).setDuration(150) }
     private val leaveAnyway = Runnable { moveTaskToBack(true) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,6 +55,7 @@ class MainActivity : Activity(), WebBridge.Screen {
         outputs = OutputName(this, bridge::setOutput)
         server = ServerScreen(this, ::useServer)
         cover = layoutInflater.inflate(R.layout.start, null)
+        spinner = cover.findViewById(R.id.spinner)
         root = FrameLayout(this).apply {
             addView(cover, MATCH_PARENT, MATCH_PARENT)
             addView(server.view, MATCH_PARENT, MATCH_PARENT)
@@ -74,11 +78,12 @@ class MainActivity : Activity(), WebBridge.Screen {
         onScreen = true
         PlaybackService.current?.cast?.visible = true
         outputs.start()
-        if (web?.crashed == true) openWeb(web?.lastPage)
+        if (web?.crashed == true) openWeb(web?.lastPage) else waitForPage()
     }
 
     override fun onStop() {
         onScreen = false
+        main.removeCallbacks(showCover)
         PlaybackService.current?.cast?.visible = false
         outputs.stop()
         super.onStop()
@@ -112,13 +117,13 @@ class MainActivity : Activity(), WebBridge.Screen {
     private fun openWeb(page: String? = null) {
         val address = credentials.server ?: return
         web?.close()
-        cover.visibility = View.VISIBLE
-        cover.alpha = 1f
+        cover()
         web = WebScreen(
             this, address, bridge,
             onUnreachable = { server.show(address, "Norsona at ${address.substringAfter("://")} doesn't answer.") },
-            // On screen: open it again. Out of sight: wait until it is needed.
-            onCrash = { bridge.forgetPage(); if (hasWindowFocus()) openWeb(web?.lastPage) },
+            // On screen: open it again. Out of sight: wait until it is needed. Android often says a
+            // page is gone just as the listener comes back, before the window has the focus.
+            onCrash = { bridge.forgetPage(); if (onScreen) openWeb(web?.lastPage) },
         ).also {
             root.addView(it.view, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             it.open(page)
@@ -139,7 +144,36 @@ class MainActivity : Activity(), WebBridge.Screen {
 
     override fun onFirstScreen() {
         BuildHooks.log("first-screen")
+        web?.whenDrawn(::showPage)
+    }
+
+    /** Back from elsewhere: a page too busy to draw is black, so the start picture stands in for it. */
+    private fun waitForPage() {
+        val page = web ?: return
+        if (cover.visibility == View.VISIBLE) return // still opening
+        main.removeCallbacks(showCover)
+        main.postDelayed(showCover, PAGE_ANSWER_MS)
+        page.whenDrawn { if (page === web) showPage() }
+    }
+
+    private fun cover() {
+        main.removeCallbacks(showCover)
+        main.removeCallbacks(showSpinner)
+        cover.animate().cancel()
+        cover.alpha = 1f
+        cover.visibility = View.VISIBLE
+        spinner.animate().cancel()
+        spinner.alpha = 0f
+        main.postDelayed(showSpinner, SPINNER_AFTER_MS)
+        BuildHooks.log("cover")
+    }
+
+    private fun showPage() {
         main.removeCallbacks(showAnyway)
+        main.removeCallbacks(showCover)
+        main.removeCallbacks(showSpinner)
+        if (cover.visibility != View.VISIBLE) return
+        BuildHooks.log("page-shown")
         cover.animate().alpha(0f).setDuration(150).withEndAction { cover.visibility = View.GONE }
     }
 
@@ -195,6 +229,8 @@ class MainActivity : Activity(), WebBridge.Screen {
     private companion object {
         const val PAGE = "page"
         const val START_PICTURE_MS = 6_000L
+        const val PAGE_ANSWER_MS = 250L
+        const val SPINNER_AFTER_MS = 500L
         const val BACK_ANSWER_MS = 400L
     }
 }

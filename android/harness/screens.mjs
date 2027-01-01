@@ -165,6 +165,39 @@ export function screenChecks(device, network, server) {
       third.close();
       return `music went on through a reload and a crash of the page (${(lastTick().position / 1000).toFixed(0)} s in), and the page shows it again`;
     },
+    async 'app-return'() {
+      const { page } = await playAlbum('Noise');
+      const leave = async () => { await device.shell('input keyevent KEYCODE_HOME'); await sleep(1500); };
+      const named = (name) => (event) => event.event === name;
+      // A page that answers is simply there again.
+      await leave();
+      let mark = device.mark();
+      await device.open();
+      await sleep(1500);
+      check(!device.since(mark, 'cover').length, 'the start picture showed over a page that was ready');
+      // One that is busy is black until it is done: the start picture, then the page.
+      await leave();
+      await page.run(() => { setTimeout(() => { const end = Date.now() + 6000; while (Date.now() < end); }, 300); });
+      await sleep(600);
+      mark = device.mark();
+      await device.shell(`am start -n ${PACKAGE}/.MainActivity`); // open() waits until the page is drawn
+      const covered = await device.wait('the start picture', mark, named('cover'), 4);
+      await sleep(900);
+      await device.adb('shell', 'screencap -p /sdcard/return.png');
+      await device.adb('pull', '/sdcard/return.png', path.join(STATE, 'return.png'));
+      const shown = await device.wait('the page', mark, named('page-shown'), 12);
+      check(shown.ms - covered.ms > 2000, `the start picture went after ${shown.ms - covered.ms} ms, before the page was done`);
+      // One Android ended meanwhile opens again.
+      await leave();
+      await page.crash();
+      mark = device.mark();
+      await device.open();
+      await device.wait('the page Android had ended', mark, named('page-shown'), 20);
+      const again = await openPage(device);
+      await showsPlaying(again, 'Noise 1', 10);
+      again.close();
+      return `a busy page was covered for ${shown.ms - covered.ms} ms, a ready one never, and one that had ended opened again`;
+    },
     async 'app-back'() {
       const { page, mark } = await playAlbum('Pictures');
       const back = () => device.shell('input keyevent KEYCODE_BACK');
