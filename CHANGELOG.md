@@ -8,6 +8,7 @@
 
 ### Fixes
 - **Cast devices show up in the Android app** (app 1.2.0-rc.2): the app never started looking for speakers and TVs until you left it and came back, so Connect had no Cast to a device.
+- **Connect lists your speakers and TVs in the Android app** (app 1.2.0-rc.2): tap one to cast, instead of going through Google's own window. In a browser nothing changes: there only Chrome may show the list.
 
 ## [v1.1.0-rc.3] - 2026-12-31
 

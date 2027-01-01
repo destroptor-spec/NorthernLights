@@ -7,7 +7,7 @@ import { castManager } from '../../utils/CastManager';
 import { sessionMirror } from '../../utils/SessionMirror';
 import type { CastStatus } from '../../hooks/useCastStatus';
 
-const noCast: CastStatus = { available: false, connected: false, busy: false, deviceName: '', needsRefresh: false };
+const noCast: CastStatus = { available: false, connected: false, busy: false, deviceName: '', needsRefresh: false, devices: null };
 let mockCast: CastStatus = noCast;
 jest.mock('../../hooks/useCastStatus', () => ({ useCastStatus: () => mockCast }));
 
@@ -379,5 +379,39 @@ describe("taps inside the open card never reach what the button sits in (the min
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
     }
+  });
+});
+
+describe('in the Android app, which lists the Cast devices itself', () => {
+  const devices: CastStatus['devices'] = [
+    { id: 'r1', name: 'Kitchen', kind: 'speaker' },
+    { id: 'r2', name: 'Living room', kind: 'tv' },
+    { id: 'r3', name: 'NAD Forstærker', kind: 'group' },
+  ];
+
+  test('each device has its row, a tap casts to it, and nothing opens a picker', () => {
+    mockCast = { ...noCast, available: true, devices };
+    const castTo = jest.spyOn(castManager, 'castTo').mockReturnValue(true);
+    const intent = jest.spyOn(sessionMirror, 'notePlayIntent').mockImplementation(() => undefined);
+    setup({});
+    expect(screen.queryByRole('button', { name: /Cast to a device/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /NAD Forstærker Speaker group/ })).toBeTruthy();
+    act(() => { screen.getByRole('button', { name: /Living room TV/ }).click(); });
+    expect(castTo).toHaveBeenCalledWith('r2');
+    expect(intent).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Living room').closest('button')!.className).toContain('is-chosen');
+  });
+
+  test('the device that already plays this music has one row, and a connecting cast takes no second tap', () => {
+    mockCast = { ...noCast, available: true, busy: true, devices };
+    setup({ sessionFollow: follow() });
+    expect(screen.getAllByText('NAD Forstærker')).toHaveLength(1);
+    expect((screen.getByRole('button', { name: /Kitchen Speaker/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('no devices found: no row at all', () => {
+    mockCast = { ...noCast, available: true, devices: [] };
+    setup({});
+    expect(screen.queryByRole('button', { name: /Cast to a device/ })).toBeNull();
   });
 });

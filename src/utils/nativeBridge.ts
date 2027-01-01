@@ -36,7 +36,9 @@ export interface NativePlayerSettings {
 
 export type NativeCommand =
   | { type: 'hello'; clientId: string }
+  /** Android's own list, for an app that doesn't send `castDevices`. */
   | { type: 'chooseCast' }
+  | { type: 'castTo'; id: string }
   | { type: 'castStart'; sessionId: string; entries: NativeQueueEntry[]; index: number; positionMs: number; playing: boolean }
   | { type: 'castEnd'; sessionId: string; resume: boolean; stopReceiver: boolean }
   | { type: 'castFollow'; requestId: number; sessionId: string; outputId: string; generation: number }
@@ -77,6 +79,13 @@ export interface NativePlayerState {
   buffering: boolean;
 }
 
+/** A speaker, TV or group the app found. `id` is Android's, and only good while the device is listed. */
+export interface NativeCastDevice {
+  id: string;
+  name: string;
+  kind: 'speaker' | 'tv' | 'group';
+}
+
 // A relayed status can contain a signed content URL. Whitelist only playback fields.
 export interface NativeCastStatus {
   type: 'aurora.status';
@@ -92,6 +101,7 @@ export interface NativeCastStatus {
 
 export type NativeEvent =
   | { type: 'castState'; state: 'NO_DEVICES_AVAILABLE' | 'NOT_CONNECTED' | 'CONNECTING' | 'CONNECTED'; sessionId: string; name: string; canFollow: boolean; following: boolean; mediaEnded?: boolean }
+  | { type: 'castDevices'; devices: NativeCastDevice[] }
   | { type: 'castJoin'; sessionId: string; name: string; owner: string; restoreEntry?: string }
   | { type: 'castFollowAck'; requestId: number; ok: boolean }
   | { type: 'castVolume'; level: number }

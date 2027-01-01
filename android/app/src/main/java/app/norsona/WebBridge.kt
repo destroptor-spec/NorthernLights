@@ -80,6 +80,7 @@ class WebBridge(private val credentials: Credentials, private val screen: Screen
                 if (credentials.appKeyId != null) player.cast.configure(castClientId)
             }
             "chooseCast" -> screen.chooseCast()
+            "castTo" -> player.cast.castTo(command.getString("id"))
             "castStart" -> {
                 val tracks = command.getJSONArray("entries").objects().map(Track::of)
                 player.cast.accept(command.getString("sessionId"), tracks, command.getInt("index"),

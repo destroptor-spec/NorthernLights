@@ -1,6 +1,6 @@
 # Google Cast in the Android app
 
-This is the first Android sender implementation, in version 1.2.0 of the app. A tap on **Connect → Cast to a device** opens Android's route chooser. The selected speaker or TV downloads the music directly from the listener's server. The phone sends playback commands and shows the receiver's progress.
+This is the first Android sender implementation, in version 1.2.0 of the app. **Connect** lists the speakers, groups and TVs nearby, and a tap on one casts to it. The selected speaker or TV downloads the music directly from the listener's server. The phone sends playback commands and shows the receiver's progress.
 
 Use the APK and the server's web build from this branch together. The APK contains the sender. The server delivers the screens and their half of the bridge. The existing server API and receiver already support this flow. Physical playback still needs verification.
 
@@ -35,6 +35,7 @@ After a LOAD supplies media access, a capable receiver advertises `session-follo
 | Step | Android behavior |
 | --- | --- |
 | Discover | [NativeCast](../android/app/src/main/java/app/norsona/NativeCast.kt) reads the configured ID after pairing. It sets up the Cast framework for that server and uses its route selector. A failed config fetch is tried again after 5 seconds, then ever less often, up to every 5 minutes. While the app is on screen it asks Android for Cast devices itself: the SDK only starts looking when the app comes to the front after the SDK has started, and here it starts with the app already open. |
+| Choose | The app sends the page its devices (`castDevices`: route ID, name, kind) when the list changes, and Connect shows a row for each. A tap sends `castTo`, and selecting that route makes the SDK start the session. A page from an older server has no such rows; its **Cast to a device** sends `chooseCast`, which opens Android's own chooser. An older app sends no list, so a newer page shows that row too. |
 | Join | The native sender requests the receiver's status, then asks the page for a queue. The page checks for playback elsewhere and sends entry IDs, track metadata, position and play intent. A fresh idle route gets a volume ceiling of 30%. Joining an existing session leaves its volume alone. |
 | Transfer | [NorsonaPlayer](../android/app/src/main/java/app/norsona/NorsonaPlayer.kt) pauses and clears local ExoPlayer. [CastMedia](../android/app/src/main/java/app/norsona/CastMedia.kt) builds the LOAD. Kotlin uses the paired app key to obtain media access and signed covers. The page never passes that key, a login or a receiver credential across the bridge. |
 | Control | [NativePlaybackManager](../src/utils/NativePlaybackManager.ts) and [WebBridge](../android/app/src/main/java/app/norsona/WebBridge.kt) carry the existing player commands and numbered state updates. [CastPlayback](../android/app/src/main/java/app/norsona/CastPlayback.kt) uses the remote client and receiver messages. Changing tracks leaves the Cast volume alone. A song that fails is reported and can be skipped or played again; the session ends only when nothing has played in it yet. |
@@ -50,7 +51,7 @@ A server that successfully returns an empty receiver ID selects Google's Default
 
 Use a paired Android phone with Google Play services, a reachable HTTPS server and a Cast device on the same discovery network. Record the APK and server revisions, Android version, receiver model, receiver configuration and sync setting. Separate an SDK connection from actual audible playback.
 
-1. Check discovery with no routes, a speaker, a group and a TV. Cancel the chooser and confirm local playback continues. Check Bluetooth separately. Switch servers and verify the configured receiver changes. Also try a server with a blank ID.
+1. Check discovery with no routes, a speaker, a group and a TV. Switch a device off and on with Connect open and watch its row go and return. Close Connect without choosing and confirm local playback continues. Check Bluetooth separately. Switch servers and verify the configured receiver changes. Also try a server with a blank ID.
 2. Cast while playing, paused and idle. Compare the selected occurrence, position, artwork, sound and volume on both ends. Try an album with the same song twice, a high sample rate source and a long queue. Verify only one output is audible.
 3. Exercise pause, resume, seek, skip, volume, Play Next, append, reorder, undo, shuffle, repeat and a queue replacement. Cross the first 30 items. Let the queue end, then play again. Check the phone's notification, lock screen, hardware keys and sleep timer.
 4. With sync off, lock the phone and let the queue advance. With sync on, confirm handover and play for at least 75 minutes across credential renewal. Close the sender, control playback from the PWA and check for duplicate plays or listens.

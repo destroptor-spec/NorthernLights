@@ -5,6 +5,7 @@ What changed in the app itself, by its own version (`norsona.version` in `gradle
 ## 1.2.0-rc.2
 
 - Cast devices show up in the Connect menu as soon as the app is open. Before, it could take leaving the app and coming back.
+- Your speakers and TVs are listed right in the Connect menu: tap one to cast, with no extra window. Needs the newest server; with an older one, Cast to a device opens the list as before.
 
 ## 1.2.0-rc.1
 

@@ -12572,6 +12572,21 @@ a.rays-chip:focus-visible {
   flex-direction: column;
   margin-top: -12px; /* the rows carry their own 8px spacing, so it folds away with them */
 }
+/* The Android app's Cast devices, first in the options: here the spacing is
+   under each row, so it folds away too. */
+.connect-casts {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: -8px;
+  /* A house full of speakers scrolls here, so the rest of the card stays in reach. */
+  max-height: 45dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none; /* it would take width from the rows */
+}
+.connect-casts .connect-device-inner {
+  padding: 0 0 8px;
+}
 /* A device row folds open or closed (grid rows 0fr <-> 1fr) as it fades, so
    the card's height follows smoothly when a device comes or goes. */
 .connect-device {

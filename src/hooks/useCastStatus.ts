@@ -1,4 +1,4 @@
-import { nativeBridge } from '../utils/nativeBridge';
+import { nativeBridge, type NativeCastDevice } from '../utils/nativeBridge';
 import { useEffect, useState } from 'react';
 import { castManager, type CastHealthStatus } from '../utils/CastManager';
 
@@ -13,6 +13,8 @@ export interface CastStatus {
   deviceName: string;
   /** Chrome still holds this tab's cast after a takeover: casting again takes a page reload. */
   needsRefresh: boolean;
+  /** The devices to list, in the Android app. Null: only a picker can show them. */
+  devices: NativeCastDevice[] | null;
 }
 
 /**
@@ -28,11 +30,14 @@ export function useCastStatus(surface: string): CastStatus {
   const [deviceName, setDeviceName] = useState(castManager.getCastDeviceName());
   const [needsRefresh, setNeedsRefresh] = useState(() => castManager.needsRefreshToCast());
 
+  const [devices, setDevices] = useState(() => castManager.getCastDevices());
+
   useEffect(() => {
     const handleCastReady = () => {
       setApiLoaded(true);
       setCastState(castManager.getCastState());
       setDeviceName(castManager.getCastDeviceName());
+      setDevices(castManager.getCastDevices());
     };
     if (castApiLoaded()) handleCastReady();
     else window.addEventListener('castApiAvailable', handleCastReady);
@@ -42,6 +47,7 @@ export function useCastStatus(surface: string): CastStatus {
       setPickerPending(castManager.isCastPickerPending());
       setDeviceName(nextState === 'CONNECTED' ? castManager.getCastDeviceName() : '');
       setNeedsRefresh(castManager.needsRefreshToCast());
+      setDevices(castManager.getCastDevices());
     });
     const unsubscribeHealth = castManager.addHealthChangeListener((next) => {
       setHealth(next);
@@ -62,5 +68,5 @@ export function useCastStatus(surface: string): CastStatus {
     castManager.logCastButtonState(`visible=${available} api=${apiLoaded} state=${castState} device=${deviceName || 'none'} size=${surface}`);
   }, [apiLoaded, available, castState, deviceName, surface]);
 
-  return { available, connected, busy, deviceName, needsRefresh };
+  return { available, connected, busy, deviceName, needsRefresh, devices };
 }
